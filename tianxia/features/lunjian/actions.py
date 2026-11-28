@@ -84,6 +84,7 @@ NOT_LEADER = "排陣是帶隊的人的事。"  # 待 joy 潤
 STORY_RUMOR = "門派論劍台上，{text}"  # 待 joy 潤（模型寫的那一版過程上江湖傳聞）
 CROWN = "天下第一門"  # 待 joy 潤（季末論劍榜第一的門派，下一整季全門戴的金印）
 CROWN_NOTE = "第{season}季門派論劍第一"  # 待 joy 潤（金印底下那一行）
+CROWN_NOTE_LAST = "上一季門派論劍第一"  # 待 joy 潤
 CROWN_RUMOR = "上一季門派論劍，{sect}居論劍榜之首。這一季{sect}門下，人人戴金印「天下第一門」。"  # 待 joy 潤（開季第一則）
 WALL = "/lunjian/wall"
 CJK = __import__("re").compile(r"[\u4e00-\u9fff]")
@@ -649,7 +650,9 @@ def _crown_view(ctx, sect: str | None) -> dict | None:
     got = crown(ctx)
     if not got:
         return None
-    return {"seal": CROWN, "sect": sect_name(ctx, got), "mine": got == sect, "note": CROWN_NOTE.format(season=_cn(_season(ctx) - 1))}
+    n = _season(ctx) - 1
+    note = CROWN_NOTE.format(season=_cn(n)) if n >= 1 else CROWN_NOTE_LAST  # 第一季不會有金印（管理者手動放的才會走到這裡）
+    return {"seal": CROWN, "sect": sect_name(ctx, got), "mine": got == sect, "note": note}
 
 
 def _cn(n: int) -> str:

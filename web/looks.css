@@ -73,7 +73,7 @@
 .shop-layer.shop-mall .move-opt.off { opacity: 0.6; }
 .shop-layer.shop-mall .move-opt .btn { justify-content: center; min-height: 40px; }
 .shop-layer.shop-mall .move-opt .btn.move-free { flex-direction: column; gap: 0; line-height: 1.2; }
-.shop-layer.shop-mall .move-opt .btn.move-free small { font-weight: 400; font-size: 0.82em; opacity: 0.85; }
+.shop-layer.shop-mall .move-opt .btn.move-free small { font-weight: 400; font-size: 0.82em; color: inherit; opacity: 0.8; }
 /* 設定頁管理者區的「自建形象」（第二批） */
 .look-admin { display: grid; gap: 6px; margin: 6px 0; }
 .look-admin p { margin: 0; }
