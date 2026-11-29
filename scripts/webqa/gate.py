@@ -109,10 +109,6 @@ IMG_BATTLE_FILES = ("web/img/events/camp.webp", "web/img/events/night.webp")
 # batch 260, selftest only: a band across the middle of the same two pictures inverted: a small piece of the battle card really changes,
 # computed styles the same; the c round must go red as pixels and repaint-variants must not take it (no picture each side drew of the other)
 IMG_BATTLE_SPOT = "img-battle-spot"
-# batch 276, selftest only: the two controls for noise.py lcd-off-blend (at most 3 levels a channel, DOM and styles the same).
-CARD_BG_4 = "card-bg-4"  # .card's background 4 levels darker in web/style.css: the styles differ, so it is red, never the new class
-IMG_PLUS4 = "img-plus4"  # the 戰報頁's scene picture, every channel of every pixel 4 levels up, same size, lossless: styles the same, pixels 4 apart: red
-IMG_PLUS4_FILE = "web/img/events/fight.webp"
 ROUND_SECONDS = {"fast": 5400, "full": 16200}  # the slowest round so far, main on fast, took 34 minutes
 PORT_LOCK = threading.Lock()
 COVERAGE = os.path.join(HERE, "coverage.json")  # round -> web files it calls into (batch 107; scripts/webqa/coverage.py build/check)
@@ -346,20 +342,6 @@ def invert_image(p: str) -> None:
     out.save(p, format=fmt)
 
 
-def plus_levels(p: str, n: int) -> None:
-    """Selftest only (batch 276): every channel of every pixel n levels up (255 stays 255), the same size and format, saved
-    lossless so nothing else moves (alpha kept)."""
-    from PIL import Image
-
-    with Image.open(p) as im:
-        fmt = im.format
-        rgb = im.convert("RGBA") if "A" in im.mode or im.mode == "P" else im.convert("RGB")
-    bands = list(rgb.split())
-    up = [b.point(lambda v: min(255, v + n)) for b in bands[:3]] + bands[3:]
-    out = Image.merge(rgb.mode, up)
-    out.save(p, format=fmt, **({"lossless": True} if fmt == "WEBP" else {}))
-
-
 def invert_band(p: str, frac: float = 0.1) -> None:
     """Selftest only (batch 260): one horizontal band across the middle of the picture inverted, frac of its height; the rest, the size
     and the format as they were."""
@@ -472,21 +454,6 @@ def mutate(copy: str, which: str) -> None:
             if not os.path.isfile(p):
                 raise ToolBroke(f"mutate img-battle-spot: no {rel}")
             invert_band(p)
-    elif which == CARD_BG_4:
-        p = os.path.join(copy, "web", "style.css")
-        with open(p, encoding="utf-8", newline="") as f:
-            t = f.read()
-        i = t.find("\n.card {")
-        if i < 0:
-            raise ToolBroke("mutate card-bg-4: no .card rule")
-        j = t.index("}", i)
-        with open(p, "w", encoding="utf-8", newline="") as f:
-            f.write(t[:j] + "  background: rgb(from var(--card) calc(r - 4) calc(g - 4) calc(b - 4));\n" + t[j:])
-    elif which == IMG_PLUS4:
-        p = os.path.join(copy, *IMG_PLUS4_FILE.split("/"))
-        if not os.path.isfile(p):
-            raise ToolBroke(f"mutate img-plus4: no {IMG_PLUS4_FILE}")
-        plus_levels(p, 4)
     elif which in HOSTILE:
         with open(os.path.join(copy, "web", "app.js"), "a", encoding="utf-8", newline="") as f:
             f.write("\n" + HOSTILE[which] + "\n")
@@ -737,9 +704,7 @@ def write_report(out_dir: str, summary: dict, per_round: dict) -> None:
         return
     lines = [f"webqa {summary['base']} -> {summary['head']}: {'GREEN' if summary['green'] else 'RED' if summary['exit'] == 1 else 'TOOL BROKE'} (exit {summary['exit']})",
              f"scenes {summary['scenes']} shots {summary['shots']} identical {summary['same_shots']} seconds {summary['seconds']}",
-             f"noise {summary['noise']} (each one, walk and replay: summary.json noise_rows, round, file = scene__window, class, pixels, levels)",
-             f"lcd-off-blend {summary.get('blend')} (batch 276: --disable-lcd-text's rounding, at most 3 levels a channel, DOM and styles the same; not part of aa)",
-             f"fingerprint {summary['fingerprint']}",
+             f"noise {summary['noise']} (each one, walk and replay: summary.json noise_rows, round, file = scene__window, class, pixels, levels)", f"fingerprint {summary['fingerprint']}",
              f"replay (pictures at 640, 641, 900; animation declarations; the corpus is the base side's DOM, so what only the head draws is not in it) {summary['replay']}", ""]
     for t in summary["tool"]:
         lines.append(f"TOOL {t}")
@@ -910,9 +875,6 @@ def run(args) -> int:
         if args.write_must_reach and summary["exit"] != 2:
             write_must_reach(per_round, quick=args.quick)
         os.makedirs(args.out, exist_ok=True)
-        import noise
-
-        summary["blend"] = noise.blend_column(summary["noise_rows"])  # batch 276: lcd-off-blend in a line of its own
         with open(os.path.join(args.out, "summary.json"), "w", encoding="utf-8") as f:
             json.dump(summary, f, ensure_ascii=False, indent=1)
         write_report(args.out, summary, per_round)
@@ -946,7 +908,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--expect", help="json file: [{scene: regex, class: dom|style|pixel|main|..., reason: text}]. A row only counts when it matches a difference")
     ap.add_argument("--keep", action="store_true", help="keep the copies, databases and raw walks")
     ap.add_argument("--keep-corpus", help="keep the DOM snapshots here, for replay.py")
-    ap.add_argument("--mutate", choices=(*MUTATIONS, PKG_CSS, QUIET, IMG_BATTLE, IMG_BATTLE_SPOT, CARD_BG_4, IMG_PLUS4, YW_PADDING, JH_PADDING, XK_PADDING, *HOSTILE), help="selftest only: break the head on purpose")
+    ap.add_argument("--mutate", choices=(*MUTATIONS, PKG_CSS, QUIET, IMG_BATTLE, IMG_BATTLE_SPOT, YW_PADDING, JH_PADDING, XK_PADDING, *HOSTILE), help="selftest only: break the head on purpose")
     ap.add_argument("--round-seconds", type=int, help=f"a round still walking after this is the tool broken, exit 2; default {ROUND_SECONDS}")
     ap.add_argument("--quick", action="store_true", help="clicks, the DOM and /api/main only, no pictures and no styles: a look that the flows still walk, not a verdict")
     ap.add_argument("--only", help="comma separated flow names inside the round (reproductions); turns off the must-reach check")

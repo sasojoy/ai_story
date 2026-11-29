@@ -74,13 +74,14 @@ async function py(code) {
 }
 
 // ---- chrome / CDP ----
-// Batch 276: --disable-lcd-text. At 1280 (dpr 1) the compositor chose LCD text on one side and grayscale on the other at random, fixed
-// when the page first draws a scene picture (y 016/017 so_result/so_rounds, yw 002, cs 001, c 051/052; batches 272-274). With every
-// text grayscale that choice is gone. Tried first, one at a time, the y round under load: --disable-checker-imaging 3 walks red 1,
-// --disable-partial-raster 2 red 1, --force-color-profile=srgb 4 red 1 (the same scenes, the same pixels), --disable-threaded-compositing
-// leaves Page.captureScreenshot unanswered. The flag's own rounding (the z round's admin tab pills, 127-131 px, 2 levels) is
-// noise.py lcd-off-blend: at most 3 levels a channel, DOM and styles the same. Both sides of a walk run this one driver, so both have it.
-const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--disable-lcd-text", "about:blank"], { stdio: "ignore" });
+// Batch 272 tried --disable-lcd-text here (c round 051/052 at 1280 under load: the status line LCD-antialiased on one side, grayscale on
+// the other). It made the z round red every time instead (admin pages at 1280: a card's shadow edge, 131 px, 2 levels, on both A-against-A
+// walks with it and none without), so it is not used: the LCD choice stays the compositor's.
+// Batch 276 (plan 2026-11-29 section 7): --disable-checker-imaging (y 3 walks red 1), --disable-partial-raster (2 red 1),
+// --force-color-profile=srgb (4 red 1) leave the y so_result/so_rounds LCD split as it was; --disable-threaded-compositing leaves
+// Page.captureScreenshot unanswered. --disable-lcd-text with a 3-level noise class was built (4ab3347c4) and taken back: the z round's
+// admin scenes are light scenes, which dump no styles at 1280, so "styles the same" cannot be shown there (selftest card-bg-4 got taken).
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
 let ws, seq = 0, sceneNow = "(start)";
 const pending = new Map();
 const report = { label, round: ROUND, facts: {}, console: [], exceptions: [], http: [], failed: [], statics: {}, scenes: {}, steps: [], apiCalls: [], pyErrors: [] };
