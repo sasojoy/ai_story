@@ -1,6 +1,6 @@
 // What waves B and C did not reach: the prologue (staged), the map's away state, the divine form, the brew, figure talk and the persuade form,
 // the MVP overlay, the ring, buying and selling in the mall, the admin buttons behind a held press or a picked player, the week card, the folded battlefield.
-import { CH, ACT, place, ACCOUNTS as COMMON, accounts, rich } from "./common.mjs";
+import { CH, ACT, place, ACCOUNTS as COMMON, accounts, rich, SHEET, EYE, DUTY, stepVia } from "./common.mjs";
 import { x_week2 } from "./x.mjs";
 
 export const ACCOUNTS = COMMON;
@@ -45,7 +45,12 @@ export const flows = [
         const glow = [...document.querySelectorAll(".glow")].find((e) => vis(e) && !e.disabled && !(e.dataset.act === "tab" && e.dataset.tab === S.tab));
         const slotIn = [...document.querySelectorAll('[data-act="slot-in"]')].find(vis);
         const hub = [...document.querySelectorAll('[data-act="forge-hub"]:not([disabled]), [data-act="forge"]:not([disabled])')].find(vis);
-        const pick = slotIn || glow || hub || document.querySelector('[data-act="ask-yes"]') || [...document.querySelectorAll('[data-act="choose"]:not([disabled])')].find(vis);
+        // batch 274: the pill step (glow "pill") since 9541f36e9 (PR #310): the pill button is drawn only in the fold the stamina bar
+        // opens (web/app.js stam-help), and nothing glows while it is shut, so open it first; the next round the pill glows
+        const pro = (S.main && S.main.prologue) || {};
+        const pillShut = (pro.glow || []).includes("pill") && ![...document.querySelectorAll('[data-act="pill"]')].find(vis);
+        const stam = pillShut ? [...document.querySelectorAll('.bar.stam[data-act="stam-help"]')].find(vis) : null;
+        const pick = stam || slotIn || glow || hub || document.querySelector('[data-act="ask-yes"]') || [...document.querySelectorAll('[data-act="choose"]:not([disabled])')].find(vis);
         if (!pick) return ""; if (window.__qaReseed) window.__qaReseed(); if (pick.click) pick.click(); else pick.dispatchEvent(new MouseEvent("click", { bubbles: true })); return (pick.dataset.act || "") + ":" + (pick.dataset.id || pick.dataset.tab || pick.dataset.op || ""); })()`);
       walked.push(pressed);
       if (!pressed || (walked.length >= 3 && walked.slice(-3).every((x) => x === pressed))) break;  // stuck: how far it got is in the facts
@@ -115,7 +120,8 @@ export const flows = [
     await c.load("/");
     await c.shoot("fg_at_target", { who: "p1" });
     if (given) {
-      const r = await c.step(CH(`errand:persuade:${given.id}`), "fg_persuade_form", {});
+      // batch 272: an errand: option is neither a place nor a duty: the new 江湖頁 lists it in the 軍務 list's 此地還能 (jhKinds)
+      const r = await stepVia(c, CH(`errand:persuade:${given.id}`), DUTY, "fg_persuade_form", {});
       c.report.facts.persuade_button = r;
       if (await c.ev(`!!document.querySelector("#persuade-form")`)) {
         c.log("persuade", await c.fillAndSend("#persuade-form input[name=text]", "放下刀槍回家吧"));
@@ -152,9 +158,18 @@ export const flows = [
     const open = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
     await open();
     await c.shoot("ml_shop", { who: "p1" });
+    // batch 275: the 萬寶閣 redo (web/wanbao.js): the wares are drawn only in a kind pulled up (wb-cat); the month card first (its 領今天的份
+    // is then the 眼下 card's gold button), else the first kind with a ware that can be bought
+    const WARE = '.mb-sheet .mb-ware[data-act="mall-pick"]:not(.off)';
+    const cats = (await c.ev(`[...document.querySelectorAll('[data-act="wb-cat"]')].map((e) => e.dataset.cat)`)) || [];
+    for (const k of [...cats.filter((x) => x === "card"), ...cats.filter((x) => x !== "card")]) {
+      await open();
+      await c.click(`[data-act="wb-cat"][data-cat="${k}"]`);
+      if (await c.ev(`!!document.querySelector(${JSON.stringify(WARE)})`)) break;
+    }
     const items = await c.ev(`[...document.querySelectorAll('[data-act="mall-pick"]:not([disabled])')].map((e) => e.dataset.id)`);
     c.report.facts.mall_items = (items || []).length;
-    const r = await c.step(ACT("mall-pick"), "ml_ask", {});
+    const r = await c.step(WARE, "ml_ask", {});
     if (r === "ok") await c.step(YES, "ml_bought", { who: "p1", wait: 800 });
     await open();
     await c.step(ACT("mall-claim"), "ml_claim", { who: "p1", wait: 600 });
@@ -358,6 +373,49 @@ export const flows = [
     c.report.facts.wk_hide_card = hide;
     await c.load("/");
     await c.step('[data-act="wk-hide"][data-id="strip"]', "wk_hide_strip", { who });
+    await c.load("/");
+  }],
+  // Batch 272: the new 江湖頁's own buttons (web/jianghu.js registerClicks) that the rounds' clicks do not reach on their way.
+  // Before ring (it leaves 沈浪 in the arena's fight); the far road (jh-go) sets out last, and 沈浪 is put back after it.
+  ["jh_page", async (c) => {
+    await c.leave();
+    await c.asPlayer("p1"); // week_card may have left the browser on another account
+    await place(c, "白飛", "yingchuan_wilds");
+    await place(c, "沈浪", "yingchuan_wilds");
+    await c.api("p2", "/api/main");
+    await c.load("/");
+    // no figure here and a 俠客: the crowd card pulls up the people list
+    await c.step(SHEET("people"), "jh_people", { who: "p1" });
+    await c.step('.jh-sheet .top-row [data-act="jh-sheet"]', "jh_sheet_close", { light: true });
+    await place(c, "沈浪", "wan_city");
+    await c.load("/");
+    // #344 (2026-11-29) took #338 back: every page draws the strip laid over its picture again (jhStatusHtml, header.jh-st), so the three
+    // scenes batch 275 moved to the shell's header.top are walked on the page's own strip (PM, at the merge)
+    await c.step(`.jh-st ${SHEET("stam")}`, "jh_stam_sheet", {});
+    await c.load("/");
+    await c.step('.jh-st .jh-me[data-act="hero-attrs"]', "top_attrs", { light: true });
+    await c.load("/");
+    await c.step('.jh-st .jh-gear[data-act="sheet"]', "top_sheet", { light: true });
+    await c.load("/");
+    // batch 275 (#337): the 眼下 card's second button is jh-ack for what only tells you (本週, 名聲), jh-later for the rest
+    const alt = await c.ev(`(() => { const b = document.querySelector('.jh-eye [data-act="jh-later"], .jh-eye [data-act="jh-ack"]'); return b ? b.dataset.act : ""; })()`);
+    c.report.facts.jh_eye_alt = alt;
+    if (alt === "jh-ack") { await c.step('.jh-eye [data-act="jh-ack"]', "jh_ack", { light: true }); await c.load("/"); }
+    await c.step('.jh-eye [data-act="jh-later"]', "jh_later", { light: true });
+    await c.step(EYE, "jh_eye", {});
+    await c.step(ACT("jh-wait"), "jh_wait", { light: true });
+    await c.load("/");
+    await c.click(SHEET("road"));
+    await c.step(ACT("jh-map"), "jh_map", {});
+    await c.load("/");
+    await c.py("import builtins; st = chars.load('沈浪'); builtins._qa_stamina = st.player.stamina; st.player.stamina = 0; chars.save(st); out = 1");
+    await c.load("/");
+    await c.step('[data-act="jh-stam"]', "jh_stam", {});
+    await c.py("import builtins; st = chars.load('沈浪'); st.player.stamina = builtins._qa_stamina; chars.save(st); out = 1");
+    await c.load("/");
+    await c.click(SHEET("road"));
+    await c.step(ACT("jh-go"), "jh_go", { who: "p1", wait: 800 });
+    await place(c, "沈浪", "wan_city");
     await c.load("/");
   }],
   ["ring", async (c) => {

@@ -10,6 +10,9 @@
      (img-battle-spot, batch 260): red as pixels, and the walk's own repaints (repaint-variants) must take none of the battle card.
      The yw round (batch 256) with the meeting card's padding changed in web/yiwen.css (yw-padding): red without --new yiwen, listed
      (summary.new_rows, exit 0) with it. --yw-only runs just those two.
+     The yw round again with the new 江湖頁's .jh-page padding changed in web/jianghu.css (jh-padding, batch 272): red, so the page the
+     players see (on in season21) is really looked at. --jh-only runs just that one.
+     The v round with the new 俠客頁's .xk-page padding changed in web/xiake.css (xk-padding, batch 273): red. --xk-only runs just that one.
   4. A comment added to a stylesheet: the replay runs from the gate and stays green.
   5. Hostile pages: one stuck in a loop stops the walk with exit 2 instead of hanging, an alert on the head alone goes red and the walk goes on.
 
@@ -58,7 +61,9 @@ def _replay_controls(a, rows: list) -> None:
     r = replay.replay(dom, web, web, os.path.join(work, "same"), cdp_ports=a.cdp_ports, chrome=a.chrome, node=a.node)
     rows.append(("replay same against same", not r["real"] and not r["tool"], f"snapshots {r['snapshots']} (with #map-host {r['with_map_host']}) real {len(r['real'])} noise {r['noise']} {r['seconds']}s"))
     r = replay.replay(dom, web, web, os.path.join(work, "anim"), frozen=False, shoot=False, cdp_ports=a.cdp_ports, chrome=a.chrome, node=a.node)
-    rows.append(("replay animation pass, same against same", not r["real"] and not r["tool"], f"real {len(r['real'])} {r['seconds']}s"))
+    # batch 274: red once under load in batch 273 and the work folder was gone: when this row is red the folder stays, named in the row
+    anim_red = bool(r["real"] or r["tool"])
+    rows.append(("replay animation pass, same against same", not anim_red, f"real {len(r['real'])} {r['seconds']}s" + (anim_kept(r, work) if anim_red else "")))
     for which in gate.MUTATIONS:
         other = os.path.join(work, which)
         shutil.copytree(web, os.path.join(other, "web"))
@@ -72,7 +77,15 @@ def _replay_controls(a, rows: list) -> None:
     r = replay.replay(dom, web, os.path.join(other, "web"), os.path.join(work, "out_" + gate.IMG_INVERT), cdp_ports=a.cdp_ports, chrome=a.chrome, node=a.node)
     rows.append((f"replay --mutate {gate.IMG_INVERT} goes red", any(x["class"] == "pixel" for x in r["real"]),
                  f"real {len(r['real'])}: {sorted({x['class'] for x in r['real']})} noise {r['noise']} settle {r['settle']}"))
-    shutil.rmtree(work, ignore_errors=True)
+    if not anim_red:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def anim_kept(r: dict, work: str) -> str:
+    """The animation pass went red: the first row's scene, class and file, and where the work folder is kept."""
+    first = r["real"][0] if r["real"] else {}
+    detail = first.get("detail") if isinstance(first.get("detail"), dict) else {}
+    return f"; first {first.get('scene', '-')} {first.get('class', 'tool')} {detail.get('file', '')}".rstrip() + f"; kept {work}"
 
 
 def _yw_controls(a, rows: list) -> None:
@@ -86,6 +99,30 @@ def _yw_controls(a, rows: list) -> None:
         s = _gate(a, "mut_" + gate.YW_PADDING + "_new", "--mutate", gate.YW_PADDING, "--new", "yiwen", rounds="yw")
         rows.append((f"yw round --mutate {gate.YW_PADDING} --new yiwen is listed, not red", s["code"] == 0 and bool(s.get("new_rows")),
                      f"exit {s['code']} new_rows {len(s.get('new_rows', []))}: {sorted({x['class'] for x in s.get('new_rows', [])})} real {[x['class'] for x in s['real']][:6]} {s['took']}s"))
+    finally:
+        a.only = only
+
+
+def _jh_control(a, rows: list) -> None:
+    """Batch 272: the new 江湖頁's padding changed in web/jianghu.css (jh-padding). The page is on in season21 and every round's 江湖 scenes
+    draw it, so a round goes red as REAL. The yw round (about 3 minutes, whole round): the 江湖 page is under its meeting card."""
+    only, a.only = a.only, None
+    try:
+        s = _gate(a, "mut_" + gate.JH_PADDING, "--mutate", gate.JH_PADDING, rounds="yw")
+        rows.append((f"yw round --mutate {gate.JH_PADDING} goes red", s["code"] == 1 and bool(s["real"]),
+                     f"exit {s['code']} real {len(s['real'])}: {sorted({x['class'] for x in s['real']})} {s['took']}s"))
+    finally:
+        a.only = only
+
+
+def _xk_control(a, rows: list) -> None:
+    """Batch 273: the new 俠客頁's padding changed in web/xiake.css (xk-padding). The page is on in season21; the v round (about 2 minutes,
+    whole round) pulls up its arts part first thing, so it goes red as REAL."""
+    only, a.only = a.only, None
+    try:
+        s = _gate(a, "mut_" + gate.XK_PADDING, "--mutate", gate.XK_PADDING, rounds="v")
+        rows.append((f"v round --mutate {gate.XK_PADDING} goes red", s["code"] == 1 and bool(s["real"]),
+                     f"exit {s['code']} real {len(s['real'])}: {sorted({x['class'] for x in s['real']})} {s['took']}s"))
     finally:
         a.only = only
 
@@ -105,6 +142,8 @@ def main(argv=None) -> int:
     ap.add_argument("--walk-only", action="store_true", help="skip the replay controls")
     ap.add_argument("--only", help="flows of the c round, for a shorter walk (accounts,smoke,craft is about 2.5 minutes a time, the whole round about 8)")
     ap.add_argument("--yw-only", action="store_true", help="only the yw round's two controls (batch 256)")
+    ap.add_argument("--jh-only", action="store_true", help="only the new 江湖頁's control, jh-padding on the yw round (batch 272)")
+    ap.add_argument("--xk-only", action="store_true", help="only the new 俠客頁's control, xk-padding on the v round (batch 273)")
     a = ap.parse_args(argv)
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
@@ -112,6 +151,11 @@ def main(argv=None) -> int:
     corpus = os.path.join(a.out, "corpus")
     if a.yw_only:
         _yw_controls(a, rows)
+    if a.jh_only:
+        _jh_control(a, rows)
+    if a.xk_only:
+        _xk_control(a, rows)
+    a.yw_only = a.yw_only or a.jh_only or a.xk_only
     if not a.replay_only and not a.yw_only:
         s1 = _gate(a, "same1", "--keep-corpus", corpus, rounds=a.rounds)
         rows.append(("base against base is green", s1["code"] == 0, f"exit {s1['code']} real {len(s1['real'])} noise {s1['noise']} {s1['took']}s"))
@@ -137,6 +181,8 @@ def main(argv=None) -> int:
                      s["code"] == 1 and any("bt_watch_open" in x["scene"] and "375-light" in x["detail"]["file"] for x in walk) and not taken,
                      f"exit {s['code']} pixel rows {len(walk)}: {sorted(x['scene'] for x in walk)[:8]} repaint-variants on bt_watch {taken[:4]}"[:300]))
         _yw_controls(a, rows)
+        _jh_control(a, rows)
+        _xk_control(a, rows)
         s = _gate(a, "quiet", "--mutate", gate.QUIET)
         rows.append(("a comment in a stylesheet runs the replay and stays green", s["code"] == 0 and s["replay"]["ran"], f"exit {s['code']} real {[x['class'] for x in s['real']][:6]} {s['replay']}"[:300]))
         a.only = a.only or "accounts,smoke"

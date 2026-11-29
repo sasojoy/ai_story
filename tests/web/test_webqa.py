@@ -894,7 +894,8 @@ def test_new_yiwen_lists_the_yw_rounds_differences_and_keeps_the_heads_errors_re
     assert {r["class"] for r in kept if r["round"] == "yw"} == {"console-head-only", "css-rules", "words"}
     assert gate.split_round_new(rows, ["identity"]) == (rows, []), "不帶 --new yiwen：一列都不動"
     assert gate.split_round_new(rows, []) == (rows, [])
-    assert gate.ROUND_PACKAGE == {"yw": "yiwen"} and "yw" in gate.ROUNDS and (TOOL / "flows" / "yw.mjs").exists()
+    assert gate.ROUND_PACKAGE == {"yw": "yiwen", "uf": "unfold"} and "yw" in gate.ROUNDS and (TOOL / "flows" / "yw.mjs").exists()
+    assert "uf" in gate.ROUNDS and (TOOL / "flows" / "uf.mjs").exists()  # batch 272: the unfolding book's round
 
 
 def test_a_skipped_round_and_the_listed_rows_are_in_the_report(tmp_path):
@@ -948,6 +949,56 @@ def test_the_yw_padding_mutation_touches_the_meeting_card_only(tmp_path):
     (web / "yiwen.css").write_text("/* nothing */\n", encoding="utf-8")
     with pytest.raises(gate.ToolBroke):
         gate.mutate(str(tmp_path), gate.YW_PADDING)
+
+
+def test_the_jh_padding_mutation_touches_the_new_jianghu_page_only(tmp_path):
+    """Batch 272: the control that proves the new 江湖頁 is looked at changes one rule of web/jianghu.css, .jh-page."""
+    gate = _load("gate")
+    web = tmp_path / "web"
+    web.mkdir()
+    css = "/* a */\n.jh-page { --jh-fade: 1; position: relative; }\n.jh-page .x { margin: 0; }\n"
+    (web / "jianghu.css").write_text(css, encoding="utf-8", newline="")
+    gate.mutate(str(tmp_path), gate.JH_PADDING)
+    got = (web / "jianghu.css").read_text(encoding="utf-8")
+    assert got == css.replace("position: relative; }", "position: relative;  padding: 31px 23px; }", 1)
+    assert "\n.jh-page {" in (ROOT / "web" / "jianghu.css").read_text(encoding="utf-8"), "江湖頁的規則換了寫法，突變要跟著換"
+    (web / "jianghu.css").write_text("/* nothing */\n", encoding="utf-8")
+    with pytest.raises(gate.ToolBroke):
+        gate.mutate(str(tmp_path), gate.JH_PADDING)
+
+
+def test_the_xk_padding_mutation_touches_the_new_xiake_page_only(tmp_path):
+    """Batch 273: the control that proves the new 俠客頁 is looked at changes one rule of web/xiake.css, .xk-page."""
+    gate = _load("gate")
+    web = tmp_path / "web"
+    web.mkdir()
+    css = "/* a */\n.xk-page { --xk-fade: 1; position: relative; }\n.xk-page .x { margin: 0; }\n"
+    (web / "xiake.css").write_text(css, encoding="utf-8", newline="")
+    gate.mutate(str(tmp_path), gate.XK_PADDING)
+    got = (web / "xiake.css").read_text(encoding="utf-8")
+    assert got == css.replace("position: relative; }", "position: relative;  padding: 31px 23px; }", 1)
+    assert "\n.xk-page {" in (ROOT / "web" / "xiake.css").read_text(encoding="utf-8"), "俠客頁的規則換了寫法，突變要跟著換"
+    (web / "xiake.css").write_text("/* nothing */\n", encoding="utf-8")
+    with pytest.raises(gate.ToolBroke):
+        gate.mutate(str(tmp_path), gate.XK_PADDING)
+
+
+def test_the_flows_find_the_hero_page_by_its_plaques():
+    """Batch 273: the old 俠客頁's sub tabs (hero-tab) are not on the page any more; the flows pull a plaque up (common.mjs hero, XK)."""
+    flows = TOOL / "flows"
+    for f in flows.glob("*.mjs"):
+        text = f.read_text(encoding="utf-8")
+        assert '[data-act="hero-tab"]' not in text, f.name
+    common = (flows / "common.mjs").read_text(encoding="utf-8")
+    assert 'export const XK = (sec) => `[data-act="xk-open"][data-sec="${sec}"]`;' in common
+    assert 'data-act="xk-open" data-sec="${esc(k)}"' in (ROOT / "web" / "xiake.js").read_text(encoding="utf-8"), "牌子的寫法換了，XK 要跟著換"
+
+
+def test_only_the_uf_round_leaves_the_unfolding_book_on():
+    """Batch 272: serve.py turns unfold off for every round but uf (every walk account is new; old characters see the page laid out)."""
+    text = (TOOL / "serve.py").read_text(encoding="utf-8")
+    assert 'if os.environ.get("QA_ROUND") != "uf" and getattr(server.CONTENT.config, "unfold", None) is not None:' in text
+    assert "server.CONTENT.config.unfold.enabled = False" in text
 
 
 def test_only_the_yw_round_turns_the_strange_tales_on_and_its_patch_targets_are_there():
@@ -1030,3 +1081,86 @@ def test_a_fixed_layer_outside_the_app_that_scrolls_is_what_the_pictures_scroll(
 
 
 H_812 = 812
+
+
+# ── 第 274 批：selftest 的 animation pass 紅了，replay_work 留著 ──
+
+@pytest.mark.parametrize("anim_real", [False, True])
+def test_selftest_keeps_the_replay_work_only_when_the_animation_pass_is_red(tmp_path, monkeypatch, anim_real):
+    sys.path.insert(0, str(TOOL))
+    selftest = _load("selftest")
+    work = tmp_path / "replay_work"
+
+    def fake_replay(dom, base_web, head_web, out, frozen=True, shoot=True, **kw):
+        Path(out).mkdir(parents=True, exist_ok=True)
+        real = [{"scene": "pg_007", "class": "style", "detail": {"file": "pg_007.json", "props": ["animation-name"]}}] if not frozen and anim_real else []
+        return {"real": real, "tool": [], "snapshots": 1, "with_map_host": 0, "noise": {}, "seconds": 0, "settle": {}}
+
+    def fake_unpack(repo, sha, dest):
+        Path(dest, "web").mkdir(parents=True, exist_ok=True)
+        return dest
+
+    monkeypatch.setattr(selftest.replay, "replay", fake_replay)
+    monkeypatch.setattr(selftest.unpack, "unpack", fake_unpack)
+    monkeypatch.setattr(selftest.gate, "MUTATIONS", ())
+    monkeypatch.setattr(selftest.gate, "mutate", lambda other, which: None)
+    a = type("A", (), {"out": str(tmp_path), "repo": "", "sha": "x", "rounds": "c", "cdp_ports": None, "chrome": None, "node": None})()
+    rows = []
+    selftest._replay_controls(a, rows)
+    anim = [r for r in rows if r[0] == "replay animation pass, same against same"][0]
+    assert anim[1] is (not anim_real)
+    assert work.exists() is anim_real, "紅了才留，綠的照舊清掉"
+    if anim_real:
+        assert "first pg_007 style pg_007.json" in anim[2] and str(work) in anim[2], "那一列寫第一筆與留下來的夾"
+
+
+# ── 第 275 批：見聞頁、鐵匠鋪、萬寶閣重排與統一狀態列之後，走查照新頁找東西；地方大事、門派論劍在 v 回合走一段 ──
+
+def test_the_flows_find_things_on_the_redone_pages():
+    common = (TOOL / "flows" / "common.mjs").read_text(encoding="utf-8")
+    for helper in ("export async function smith(", "export async function news(", "export const SHOP_OUT", "export const JW ="):
+        assert helper in common, helper
+    assert ".jh-eye-idle" in common, "眼下沒有能做的事時，清單由 .jh-eye-idle 拉起（#337）"
+    flows = "".join((TOOL / "flows" / f"{r}.mjs").read_text(encoding="utf-8") for r in ("main", "x", "y", "extra"))
+    assert '[data-act="news"][data-news="chronicle"]' not in flows and '[data-act="news"][data-news="reports"]' not in flows, "見聞頁沒有那一排籤了"
+    assert '.shop-layer .shop-back"' not in flows and "'.shop-layer .shop-back'" not in flows, "出店照 SHOP_OUT（鐵匠鋪是 .tp-out）"
+    assert '.shop-worn .shop-bigs' not in flows, "修、淬煉在裝備庫那一塊的 .tp-wcard .tp-wgo"
+    # #344 收回 #338：每一頁又畫疊在圖上的那一條（jhStatusHtml，.jh-st），三景走頁上那一條
+    assert 'header.top .bar.stam' not in flows and '.jh-st ${SHEET("stam")}' in flows, "體力攤開在頁上疊的那一條 .jh-st（#344）"
+
+
+def test_the_v_round_walks_the_local_affairs_and_the_sect_contest():
+    v = (TOOL / "flows" / "v.mjs").read_text(encoding="utf-8")
+    for bit in ("stage.difang_here", "stage.difang_fill", "stage.sect(", "stage.lunjian_when", '"xk_sect"', 'CH("lunjian:sign")', 'CH("difang:go")'):
+        assert bit in v, bit
+    gate = _load("gate")
+    for f in ("web/jianwen.js", "web/tiepu.js", "web/wanbao.js", "web/difang.js", "web/lunjian.js"):
+        assert f not in gate.NOT_ON_TABLE, f"{f}：有回合走到了，覆蓋表列著它"
+
+
+def test_stage_difang_fill_leaves_the_third_act_one_share_short():
+    stage = _load("stage_lib")
+
+    class Affair:
+        def __init__(self):
+            self.act, self.got, self.need, self.status, self.affair, self.region = 1, 0, [3, 4, 5], "open", "a", "r"
+
+    class Season:
+        def __init__(self):
+            self.difang = type("DW", (), {"affairs": [Affair()]})()
+
+    class World:
+        def __init__(self):
+            self.season = Season()
+
+        def get_season(self):
+            return self.season
+
+        def mutate_season(self, fn):
+            fn(self.season)
+            return self.season
+
+    w = World()
+    assert stage.difang_fill(w) == {"act": 3, "got": 4, "need": [3, 4, 5], "status": "open"}
+    w.season.difang.affairs = []
+    assert stage.difang_fill(w) is None, "沒有開著的那一件：什麼都不動"

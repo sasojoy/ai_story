@@ -3,7 +3,7 @@
 // the academy put an event or an insight first; the wilds do not). The model is the dead port: the storyteller fails twice and the stand-in
 // lines are stored, so the pages are fixed. What the walk shoots, in order:
 //   yw_out    the meeting card open; put away over the trip's card, on the 江湖 page and the hero page (the strip); back from the
-//             strip and from the menu; the rules open;
+//             strip (batch 272: no longer from the menu and the rules: see the end of yw_out);
 //   yw_walk   自己說 with words typed and not sent, one the word list refuses, the 等說書人 page (held, see below), the first act,
 //             自己說 held again and 停 on its waiting page, the second act it wrote, the line serve.py screens bad (once, then until
 //             the box is spent), the third act with the closing card, back to the game;
@@ -59,6 +59,10 @@ export const flows = [
     await tripOut(c);
     await c.shoot("yw_meet", { who: "p1" });
     // put away over the trip: the trip's card offers the tale (yiwen:open) and 放下 as its menu
+    // batch 273: now and then (3 of 10 yw rounds A against A, batch 273) this scene goes red at 1280: 7724 px, 38 levels, box
+    // [332,64,939,418], the same each time: the words over the place's picture behind the trip's card are drawn with LCD antialiasing
+    // on one side, grey on the other. Same DOM, no animation running, every <img> loaded, body.layer-open at top 0 and scrollY 0 on
+    // both sides; waiting for the pictures to decode first did not change it. Not fixed: left to a later batch
     await c.step(ACT("yw-hide"), "yw_hidden_trip", { who: "p1" });
     await c.load("/");
     // put away on the 江湖 page: the strip at the top. There is no explore wheel while a tale waits (the menu is yiwen:open and yiwen:drop
@@ -69,8 +73,18 @@ export const flows = [
     await c.step(ACT("yw-show"), "yw_shown", { who: "p1" });
     await c.step(ACT("yw-hide"), "", {});
     await c.tab("jianghu");
+    // batch 274: batches 272 and 273 measured this on the wrong page. Put away, main.jianghu.take is the tale's menu (slot menu, pack
+    // yiwen), but the page first shows the trip's fight report not yet read (web/jianghu.js jhMomentHtml -> jhCardOn -> jhCardPage);
+    // reading on (jh-card-on, not shot) brings the whole-page menu the tale took over (jhTakePage), where yiwen:open and yiwen:drop are
+    // buttons. Not through the 軍務 list's 此地還能: that is only for options with no pack taking the menu
+    await c.click(ACT("jh-card-on"));
     await c.step(CH("yiwen:open"), "yw_reopen", { who: "p1" });
     await c.step(ACT("yw-help"), "yw_help", { who: "p1" });
+    // batch 273: the options this 散人 has here, as a log line (nothing shot)
+    for (const w of ["p1", "p2"]) {
+      const opts = await c.api(w, "/api/main");
+      c.log("sanren options", w, JSON.stringify((opts.json && opts.json.status && opts.json.status.location) || ""), JSON.stringify(((opts.json && opts.json.options) || []).map((o) => o.id)));
+    }
   }],
   ["yw_walk", async (c) => {
     await c.load("/");

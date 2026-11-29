@@ -5,3 +5,4 @@
 - 導覽：`docs/guide/地圖與介面.md` 的「江湖頁重排」那一節
 - 設計稿：畫面稿 v5（Artifact UuBPHmxo3KXiieCL5qaixh；原始檔在專案共用資料夾 `ui/jianghu-redraw/mock.html`，h～n 是定案方向）
 - 測試：`tests/test_jianghu_web.py`（開著換排法、關著與路上照舊、假人不送）
+- 網頁走查：`web/jianghu.js` 每一回合都走得到（`scripts/webqa/coverage.json`），改它或 `web/jianghu.css` 波收尾的網頁比對會帶動全部回合；只驗新江湖頁自己的樣式用 `scripts/webqa/selftest.py --jh-only`（突變 `jh-padding`，在 yw 回合）。
