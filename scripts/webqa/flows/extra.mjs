@@ -389,12 +389,13 @@ export const flows = [
     await c.step('.jh-sheet .top-row [data-act="jh-sheet"]', "jh_sheet_close", { light: true });
     await place(c, "沈浪", "wan_city");
     await c.load("/");
-    // batch 275 (#338): the page's own status strip is gone; the 體力 bar is the shell's (header.top .vitals), clicked it lays out #stam-help
-    await c.step('header.top .bar.stam[data-act="stam-help"]', "jh_stam_sheet", {});
+    // #344 (2026-11-29) took #338 back: every page draws the strip laid over its picture again (jhStatusHtml, header.jh-st), so the three
+    // scenes batch 275 moved to the shell's header.top are walked on the page's own strip (PM, at the merge)
+    await c.step(`.jh-st ${SHEET("stam")}`, "jh_stam_sheet", {});
     await c.load("/");
-    await c.step('header.top .who.rv[data-act="hero-attrs"]', "top_attrs", { light: true });
+    await c.step('.jh-st .jh-me[data-act="hero-attrs"]', "top_attrs", { light: true });
     await c.load("/");
-    await c.step('header.top .icon-btn[data-act="sheet"]', "top_sheet", { light: true });
+    await c.step('.jh-st .jh-gear[data-act="sheet"]', "top_sheet", { light: true });
     await c.load("/");
     // batch 275 (#337): the 眼下 card's second button is jh-ack for what only tells you (本週, 名聲), jh-later for the rest
     const alt = await c.ev(`(() => { const b = document.querySelector('.jh-eye [data-act="jh-later"], .jh-eye [data-act="jh-ack"]'); return b ? b.dataset.act : ""; })()`);
