@@ -479,9 +479,13 @@
     ].join("");
     // 點名號展開屬性：序章裡「屬性」那一步才點得開（data-glow="stats" 指路）；沒亮就不是按鈕
     // 介面重整：序章、初入江湖以外，點名號去俠客頁的「屬性」（以前在這裡攤開經驗、等級、屬性一大串），頭像角上一個等級
+    // 全站一條狀態列（Joy 2026-11-29「統一成新版」）：新江湖頁開著時，沒有大圖的頁也畫江湖頁那一條（jianghu 包的 jhShellBar，墨底）
+    const ink = !inPro && typeof jhShellBar === "function" ? jhShellBar(S.main, S.stamOpen && shown("stamina") && ((s.stamina_help && s.stamina_help.length) || s.pills)
+      ? `<div class="jh-help" id="stam-help">${(s.stamina_help || []).map((t) => `<p>${esc(t)}</p>`).join("")}${pillButtonHtml(s)}</div>` : "", subs.replace(/class="where sub"/g, 'class="jh-trip"')) : "";
+    if (ink) return ink;
     const rv = (typeof uiV2 === "function" && uiV2()) && !inPro && !onb() && shown("stats");
     if (rv) S.showMore = false;
-    const who = rv ? `<div class="who rv" data-act="hero-attrs" role="button" tabindex="0" aria-label="看屬性"><span class="who-ava" aria-hidden="true">${esc((s.name || "").slice(0, 1))}<b>${s.level}</b>${s.stat_points ? dotHtml(true) : ""}</span>`
+    const who = rv ? `<div class="who rv" data-act="hero-attrs" role="button" tabindex="0" aria-label="看屬性"><span class="who-ava" aria-hidden="true">${esc((s.name || "").slice(0, 1))}<b>${s.level}</b></span>`
       : shown("stats")
       ? `<div class="who" data-act="toggle-more" role="button" tabindex="0" aria-expanded="${S.showMore}" data-glow="stats">`
       : '<div class="who static">';
