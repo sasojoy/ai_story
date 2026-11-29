@@ -42,25 +42,25 @@
 
   // 錢袋旁邊那一顆（萬寶閣頂上；wanbao.js 的 wbTopHtml 與 mall.js 的 mallPurse 問它）
   function topupBtnHtml() {
-    return topupOn() ? `<button class="tp-add" data-act="topup-open" aria-label="${esc(TOPUP_TITLE)}">＋${esc(TOPUP_TITLE)}</button>` : "";
+    return topupOn() ? `<button class="tpu-add" data-act="topup-open" aria-label="${esc(TOPUP_TITLE)}">＋${esc(TOPUP_TITLE)}</button>` : "";
   }
 
   function topupPackHtml(p) {
     const got = (p.coins | 0) + (p.bonus | 0);
     const bonus = p.bonus ? `<small>含加贈 ${p.bonus | 0}</small>` : "";
-    return `<button class="tp-pack${S.topupPick === p.id ? " on" : ""}" data-act="topup-pick" data-id="${esc(p.id)}">
-      <span class="tp-got">${ingotSvg()}<b>${got}</b>${bonus}</span><span class="tp-amt">NT$ ${p.amt | 0}</span></button>`;
+    return `<button class="tpu-pack${S.topupPick === p.id ? " on" : ""}" data-act="topup-pick" data-id="${esc(p.id)}">
+      <span class="tpu-got">${ingotSvg()}<b>${got}</b>${bonus}</span><span class="tpu-amt">NT$ ${p.amt | 0}</span></button>`;
   }
 
   function topupAskHtml(p) {
     const got = (p.coins | 0) + (p.bonus | 0);
-    return `<div class="tp-ask" role="group" aria-label="確認儲值"><p>付 <b>NT$ ${p.amt | 0}</b>，得 <b>${got} 元寶</b>。</p>
+    return `<div class="tpu-ask" role="group" aria-label="確認儲值"><p>付 <b>NT$ ${p.amt | 0}</b>，得 <b>${got} 元寶</b>。</p>
       <div class="mb-go"><button class="mb-btn gold" data-act="topup-go" data-id="${esc(p.id)}">去付款</button><button class="mb-btn" data-act="topup-cancel">再想想</button></div></div>`;
   }
 
   function topupOrderHtml(o) {
-    const atm = o.state === "waiting" && o.atm ? `<span class="tp-atm">銀行 ${esc(o.atm.bank)}・帳號 ${esc(o.atm.account)}${o.atm.expire ? `・${esc(o.atm.expire)} 前` : ""}</span>` : "";
-    return `<li class="tp-o tp-${esc(o.state)}"><span>NT$ ${o.amt | 0} → ${(o.coins | 0) + (o.bonus | 0)} 元寶</span><b>${esc(TOPUP_STATE[o.state] || o.state)}</b>${atm}</li>`;
+    const atm = o.state === "waiting" && o.atm ? `<span class="tpu-atm">銀行 ${esc(o.atm.bank)}・帳號 ${esc(o.atm.account)}${o.atm.expire ? `・${esc(o.atm.expire)} 前` : ""}</span>` : "";
+    return `<li class="tpu-o tpu-${esc(o.state)}"><span>NT$ ${o.amt | 0} → ${(o.coins | 0) + (o.bonus | 0)} 元寶</span><b>${esc(TOPUP_STATE[o.state] || o.state)}</b>${atm}</li>`;
   }
 
   // 拉起的那一塊（wanbao.js、mall.js 問它）
@@ -68,11 +68,11 @@
     const d = S.topupData;
     if (!d) return S.topupFail ? `<p class="mb-note">${esc(MALL_SAY.fail)}</p><button class="mb-btn" data-act="topup-open">再試一次</button>` : `<p class="mb-note">${esc(MALL_SAY.loading)}</p>`;
     if (!d.ready) return `<p class="mb-note">${esc(d.note || "")}</p>`;
-    const say = S.topupSay ? `<p class="tp-say ${esc(S.topupSay.kind)}" role="status">${esc(S.topupSay.text)}</p>` : "";
+    const say = S.topupSay ? `<p class="tpu-say ${esc(S.topupSay.kind)}" role="status">${esc(S.topupSay.text)}</p>` : "";
     const pick = d.packs.find((p) => p.id === S.topupPick);
-    const sandbox = d.sandbox ? `<p class="tp-sandbox">${esc(TOPUP_SAY.sandbox)}</p>` : "";
-    const orders = d.orders && d.orders.length ? `<h3 class="tp-h">最近的單</h3><ul class="tp-os">${d.orders.map(topupOrderHtml).join("")}</ul>` : "";
-    return `${say}${sandbox}<p class="mb-note">${esc(TOPUP_SAY.pick)}</p><div class="tp-packs">${d.packs.map(topupPackHtml).join("")}</div>
+    const sandbox = d.sandbox ? `<p class="tpu-sandbox">${esc(TOPUP_SAY.sandbox)}</p>` : "";
+    const orders = d.orders && d.orders.length ? `<h3 class="tpu-h">最近的單</h3><ul class="tpu-os">${d.orders.map(topupOrderHtml).join("")}</ul>` : "";
+    return `${say}${sandbox}<p class="mb-note">${esc(TOPUP_SAY.pick)}</p><div class="tpu-packs">${d.packs.map(topupPackHtml).join("")}</div>
       ${pick ? topupAskHtml(pick) : ""}${orders}`;
   }
 
@@ -152,7 +152,7 @@
         case "topup-open": await topupOpen(); break;
         case "topup-pick": // 挑了一種：確認那一塊畫在面額底下，捲到看得到
           S.topupPick = S.topupPick === el.dataset.id ? null : el.dataset.id; S.topupSay = null; renderMall();
-          if (S.topupPick) { const ask = document.querySelector(".tp-ask"); if (ask && ask.scrollIntoView) ask.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+          if (S.topupPick) { const ask = document.querySelector(".tpu-ask"); if (ask && ask.scrollIntoView) ask.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
           break;
         case "topup-cancel": S.topupPick = null; renderMall(); break;
         case "topup-go": await topupGo(el.dataset.id); break;
