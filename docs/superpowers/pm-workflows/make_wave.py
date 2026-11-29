@@ -2862,6 +2862,81 @@ AP_SEEN_LENS = dict(key="seen", text=(
 WAVES["AP"]["extra_lenses"] = [AP_TIGHT_LENS, AP_SEEN_LENS]
 
 
+# ---- AT 波（2026-11-30）：第 277 批，場景圖上的字那一類偶發照 PM 選的（甲）收 ----
+AT_BASE = "5945a3bd679c61696a79b019abd726b441f57c3f"
+AT_COMMON = [
+    "- **只動** `scripts/webqa/`、`tests/web/test_webqa.py`、計畫檔。`tianxia/`、`web/`、`content/`、`server.py`、設定覆寫檔、`scripts/sb/`、`docs/superpowers/pm-workflows/` 一個字不動。遊戲那一側看到不對的寫進回報給 PM，不要改。",
+    "- **你接的是第 272～276 批**（都已經進 develop，基準 `" + AT_BASE[:9] + "`）。先讀 `gate.py` 檔頭、第 274 批計畫第三、七節（`docs/superpowers/plans/2026-11-26-工具批-第274批.md`：偶發的原因）與第 276 批計畫全文（`docs/superpowers/plans/2026-11-29-工具批-第276批.md`：四個旗標都不行、`--disable-lcd-text` 加 `lcd-off-blend` 做到哪、卡在哪）。",
+    "- **你的分支已經在 origin 上、就停在基準這一筆**（`dev/tools-walk-277`、`dev/tools-walk-278` 都是）。**同時有另一條線在跑**（第 277 批收偶發、第 278 批補走查的缺口，PM 最後合）：兩邊分檔——第 277 批動 `driver.mjs`、`noise.py`、`compare.py`、`gate.py`（report／summary 的欄與 `mutate()`）、`selftest.py`、`fringe.py`；第 278 批動 `flows/`、`stage_lib.py`、`serve.py`、`must_reach.txt`、`coverage.json`。`tests/web/test_webqa.py` 兩邊都只在檔尾加新測試、不改別人的。要動對方的檔就寫進 leftovers，不要動。PM 也可能在跑閘門：要跑完整的十回合走查或 selftest 之前先看有沒有別的 `gate.py` 在跑（`Get-CimInstance Win32_Process` 找 `gate.py`），有就等它完。"
+    "每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM、寫做到哪）。Joy 可能又合新的東西進 develop：**不要再合 develop**，照這個基準做完，PM 收。"
+    "分離啟動的長工作交回前要確定跑完了或整棵關掉了（`taskkill /PID <pid> /T /F`，再列一次行程確認），不要留在背景。暫存的大檔做完刪掉，只刪你自己開的夾。",
+]
+
+
+def b277():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第277批.md"
+    return batch(277, "工具批第 277 批：場景圖上的字那一類像素偶發照（甲）收——淺色的景 1280 也傾印樣式，1280 不用 LCD 字，`lcd-off-blend` 只收兩邊指紋全同、每色版不超過 3 級的差", "core_shared", "dev/tools-walk-277", plan, "8657～8664", AT_COMMON + [
+        "- **PM 的裁定（2026-11-30，接 11/29 那一條）**：第 276 批交回三條路，PM 選（甲）。理由：`--disable-lcd-text` 之後剩下的不定只有 2 級、3 px 高的一條，新類的條件（兩邊 DOM 與樣式指紋一樣、每色版 ≤3 級）本來就是 11/29 定的；缺的只是淺色的景 1280 那一窗沒有樣式指紋——補上指紋是把比對變嚴，不是放寬。"
+        "（乙）要碰 `web/`、而且第 274 批量過那個狀態在載入那一刻就定了；（丙）每五趟閘門紅一趟、每趟重走 40 分，不認。",
+        "- **做法**："
+        "①`git cherry-pick 4ab3347c4`（第 276 批做好又退掉的那一筆，在 `origin/dev/tools-walk-276` 的歷史裡；它之後的退回那一筆不要）。它動了 `driver.mjs`、`noise.py`、`compare.py`、`gate.py`（report 與 summary 的 blend 欄、`mutate()` 的 `card-bg-4`、`img-plus4`）、`selftest.py`（`--blend-only`）、`tests/web/test_webqa.py` 檔尾；跟第 275 批在 `gate.py`、`test_webqa.py` 可能撞，兩邊的行都留。"
+        "②`driver.mjs` 的 `dumpStyles` 條件（第 276 批記的：`if (v[0] === \"375-light\" || (!light && v[0] === \"1280\")) dumpStyles`）改成 **1280 那一窗每一景都傾印**（淺色的景也印）。"
+        "③`lcd-off-blend` 的條件照 `4ab3347c4` 收緊後的版本：只在 1280、兩邊那一窗都有樣式傾印（`view in x.sty and view in y.sty`）、`clean_strict`（DOM 一樣、沒有任何計算樣式差，used 值動了也不收）、同尺寸、每色版 ≤ `BLEND_MAX_LEVELS`（3，寫死）。②做了之後「兩邊都有傾印」在 1280 應該永遠成立——沒有傾印的照舊不收（不要拿掉這個條件）。"
+        "④淺色的景 1280 多了樣式列之後，**既有的判斷也跟著變嚴**（`pixel_class` 的 `clean`、`style_class`）：這是要的。但可能帶出第 273 批那種 used 值的假差（`zh_share`：讀樣式比排版早一步）——出現了先查是不是 RELAYOUT 沒蓋到的時機問題，在 driver 那一側把讀法擺穩（兩邊都做、不看景名）；**不准**為了它開新的遮罩或把樣式差歸成雜訊。擺不穩的列出來交 PM。",
+        "- **量**（都是 A 對 A；每一項把趟數、紅幾趟、紅在哪寫成表進計畫與回報）："
+        "(a) z 回合帶旗標 3 趟：REAL 0，`lcd-off-blend` 那一欄列出命中的景（預期就是管理頁分頁鈕底邊那一條，127～131 px、2 級）；"
+        "(b) 在負載下（同時另開一條別的回合）y 回合 `--only accounts,rich,y_duel,y_sortie` 6 趟、yw 6 趟、cs 4 趟：REAL 0；"
+        "(c) 完整十回合 `--jobs 4` 兩次：exit 0、REAL 0、必到全到；`summary.json` 的 `blend` 欄兩次都貼出來——**有超過 3 級的、或命中的景不是 (a) 那一類（例如大片的圖）的，停下來把證據交 PM，不調上限**；整趟幾分鐘（對照改之前約 41 分；每景多一次傾印，量出來多幾分）；"
+        "(d) 完整 `selftest.py --sha <head> --out <夾>` 一次（約 1.5～2 小時，分離啟動、輸出導檔，不跟任何走查同時）：每一種突變該紅的照紅，`card-bg-4`（樣式指紋不同 → 紅；現在 1280 淺色的景也有指紋，c 回合要跑整個回合才畫得到 `.card`）與 `img-plus4`（375 兩窗照 REAL 紅）都 ok，最後一行原樣貼；"
+        "(e) `tests/web/test_webqa.py` 綠（`4ab3347c4` 帶的那幾條加一條：1280 淺色的景有樣式傾印）；`scripts/test_for.py --base origin/develop` 挑的跑過。",
+        "- **不准的照舊**：aa 門檻（100 px、12 級）不動、`BLEND_MAX_LEVELS` 不調高、不開第二個新類、不把景名或檔名列成白名單、不把有 DOM 或樣式差的歸成雜訊、不用固定睡幾秒當修法、旗標兩邊都帶。做不到（(a)(b)(c) 有紅收不掉）：工具退回基準的行為（像第 276 批那樣只留註與計畫），把量到的交回來。",
+        "- **順手**（第 275 批留的，小的，做得到就做、做不到寫 leftovers）：main `wb_tie`（萬寶閣貨卡圖 `loading=lazy`，375-light 捲動那一窗 `__s1` 才進來，兩趟完整的 main 都紅過；第 275 批在 flow 那一側先捲到底等圖）——在 `driver.mjs` 拍捲動窗之前等那一窗裡的 `<img>` 都 `complete`（等條件、不是睡幾秒；兩邊都做），flow 那一側的權宜之計可以留著（flows 是第 278 批的檔，不要動）。",
+        "- **回報裡要有**：上面 (a)～(e) 的表；`report.txt` 第四行 `lcd-off-blend {...}` 原樣貼兩次完整走查的；1280 那一窗的圖因旗標整批變了是預期的（A 對 A 不受影響：兩邊同一份 driver）寫一句；手冊要補的句子（新類的定義、上限、為什麼淺色 1280 也要傾印）放 docs。時間上限 7 小時（完整十回合最多 3 次、完整 selftest 最多 1 次）；到了就把做好的推上去、交。",
+    ] + AK_ENV, custom=True)
+
+
+def b278():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第278批.md"
+    return batch(278, "工具批第 278 批：走查的缺口——等不到照樣拍的改成記沒到、論劍那兩景上面的改版介紹先收掉、神器譜與開爐擺得出局面再拍、同伴那一串走得到", "core_shared", "dev/tools-walk-278", plan, "8665～8672", AT_COMMON + [
+        "- **從哪來的**：AP 波收尾的兩個審查鏡頭（`tight`：五批的淨改動證明力有沒有掉；`seen`：看 PM 留的圖，新景是不是真的拍到新頁）沒有 blocker，留下下面幾條 should 與 nit；再加第 273、275 批的 leftovers。PM 走好留著圖的那一趟在 `C:\\Ray\\aq_pm\\p3k\\out`（v、x、extra 三回合；只讀，`_work\\copy_base`、`copy_head` 不要開）。",
+        "- **①等不到照樣拍的，改成記沒到**（證明力，最先做）：`flows/uf.mjs` 的 `until()` 逾時只往 report 推一行、`shootWhen` 不看回傳值照拍，條件從沒成立時 `uf_first`、`uf_map_seen`、`uf_attrs`、`uf_hero`、`uf_attrs_seen` 仍算到了；`common.mjs` 的 `news()`（`JW_READY` 20×150ms）與 `main.mjs` 的 `wbReady`（30×100ms）等不到也回 ok。"
+        "改成：等不到就不拍那一景（讓它落進 not reached，必到的景會讓閘門 exit 2）、report 寫明等的是什麼。上限照舊是輪詢（不是固定睡），兩邊都一樣。改完跑 uf、x、main 的相關段 A 對 A：必到全到（等得到）。`test_webqa.py` 檔尾加測試：假的等不到 → 那一景不在 scenes 裡。",
+        "- **②v 回合 `027_v_lj_open`、`028_v_lj_sign` 的 375 兩窗，上半截壓著「江湖新事／改版資訊」那一層**（約 260px；1280 沒有；base 與 head 一樣所以不紅，但論劍那一層被擠掉上半頁）：進論劍那一段之前把它照玩家的點法收掉（`v.mjs:76` 已經有一處 `.nx-invite [data-act=\"nx-later\"]`；看換帳號之後是不是又跳一次——每支手機一次是記在 localStorage `tianxia.introSeen`，換帳號不清）。改完開圖看 027～032 的 375 兩窗上半頁是論劍。其他回合換帳號之後有沒有同樣被壓到的景，掃一次 `p3k` 的圖（看 375 的圖頂上有沒有那一張），有就一起收、列出來。",
+        "- **③鐵匠鋪重排後沒拍到的**：`x_sm_dv2` 跟 `x_sm_divine` 是同一張圖（神器譜「收藏 0／21」全是未鑄，`[data-act=\"dv-cell\"]` missing；`x:x_sm_dv2` 在必到裡卻沒有點開任何一格）；開爐（`[data-act=\"shop-brew\"]`、`.shop-brew-go`）與開卷（`book-open`）每次都點不到（沒放素材、沒有鑄過）。"
+        "在 `stage_lib.py` 擺局面：給那個帳號打造要的素材與銀兩（看 smithy 包怎麼判開爐亮不亮）、讓神器譜有一格點得開（這一季江湖已見一件，或他自己有一件；先看 `tianxia/features/smithy/`、共用層 `divine.py` 的公開函式與現成的測試夾具，能經公開動作擺就經公開動作，不能才直接寫狀態並在計畫寫明）。走到之後 `x_sm_brew`、`x_sm_brew_go`、`x_sm_dv1`、`x_sm_dv2`、`x_sm_book` 進必到；擺不出來的那一景從必到拿掉並寫理由（`x_sm_dv2` 現在這樣留在必到是假的）。main 回合同名的 `sm_*` 那幾景一樣看一次。",
+        "- **④同伴那一串**（第 273、275 批都留著）：`xk_person`、`xk_teach`、`xk_teach_fold`、`xk_person_close`、`pr_release` 走不到——走查的帳號沒有同伴。`stage_lib.py` 加一個把人收進門下的 helper（看 companions、hire、guard 包現成的公開動作與測試夾具；7 天、21 天季蓋了親衛的章之後酒肆不再招，看哪一條路在 season21 還走得通），走到就進必到。走不通就寫清楚卡在哪。",
+        "- **⑤順手**：`v.mjs` import 裡沒用到的 `stepVia` 拿掉；`gate.py` 的 `NOT_ON_TABLE` 你這一批不用動。**不做的**：論劍抽籤後的戰策表單、人不在那一區的地方大事那一列、架上買東西的拆封層、萬寶閣的眼下卡——這四個是遊戲那一側要 Joy 確認的，PM 已經記下，不要為了走到去改遊戲或硬擺局面。`difang_fill`、`sect` 的退路、`uf_grow` 直接寫狀態的三處 PM 知道，維持。",
+        "- **⑥重建與驗**：都穩了之後一次完整的 `gate.py --base X --head X --out <夾> --jobs 4 --write-must-reach`（先看另一條線有沒有在跑完整的），`coverage.py build`、`coverage.py check` 過；`must_reach.txt` 前後 diff 貼進計畫（拿掉的每一景有理由）；`tests/web/test_webqa.py` 綠；`scripts/test_for.py --base origin/develop` 挑的跑過。y 的 `so_result`／`so_rounds` 1280 那一類紅了不算你的（第 277 批在收），記下來。"
+        "回報：每一條做到哪、每個回合 A 對 A 的結果、遊戲那一側看到不對的（給 PM）。時間上限 5 小時（完整十回合最多 2 次）；到了就把做好的推上去、交。",
+    ] + AK_ENV, custom=True)
+
+
+AT_FLAKE_LENS = dict(key="flake2", text=(
+    "**第 277 批：場景圖上的字那一類像素偶發照（甲）收**（工具批；PM 2026-11-29、11-30 的裁定寫在派工單與第 276、277 批計畫裡：1280 那一窗不用 LCD 字、兩邊都帶；只准一個新雜訊類 `lcd-off-blend`——只在 1280、兩邊那一窗都有樣式傾印、DOM 與計算樣式完全一樣、同尺寸、每色版不超過 3 級；淺色的景 1280 也傾印樣式）。"
+    "**這一批最要緊的是有沒有偷放寬**，親自驗（解一份 head 到暫存夾；模型網址 127.0.0.1:9，絕不連 11434；只用給你的埠；要跑走查先看有沒有別的 `gate.py` 在跑）："
+    "①`noise.py`、`compare.py`、`gate.py`、`driver.mjs` 對基準逐行：`AA_MAX_LEVELS` 12、`AA_MAX_PIXELS` 100 沒動；新類只有一個、上限寫死 3、五個條件一個不少；沒有景名或檔名白名單、沒有新的遮罩、沒有固定睡幾秒；旗標兩邊都帶；`dumpStyles` 在 1280 每一景都做。"
+    "②自己做圖餵 `noise.pixel_class`／`compare`（或看單元測試夠不夠）：3 級收、4 級 REAL、樣式指紋不同 REAL、used 值不同 REAL、沒有傾印 REAL、375 的窗不收。"
+    "③z 回合 A 對 A 一次、y 回合一次：REAL 0；`report.txt` 有獨立的 `lcd-off-blend` 那一行，命中的景最大幾 px 幾級，是不是都是窄條（大片的命中列出來）。"
+    "④`gate.py --mutate card-bg-4` 與 `img-plus4` 各走一次（照 `selftest.py --blend-only` 的回合）：都要紅；回報貼的完整 selftest 最後一行每一種是不是 ok。"
+    "⑤計畫裡的趟數表跟你量到的對不對得上；報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+))
+
+AT_GAPS_LENS = dict(key="gaps", text=(
+    "**第 278 批：走查的缺口**（工具批，只該動 `scripts/webqa/` 的 flows、`stage_lib.py`、`must_reach.txt`、`coverage.json` 與測試、計畫）。**不跑完整走查**（閘門同時在走）；可以跑單一個小回合（uf 約 1 分、v 約 5 分；先看有沒有別的 `gate.py` 在跑，有就不跑、只讀）："
+    "①等不到的那幾處（`uf.mjs` 的 `until`／`shootWhen`、`common.mjs` 的 `news()`、`main.mjs` 的 `wbReady`）：逾時之後是不是真的不拍、記成沒到；自己把條件改成永遠不成立（在暫存複本）跑 uf 一次，必到沒到 → exit 2。"
+    "②`must_reach.txt` 對基準：拿掉的每一景的理由對現行 `web/`；新加的（`x_sm_brew` 等、`xk_person` 那一串）對 flows 看是真的點了才拍。"
+    "③`stage_lib.py` 新加的擺局面：哪些經公開動作、哪些直接寫狀態（列出來）；直接寫的有沒有寫出真的玩不出來的局面（例：神器譜上有一格但沒有對應的原品）。"
+    "④回報說收掉的「江湖新事」那一層：flows 裡是照玩家的點法收（點「之後再看」或關掉），不是直接改 localStorage 或刪節點。"
+    "⑤報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+))
+
+WAVES["AT"] = dict(
+    round2=True,
+    extra_lenses=[AT_FLAKE_LENS, AT_GAPS_LENS],
+    lines=[dict(name="場景圖上的字（甲）", batches=[b277]), dict(name="走查的缺口", batches=[b278])],
+    merge_port=8673, fix_port=8674,
+)
+
 def leftovers_for(path):
     """上一波每一批回報的 leftovers，有寫到批號的歸給那一批（一句可以歸給好幾批）。"""
     out = {}
