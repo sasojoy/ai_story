@@ -1125,7 +1125,8 @@ def test_the_flows_find_things_on_the_redone_pages():
     assert '[data-act="news"][data-news="chronicle"]' not in flows and '[data-act="news"][data-news="reports"]' not in flows, "見聞頁沒有那一排籤了"
     assert '.shop-layer .shop-back"' not in flows and "'.shop-layer .shop-back'" not in flows, "出店照 SHOP_OUT（鐵匠鋪是 .tp-out）"
     assert '.shop-worn .shop-bigs' not in flows, "修、淬煉在裝備庫那一塊的 .tp-wcard .tp-wgo"
-    assert 'SHEET("stam")' not in flows, "體力攤開是殼的 .bar.stam（#338）"
+    # #344 收回 #338：每一頁又畫疊在圖上的那一條（jhStatusHtml，.jh-st），三景走頁上那一條
+    assert 'header.top .bar.stam' not in flows and '.jh-st ${SHEET("stam")}' in flows, "體力攤開在頁上疊的那一條 .jh-st（#344）"
 
 
 def test_the_v_round_walks_the_local_affairs_and_the_sect_contest():
