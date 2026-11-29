@@ -974,17 +974,23 @@ st = chars.load('沈浪'); st.player.rank = 4; chars.save(st); out = 1`);
       // a player looking it over, and wait until every picture in it is in, before the picture
       const wbReady = async () => {
         await c.ev(`(() => { for (const e of [document.scrollingElement, ...document.querySelectorAll(".shop-layer, .shop-layer *")]) if (e && e.scrollHeight > e.clientHeight + 4) e.scrollTop = e.scrollHeight; return 1; })()`);
+        let got = false;
         for (let i = 0; i < 30; i++) {
-          if (await c.ev(`[...document.querySelectorAll(".mb-sheet img")].every((i) => i.complete && i.naturalWidth > 0)`)) break;
+          if (await c.ev(`[...document.querySelectorAll(".mb-sheet img")].every((i) => i.complete && i.naturalWidth > 0)`)) { got = true; break; }
           await c.sleep(100);
         }
         await c.ev(`(() => { for (const e of [document.scrollingElement, ...document.querySelectorAll(".shop-layer, .shop-layer *")]) if (e && e.scrollTop) e.scrollTop = 0; return 1; })()`);
         await c.settle(600);
+        return got;
       };
       for (const k of cats) {
         await mall();
         if (await c.click(`[data-act="wb-cat"][data-cat="${k}"]`) !== "ok") continue;
-        await wbReady();
+        // batch 278: a part whose pictures never all came in is not shot (not reached), and the steps say so
+        if (!(await wbReady())) {
+          c.report.steps.push(`wb: wb_${k} not shot: its pictures not all in after 30 x 100 ms`);
+          continue;
+        }
         await c.shoot(`wb_${k}`, { light: true });
       }
       await c.step('.mb-x[data-act="wb-close"]', "wb_close", { light: true });

@@ -49,12 +49,32 @@ export async function news(c, id) {
     if (r !== "ok") return r;
   }
   const ready = JW_READY[id];
+  // batch 278: a part that never filled in is not "ok": the caller does not shoot it (it falls into not reached), and the steps say why
+  let got = !ready;
   for (let i = 0; ready && i < 20; i++) {
-    if (await c.ev(`!!document.querySelector(${JSON.stringify(ready)})`)) break;
+    if (await c.ev(`!!document.querySelector(${JSON.stringify(ready)})`)) { got = true; break; }
     await c.sleep(150);
+  }
+  if (!got) {
+    c.report.steps.push(`news: ${id} not ready after 20 x 150 ms: still waiting for ${ready}`);
+    return `not ready: ${ready}`;
   }
   await c.settle(200);
   return "ok";
+}
+// batch 278: the 江湖新事 invite and the 改版資訊 sheet sit over the first page a browser opens (web/news.js; seen is kept in localStorage,
+// so a new account in the same browser does not bring them back). Closed the way a player does: 之後再看 on the invite, then 關閉 on the
+// patch sheet that comes up next in line. Once a round is enough; a second call finds neither and does nothing.
+export async function quietNews(c) {
+  if (await c.ev(`!!document.querySelector(".sheet.nx-invite")`)) {
+    await c.click('.sheet.nx-invite [data-act="nx-later"]');
+    await c.settle(260);
+    await c.load("/");
+  }
+  if (await c.ev(`!!document.querySelector(".sheet.patch-pop")`)) {
+    await c.click('.sheet.patch-pop [data-act="patch-close"]');
+    await c.settle(260);
+  }
 }
 export const UI = ["hero-tab", "xk-open", "xk-close", "xk-eye-all", "xk-later", "xk-teach", "xk-guard-all", "xk-guard-back", "hero-jump", "hero-node", "news", "board", "board-card", "report-list", "report", "sheet", "fronts-help", "front-more", "stam-help", "howto",
   "renown-toggle", "renown-dot", "renown-sanren", "renown-peer", "toggle-more", "line-more", "own-more", "hear-more", "scene-more", "now-more", "rounds-more", "here-more", "here-all",

@@ -1164,3 +1164,31 @@ def test_stage_difang_fill_leaves_the_third_act_one_share_short():
     assert stage.difang_fill(w) == {"act": 3, "got": 4, "need": [3, 4, 5], "status": "open"}
     w.season.difang.affairs = []
     assert stage.difang_fill(w) is None, "沒有開著的那一件：什麼都不動"
+
+
+_FAKE_C = """
+const shot = [], steps = [];
+const c = { report: { steps, facts: {} }, ev: async () => false, sleep: async () => {}, settle: async () => {}, load: async () => {},
+  tab: async () => "ok", click: async () => "ok", api: async () => ({ status: 200 }), py: async () => 1, step: async () => "ok",
+  shoot: async (name) => { shot.push(name); } };
+"""
+
+
+def test_a_wait_that_never_comes_is_not_shot():
+    # 第 278 批：等不到照樣拍的話，條件從沒成立的景也算到了（uf_attrs、uf_hero、uf_attrs_seen、jw_reports）。假的 c 什麼都等不到：一張都不拍、steps 寫明等什麼
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    uf, common = (TOOL / "flows" / "uf.mjs").as_uri(), (TOOL / "flows" / "common.mjs").as_uri()
+    code = (_FAKE_C + f"const {{ flows }} = await import({json.dumps(uf)}); const {{ news }} = await import({json.dumps(common)});"
+            "await Object.fromEntries(flows)['uf_grow'](c); const r = await news(c, 'reports');"
+            "console.log(JSON.stringify({ shot, steps, r }));")
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    got = json.loads(out.stdout)
+    assert got["shot"] == [], "等不到的景不拍：落進 not reached"
+    for name in ("uf_attrs", "uf_hero", "uf_attrs_seen"):
+        assert any(f"uf: {name} not shot" in s for s in got["steps"]), name
+    assert got["r"] != "ok" and got["r"].startswith("not ready")
+    assert any(s.startswith("news: reports not ready") for s in got["steps"])
+    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
+    assert "if (!(await wbReady()))" in text and "return got;" in text, "萬寶閣那一類等不到圖也不拍"
