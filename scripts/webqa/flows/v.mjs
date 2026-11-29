@@ -3,6 +3,14 @@ import { CH, CHP, ACT, place, ACCOUNTS, accounts, rich, hero, XK, SHEET, EYE, st
 import { x_week2 } from "./x.mjs";
 
 export { ACCOUNTS };
+// Batch 275: a layer the 眼下 pulls up (jh-sheet K): the card's own button, else its row in the list; a row 此刻做不了 (在等的) is folded
+// under jh-wait (web/jianghu.js jhSheetHtml), so unfold it first
+async function openSheet(c, k, name, opts = {}) {
+  const has = () => c.ev(`!!document.querySelector(${JSON.stringify(SHEET(k))})`);
+  if (!(await has())) await c.click(EYE);
+  if (!(await has())) await c.click(ACT("jh-wait"));
+  return c.step(SHEET(k), name, opts);
+}
 export const flows = [
   accounts,
   rich,
@@ -58,24 +66,30 @@ export const flows = [
     if (!here) return;
     const away = await c.py("out = stage.difang_away(chars, content, world, '白飛')");
     c.log("difang away", away);
+    // v_move's last 此地 button can leave 沈浪 inside a shop (the arena: arena:join, arena:back): step out the way its button does
+    const m0 = await c.api("p1", "/api/main");
+    const back = ((m0.json && m0.json.options) || []).find((o) => /:back$/.test(o.id));
+    if (back) c.log("left", back.id, (await c.api("p1", "/api/choose", { id: back.id })).status);
     await c.api("p1", "/api/main");
     await c.asPlayer("p1");
-    await stepVia(c, SHEET("difang"), EYE, "v_df_open", { who: "p1" });
+    // the 江湖新事 invite (web/news.js nxInviteHtml) is up by now in this round's browser: put it away like a player (知道了 is kept)
+    if (await c.ev(`!!document.querySelector('.nx-invite [data-act="nx-later"]')`)) await c.click('.nx-invite [data-act="nx-later"]');
+    await openSheet(c, "difang", "v_df_open", { who: "p1" });
     await c.step(CH("difang:go"), "v_df_go", { who: "p1", wait: 600 });
     await c.step(CHP("difang:pick:"), "v_df_pick", { who: "p1", wait: 600 });
     await c.step(ACT("df-help"), "v_df_help", { light: true });
     // the third act one share short: the next strike ends it, then the reward is picked
     c.log("difang fill", JSON.stringify(await c.py("out = stage.difang_fill(world)")));
-    const open = async () => { await c.load("/"); await stepVia(c, SHEET("difang"), EYE, null); };
-    await open();
-    await c.shoot("v_df_act3", { who: "p1" });
+    const open = async (name) => { await c.load("/"); return openSheet(c, "difang", name, { who: "p1" }); };
+    await open("v_df_act3");
     await c.step(CHP("difang:strike:"), "v_df_strike", { who: "p1", wait: 600 });
-    await open();
+    await open(null);
     await c.step(CHP("difang:claim:"), "v_df_claim", { who: "p1", wait: 600 });
     if (away) {
       await c.asPlayer("p2");
-      await c.step(EYE, "v_jh_waits", { who: "p2" });
-      await c.step(`.jh-sheet ${SHEET("difang")}`, "v_df_away", { who: "p2" });
+      await c.step(EYE, "v_jh_list", { who: "p2" });
+      await c.step(ACT("jh-wait"), "v_jh_waits", { who: "p2" });
+      await c.step(`.jh-row-go.ghost${SHEET("difang")}`, "v_df_away", { who: "p2" });
       await c.asPlayer("p1");
     }
   }],
@@ -94,23 +108,26 @@ export const flows = [
     const when = async () => c.py("out = stage.lunjian_when(content, world)");
     const ff = async (hours) => {
       if (hours > 0) c.log("ff", hours, (await c.api("admin", "/api/do/fast_forward", { hours })).status);
+      for (let i = 0; i < 8; i++) await c.api("admin", "/api/do/cancel_battle", {}); // a battle opened on the way draws the old 江湖頁 (jhOn)
       for (const [w] of ACCOUNTS) await c.api(w, "/api/main");
     };
     let t = await when();
     c.log("lunjian", JSON.stringify(t));
     if (!t) return;
     await ff(Math.floor((t.draw - t.now - t.hour / 2) / 3600));
-    const open = async () => { await c.load("/"); await stepVia(c, SHEET("lunjian"), EYE, null); };
-    await open();
-    await c.shoot("v_lj_open", { who: "p1" });
+    const open = async (name) => {
+      await c.load("/");
+      c.log("lunjian phase", await c.ev(`(S.main && S.main.lunjian && S.main.lunjian.phase) || ""`));
+      return openSheet(c, "lunjian", name, { who: "p1" });
+    };
+    await open("v_lj_open");
     await c.step(CH("lunjian:sign"), "v_lj_sign", { who: "p1", wait: 600 });
     await c.step(ACT("lj-help"), "v_lj_help", { light: true });
     t = await when();
     const past = Math.ceil((t.draw - t.now + t.hour / 4) / 3600);
     c.report.facts.lunjian_drawn_ok = t.now + past * 3600 < t.fight;
     await ff(past);
-    await open();
-    await c.shoot("v_lj_drawn", { who: "p1" });
+    await open("v_lj_drawn");
     if (await c.ev(`!!document.querySelector("#lj-plan input[name=text]")`)) {
       c.log("plan", await c.fillAndSend("#lj-plan input[name=text]", "先守後攻"));
       await c.settle(800);
@@ -120,8 +137,7 @@ export const flows = [
     await c.step(CHP("lunjian:swap:"), "v_lj_swap", { who: "p1", wait: 600 });
     t = await when();
     await ff(Math.ceil((t.fight + t.wait - t.now) / 3600) + 1);
-    await open();
-    await c.shoot("v_lj_fought", { who: "p1" });
+    await open("v_lj_fought");
     await c.step(ACT("lj-bout"), "v_lj_bout", { light: true });
   }],
 ];
