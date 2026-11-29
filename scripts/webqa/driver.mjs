@@ -77,6 +77,10 @@ async function py(code) {
 // Batch 272 tried --disable-lcd-text here (c round 051/052 at 1280 under load: the status line LCD-antialiased on one side, grayscale on
 // the other). It made the z round red every time instead (admin pages at 1280: a card's shadow edge, 131 px, 2 levels, on both A-against-A
 // walks with it and none without), so it is not used: the LCD choice stays the compositor's.
+// Batch 276 (plan 2026-11-29 section 7): --disable-checker-imaging (y 3 walks red 1), --disable-partial-raster (2 red 1),
+// --force-color-profile=srgb (4 red 1) leave the y so_result/so_rounds LCD split as it was; --disable-threaded-compositing leaves
+// Page.captureScreenshot unanswered. --disable-lcd-text with a 3-level noise class was built (4ab3347c4) and taken back: the z round's
+// admin scenes are light scenes, which dump no styles at 1280, so "styles the same" cannot be shown there (selftest card-bg-4 got taken).
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
 let ws, seq = 0, sceneNow = "(start)";
 const pending = new Map();
