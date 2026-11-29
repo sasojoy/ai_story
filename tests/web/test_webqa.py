@@ -1192,3 +1192,28 @@ def test_a_wait_that_never_comes_is_not_shot():
     assert any(s.startswith("news: reports not ready") for s in got["steps"])
     text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
     assert "if (!(await wbReady()))" in text and "return got;" in text, "萬寶閣那一類等不到圖也不拍"
+
+
+def test_stage_mate_takes_a_figure_whose_side_fits():
+    # 第 278 批：走查的帳號有親衛、沒有同伴，俠客頁同伴那一格一張臉都沒有（xk_person、xk_teach、pr_release 走不到）。直接寫狀態（公開的招募擲成功率）
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    figures = {"guanyu": NS(recruitable=True, side="guan"), "zhangjiao": NS(recruitable=True, side="huang"), "hermit": NS(recruitable=True, side=None)}
+    st = NS(player=NS(name="沈浪", faction="huang", team=[]))
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    owners = {}
+
+    def try_recruit(cid, who, cap=None):
+        if cid in owners:
+            return False
+        owners[cid] = who
+        return True
+
+    world = NS(try_recruit=try_recruit)
+    assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "zhangjiao", "關羽是官軍的：換一位陣營合的"
+    assert st.player.team == ["zhangjiao"] and saved == [st]
+    assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "hermit", "有主的跳過"
+    owners["guanyu"] = owners["hermit"] = owners["zhangjiao"]
+    assert stage.mate(chars, NS(characters={"guanyu": figures["guanyu"]}), world, "沈浪") is None

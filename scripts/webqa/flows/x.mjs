@@ -1,5 +1,5 @@
 // What the main walk did not reach: seals, gear, sorties, crafting from the panel, the push prompts. Wave B's round 3.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero, SHOP_OUT, news as newsPart, quietNews } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero, SHOP_OUT, news as newsPart, quietNews, smith, forgeDivine } from "./common.mjs";
 
 export { ACCOUNTS };
 export const x_week2 = ["x_week2", async (c) => {
@@ -205,19 +205,32 @@ st = chars.load('沈浪'); st.player.stamina = 240; st.player.sortie_cooldown_un
     await c.load("/");
   }],
   ["x_smith", async (c) => {
+    // batch 278: stage.rich leaves every material at 9, and the 熬 cell is drawn only for a tier the bag has none of (web/smithy.js
+    // brewRowHtml): 沈浪 lends the shop his 二階剛 for the brew (the way extra's brew does) and has them back after it
+    const kept = await c.py("st = chars.load('沈浪'); out = st.player.materials.pop('gang_2', 0); chars.save(st)");
+    // the 神器譜's cells are buttons only for what was forged this season: 白飛 forges two (both 沿用譜名), so two cells open
+    const forged = [await forgeDivine(c, "p2", "白飛"), await forgeDivine(c, "p2", "白飛")].filter(Boolean).length;
+    c.report.facts.x_divine_forged = forged;
     await c.py("out = stage.place(chars, '沈浪', 'wan_city')");
     await c.load("/");
     await c.click(CH("act:smith"));
     await c.step('[data-act="shop-tab"][data-tab="forge"]', "x_sm_forge", {});
     await c.step('[data-act="shop-brew"]', "x_sm_brew", {});
-    await c.step(".shop-brew-go, [data-act=\"shop-brew-go\"]", "x_sm_brew_go", { who: "p1" });
+    // the 熬 cell's slip is the ask layer (brewAskHtml): its 熬 is ask-yes (there is no .shop-brew-go)
+    await c.step('.ask [data-act="ask-yes"]', "x_sm_brew_go", { who: "p1", wait: 800 });
+    if (Number(kept) > 0) await c.py(`st = chars.load('沈浪'); st.player.materials['gang_2'] = ${Number(kept)}; chars.save(st); out = 1`);
     await c.load("/");
     await c.step('[data-act="shop-tab"][data-tab="divine"]', "x_sm_divine", {});
     await c.step('[data-act="dv-cell"]', "x_sm_dv1", {});
-    await c.ev(`(() => { const s = [...document.querySelectorAll('[data-act="dv-cell"]')]; if (s[3]) s[3].click(); return s.length; })()`);
-    await c.settle(300);
-    await c.shoot("x_sm_dv2", {});
-    await c.step('[data-act="book-open"]', "x_sm_book", {});
+    // the last cell that opens, not a fixed fourth one: with fewer than two there is no second picture (not reached), and the steps say so
+    const n = await c.ev(`(() => { const s = [...document.querySelectorAll('[data-act="dv-cell"]')]; if (s.length > 1) s[s.length - 1].click(); return s.length; })()`);
+    if (n > 1) {
+      await c.settle(300);
+      await c.shoot("x_sm_dv2", {});
+    } else c.report.steps.push(`x_sm_dv2 not shot: ${n} 神器譜 cell(s) open`);
+    // 鑄譜 (book-open) sits in the 打造 part, not the 神器 one
+    await smith(c, "forge");
+    await c.step('.tp-sheet [data-act="book-open"]', "x_sm_book", {});
     await c.load("/");
     await c.step(SHOP_OUT, "x_sm_left", { who: "p1" }); // batch 275: the 鐵匠鋪's way out is .tp-out
     await c.load("/");

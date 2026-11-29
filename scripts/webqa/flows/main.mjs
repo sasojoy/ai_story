@@ -1,5 +1,5 @@
 // The main walk: the gate, the opening, week 1 and 2, every shop, the fight, the season's end. Wave B's first round.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, SHEET, EYE, DUTY, stepVia, openLetter, XK, hero, TP, SHOP_OUT, smith, JW, news as newsPart } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, SHEET, EYE, DUTY, stepVia, openLetter, XK, hero, TP, SHOP_OUT, smith, JW, news as newsPart, forgeDivine } from "./common.mjs";
 
 export { ACCOUNTS };
 async function enterShop(c, pre, loc, act) {
@@ -269,10 +269,14 @@ export const flows = [
       await c.step(ACT("shop-go"), "sm_forge_go", { who: "p1", wait: 800 });
       await c.step(ACT("shop-unwrap"), "sm_forge_unwrap", {});
       await c.step(ACT("shop-keep"), "sm_forge_keep", { who: "p1" });
+      // batch 278: the 熬 cell is drawn only for a tier the bag has none of (web/smithy.js brewRowHtml): 沈浪 lends his 二階剛 for the
+      // picture and has them back right after (the slip is only opened here, not brewed)
+      const kept = await c.py("st = chars.load('沈浪'); out = st.player.materials.pop('gang_2', 0); chars.save(st)");
       await c.load("/");
       await c.step('[data-act="shop-tab"][data-tab="forge"]');
       await c.step(ACT("shop-furnace"), "sm_furnace", {});
       await c.step(ACT("shop-brew"), "sm_brew", {});
+      if (Number(kept) > 0) await c.py(`st = chars.load('沈浪'); st.player.materials['gang_2'] = ${Number(kept)}; chars.save(st); out = 1`);
       await c.load("/");
       await c.step('[data-act="shop-tab"][data-tab="rack"]', "sm_rack");
       // batch 233: the 裝備庫 check boxes only take a click after 挑著拆 (rack-picking, web/smithy.js rackHtml); 拆解 is one of the four
@@ -291,6 +295,12 @@ export const flows = [
       await c.step('[data-act="shop-tab"][data-tab="trade"]', "sm_trade");
       await c.step(ACT("trade-sell"), "sm_trade_sell", { who: "p1" });
       await c.step(ACT("trade-up"), "sm_trade_up", { who: "p1" });
+      // batch 278: a 神器譜 cell opens only for what was forged this season: 白飛 forges one (沿用譜名) and goes back where she stood;
+      // 沈浪's own rack is not touched (the walk goes on with it)
+      const was = await c.py("p = chars.load('白飛').player; out = p.location");
+      c.report.facts.sm_divine_forged = !!(await forgeDivine(c, "p2", "白飛"));
+      if (was) await place(c, "白飛", was);
+      await c.api("p2", "/api/main");
       await c.load("/");
       await c.step('[data-act="shop-tab"][data-tab="divine"]', "sm_divine");
       await c.step(ACT("dv-cell"), "sm_divine_cell", {});
@@ -683,6 +693,11 @@ out = 1`);
       await prac("mates");
       await c.step(ACT("xk-guard-all"), "xk_guard_all", { light: true });
       await c.step(ACT("xk-guard-back"), "xk_guard_back", { light: true });
+      // batch 278: 沈浪 has a 親衛 but no mate, so the grid of faces was empty: one figure is taken into his 門下 (stage.mate writes it,
+      // the public recruit rolls a chance) and let go through the public route after pr_release_no, so what follows has no mate again
+      const mateId = await c.py("out = stage.mate(chars, content, world, '沈浪')");
+      c.report.facts.mate = mateId;
+      await c.api("p1", "/api/main");
       await prac("mates");
       await c.step('.xk-mt[data-act="person"]', "xk_person", { who: "p1" });
       await c.step(ACT("xk-teach"), "xk_teach", { light: true });
@@ -692,6 +707,7 @@ out = 1`);
       await c.click(ACT("person"));
       await c.step(ACT("release-mate"), "pr_release", { who: "p1" });
       await c.step('[data-act="ask-no"]', "pr_release_no", { light: true });
+      if (mateId) c.log("mate released", (await c.api("p1", "/api/menxia/release", { person: mateId })).status);
       await prac();
       await c.step(ACT("hero-move-go"), "pr_move_go", {});
       await prac();

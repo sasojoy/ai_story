@@ -37,6 +37,22 @@ export async function smith(c, k) {
   if (await c.ev(`!!document.querySelector(".tp-sheet")`)) await c.click('.tp-sheet .xk-x[data-act="shop-tab"]');
   return c.click(`.tp-pls ${TP(k)}`);
 }
+// Batch 278: one cell of the 神器譜 is a button only once someone has forged that original this season (web/smithy.js divineCellHtml).
+// This one forges the first divine recipe left (stage.divine_recipe gives the materials and puts them at 宛城) through the server's own
+// route and keeps the pattern's name (沿用譜名, /api/menxia/name_divine), so no naming slip is left on them. null when none is left.
+export async function forgeDivine(c, who, name) {
+  const pot = await c.py(`out = stage.divine_recipe(chars, content, world, '${name}')`);
+  if (!pot) return null;
+  await c.api(who, "/api/main");
+  await c.api(who, "/api/choose", { id: "act:smith" });
+  const r = await c.api(who, "/api/do/smith_forge", pot);
+  const ids = (await c.py(`out = stage.unnamed_divine(chars, world, '${name}')`)) || [];
+  for (const id of ids) await c.api(who, "/api/menxia/name_divine", { weapon: id, keep: true });
+  await c.api(who, "/api/choose", { id: "smith:back" });
+  const got = { pattern: pot.pattern, status: r.status, named: ids.length };
+  c.log("forge divine", who, JSON.stringify(got));
+  return got;
+}
 // Batch 275: the 見聞頁 redo (web/jianwen.js, jianwen on in week7 and season21): no segment row; the door page has five plaques (jw-open) and a
 // part pulled up is .jw-sheet.sec-ID. 戰況 and 榜單 are fetched only once opened (S.jwAsked): wait for them before the picture.
 export const JW = (id) => `.jw-pl[data-act="jw-open"][data-news="${id}"]`;
