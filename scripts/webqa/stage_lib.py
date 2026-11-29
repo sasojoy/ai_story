@@ -253,3 +253,81 @@ def battle_brief(world):
     if b is None:
         return None
     return {"id": b.battle_id, "phase": b.phase, "round": b.round_number, "parts": list(b.participants), "opened": b.round.opened_real if b.round else None, "muster": b.muster_deadline_real}
+
+
+# Batch 275: 地方大事 (features/difang, on in week7 and season21, no stamp): the first sync of a week opens that week's one affair in one
+# region (actions.roll_week, seeded by the season and the week, so both sides open the same one). These put a walk account where it is.
+def _difang_now(world):
+    dw = getattr(world.get_season(), "difang", None)
+    return dw.affairs[-1] if dw is not None and dw.affairs else None
+
+
+def difang_here(chars, content, world, name):
+    """Put name at this week's affair's place; None when no affair is open (an old commit, or nobody synced this week yet)."""
+    try:
+        rules = importlib.import_module("tianxia.features.difang.rules")
+    except ImportError:
+        return None
+    a = _difang_now(world)
+    d = rules.affairs().get(a.affair) if a is not None else None
+    if d is None or d.get("place") not in content.locations:
+        return None
+    place(chars, name, d["place"])
+    return {"affair": a.affair, "region": a.region, "place": d["place"], "act": a.act, "status": a.status}
+
+
+def difang_away(chars, content, world, name):
+    """Put name in a place outside this week's affair's region (sees only how far it got)."""
+    a = _difang_now(world)
+    if a is None:
+        return None
+    atlas = importlib.import_module("tianxia.atlas")
+    for loc in sorted(content.locations):
+        r = atlas.region_of(content, loc)
+        if r is not None and r.id != a.region:
+            place(chars, name, loc)
+            return loc
+    return None
+
+
+def difang_fill(world):
+    """This week's affair on its third act, one share short: the next strike ends it and the reward can be claimed."""
+    def fn(season):
+        dw = getattr(season, "difang", None)
+        a = dw.affairs[-1] if dw is not None and dw.affairs else None
+        if a is None or len(a.need) < 3:
+            return
+        a.act, a.got = 3, max(0, int(a.need[2]) - 1)
+    world.mutate_season(fn)
+    a = _difang_now(world)
+    return None if a is None else {"act": a.act, "got": a.got, "need": list(a.need), "status": a.status}
+
+
+# Batch 275: 門派論劍 (features/lunjian, on in week7 and season21): only someone in a sect sees it. A walk account is new and in no sect.
+def sect(chars, content, name, sect_id=None):
+    """Join name to sect_id (default: the first open sect) the way zongmen rules.join does; None when the content has no open sect."""
+    ids = [s for s in sorted(getattr(content, "sects", {}) or {}) if content.sect_open(s)] if hasattr(content, "sect_open") else []
+    sid = sect_id or (ids[0] if ids else None)
+    if sid is None or sid not in ids:
+        return None
+    st = chars.load(name)
+    try:
+        importlib.import_module("tianxia.features.zongmen.rules").join(st.player, content, content.sects[sid])
+    except (ImportError, AttributeError):
+        st.player.sect = sid
+    chars.save(st)
+    return sid
+
+
+def lunjian_when(content, world):
+    """This week's 論劍 times in world seconds (draw: sign-up shuts and lots are drawn; fight), and the world time now."""
+    try:
+        rules = importlib.import_module("tianxia.features.lunjian.rules")
+    except ImportError:
+        return None
+    calendar = importlib.import_module("tianxia.calendar")
+    s = world.get_season()
+    week = int(calendar.point(s.time, content, s).week)
+    hour = float(calendar.cal_hour_seconds(content, s))
+    return {"now": float(s.time), "week": week, "draw": rules.draw_at(week, content, s), "fight": rules.fight_at(week, content, s), "hour": hour,
+            "wait": float(content.config.lunjian.judge_wait_hours) * hour}

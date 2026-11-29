@@ -1,5 +1,5 @@
 // The last gaps of wave B: the duel, the sortie, the craft and smith corners, figures. Round 4.
-import { CH, CHP, ACT, place, ACCOUNTS, accounts, rich, SHEET, stepVia, hero } from "./common.mjs";
+import { CH, CHP, ACT, place, ACCOUNTS, accounts, rich, SHEET, stepVia, hero, SHOP_OUT } from "./common.mjs";
 import { x_week2 } from "./x.mjs";
 
 export { ACCOUNTS };
@@ -119,7 +119,7 @@ out = 1`);
     await c.click('[data-act="rack-picking"][data-on="1"]'); // batch 233: the check boxes take a click only after 挑著拆
     await c.step(ACT("rack-pick"), "y_sm_rack_pick", {});
     await c.load("/");
-    await c.step(".shop-layer .shop-back", "y_sm_left", { who: "p1" });
+    await c.step(SHOP_OUT, "y_sm_left", { who: "p1" }); // batch 275: the 鐵匠鋪's way out is .tp-out
   }],
   ["y_fig", async (c) => {
     await place(c, "沈浪", "wan_city");

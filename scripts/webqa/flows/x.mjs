@@ -1,5 +1,5 @@
 // What the main walk did not reach: seals, gear, sorties, crafting from the panel, the push prompts. Wave B's round 3.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero, SHOP_OUT, news as newsPart } from "./common.mjs";
 
 export { ACCOUNTS };
 export const x_week2 = ["x_week2", async (c) => {
@@ -41,13 +41,19 @@ export const flows = [
     const news = async () => { await c.load("/"); await c.tab("news"); };
     await news();
     await c.shoot("x_news", { who: "p1" });
-    await c.crawl("xn", news, ["news", "board", "board-card", "report-list", "report"], { depth: 3, total: 26, cap: 8 });
+    await c.crawl("xn", news, ["news", "jw-open", "jw-close", "board", "board-card", "report-list", "report"], { depth: 3, total: 26, cap: 8 });
     // batch 110: 〈天下形勢〉 (web/territory_acts.js) only shows in a season that has it (main.xingshi); walk it when it is there, say so when not
     await news();
-    if (await c.ev(`!!document.querySelector('[data-act="news"][data-news="reports"]')`)) { await c.click('[data-act="news"][data-news="reports"]'); await c.settle(300); }
+    // batch 275: 戰況 is a plaque on the redone 見聞頁 (jianwen); 形勢 rides in it when the season has it
+    await newsPart(c, "reports");
     // batch 111: 形勢 has no segment of its own since the news page redo; it is a card on 戰況 (web/news.js newsXingshiHtml), opened by its summary
-    const XS = ".nw-xs .nw-xs-top > summary";
-    const xs = await c.ev(`!!document.querySelector(${JSON.stringify(XS)})`);
+    // batch 275: on the redone page it is 天下形勢 at the foot of 戰況, opened by 讀全篇 (jw-more xs), fetched after the reports
+    const XS = '.nw-xs .nw-xs-top > summary, .jw-sheet [data-act="jw-more"][data-key="xs"]';
+    let xs = false;
+    for (let i = 0; i < 20 && !xs; i++) {
+      xs = await c.ev(`!!document.querySelector(${JSON.stringify(XS)})`);
+      if (!xs) await c.sleep(150);
+    }
     c.log("xingshi seg", xs);
     if (xs) await c.step(XS, "x_news_xingshi", { who: "p1", wait: 600 });
     await c.load("/");
@@ -212,7 +218,7 @@ st = chars.load('沈浪'); st.player.stamina = 240; st.player.sortie_cooldown_un
     await c.shoot("x_sm_dv2", {});
     await c.step('[data-act="book-open"]', "x_sm_book", {});
     await c.load("/");
-    await c.step('.shop-layer .shop-back', "x_sm_left", { who: "p1" });
+    await c.step(SHOP_OUT, "x_sm_left", { who: "p1" }); // batch 275: the 鐵匠鋪's way out is .tp-out
     await c.load("/");
   }],
   ["x_push", async (c) => {

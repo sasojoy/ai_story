@@ -1,5 +1,5 @@
 // The main walk: the gate, the opening, week 1 and 2, every shop, the fight, the season's end. Wave B's first round.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, SHEET, EYE, DUTY, stepVia, openLetter, XK, hero } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, SHEET, EYE, DUTY, stepVia, openLetter, XK, hero, TP, SHOP_OUT, smith, JW, news as newsPart } from "./common.mjs";
 
 export { ACCOUNTS };
 async function enterShop(c, pre, loc, act) {
@@ -9,7 +9,7 @@ async function enterShop(c, pre, loc, act) {
   if (r !== "ok") { await c.api("p1", "/api/choose", { id: act }); await c.load("/"); await c.shoot(pre, { who: "p1" }); }
 }
 async function leave(c, pre, backId) {
-  const r = await c.step(".shop-layer .shop-back", `${pre}_left`, { light: true });
+  const r = await c.step(SHOP_OUT, `${pre}_left`, { light: true }); // batch 275: the 鐵匠鋪's is .tp-out
   if (r !== "ok") { await c.api("p1", "/api/choose", { id: backId }); await c.load("/"); }
 }
 const SHOP_UI = [...UI, "shop-kind", "shop-slot", "shop-cell", "dn-cell", "tav-name", "rack-pick", "shop-horse", "arena-seen", "board-close"];
@@ -98,9 +98,21 @@ export const flows = [
     await c.crawl("news", news, UI, { depth: 2, total: 40, cap: 3 });
     // batch 273: 凌煙閣 (lingyan, on in week7 and season21 since 11/26): its entry tops 江湖史 (web/lingyan.js lingyanEntryHtml, a plain
     // <a href="/lingyan">); the hall itself is a whole page the server writes, no #app, no S, so it is shot like the public chronicle
+    // batch 275: the 見聞頁 redo (web/jianwen.js): the door page (shot as news above), each of the five plaques pulled up once and put
+    // back, and the 眼下 card's 另有 N 件 and 知道了 when it has them
+    for (const id of ["reports", "rumors", "chronicle", "boards", "journal"]) {
+      await news();
+      if (await newsPart(c, id) === "ok") await c.shoot(`jw_${id}`, { light: true });
+    }
+    await c.step('.jw-sheet .jw-x[data-act="jw-close"]', "jw_close", { light: true });
     await news();
-    await c.step('[data-act="news"][data-news="chronicle"]', "news_lingyan_entry", { who: "p1" });
-    if (await c.ev(`!!document.querySelector('a.ly-entry[href="/lingyan"]')`)) {
+    await c.step(ACT("jw-eye-all"), "jw_eye_all", { light: true });
+    await news();
+    await c.step(ACT("jw-later"), "jw_eye_later", { light: true });
+    // 江湖史 is a plaque; the entry in it is a.jw-hall
+    await news();
+    if (await newsPart(c, "chronicle") === "ok") await c.shoot("news_lingyan_entry", { who: "p1" });
+    if (await c.ev(`!!document.querySelector('a.ly-entry[href="/lingyan"], a.jw-hall[href="/lingyan"]')`)) {
       await c.loadRaw("/lingyan");
       await c.shootRaw("lingyan_page");
       await c.load("/");
@@ -205,11 +217,14 @@ export const flows = [
       await news();
       await c.shoot("w2_news", { who: "p1" });
       await c.crawl("w2n", news, UI, { depth: 3, total: 44, cap: 3 });
+      // batch 275: the fights are in the 戰況 plaque now (jianwen); one opened draws the old page there, 戰記 › and the list with it
       await news();
-      await c.step('[data-act="report"]', "report_page", { who: "p1" });
+      await newsPart(c, "reports");
+      await c.step('.jw-sheet [data-act="report"]', "report_page", { who: "p1" });
       await c.step('[data-act="tale"]', "tale_layer", { wait: 1500 });
       await news();
-      await c.click('[data-act="report"]');
+      await newsPart(c, "reports");
+      await c.click('.jw-sheet [data-act="report"]');
       await c.step('[data-act="report-list"]', "report_list", {});
       if (ready && ready.page) {
         await c.loadRaw(ready.page.replace("?in=1", ""));
@@ -224,6 +239,10 @@ export const flows = [
       await enterShop(c, "smith", "wan_city", "act:smith");
       await c.crawl("sm", () => c.load("/"), SHOP_UI, { depth: 2, total: 30, cap: 2 });
       await c.load("/");
+      // batch 275: the 鐵匠鋪 redo (web/tiepu.js): the wares are on the 架上 plaque (tab tp-shelf), 修 and 淬煉 on 裝備庫 (.tp-wcard .tp-wgo)
+      await c.shoot("tp_home", { who: "p1" });
+      await smith(c, "tp-shelf");
+      await c.shoot("tp_shelf", { who: "p1" });
       await c.step(CH("smith:buy:劍"), "sm_buy", { who: "p1" });
       await c.step(ACT("shop-unwrap"), "sm_unwrap", {});
       await c.step(ACT("shop-wield"), "sm_wield", { who: "p1" });
@@ -233,11 +252,11 @@ export const flows = [
       // 劍鋒還利); blunt the one in hand like a few fights would, then 修
       await c.py("st = chars.load('沈浪')\nif st.player.weapon: st.player.weapon.edge = 30\nchars.save(st); out = 1");
       await c.load("/");
-      await c.click('[data-act="shop-tab"][data-tab="rack"]');
-      await c.step(`.shop-layer .shop-worn .shop-bigs ${CH("smith:repair")}`, "sm_repair", { who: "p1" });
+      await smith(c, "rack");
+      await c.step(`.tp-sheet .tp-wcard .tp-wgo ${CH("smith:repair")}`, "sm_repair", { who: "p1" });
       await c.load("/");
-      await c.click('[data-act="shop-tab"][data-tab="rack"]');
-      await c.step(`.shop-layer .shop-worn .shop-bigs ${CH("smith:temper")}`, "sm_temper", { who: "p1" });
+      await smith(c, "rack");
+      await c.step(`.tp-sheet .tp-wcard .tp-wgo ${CH("smith:temper")}`, "sm_temper", { who: "p1" });
       await c.load("/");
       await c.step('[data-act="shop-tab"][data-tab="forge"]', "sm_forge");
       await c.step(ACT("shop-kind"), "sm_forge_kind");
@@ -275,7 +294,10 @@ export const flows = [
       await c.load("/");
       await c.step('[data-act="shop-tab"][data-tab="divine"]', "sm_divine");
       await c.step(ACT("dv-cell"), "sm_divine_cell", {});
+      await c.step('.tp-sheet .xk-x[data-act="shop-tab"][data-tab="shelf"]', "tp_close", { light: true });
+      await c.step(ACT("tp-later"), "tp_later", { light: true });
       await c.load("/");
+      await smith(c, "tp-shelf");
       await c.step(CH("smith:page:armor"), "sm_armor", { who: "p1" });
       await c.load("/");
       // batch 111: the shop draws no smith:page:material button (only the hidden menu under it has one): the way enterShop falls back
@@ -942,7 +964,20 @@ st = chars.load('沈浪'); st.player.rank = 4; chars.save(st); out = 1`);
     ["mall", async (c) => {
       await c.load("/");
       await c.step(ACT("mall-open"), "mall", { who: "p1" });
-      await c.crawl("ml", async () => { await c.load("/"); await c.click(ACT("mall-open")); }, ["mall-tab", "mall-cat", "mall-pick", "look-seg", "look-sub", "look-filter", "look-pick", "look-show", "look-fold", "look-more", "move-tab", "move-show", "mall-close"], { depth: 2, total: 18, cap: 2 });
+      // batch 275: the 萬寶閣 redo (web/wanbao.js): a plaque per kind (wb-cat), 形象 (mall-tab look), the purse opens the log; a part pulled
+      // up shuts with wb-close, the shop with wb-out (the old mall-cat, mall-close are not drawn)
+      const mall = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
+      const cats = (await c.ev(`[...document.querySelectorAll('[data-act="wb-cat"]')].map((e) => e.dataset.cat)`)) || [];
+      c.report.facts.wb_cats = cats.join(",");
+      for (const k of cats) { await mall(); await c.step(`[data-act="wb-cat"][data-cat="${k}"]`, `wb_${k}`, { light: true }); }
+      await c.step('.mb-x[data-act="wb-close"]', "wb_close", { light: true });
+      await c.step('.mb-pl[data-act="mall-tab"][data-tab="look"]', "wb_look", { light: true });
+      await mall();
+      await c.step('.mb-purse[data-act="mall-tab"][data-tab="log"]', "wb_log", { light: true });
+      await mall();
+      await c.step(ACT("wb-later"), "wb_later", { light: true });
+      await c.step('.mb-out[data-act="wb-out"]', "wb_out", { light: true });
+      await c.crawl("ml", mall, ["mall-tab", "wb-cat", "mall-pick", "look-seg", "look-sub", "look-filter", "look-pick", "look-show", "look-fold", "look-more", "move-tab", "move-show", "wb-close"], { depth: 2, total: 18, cap: 2 });
       await c.load("/");
     }],
     ["admin", async (c) => {

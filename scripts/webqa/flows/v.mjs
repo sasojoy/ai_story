@@ -1,5 +1,5 @@
 // Melting for real, walking for real. Wave B's round 6.
-import { CH, ACT, place, ACCOUNTS, accounts, rich, hero } from "./common.mjs";
+import { CH, CHP, ACT, place, ACCOUNTS, accounts, rich, hero, XK, SHEET, EYE, stepVia } from "./common.mjs";
 import { x_week2 } from "./x.mjs";
 
 export { ACCOUNTS };
@@ -48,5 +48,80 @@ export const flows = [
     await c.step('[data-act="map-travel"][data-mode="dash"]', "v_map_dash", { who: "p1", wait: 800 });
     await c.load("/");
     await c.shoot("v_map_dash_after", { who: "p1" });
+  }],
+  // Batch 275: 地方大事 (difang, on in week7 and season21): this week's one affair, opened by the first sync of the week in one region. 沈浪 is
+  // put at its place (stage.difang_here), 白飛 outside its region: hers is a row in 在等的 (the 眼下 list) that only shows how far it got.
+  ["v_difang", async (c) => {
+    const here = await c.py("out = stage.difang_here(chars, content, world, '沈浪')");
+    c.log("difang", JSON.stringify(here));
+    c.report.facts.difang = here ? here.affair : null;
+    if (!here) return;
+    const away = await c.py("out = stage.difang_away(chars, content, world, '白飛')");
+    c.log("difang away", away);
+    await c.api("p1", "/api/main");
+    await c.asPlayer("p1");
+    await stepVia(c, SHEET("difang"), EYE, "v_df_open", { who: "p1" });
+    await c.step(CH("difang:go"), "v_df_go", { who: "p1", wait: 600 });
+    await c.step(CHP("difang:pick:"), "v_df_pick", { who: "p1", wait: 600 });
+    await c.step(ACT("df-help"), "v_df_help", { light: true });
+    // the third act one share short: the next strike ends it, then the reward is picked
+    c.log("difang fill", JSON.stringify(await c.py("out = stage.difang_fill(world)")));
+    const open = async () => { await c.load("/"); await stepVia(c, SHEET("difang"), EYE, null); };
+    await open();
+    await c.shoot("v_df_act3", { who: "p1" });
+    await c.step(CHP("difang:strike:"), "v_df_strike", { who: "p1", wait: 600 });
+    await open();
+    await c.step(CHP("difang:claim:"), "v_df_claim", { who: "p1", wait: 600 });
+    if (away) {
+      await c.asPlayer("p2");
+      await c.step(EYE, "v_jh_waits", { who: "p2" });
+      await c.step(`.jh-sheet ${SHEET("difang")}`, "v_df_away", { who: "p2" });
+      await c.asPlayer("p1");
+    }
+  }],
+  // Batch 275: 門派論劍 (lunjian, on in week7 and season21): only someone in a sect has it. 沈浪 joins one (stage.sect; the 俠客頁's 師門
+  // plaque comes with it), then the clock goes the way an admin's fast forward does: before the last day's draw (sign), past the draw
+  // (drawn: the plan form, a ready plan, a swap), past the fight and the wait for the judge (fought: the bouts).
+  ["v_lunjian", async (c) => {
+    const sid = await c.py("out = stage.sect(chars, content, '沈浪')");
+    c.log("sect", sid);
+    c.report.facts.sect = sid;
+    if (!sid) return;
+    await c.api("p1", "/api/main");
+    await c.load("/");
+    await c.tab("practice");
+    await c.step(XK("sect"), "xk_sect", { who: "p1" });
+    const when = async () => c.py("out = stage.lunjian_when(content, world)");
+    const ff = async (hours) => {
+      if (hours > 0) c.log("ff", hours, (await c.api("admin", "/api/do/fast_forward", { hours })).status);
+      for (const [w] of ACCOUNTS) await c.api(w, "/api/main");
+    };
+    let t = await when();
+    c.log("lunjian", JSON.stringify(t));
+    if (!t) return;
+    await ff(Math.floor((t.draw - t.now - t.hour / 2) / 3600));
+    const open = async () => { await c.load("/"); await stepVia(c, SHEET("lunjian"), EYE, null); };
+    await open();
+    await c.shoot("v_lj_open", { who: "p1" });
+    await c.step(CH("lunjian:sign"), "v_lj_sign", { who: "p1", wait: 600 });
+    await c.step(ACT("lj-help"), "v_lj_help", { light: true });
+    t = await when();
+    const past = Math.ceil((t.draw - t.now + t.hour / 4) / 3600);
+    c.report.facts.lunjian_drawn_ok = t.now + past * 3600 < t.fight;
+    await ff(past);
+    await open();
+    await c.shoot("v_lj_drawn", { who: "p1" });
+    if (await c.ev(`!!document.querySelector("#lj-plan input[name=text]")`)) {
+      c.log("plan", await c.fillAndSend("#lj-plan input[name=text]", "先守後攻"));
+      await c.settle(800);
+      await c.shoot("v_lj_plan", { who: "p1" });
+    }
+    await c.step(CHP("lunjian:preset:"), "v_lj_preset", { who: "p1", wait: 600 });
+    await c.step(CHP("lunjian:swap:"), "v_lj_swap", { who: "p1", wait: 600 });
+    t = await when();
+    await ff(Math.ceil((t.fight + t.wait - t.now) / 3600) + 1);
+    await open();
+    await c.shoot("v_lj_fought", { who: "p1" });
+    await c.step(ACT("lj-bout"), "v_lj_bout", { light: true });
   }],
 ];

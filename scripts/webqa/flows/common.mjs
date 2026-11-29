@@ -6,7 +6,8 @@ export const place = (c, name, loc) => c.py(`out = stage.place(chars, '${name}',
 // Batch 272: the new 江湖頁 (web/jianghu.js, on in week7 and season21 since 2026-11-25) keeps things in layers it pulls up (jh-sheet):
 // the 眼下 list (another N ›), a letter, the 行路 list, the 軍務 list. A button the old page drew on the page is in one of them now.
 export const SHEET = (s) => `[data-act="jh-sheet"][data-sheet="${s}"]`;
-export const EYE = `.jh-more${SHEET("eye")}`;
+// Batch 275 (#337): with nothing to do now the 眼下 card is .jh-eye.idle and its one button (.jh-eye-idle) pulls up the same list
+export const EYE = `.jh-more${SHEET("eye")}, .jh-eye-idle${SHEET("eye")}`;
 export const LETTER = SHEET("letter");
 export const DUTY = SHEET("duty");
 // click sel and shoot; when it is not on the page, first open the layer it is in (opener), like a player would
@@ -26,11 +27,41 @@ export async function hero(c, sec = "arts") {
   if (await c.ev(`!!document.querySelector(".xk-sheet")`)) await c.click('.xk-sheet [data-act="xk-close"]');
   return c.click(XK(sec));
 }
+// Batch 275: the 鐵匠鋪 redo (web/tiepu.js): no row of tabs; the door page has plaques (the same shop-tab, .tp-pls) and a part pulled up is
+// .tp-sheet.tp-sh-K; 架上 is tab "tp-shelf" ("shelf" is shut). Out of the shop is .tp-out (the old .shop-back is still every other shop's).
+export const TP = (k) => `[data-act="shop-tab"][data-tab="${k}"]`;
+export const SHOP_OUT = ".shop-layer .shop-back, .shop-layer .tp-out";
+export async function smith(c, k) {
+  const part = k === "tp-shelf" ? "shelf" : k;
+  if (await c.ev(`!!document.querySelector(".tp-sheet.tp-sh-${part}")`)) return "ok";
+  if (await c.ev(`!!document.querySelector(".tp-sheet")`)) await c.click('.tp-sheet .xk-x[data-act="shop-tab"]');
+  return c.click(`.tp-pls ${TP(k)}`);
+}
+// Batch 275: the 見聞頁 redo (web/jianwen.js, jianwen on in week7 and season21): no segment row; the door page has five plaques (jw-open) and a
+// part pulled up is .jw-sheet.sec-ID. 戰況 and 榜單 are fetched only once opened (S.jwAsked): wait for them before the picture.
+export const JW = (id) => `.jw-pl[data-act="jw-open"][data-news="${id}"]`;
+const JW_READY = { reports: ".jw-sheet .jw-rep, .jw-sheet .jw-big, .jw-sheet .jw-empty", boards: ".jw-sheet .jw-boards, .jw-sheet .jw-muted" };
+export async function news(c, id) {
+  await c.tab("news");
+  if (!(await c.ev(`!!document.querySelector(".jw-sheet.sec-${id}")`))) {
+    if (await c.ev(`!!document.querySelector(".jw-sheet")`)) await c.click('.jw-sheet .jw-x[data-act="jw-close"]');
+    const r = await c.click(JW(id));
+    if (r !== "ok") return r;
+  }
+  const ready = JW_READY[id];
+  for (let i = 0; ready && i < 20; i++) {
+    if (await c.ev(`!!document.querySelector(${JSON.stringify(ready)})`)) break;
+    await c.sleep(150);
+  }
+  await c.settle(200);
+  return "ok";
+}
 export const UI = ["hero-tab", "xk-open", "xk-close", "xk-eye-all", "xk-later", "xk-teach", "xk-guard-all", "xk-guard-back", "hero-jump", "hero-node", "news", "board", "board-card", "report-list", "report", "sheet", "fronts-help", "front-more", "stam-help", "howto",
   "renown-toggle", "renown-dot", "renown-sanren", "renown-peer", "toggle-more", "line-more", "own-more", "hear-more", "scene-more", "now-more", "rounds-more", "here-more", "here-all",
   "opt-why", "calls-more", "guide-more", "guide-open", "guide-shut", "guide-below", "fig-open", "fig-log", "fig-log-more", "fig-log-season", "peer", "art", "art-info", "attr-help", "xinde-more",
   "ins-open", "ins-filter", "lib-all", "lib-filter", "melt-open", "melt-mode", "melt-view", "melt-shown", "mx", "person", "rack-all", "self-sec", "slot-pick", "art-filter", "book-open", "craft-view",
   "create-open", "forge-hub", "peek", "pot-open", "secret-book", "shop-tab", "shop-more", "dv-cell", "tav-tab", "tav-mode", "tav-tier", "arena-tab", "mall-tab", "mall-cat",
+  "jw-open", "jw-close", "jw-later", "jw-eye-all", "jw-more", "tp-later", "wb-cat", "wb-close", "wb-later",
   "map-filter", "map-fit", "map-graph", "map-home", "map-more", "map-now", "map-pick", "map-place", "map-region", "map-report", "map-search", "map-timeline", "map-wash", "map-week", "map-mark", "map-jianghu", "map-back",
   "tale", "wk", "wk-next", "sides-first", "duty-open", "alloc-toggle", "move-mode", "rv-scene", "push-how", "zhuan-open", "letter-open", "seal-pick", "seal-side", "seal-act", "sortie-far", "sortie-open",
   "hero-move-show", "recap", "battle-open", "board-zoom", "drill-full"];

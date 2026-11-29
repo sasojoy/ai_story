@@ -1112,3 +1112,51 @@ def test_selftest_keeps_the_replay_work_only_when_the_animation_pass_is_red(tmp_
     assert work.exists() is anim_real, "紅了才留，綠的照舊清掉"
     if anim_real:
         assert "first pg_007 style pg_007.json" in anim[2] and str(work) in anim[2], "那一列寫第一筆與留下來的夾"
+
+
+# ── 第 275 批：見聞頁、鐵匠鋪、萬寶閣重排與統一狀態列之後，走查照新頁找東西；地方大事、門派論劍在 v 回合走一段 ──
+
+def test_the_flows_find_things_on_the_redone_pages():
+    common = (TOOL / "flows" / "common.mjs").read_text(encoding="utf-8")
+    for helper in ("export async function smith(", "export async function news(", "export const SHOP_OUT", "export const JW ="):
+        assert helper in common, helper
+    assert ".jh-eye-idle" in common, "眼下沒有能做的事時，清單由 .jh-eye-idle 拉起（#337）"
+    flows = "".join((TOOL / "flows" / f"{r}.mjs").read_text(encoding="utf-8") for r in ("main", "x", "y", "extra"))
+    assert '[data-act="news"][data-news="chronicle"]' not in flows and '[data-act="news"][data-news="reports"]' not in flows, "見聞頁沒有那一排籤了"
+    assert '.shop-layer .shop-back"' not in flows and "'.shop-layer .shop-back'" not in flows, "出店照 SHOP_OUT（鐵匠鋪是 .tp-out）"
+    assert '.shop-worn .shop-bigs' not in flows, "修、淬煉在裝備庫那一塊的 .tp-wcard .tp-wgo"
+    assert 'SHEET("stam")' not in flows, "體力攤開是殼的 .bar.stam（#338）"
+
+
+def test_the_v_round_walks_the_local_affairs_and_the_sect_contest():
+    v = (TOOL / "flows" / "v.mjs").read_text(encoding="utf-8")
+    for bit in ("stage.difang_here", "stage.difang_fill", "stage.sect(", "stage.lunjian_when", '"xk_sect"', 'CH("lunjian:sign")', 'CH("difang:go")'):
+        assert bit in v, bit
+
+
+def test_stage_difang_fill_leaves_the_third_act_one_share_short():
+    stage = _load("stage_lib")
+
+    class Affair:
+        def __init__(self):
+            self.act, self.got, self.need, self.status, self.affair, self.region = 1, 0, [3, 4, 5], "open", "a", "r"
+
+    class Season:
+        def __init__(self):
+            self.difang = type("DW", (), {"affairs": [Affair()]})()
+
+    class World:
+        def __init__(self):
+            self.season = Season()
+
+        def get_season(self):
+            return self.season
+
+        def mutate_season(self, fn):
+            fn(self.season)
+            return self.season
+
+    w = World()
+    assert stage.difang_fill(w) == {"act": 3, "got": 4, "need": [3, 4, 5], "status": "open"}
+    w.season.difang.affairs = []
+    assert stage.difang_fill(w) is None, "沒有開著的那一件：什麼都不動"

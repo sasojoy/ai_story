@@ -158,9 +158,18 @@ export const flows = [
     const open = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
     await open();
     await c.shoot("ml_shop", { who: "p1" });
+    // batch 275: the 萬寶閣 redo (web/wanbao.js): the wares are drawn only in a kind pulled up (wb-cat); the month card first (its 領今天的份
+    // is then the 眼下 card's gold button), else the first kind with a ware that can be bought
+    const WARE = '.mb-sheet .mb-ware[data-act="mall-pick"]:not(.off)';
+    const cats = (await c.ev(`[...document.querySelectorAll('[data-act="wb-cat"]')].map((e) => e.dataset.cat)`)) || [];
+    for (const k of [...cats.filter((x) => x === "card"), ...cats.filter((x) => x !== "card")]) {
+      await open();
+      await c.click(`[data-act="wb-cat"][data-cat="${k}"]`);
+      if (await c.ev(`!!document.querySelector(${JSON.stringify(WARE)})`)) break;
+    }
     const items = await c.ev(`[...document.querySelectorAll('[data-act="mall-pick"]:not([disabled])')].map((e) => e.dataset.id)`);
     c.report.facts.mall_items = (items || []).length;
-    const r = await c.step(ACT("mall-pick"), "ml_ask", {});
+    const r = await c.step(WARE, "ml_ask", {});
     if (r === "ok") await c.step(YES, "ml_bought", { who: "p1", wait: 800 });
     await open();
     await c.step(ACT("mall-claim"), "ml_claim", { who: "p1", wait: 600 });
@@ -380,8 +389,17 @@ export const flows = [
     await c.step('.jh-sheet .top-row [data-act="jh-sheet"]', "jh_sheet_close", { light: true });
     await place(c, "沈浪", "wan_city");
     await c.load("/");
-    await c.step(SHEET("stam"), "jh_stam_sheet", {});
+    // batch 275 (#338): the page's own status strip is gone; the 體力 bar is the shell's (header.top .vitals), clicked it lays out #stam-help
+    await c.step('header.top .bar.stam[data-act="stam-help"]', "jh_stam_sheet", {});
     await c.load("/");
+    await c.step('header.top .who.rv[data-act="hero-attrs"]', "top_attrs", { light: true });
+    await c.load("/");
+    await c.step('header.top .icon-btn[data-act="sheet"]', "top_sheet", { light: true });
+    await c.load("/");
+    // batch 275 (#337): the 眼下 card's second button is jh-ack for what only tells you (本週, 名聲), jh-later for the rest
+    const alt = await c.ev(`(() => { const b = document.querySelector('.jh-eye [data-act="jh-later"], .jh-eye [data-act="jh-ack"]'); return b ? b.dataset.act : ""; })()`);
+    c.report.facts.jh_eye_alt = alt;
+    if (alt === "jh-ack") { await c.step('.jh-eye [data-act="jh-ack"]', "jh_ack", { light: true }); await c.load("/"); }
     await c.step('.jh-eye [data-act="jh-later"]', "jh_later", { light: true });
     await c.step(EYE, "jh_eye", {});
     await c.step(ACT("jh-wait"), "jh_wait", { light: true });
