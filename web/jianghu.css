@@ -2,6 +2,8 @@
    色票照 style.css 的 :root（介面設計規範第二節）；寫死的顏色只用在圖上的字（疊在畫上，兩種模式都是淡色字配暗影）與木牌本身。 */
 
 /* 狀態列：跟每一頁一樣用殼的那一條（2026-11-29 統一，Joy「上面玩家狀態欄沒有統一」），圖從它底下開始、不再疊一條在圖上 */
+/* 趕路那一頁：狀態列底下「往某地（步行），現實約 N 分鐘後抵達」那一行不出，底下的趕路卡已經寫了（一頁不寫兩次，PM 11/29） */
+.shell:has(.jh-page.jh-rd) > header.top .where.sub { display: none; }
 .page:has(> .jh-page) { padding-top: 0; }
 
 .jh-page { --jh-fade: 244, 237, 224; position: relative; }
