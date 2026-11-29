@@ -1132,6 +1132,9 @@ def test_the_v_round_walks_the_local_affairs_and_the_sect_contest():
     v = (TOOL / "flows" / "v.mjs").read_text(encoding="utf-8")
     for bit in ("stage.difang_here", "stage.difang_fill", "stage.sect(", "stage.lunjian_when", '"xk_sect"', 'CH("lunjian:sign")', 'CH("difang:go")'):
         assert bit in v, bit
+    gate = _load("gate")
+    for f in ("web/jianwen.js", "web/tiepu.js", "web/wanbao.js", "web/difang.js", "web/lunjian.js"):
+        assert f not in gate.NOT_ON_TABLE, f"{f}：有回合走到了，覆蓋表列著它"
 
 
 def test_stage_difang_fill_leaves_the_third_act_one_share_short():

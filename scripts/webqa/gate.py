@@ -129,11 +129,9 @@ NOT_ON_TABLE = {  # batch 110: page files no round reaches, and why; coverage.py
     # and the uf round walks the unfolding book (serve.py turns it off in the others)
     # batch 273: web/xiake.js and web/lingyan.js left: both on in week7 and season21 (2026-11-26); every round walks the new 俠客頁, and
     # main walks 江湖史 with 凌煙閣's entry on top
-    "web/difang.js": "the 地方大事 package (Joy 2026-11-26「做」) turned on in week7 and season21 on 2026-11-26 (Joy「跑完沒問題可以合進去主幹然後開關打開」); no round walks it yet: rebuild coverage.json on the host and drop this line",
-    "web/jianwen.js": "the 見聞頁重排 package (Joy 2026-11-27) is on in week7 and season21 since Joy 2026-11-28「合 打開」, but the recorded rounds were cut before that and only call jwOn. Rebuild coverage.json on the host when it turns on",
-    "web/tiepu.js": "the 鐵匠鋪重排 package (Joy 2026-11-28) is on in week7 and season21 since Joy 2026-11-28「合 打開」, but the recorded rounds were cut before that and only call tpOn. Rebuild coverage.json on the host when it turns on",
-    "web/wanbao.js": "the 萬寶閣重排 package (Joy 2026-11-28) is on in week7 and season21 since Joy 2026-11-28「合 打開」, but the recorded rounds were cut before that and only call wbOn. Rebuild coverage.json on the host when it turns on",
-    "web/lunjian.js": "the 門派論劍 package (Joy 2026-11-28「機制這樣可以 開始做」) is off in every profile: lunjianEyeItem answers null until a profile turns it on",
+    # batch 275: web/jianwen.js, web/tiepu.js and web/wanbao.js left (main walks the redone 見聞頁, 鐵匠鋪 and 萬寶閣 plaque by plaque);
+    # web/difang.js and web/lunjian.js left too: the v round ends with 地方大事 (stage_lib difang_here, difang_fill) and 門派論劍
+    # (stage_lib sect, lunjian_when and the admin's fast forward: sign, drawn, fought)
 }
 
 

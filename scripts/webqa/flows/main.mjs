@@ -969,8 +969,24 @@ st = chars.load('沈浪'); st.player.rank = 4; chars.save(st); out = 1`);
       const mall = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
       const cats = (await c.ev(`[...document.querySelectorAll('[data-act="wb-cat"]')].map((e) => e.dataset.cat)`)) || [];
       c.report.facts.wb_cats = cats.join(",");
-      // the wares' pictures are loading="lazy" (wbWareHtml): give them time to come in and be drawn at full quality before the picture
-      for (const k of cats) { await mall(); await c.step(`[data-act="wb-cat"][data-cat="${k}"]`, `wb_${k}`, { light: true, wait: 1200 }); }
+      // the wares' pictures are loading="lazy" (wbWareHtml): one below the fold came in only when the scrolled window scrolled to it, and
+      // was drawn two levels apart between the sides (wb_tie __s1, red in both batch 275 walks). Scroll the part to its foot and back like
+      // a player looking it over, and wait until every picture in it is in, before the picture
+      const wbReady = async () => {
+        await c.ev(`(() => { for (const e of [document.scrollingElement, ...document.querySelectorAll(".shop-layer, .shop-layer *")]) if (e && e.scrollHeight > e.clientHeight + 4) e.scrollTop = e.scrollHeight; return 1; })()`);
+        for (let i = 0; i < 30; i++) {
+          if (await c.ev(`[...document.querySelectorAll(".mb-sheet img")].every((i) => i.complete && i.naturalWidth > 0)`)) break;
+          await c.sleep(100);
+        }
+        await c.ev(`(() => { for (const e of [document.scrollingElement, ...document.querySelectorAll(".shop-layer, .shop-layer *")]) if (e && e.scrollTop) e.scrollTop = 0; return 1; })()`);
+        await c.settle(600);
+      };
+      for (const k of cats) {
+        await mall();
+        if (await c.click(`[data-act="wb-cat"][data-cat="${k}"]`) !== "ok") continue;
+        await wbReady();
+        await c.shoot(`wb_${k}`, { light: true });
+      }
       await c.step('.mb-x[data-act="wb-close"]', "wb_close", { light: true });
       await c.step('.mb-pl[data-act="mall-tab"][data-tab="look"]', "wb_look", { light: true });
       await mall();
