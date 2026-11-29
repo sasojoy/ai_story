@@ -2832,6 +2832,35 @@ WAVES["AS"] = dict(
 )
 WAVES["AP"]["extra_lenses"] += [AS_WALK_LENS, AS_FLAKE_LENS]  # 合併與閘門一次：finish 用 AP，built 是 AP、AQ、AR、AS 接起來
 
+# PM 2026-11-30：五批（272～276）收尾時 built 接成一條線（一次審淨改動），鏡頭也收成兩個：
+# 前三個 walk 鏡頭各自驗的景名後面的批又改過；第 276 批兩步都沒成、工具退回基準（只多幾行註），flake 鏡頭沒有東西可驗，留給第 277 批。
+AP_TIGHT_LENS = dict(key="tight", text=(
+    "**第 272～276 批合起來的淨改動：走查的證明力有沒有掉**（工具批五批，審合好的 head 對 base 的淨差；只該動 `scripts/webqa/`、`tests/web/test_webqa.py`、五份 `docs/superpowers/plans/…工具批-第27x批.md`）。"
+    "親自驗（解 base 與 head 各一份到你的暫存夾；**不跑走查、不跑 selftest**——閘門同時在走，機器忙會把偶發帶出來；模型網址 127.0.0.1:9，絕不連 11434）："
+    "①`git diff --stat`：只動上面那些。"
+    "②`noise.py`、`compare.py`、`fringe.py` 對 base 逐行：`AA_MAX_LEVELS` 12、`AA_MAX_PIXELS` 100、`GUTTER_PX` 沒變；有沒有新的雜訊類、新的遮罩 pattern、把有 DOM 或樣式差的歸成雜訊。"
+    "`driver.mjs` 對 base 逐行：第 273 批的 RELAYOUT 是讀樣式前重新排版——讀它，確認兩邊都做、不會蓋掉真的樣式差；有沒有只對某幾景做的事。"
+    "③`must_reach.txt` 對 base：**拿掉的每一行**列出來，逐行在五份計畫裡找理由，再對現行 `web/`：那一景在現行頁面真的沒有了，還是只是走不到（走不到卻拿掉＝blocker）。"
+    "`gate.py` 的 `NOT_ON_TABLE` 對 base：每一行加減跟現行程式對得上（`web/<檔>.js` 真的列在 `coverage.json` 才能拿掉；留著的那幾行的理由句有沒有過時）。自己跑一次 `coverage.py check`。"
+    "④flows、`common.mjs`、`driver.mjs` 裡有沒有固定睡幾秒當等待、照景名或檔名開的白名單、把點不到吞掉卻讓必到的景算到了的 `try/catch`；"
+    "`stepVia`、`openLetter`、`hero`／`XK`、`news`、`smith`、`SHOP_OUT`、`EYE` 這幾個輔助找不到目標時，是記成沒到還是靜靜跳過。"
+    "⑤`serve.py` 在記憶體裡關掉 unfold（uf 回合除外）：只改走查伺服器那一份設定、沒有寫檔、沒有順手關別的開關；`stage_lib.py` 新加的（`difang_here`、`difang_away`、`difang_fill`、`sect`、`lunjian_when`）只經公開的管理者動作或 `Game` 的公開方法擺局面，沒有直接改存檔裡會讓畫面跟真的玩出來不一樣的欄位（有就列出來，不一定是錯，PM 要知道）。"
+    "⑥`selftest.py` 與 `gate.py` 的突變表對 base：有沒有突變被拿掉或改鬆（只讀，不跑）。"
+    "⑦五份計畫與 `scripts/webqa/` 的註有沒有本機使用者資料夾的路徑；報告、summary 會印的字有沒有任何一處分得出誰是假人。用完**只刪你自己開的那一個夾**。"
+))
+AP_SEEN_LENS = dict(key="seen", text=(
+    "**新加的景是不是真的拍到新頁**（第 275 批替見聞頁、鐵匠鋪、萬寶閣的重排與地方大事、門派論劍加的景）。**不跑走查**：PM 已經用合好的 head 自己對自己走過 v、x、extra 三個回合並留下原圖，"
+    "在 `C:\\Ray\\aq_pm\\p3k\\out`（只讀，不准改、不准刪）：`report.txt`、`summary.json`，原圖在 `_work\\<回合>\\base\\shots\\` 與 `_work\\<回合>\\head\\shots\\`（旁邊的 `dom\\` 是那一景的 DOM）；"
+    "`_work\\copy_base`、`_work\\copy_head` 是走查伺服器用的程式複本，**不要開**（裡面的 `.local` 也不要碰）。那一趟的結果：exit 0、164 景、743 張兩邊全同。"
+    "①開圖看（Read 讀圖檔；375 淺、375 深、1280 各挑）：v 回合的 `v_df_*`（地方大事那一層：進度、出力、領賞）、`v_lj_*`（門派論劍：報名、抽籤後）、`xk_sect`（俠客頁師門那一面）；"
+    "x 回合的 `x_news_*`（見聞頁的牌拉起來的那一塊，不是只有牌）、`x_sm_*`（鐵匠鋪進門一頁與拉起的那一面）；extra 回合的 `ml_*`（萬寶閣的分類與貨卡、買與退）。"
+    "每一景：是不是那一頁、那一層真的攤開了，不是空白頁、舊頁、載入中、或上一景的殘影；景名跟畫面對不對得上。對不上的列景名、哪一窗、看到什麼。"
+    "②同一景兩邊（base、head 兩個夾，同一筆程式）隨手比五景：應該一模一樣；不一樣的列出來。"
+    "③圖上、`report.txt`、`summary.json` 有沒有任何一處分得出誰是假人（名單、榜單、對手卡多一個記號之類）。"
+    "④`report.txt` 的「not reached」那一段：v、x、extra 三回合裡沒到的步，對 `scripts/webqa/flows/` 看是「有就點」的試探還是該到沒到；該到沒到的列出來。"
+))
+WAVES["AP"]["extra_lenses"] = [AP_TIGHT_LENS, AP_SEEN_LENS]
+
 
 def leftovers_for(path):
     """上一波每一批回報的 leftovers，有寫到批號的歸給那一批（一句可以歸給好幾批）。"""
