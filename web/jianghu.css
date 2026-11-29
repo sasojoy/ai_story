@@ -1,19 +1,20 @@
 /* 江湖頁重排（功能包 jianghu；web/jianghu.js）。只在 main.jianghu 開著、江湖頁閒著時畫出 .jh-page；其餘一字不變。
    色票照 style.css 的 :root（介面設計規範第二節）；寫死的顏色只用在圖上的字（疊在畫上，兩種模式都是淡色字配暗影）與木牌本身。 */
 
-/* 舊的狀態列：新排法把狀態寫在圖上，這一頁不畫舊的那一條 */
-.shell:has(.jh-page) > header.top { display: none; }
+/* 狀態列：跟每一頁一樣用殼的那一條（2026-11-29 統一，Joy「上面玩家狀態欄沒有統一」），圖從它底下開始、不再疊一條在圖上 */
+/* 趕路那一頁：狀態列底下「往某地（步行），現實約 N 分鐘後抵達」那一行不出，底下的趕路卡已經寫了（一頁不寫兩次，PM 11/29） */
+.shell:has(.jh-page.jh-rd) > header.top .where.sub { display: none; }
 .page:has(> .jh-page) { padding-top: 0; }
 
 .jh-page { --jh-fade: 244, 237, 224; position: relative; }
 @media (prefers-color-scheme: dark) { .jh-page { --jh-fade: 22, 19, 15; } }
 
 /* 1. 場景圖滿版，往下暈進紙色 */
-.jh-hero { position: relative; margin: 0 -16px; min-height: calc(236px + var(--top)); padding-top: var(--top); }
-.jh-art { position: absolute; inset: 0 0 auto 0; width: 100%; height: calc(300px + var(--top)); object-fit: cover; object-position: center 40%; display: block; }
+.jh-hero { position: relative; margin: 0 -16px; min-height: 196px; }
+.jh-art { position: absolute; inset: 0 0 auto 0; width: 100%; height: 256px; object-fit: cover; object-position: center 40%; display: block; }
 .jh-art.none { background: var(--card-2); }
-.jh-hero::after { content: ""; position: absolute; inset: 0 0 auto 0; height: calc(301px + var(--top)); pointer-events: none;
-  background: linear-gradient(180deg, rgba(20, 14, 8, 0.58) 0, rgba(20, 14, 8, 0) 28%, rgba(var(--jh-fade), 0) 52%, rgba(var(--jh-fade), 0.88) 84%, rgb(var(--jh-fade)) 100%); }
+.jh-hero::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 257px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(20, 14, 8, 0.1) 0, rgba(20, 14, 8, 0) 22%, rgba(var(--jh-fade), 0) 52%, rgba(var(--jh-fade), 0.88) 84%, rgb(var(--jh-fade)) 100%); }
 @media (prefers-color-scheme: dark) { .jh-art { filter: brightness(0.78) saturate(0.85); } }
 .jh-hero.mood-war .jh-art { filter: sepia(0.25) saturate(1.1) hue-rotate(-8deg); }
 .jh-hero.mood-fallen .jh-art, .jh-hero.mood-famine .jh-art { filter: grayscale(0.55) brightness(0.9); }
@@ -21,33 +22,6 @@
   .jh-hero.mood-war .jh-art { filter: brightness(0.74) sepia(0.25) hue-rotate(-8deg); }
   .jh-hero.mood-fallen .jh-art, .jh-hero.mood-famine .jh-art { filter: brightness(0.7) grayscale(0.55); }
 }
-
-/* 2. 狀態一行：疊在圖最上面，字是淡色配暗影（圖上半部一律壓暗，兩種模式都看得清） */
-.jh-st { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; color: #fbf3e2; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
-.jh-me { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 8px; cursor: pointer;
-  background: var(--accent); border: 1.5px solid #f0d9a8; font: 700 22px var(--kai); color: #fff3e8; transform: rotate(-3deg); text-shadow: none; }
-.jh-me .dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #f5d77f; border: 1.5px solid var(--accent); }
-.jh-nm { flex: 1; min-width: 0; }
-.jh-nm b { display: block; font: 700 18px/1.15 var(--kai); letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jh-nm small { display: block; font: 400 11.5px/1.3 var(--sans); opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jh-vit { flex: none; display: grid; gap: 4px; width: 96px; min-height: 44px; align-content: center; font: 600 10.5px/1 var(--sans); font-variant-numeric: tabular-nums; cursor: pointer; }
-.jh-bar { display: grid; grid-template-columns: auto 1fr 24px; align-items: center; gap: 5px; }
-.jh-bar em { font-style: normal; font-weight: 400; opacity: 0.9; }
-.jh-bar b { font-weight: 600; text-align: right; }
-.jh-bar i { position: relative; height: 4px; border-radius: 1px 3px 3px 1px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
-.jh-bar i::after { content: ""; position: absolute; inset: 0; width: var(--w); border-radius: inherit; background: var(--stam); }
-.jh-bar.hp i::after { background: var(--hp); }
-.jh-tm { display: block; text-align: right; font-weight: 400; opacity: 0.92; white-space: nowrap; }
-.jh-pill { flex: none; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px; border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(20, 14, 8, 0.4);
-  color: #f5d77f; font: 700 11px var(--sans); cursor: pointer; text-shadow: none; }
-.jh-pill:disabled { opacity: 0.45; cursor: default; }
-.jh-gear { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer;
-  background: rgba(20, 14, 8, 0.38); border: 1px solid rgba(255, 255, 255, 0.35); font-size: 18px; color: #fbf3e2; text-shadow: none; }
-.jh-gear .dot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 1.5px solid #fbf3e2; }
-.jh-purse { position: relative; z-index: 2; display: flex; gap: 12px; padding: 4px 14px 0 68px; font: 600 12px var(--sans); color: #fbf3e2; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
-.jh-purse em { font-style: normal; font-weight: 400; margin-right: 3px; opacity: 0.85; }
-.jh-help { position: relative; z-index: 3; margin: 8px 14px 0; padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font: 400 13px/1.55 var(--sans); color: var(--ink); }
-.jh-help p { margin: 0 0 4px; }
 
 /* 地名：題在畫上（楷書大字），旁邊一枚直書小印 */
 .jh-pl { position: absolute; z-index: 2; left: 20px; right: 16px; bottom: 0; display: flex; align-items: flex-end; gap: 10px; }
@@ -70,7 +44,8 @@
 /* 5. 行動：四顆同一種牌子（墨底、圖、楷書名字），沿用原本行動列的格子 */
 .jh-acts > .act-bar { padding: 0; margin: 0 0 14px; gap: 8px; background: none; border: 0; }
 .jh-acts .act-ink { min-height: 62px; padding: 0; justify-content: flex-end; border-radius: 10px; background: #241c14; border: 1px solid #4a3a26; color: #f6ead2; }
-.jh-acts .act-ink .ink-img { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; object-fit: cover; filter: none; opacity: 0.9; }
+/* 圖固定跟牌子一樣高的方塊、置中，牌子變寬圖不跟著放大（Joy 2026-11-26「圖面不要跟著按鈕變大」） */
+.jh-acts .act-ink .ink-img { position: absolute; top: 0; left: 50%; width: auto; height: 100%; aspect-ratio: 1; margin: 0; transform: translateX(-50%); object-fit: cover; filter: none; opacity: 0.9; }
 .jh-acts .act-ink::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(20, 14, 8, 0.05), rgba(20, 14, 8, 0.78)); }
 .jh-acts .act-ink b { position: relative; z-index: 2; margin-bottom: 7px; font: 700 18px/1 var(--kai); letter-spacing: 0.2em; padding-left: 0.2em; color: #f6ead2; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
 .jh-acts .act-ink small { display: none; }
@@ -239,7 +214,7 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-sheet h4.jh-sub { margin: 14px 0 4px; }
 
 /* ── 第五批：事件選擇中、趕路中（設計稿 k、l）。整頁只剩這一刻的事：圖、標題、字、要按的 ── */
-.jh-ev .jh-hero, .jh-rd .jh-hero { min-height: calc(250px + var(--top)); }
+.jh-ev .jh-hero, .jh-rd .jh-hero { min-height: 210px; }
 .jh-ev .jh-pl h1, .jh-rd .jh-pl h1 { font-size: 34px; }
 .jh-ev-txt { position: relative; z-index: 2; margin: 10px 6px 14px; font: 400 16.5px/1.85 var(--kai); color: var(--ink); }
 .jh-ev-txt p { margin: 0 0 10px; }
@@ -269,7 +244,7 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 
 /* ── 第六批：戰報（設計稿 o）與接管選單的那一刻（同事件頁） ── */
 .jh-fight { position: relative; }
-.jh-stamp { position: absolute; z-index: 3; right: 22px; top: calc(118px + var(--top)); width: 92px; height: 92px; display: grid; place-items: center; border: 4px double var(--accent);
+.jh-stamp { position: absolute; z-index: 3; right: 22px; top: 72px; width: 92px; height: 92px; display: grid; place-items: center; border: 4px double var(--accent);
   border-radius: 10px; color: var(--accent); font: 700 38px var(--kai); transform: rotate(-12deg); background: color-mix(in srgb, var(--paper) 55%, transparent); pointer-events: none; }
 .jh-stamp.long { font-size: 26px; }
 .jh-gains { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 6px 6px; }
@@ -309,7 +284,7 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-war-strip .jh-row-t b { font: 700 16px var(--kai); }
 .jh-war-strip .jh-row-t b, .jh-war-strip .jh-row-t small { display: inline; }
 .jh-war-strip .jh-row-t small { margin-left: 8px; }
-.jh-tight .jh-hero { min-height: calc(206px + var(--top)); }
+.jh-tight .jh-hero { min-height: 170px; }
 
 /* 軍務清單裡同一類收成一列（設伏）：點開才列每一處 */
 .jh-group > summary { list-style: none; cursor: pointer; min-height: 44px; }
@@ -330,3 +305,13 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-desc.clamp.one[data-act] { border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin: -8px 0; } /* 收一行的字：overflow 切在 padding 外緣，透明邊框才點得到又不露出第二行 */
 .tx-chg[data-act] { position: relative; }
 .tx-chg[data-act]::after { content: ""; position: absolute; inset: -12px -4px; } /* 紀錄裡「名號傳開 ›」那一顆字籤：點的範圍撐到 44 */
+
+/* 眼下只放能做的事（Joy 2026-11-29）：沒有能做的不出大卡，只剩一行淡字；右上那顆只在還有別件能做時是紅的 */
+.jh-more.quiet { background: transparent; color: var(--ink-2); border: 1px solid var(--line); }
+.jh-eye.idle { padding: 0; border-left-width: 1px; box-shadow: none; background: transparent; }
+.jh-eye-idle { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; text-align: left; }
+.jh-eye-idle b { font: 400 15px var(--kai); letter-spacing: 0.06em; }
+.jh-eye-idle span { flex: none; font: 400 13px var(--sans); }
+.jh-eye-idle i { font-style: normal; margin-left: 4px; }
+.jh-hids { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font: 400 13px var(--sans); color: var(--ink-2); }
+.jh-row .jh-row-go.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }
