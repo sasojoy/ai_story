@@ -28,7 +28,7 @@ def test_on_draws_the_new_skeleton(wan):  # noqa: F811
     assert page.startswith('<div class="jh-page">')
     hero = page.split('class="jh-prose"')[0]
     assert 'class="jh-art"' in hero and m["art"]["src"] in hero  # 場景圖滿版
-    assert 'data-act="sheet"' not in hero and 'data-act="hero-attrs"' not in hero and "jh-st" not in hero  # 狀態列不再疊在圖上：用殼的那一條（2026-11-29 統一）
+    assert 'data-act="sheet"' in hero and 'data-act="hero-attrs"' in hero  # 設定鈕、名號印在圖上那一行
     assert "<h1>大將軍府</h1>" in hero
     assert 'class="card scene rv' not in page  # 舊的場景卡不畫
     acts = page.split('class="jh-acts"')[1]
@@ -118,7 +118,7 @@ def test_peers_here_marks_same_sect_only_when_on(wan):  # noqa: F811
 
 
 def test_no_pill_button_and_the_stamina_sheet(wan):  # noqa: F811
-    """丹鈕拿掉（Joy 2026-11-25「可以」）：狀態行沒有丹；體力不夠灰著的牌點了拉起體力的小卡，卡上服一顆。"""
+    """丹鈕拿掉（Joy 2026-11-25「可以」）：狀態行沒有丹，點體力條拉起體力的小卡，卡上服一顆；體力不夠灰著的牌點了也拉起它。"""
     wan.content.config.jianghu.enabled = True
     wan.state.player.stamina_pills = 5
     wan.state.player.stamina = 1
@@ -126,7 +126,7 @@ def test_no_pill_button_and_the_stamina_sheet(wan):  # noqa: F811
     assert m["status"]["pills"]
     page = run(m, "return H.pageJianghu();")
     hero = page.split('class="jh-prose"')[0]
-    assert 'data-act="pill"' not in hero and 'data-sheet="stam"' not in hero  # 狀態列（體力條）在殼的那一條上，不在圖上（2026-11-29 統一）
+    assert 'data-act="pill"' not in hero and 'data-sheet="stam"' in hero
     assert 'data-act="jh-stam"' in page.split('class="jh-acts"')[1].split("</div>")[0]
     sheet = run(m, 'H.S.jhSheet = "stam"; return H.pageJianghu();')
     assert 'data-act="pill"' in sheet and "還有 5 顆" in sheet

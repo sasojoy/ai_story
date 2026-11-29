@@ -481,7 +481,7 @@
     // 介面重整：序章、初入江湖以外，點名號去俠客頁的「屬性」（以前在這裡攤開經驗、等級、屬性一大串），頭像角上一個等級
     const rv = (typeof uiV2 === "function" && uiV2()) && !inPro && !onb() && shown("stats");
     if (rv) S.showMore = false;
-    const who = rv ? `<div class="who rv" data-act="hero-attrs" role="button" tabindex="0" aria-label="看屬性"><span class="who-ava" aria-hidden="true">${esc((s.name || "").slice(0, 1))}<b>${s.level}</b>${s.stat_points ? dotHtml(true) : ""}</span>`
+    const who = rv ? `<div class="who rv" data-act="hero-attrs" role="button" tabindex="0" aria-label="看屬性"><span class="who-ava" aria-hidden="true">${esc((s.name || "").slice(0, 1))}<b>${s.level}</b></span>`
       : shown("stats")
       ? `<div class="who" data-act="toggle-more" role="button" tabindex="0" aria-expanded="${S.showMore}" data-glow="stats">`
       : '<div class="who static">';
