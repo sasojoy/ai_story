@@ -969,7 +969,8 @@ st = chars.load('沈浪'); st.player.rank = 4; chars.save(st); out = 1`);
       const mall = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
       const cats = (await c.ev(`[...document.querySelectorAll('[data-act="wb-cat"]')].map((e) => e.dataset.cat)`)) || [];
       c.report.facts.wb_cats = cats.join(",");
-      for (const k of cats) { await mall(); await c.step(`[data-act="wb-cat"][data-cat="${k}"]`, `wb_${k}`, { light: true }); }
+      // the wares' pictures are loading="lazy" (wbWareHtml): give them time to come in and be drawn at full quality before the picture
+      for (const k of cats) { await mall(); await c.step(`[data-act="wb-cat"][data-cat="${k}"]`, `wb_${k}`, { light: true, wait: 1200 }); }
       await c.step('.mb-x[data-act="wb-close"]', "wb_close", { light: true });
       await c.step('.mb-pl[data-act="mall-tab"][data-tab="look"]', "wb_look", { light: true });
       await mall();
