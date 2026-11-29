@@ -783,9 +783,9 @@
     const row = (it, go) => `<div class="jh-row${go ? "" : " wait"}">${jhSealHtml(it.seal)}<span class="jh-row-t"><b>${esc(jhPlain(it.title))}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>${go || it.attrs ? `<button class="btn small jh-row-go${go ? "" : " ghost"}" ${it.attrs}>${esc(it.btn)}</button>` : ""}</div>`;
     const hids = hid.length ? `<p class="jh-hids">${esc(JH_HIDS.replace("{n}", hid.length))}</p>${hid.map((it) => row(it, true)).join("")}` : "";
     const tug = typeof tkTugHtml === "function" ? tkTugHtml(m) : "";
-    const why = m.week_card ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
+    const why = m.week_card && !tug ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
     const waits = wait.length ? `<button class="jh-waits" data-act="jh-wait" aria-expanded="${!!S.jhWait}">${esc(JH_WAITS.replace("{n}", wait.length))}<i aria-hidden="true">${S.jhWait ? "▴" : "▾"}</i></button>${S.jhWait ? wait.map((it) => row(it, false)).join("") : ""}` : "";
-    return wrap(JH_LIST, `${tug}${on.length ? on.map((it) => row(it, true)).join("") : `<p class="jh-none">${JH_NONE}</p>`}${hids}${waits}${why}`);
+    return wrap(JH_LIST, `${tug}${on.length ? on.map((it) => row(it, true)).join("") : hid.length || wait.length ? "" : `<p class="jh-none">${JH_NONE}</p>`}${hids}${waits}${why}`);
   }
 
   async function jianghuClick(act, el, ev) {
