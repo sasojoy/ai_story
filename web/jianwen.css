@@ -1,19 +1,17 @@
 /* 見聞頁重排（功能包 jianwen；web/jianwen.js）。只在 main.jianwen 開著時畫出 .jw-page；其餘一字不變。
    色票照 style.css 的 :root（介面設計規範第二節）；寫死的顏色只用在圖上的字（疊在畫上）與牌子本身（墨底金字，同江湖頁的行動牌與俠客頁的六面牌）。 */
 
-/* 舊的狀態列：圖上已經有狀態那一行（江湖頁那一條），這一頁不畫舊的 */
-.shell:has(.jw-hero.st) > header.top { display: none; }
+/* 狀態列：跟每一頁一樣用殼的那一條（2026-11-29 統一），圖從它底下開始 */
 .page:has(> .jw-page) { padding-top: 0; }
 .jw-page { --jw-fade: 244, 237, 224; position: relative; }
 @media (prefers-color-scheme: dark) { .jw-page { --jw-fade: 22, 19, 15; } }
 
 /* 1. 頁首：天下的圖滿版、往下暈進紙色；「見聞」楷書大字、一方「邸報」印 */
-.jw-hero { position: relative; margin: 0 -16px; min-height: calc(236px + var(--top)); padding-top: var(--top); overflow: hidden; }
-.jw-art { position: absolute; inset: 0 0 auto 0; width: 100%; height: calc(240px + var(--top)); object-fit: cover; object-position: center 45%; display: block; }
-.jw-hero::after { content: ""; position: absolute; inset: 0 0 auto 0; height: calc(241px + var(--top)); pointer-events: none; z-index: 1;
-  background: linear-gradient(180deg, rgba(20, 14, 8, 0.55) 0, rgba(20, 14, 8, 0.05) 24%, rgba(var(--jw-fade), 0.4) 52%, rgba(var(--jw-fade), 0.92) 82%, rgb(var(--jw-fade)) 100%); }
+.jw-hero { position: relative; margin: 0 -16px; min-height: 190px; overflow: hidden; }
+.jw-art { position: absolute; inset: 0 0 auto 0; width: 100%; height: 200px; object-fit: cover; object-position: center 45%; display: block; }
+.jw-hero::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 201px; pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, rgba(20, 14, 8, 0.1) 0, rgba(20, 14, 8, 0) 22%, rgba(var(--jw-fade), 0.4) 52%, rgba(var(--jw-fade), 0.92) 82%, rgb(var(--jw-fade)) 100%); }
 @media (prefers-color-scheme: dark) { .jw-art { filter: brightness(0.74) saturate(0.85); } }
-.jw-hero .jh-st { position: relative; z-index: 3; }
 .jw-pl-hd { position: absolute; z-index: 2; left: 20px; right: 16px; bottom: 2px; display: flex; align-items: flex-end; gap: 10px; }
 .jw-pl-hd h1 { margin: 0; font: 700 44px/1.05 var(--kai); letter-spacing: 0.12em; color: var(--ink); }
 .jw-seal { flex: none; margin-bottom: 8px; display: grid; place-items: center; width: 30px; padding: 5px 0; border: 2px solid var(--accent); border-radius: 4px;
@@ -71,9 +69,9 @@
 .jw-bar::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: calc(var(--h) - 1px); width: 2px; background: #f6ead2; }
 
 /* 拉起的那一塊：頂上留一條暗下去的圖與狀態（點了收起），底下圓角的紙 */
-.jw-hero.mini { min-height: calc(70px + var(--top)); }
-.jw-hero.mini .jw-art { height: calc(120px + var(--top)); }
-.jw-hero.mini::after { height: calc(121px + var(--top)); }
+.jw-hero.mini { min-height: 56px; }
+.jw-hero.mini .jw-art { height: 96px; }
+.jw-hero.mini::after { height: 97px; }
 .jw-dim { position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; background: rgba(15, 10, 5, 0.45); cursor: pointer; }
 .jw-sheet { position: relative; z-index: 4; margin: -6px -16px 0; padding: 8px 16px 20px; min-height: calc(100vh - 120px); background: var(--paper); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22); }
 .jw-grip { width: 44px; height: 4px; margin: 0 auto 6px; border-radius: 2px; background: var(--line); }

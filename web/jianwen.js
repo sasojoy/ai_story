@@ -149,10 +149,9 @@
 
   // ── 頁首 ──
   function jwHero(m, mini) {
-    const st = typeof jhStatusHtml === "function" ? jhStatusHtml(m) : "";
     const art = `<img class="jw-art" src="${JW_ART}" alt="" decoding="async">`;
-    if (mini) return `<section class="jw-hero mini${st ? " st" : ""}">${art}${st}<button class="jw-dim" data-act="jw-close" aria-label="${JW_CLOSE}"></button></section>`;
-    return `<section class="jw-hero${st ? " st" : ""}">${art}${st}<div class="jw-pl-hd"><h1>見聞</h1><span class="jw-seal" aria-hidden="true">${JW_SEAL.split("").join("<br>")}</span></div></section>`;
+    if (mini) return `<section class="jw-hero mini">${art}<button class="jw-dim" data-act="jw-close" aria-label="${JW_CLOSE}"></button></section>`;
+    return `<section class="jw-hero">${art}<div class="jw-pl-hd"><h1>見聞</h1><span class="jw-seal" aria-hidden="true">${JW_SEAL.split("").join("<br>")}</span></div></section>`;
   }
   // 圖下一句：天下形勢最新一篇的頭一句；沒有就是本週的主題
   function jwProse(m) {
