@@ -1,6 +1,6 @@
 // What waves B and C did not reach: the prologue (staged), the map's away state, the divine form, the brew, figure talk and the persuade form,
 // the MVP overlay, the ring, buying and selling in the mall, the admin buttons behind a held press or a picked player, the week card, the folded battlefield.
-import { CH, ACT, place, ACCOUNTS as COMMON, accounts, rich, SHEET, EYE, DUTY, stepVia } from "./common.mjs";
+import { CH, ACT, place, ACCOUNTS as COMMON, accounts, rich, SHEET, EYE, DUTY, stepVia, quietNews } from "./common.mjs";
 import { x_week2 } from "./x.mjs";
 
 export const ACCOUNTS = COMMON;
@@ -63,6 +63,9 @@ export const flows = [
     await c.asPlayer("p1");
     await c.tab("map");
     await c.shoot("map_there", { who: "p1" });
+    await c.tab("jianghu");
+    // batch 278: the 江湖新事 invite (and the 改版資訊 sheet after it) sat over every picture from here on (026～ in the AP walk)
+    await quietNews(c);
     await c.tab("jianghu");
     await c.shoot("map_away", { who: "p1" });
   }],

@@ -1,5 +1,5 @@
 // What the main walk did not reach: seals, gear, sorties, crafting from the panel, the push prompts. Wave B's round 3.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero, SHOP_OUT, news as newsPart } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero, SHOP_OUT, news as newsPart, quietNews } from "./common.mjs";
 
 export { ACCOUNTS };
 export const x_week2 = ["x_week2", async (c) => {
@@ -11,6 +11,7 @@ export const x_week2 = ["x_week2", async (c) => {
     await place(c, "白飛", "wan_city");
     await c.api("p2", "/api/main");
     await c.asPlayer("p1");
+    await quietNews(c); // batch 278: the 江湖新事 invite and the 改版資訊 sheet sat over every round that walks this (v, x, extra, y, z)
     await c.shoot("x_j", { who: "p1" });
   }];
 export const flows = [
