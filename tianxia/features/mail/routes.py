@@ -3,14 +3,13 @@
 
 - GET  /api/mail：信匣（actions.inbox）
 - GET  /api/mail/thread?name=&before=：跟一位帖友的往來（actions.thread；打開就記成看過）
-- POST /api/mail/send {name, text}：三段式——A 鎖內問寫不寫得了、字表擋不擋（actions.screen）；B 鎖外請模型審（shell.screen_text，speech.LETTER）；
+- POST /api/mail/send {name, text}：三段式——A 鎖內問寫不寫得了、字表擋不擋（actions.screen）；B 不再請模型審（11/29 起只過字表）；
   C 鎖內再查一次才寄（actions.send）。信只寫進小檔、角色存檔不動。寄成了叫收件人開著的分頁刷新（紅點）。
 - POST /api/mail/block {name, value}、/api/mail/report {id}
 管理者工具（管理頁「書信檢舉」）：mail_remove、mail_keep {id}、mail_mute {name, days}。
 """
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from tianxia import speech
 from tianxia.core.features import AdminTool
 
 from . import actions
@@ -70,7 +69,8 @@ def router(shell) -> APIRouter:
         if op == "send":
             limit = game.content.config.mail.max_chars
             text = actions.clean(str(body.get("text", ""))[: limit * 2])
-            verdict = shell.screen_text(game, text, speech.LETTER) if shell.look(game, lambda g: actions.screen(g, name, text)) else ""
+            # Joy 2026-11-29「早安 午安 晚安」被模型擋下：私信只有收信的人看得到、有檢舉與封鎖，只過字表，不再請模型審
+            verdict = ""
 
             def go(g):
                 nonlocal sent
