@@ -305,3 +305,13 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-desc.clamp.one[data-act] { border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin: -8px 0; } /* 收一行的字：overflow 切在 padding 外緣，透明邊框才點得到又不露出第二行 */
 .tx-chg[data-act] { position: relative; }
 .tx-chg[data-act]::after { content: ""; position: absolute; inset: -12px -4px; } /* 紀錄裡「名號傳開 ›」那一顆字籤：點的範圍撐到 44 */
+
+/* 眼下只放能做的事（Joy 2026-11-29）：沒有能做的不出大卡，只剩一行淡字；右上那顆只在還有別件能做時是紅的 */
+.jh-more.quiet { background: transparent; color: var(--ink-2); border: 1px solid var(--line); }
+.jh-eye.idle { padding: 0; border-left-width: 1px; box-shadow: none; background: transparent; }
+.jh-eye-idle { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; text-align: left; }
+.jh-eye-idle b { font: 400 15px var(--kai); letter-spacing: 0.06em; }
+.jh-eye-idle span { flex: none; font: 400 13px var(--sans); }
+.jh-eye-idle i { font-style: normal; margin-left: 4px; }
+.jh-hids { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font: 400 13px var(--sans); color: var(--ink-2); }
+.jh-row .jh-row-go.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }

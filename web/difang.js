@@ -50,7 +50,27 @@
     if (c && c.claim && c.claim.length) return { key: `df:${c.affair}:claim`, seal: DF_SEAL, title: c.title, sub: DF_CLAIM_SUB, btn: DF_GO_CLAIM, attrs: 'data-act="jh-sheet" data-sheet="difang"' };
     if (!c || c.status !== "open") return null;
     const now = c.acts[c.act - 1] || {};
-    return { key: `df:${c.affair}:${c.act}`, seal: DF_SEAL, title: c.title, sub: `${DF_NUM[c.act - 1] || ""}・${now.name || ""}`, btn: DF_GO, attrs: 'data-act="jh-sheet" data-sheet="difang"' };
+    const item = { key: `df:${c.affair}:${c.act}`, seal: DF_SEAL, title: c.title, sub: `${DF_NUM[c.act - 1] || ""}・${now.name || ""}`, btn: DF_GO, attrs: 'data-act="jh-sheet" data-sheet="difang"' };
+    const why = dfWaitWhy(c);
+    return why ? { ...item, wait: true, sub: why, btn: DF_LOOK } : item;
+  }
+  // 此刻做不了（人不在那一帶、今天三次赴完、這一幕今天上去過、體力不夠）：排進「在等的」、不亮，寫一句什麼時候再來（Joy 2026-11-29「已經不能做事了」）
+  const DF_WAIT_AWAY = "人到了{region}，才出得上力"; // 待 joy 潤
+  const DF_WAIT_FULL = "今日已出力，明天還能再赴"; // 待 joy 潤
+  const DF_WAIT_STRUCK = "今天上去過了，明天再來"; // 待 joy 潤
+  const DF_WAIT_TIRED = "體力不夠，歇一歇再赴"; // 待 joy 潤
+  const DF_LOOK = "看進度"; // 待 joy 潤：在等的那一列，點了照樣拉起那一層看大家出力
+  function dfWaitWhy(c) {
+    if (c.away) return DF_WAIT_AWAY.replace("{region}", c.region || "");
+    const opts = c.options || [];
+    if (c.act < 3) {
+      if (c.event) return "";
+      const o = opts.find((x) => x.id === "difang:go");
+      if (o && o.enabled) return "";
+      return o && c.left ? DF_WAIT_TIRED : DF_WAIT_FULL;
+    }
+    const ways = opts.filter((x) => x.id.startsWith("difang:strike:"));
+    return ways.some((o) => o.enabled) ? "" : DF_WAIT_STRUCK;
   }
 
   function dfInk(fill) { // 一條墨痕：照這一幕湊了多少往右暈開，不寫數字
