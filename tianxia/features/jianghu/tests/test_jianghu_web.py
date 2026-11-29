@@ -28,7 +28,7 @@ def test_on_draws_the_new_skeleton(wan):  # noqa: F811
     assert page.startswith('<div class="jh-page">')
     hero = page.split('class="jh-prose"')[0]
     assert 'class="jh-art"' in hero and m["art"]["src"] in hero  # 場景圖滿版
-    assert 'data-act="sheet"' not in hero and 'data-act="hero-attrs"' not in hero and "jh-st" not in hero  # 狀態列不再疊在圖上：用殼的那一條（2026-11-29 統一）
+    assert 'data-act="sheet"' in hero and 'data-act="hero-attrs"' in hero  # 設定鈕、名號印在圖上那一行
     assert "<h1>大將軍府</h1>" in hero
     assert 'class="card scene rv' not in page  # 舊的場景卡不畫
     acts = page.split('class="jh-acts"')[1]
@@ -118,7 +118,7 @@ def test_peers_here_marks_same_sect_only_when_on(wan):  # noqa: F811
 
 
 def test_no_pill_button_and_the_stamina_sheet(wan):  # noqa: F811
-    """丹鈕拿掉（Joy 2026-11-25「可以」）：狀態行沒有丹；體力不夠灰著的牌點了拉起體力的小卡，卡上服一顆。"""
+    """丹鈕拿掉（Joy 2026-11-25「可以」）：狀態行沒有丹，點體力條拉起體力的小卡，卡上服一顆；體力不夠灰著的牌點了也拉起它。"""
     wan.content.config.jianghu.enabled = True
     wan.state.player.stamina_pills = 5
     wan.state.player.stamina = 1
@@ -126,7 +126,7 @@ def test_no_pill_button_and_the_stamina_sheet(wan):  # noqa: F811
     assert m["status"]["pills"]
     page = run(m, "return H.pageJianghu();")
     hero = page.split('class="jh-prose"')[0]
-    assert 'data-act="pill"' not in hero and 'data-sheet="stam"' not in hero  # 狀態列（體力條）在殼的那一條上，不在圖上（2026-11-29 統一）
+    assert 'data-act="pill"' not in hero and 'data-sheet="stam"' in hero
     assert 'data-act="jh-stam"' in page.split('class="jh-acts"')[1].split("</div>")[0]
     sheet = run(m, 'H.S.jhSheet = "stam"; return H.pageJianghu();')
     assert 'data-act="pill"' in sheet and "還有 5 顆" in sheet
@@ -334,3 +334,18 @@ def test_only_peers_here_draw_a_crowd_card_not_plus_n(wan):  # noqa: F811
     m["here"] = [{"name": f"俠{i}", "side": ""} for i in range(9)]
     people = run(m, "return H.pageJianghu();").split('class="jh-blk jh-people"')[1].split("</section>")[0]
     assert "jh-crowd" not in people and '<button class="jh-ic all" data-act="jh-sheet" data-sheet="people">' in people and "＋9 俠客" in people
+
+
+def test_one_bar_on_every_page(wan):  # noqa: F811
+    """全站一條狀態列（Joy 2026-11-29 選「全部改成疊在圖上的那條」）：新江湖頁開著時，殼的 #top（輿圖、信匣這些沒有大圖的頁）
+    畫的也是江湖頁那一條（墨底），不畫原本的頭像、元寶鈕與四格數字；在路上時路程一行寫在底下；點體力在底下攤開，服丹的鈕在那裡。"""
+    wan.content.config.jianghu.enabled = True
+    m = server.main_view(wan)
+    top = run(m, "return H.topHtml();")
+    assert top.startswith('<div class="top-ink"><header class="jh-st">') and 'data-act="stam-help"' in top
+    assert "who-ava" not in top and "mall-btn" not in top and 'class="vitals"' not in top
+    wan.state.player.stamina_pills = 5
+    opened = run(server.main_view(wan), "return H.topHtml();", S={"stamOpen": True})
+    assert 'id="stam-help"' in opened and 'data-act="pill"' in opened
+    wan.content.config.jianghu.enabled = False
+    assert "top-ink" not in run(server.main_view(wan), "return H.topHtml();")
