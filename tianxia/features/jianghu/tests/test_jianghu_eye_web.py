@@ -40,7 +40,7 @@ def test_used_up_affair_is_waiting_not_on_the_card():
     used = _card(options=[{**GO, "enabled": False}], left=0)
     html = _run(_m(used), "return H.jhEyeHtml(m, {});")
     assert "jh-eye-go" not in html and "jh-more" not in html  # 沒有能做的：不出大卡、沒有紅的「另有」
-    assert 'class="jh-eye idle"' in html and "眼下沒有要做的事" in html and "在等的 1 件" in html
+    assert 'class="jh-eye idle"' in html and "一時風靜，且歇歇腳" in html and "在等的 1 件" in html
     sheet = _run(_m(used), 'H.S.jhSheet = "eye"; H.S.jhWait = true; return H.jhSheetHtml(m, {});')
     row = sheet.split('<div class="jh-row wait">')[1]
     assert "宛城時疫" in row and "今日已出力，明天還能再赴" in row and 'data-sheet="difang"' in row and "看進度" in row  # 照樣看得到大家的進度

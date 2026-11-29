@@ -315,7 +315,7 @@
     return { show: on.filter((x) => !hid.includes(x)), hid, wait };
   }
   const JH_HIDS = "收起來的 {n} 件"; // 待 joy 潤
-  const JH_IDLE = "眼下沒有要做的事"; // 待 joy 潤：能做的都做了（或收起來了），只剩在等的
+  const JH_IDLE = "一時風靜，且歇歇腳"; // 待 joy 潤：能做的都做了（或收起來了），只剩在等的
   // 眼下那一張：只放此刻能做、沒收起來的第一件；都沒有就不出大卡，只留一行淡字（點了拉起清單看在等的、收起的）
   function jhEyeHtml(m, p) {
     const { show, hid, wait } = jhEyeSort(m, p);
