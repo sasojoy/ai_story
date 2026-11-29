@@ -47,6 +47,7 @@ def test_the_engine_data_is_there(m):
 
 
 def test_collapsed_bar_has_a_titles_line(m):
+    m["jianghu"] = None  # 新江湖頁開著時頂上是江湖頁那一條（2026-11-29 統一），稱號那一行是原本那一條的事
     top = run(m, "return H.topHtml();")
     assert 'class="who-renown-line"' in top
     assert '<span class="rn-fame">名動一方</span>' in top and '<span class="rn-xia">一方豪俠</span>' in top
@@ -69,6 +70,7 @@ def test_a_dot_shows_that_tier(m):
 
 
 def test_tight_bar_moves_the_virtue_title_into_the_name_row(m):
+    m["jianghu"] = None  # 原本那一條（新江湖頁關著）
     top = run(m, "return H.topHtml();", S={"renownTight": True})
     assert 'class="who-renown-line"' not in top and "一方豪俠" in top
 
