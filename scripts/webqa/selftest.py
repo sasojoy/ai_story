@@ -13,6 +13,9 @@
      The yw round again with the new 江湖頁's .jh-page padding changed in web/jianghu.css (jh-padding, batch 272): red, so the page the
      players see (on in season21) is really looked at. --jh-only runs just that one.
      The v round with the new 俠客頁's .xk-page padding changed in web/xiake.css (xk-padding, batch 273): red. --xk-only runs just that one.
+     Batch 276, the two controls for lcd-off-blend (noise.py): .card's background 4 levels darker (card-bg-4, the c round: styles
+     differ, red), and the 戰報頁's scene picture 4 levels up in every channel (img-plus4, the y round: red as pixels at 1280, and
+     lcd-off-blend takes none of it). --blend-only runs just those two.
   4. A comment added to a stylesheet: the replay runs from the gate and stays green.
   5. Hostile pages: one stuck in a loop stops the walk with exit 2 instead of hanging, an alert on the head alone goes red and the walk goes on.
 
@@ -127,6 +130,29 @@ def _xk_control(a, rows: list) -> None:
         a.only = only
 
 
+def _blend_controls(a, rows: list) -> None:
+    """Batch 276: noise.py lcd-off-blend takes at most 3 levels a channel with the DOM and every style the same. Two changes it must
+    not take: .card's background 4 levels darker (card-bg-4; the styles differ: red), on the c round's accounts and smoke; and the
+    戰報頁's scene picture 4 levels up in every channel (img-plus4; styles the same, pixels 4 apart: red as pixels at 1280, where the
+    LCD flag was the trouble), on the y round's duel and sortie (about 3 minutes)."""
+    only = a.only
+    try:
+        a.only = a.only or "accounts,smoke"
+        s = _gate(a, "mut_" + gate.CARD_BG_4, "--mutate", gate.CARD_BG_4)
+        classes = sorted({x["class"] for x in s["real"]})
+        rows.append((f"c round --mutate {gate.CARD_BG_4} goes red (styles differ, never lcd-off-blend)", s["code"] == 1 and "style" in classes,
+                     f"exit {s['code']} real {len(s['real'])}: {classes} blend {s.get('blend')} {s['took']}s"[:300]))
+        a.only = "accounts,rich,y_duel,y_sortie"
+        s = _gate(a, "mut_" + gate.IMG_PLUS4, "--mutate", gate.IMG_PLUS4, rounds="y")
+        walk = [x for x in s["real"] if x["class"] == "pixel" and not x["round"].startswith("replay")]
+        taken = [r["file"] for r in s.get("noise_rows", []) if r["class"] == "lcd-off-blend" and "_y_so_" in r["file"]]
+        rows.append((f"y round --mutate {gate.IMG_PLUS4} goes red as pixels at 1280 and lcd-off-blend takes none of the 戰報頁",
+                     s["code"] == 1 and any("y_so_result" in x["scene"] and "__1280" in x["detail"]["file"] for x in walk) and not taken,
+                     f"exit {s['code']} pixel rows {len(walk)}: {sorted(x['detail']['file'] for x in walk)[:6]} blend on so {taken[:4]} {s['took']}s"[:300]))
+    finally:
+        a.only = only
+
+
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -144,18 +170,21 @@ def main(argv=None) -> int:
     ap.add_argument("--yw-only", action="store_true", help="only the yw round's two controls (batch 256)")
     ap.add_argument("--jh-only", action="store_true", help="only the new 江湖頁's control, jh-padding on the yw round (batch 272)")
     ap.add_argument("--xk-only", action="store_true", help="only the new 俠客頁's control, xk-padding on the v round (batch 273)")
+    ap.add_argument("--blend-only", action="store_true", help="only the two lcd-off-blend controls, card-bg-4 and img-plus4 (batch 276)")
     a = ap.parse_args(argv)
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
     rows = []
     corpus = os.path.join(a.out, "corpus")
+    if a.blend_only:
+        _blend_controls(a, rows)
     if a.yw_only:
         _yw_controls(a, rows)
     if a.jh_only:
         _jh_control(a, rows)
     if a.xk_only:
         _xk_control(a, rows)
-    a.yw_only = a.yw_only or a.jh_only or a.xk_only
+    a.yw_only = a.yw_only or a.jh_only or a.xk_only or a.blend_only
     if not a.replay_only and not a.yw_only:
         s1 = _gate(a, "same1", "--keep-corpus", corpus, rounds=a.rounds)
         rows.append(("base against base is green", s1["code"] == 0, f"exit {s1['code']} real {len(s1['real'])} noise {s1['noise']} {s1['took']}s"))
@@ -180,6 +209,7 @@ def main(argv=None) -> int:
         rows.append((f"c round --mutate {gate.IMG_BATTLE_SPOT} goes red on the battle card's band and repaint-variants takes none of it",
                      s["code"] == 1 and any("bt_watch_open" in x["scene"] and "375-light" in x["detail"]["file"] for x in walk) and not taken,
                      f"exit {s['code']} pixel rows {len(walk)}: {sorted(x['scene'] for x in walk)[:8]} repaint-variants on bt_watch {taken[:4]}"[:300]))
+        _blend_controls(a, rows)
         _yw_controls(a, rows)
         _jh_control(a, rows)
         _xk_control(a, rows)

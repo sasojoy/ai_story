@@ -23,6 +23,12 @@ The classes (each one came from a real row of waves B and C):
                three ways (a whole-page paint; the countdown's piece repainted alone, 713 px 1 level; the whole card's picture, 4448 px
                3 levels), and the first picture is one of them at random (red 2 runs in 8). Left red: no picture in common (a side stuck in
                the third way for the whole scene was 1 time in 32), and anything only one side can draw: it is in none of the other's.
+  lcd-off-blend  batch 276: driver.mjs starts chrome with --disable-lcd-text (text is grayscale everywhere, so the 1280 window's text
+               on a scene picture can no longer be LCD on one side and grayscale on the other, batches 272-274). That flag brings its own
+               rounding: the z round's admin tab pills, their bottom edge 127-131 px 2 levels at 1280 in most admin scenes, at random.
+               Only when the DOM and every computed style agree (no used value either), neither side unstable, the same size, and no
+               pixel of any channel more than BLEND_MAX_LEVELS (3) apart; no area limit. It comes after aa, so it only takes what aa does
+               not (over 100 px). gate.py prints it in its own line of report.txt and summary.json, never added to aa.
 Not a class: main's dadian_left at 375-light __s1 (19 px, 50 levels, the top corners of the shop's dark tiles; 1 run in 13 in batch 260):
 in the run kept to look, every later shot on a side was that side's first picture, and the red run had no picture in common, so
 repaint-variants does not take it and it stays red.
@@ -37,6 +43,8 @@ import re
 
 AA_MAX_LEVELS = 12
 AA_MAX_PIXELS = 100
+BLEND_MAX_LEVELS = 3  # batch 276, lcd-off-blend: set by the PM, never raise it; a row over it is not this class and stays red
+BLEND = "lcd-off-blend"
 GUTTER_PX = 15
 
 LAYOUT_USED_EXACT = {"width", "height", "block-size", "inline-size", "top", "right", "bottom", "left", "perspective-origin", "transform-origin"}
@@ -125,8 +133,9 @@ def within_aa(pixels: int, levels: int) -> bool:
 
 
 def pixel_class(pixels: int, levels: int, *, view: str, sw_a=None, sw_b=None, only_share: bool = False, only_tale: bool = False,
-                clean: bool = True, unstable: bool = False, same_size: bool = True) -> str | None:
-    """One screenshot differs. clean: DOM and styles agree after masking (for the gutter: styles differ only in used values)."""
+                clean: bool = True, unstable: bool = False, same_size: bool = True, clean_strict: bool = False) -> str | None:
+    """One screenshot differs. clean: DOM and styles agree after masking (for the gutter: styles differ only in used values).
+    clean_strict: the DOM agrees and no computed style differs at all (used values too); only then lcd-off-blend."""
     if unstable or not clean or not same_size:
         return None
     if only_share:
@@ -137,7 +146,22 @@ def pixel_class(pixels: int, levels: int, *, view: str, sw_a=None, sw_b=None, on
         return "gutter"
     if within_aa(pixels, levels):
         return "aa"
+    if within_blend(levels, clean_strict=clean_strict):
+        return BLEND
     return None
+
+
+def within_blend(levels: int, *, clean_strict: bool) -> bool:
+    """Batch 276: lcd-off-blend's own test (pixel_class has already checked unstable, clean and the size)."""
+    return clean_strict and levels <= BLEND_MAX_LEVELS
+
+
+def blend_column(noise_rows) -> dict:
+    """Batch 276: lcd-off-blend's own line in report.txt and summary.json (never added to aa): how many scenes, the largest piece."""
+    rows = [r for r in noise_rows if r.get("class") == BLEND]
+    scenes = {(r.get("round"), r["file"].split("__", 1)[0]) for r in rows}
+    return {"scenes": len(scenes), "shots": len(rows), "max_px": max((r["pixels"] for r in rows), default=0),
+            "max_levels": max((r["levels"] for r in rows), default=0)}
 
 
 def recheck_candidate(*, clean_strict: bool, unstable: bool, same_size: bool) -> bool:

@@ -1112,3 +1112,75 @@ def test_selftest_keeps_the_replay_work_only_when_the_animation_pass_is_red(tmp_
     assert work.exists() is anim_real, "紅了才留，綠的照舊清掉"
     if anim_real:
         assert "first pg_007 style pg_007.json" in anim[2] and str(work) in anim[2], "那一列寫第一筆與留下來的夾"
+
+
+# 第 276 批：driver.mjs 開 --disable-lcd-text（1280 那一窗場景圖上的字一邊 LCD 一邊灰階，第 272～274 批），旗標自己帶來的進位差
+# （z 回合管理頁分頁鈕底邊 127～131 px、2 級）歸 lcd-off-blend：DOM 與計算樣式全同（used 值也算差）、尺寸一樣、每個色版不超過 3 級
+def _walk_levels(root: Path, *, dots: int, level: int, **kw) -> Path:
+    """_walk 那一張 375-light 的圖改成塗 dots 個點、每點差 level 級（_walk 塗的是 5 級）。"""
+    from PIL import Image
+
+    _walk(root, dots=dots, **kw)
+    img = Image.new("RGB", (40, 40), (255, 255, 255))
+    for i in range(dots):
+        img.putpixel((i % 40, i // 40), (255 - level, 255, 255))
+    img.save(root / "shots" / "001_scene__375-light.png")
+    return root
+
+
+def test_lcd_off_blend_takes_three_levels_and_never_four(noise):
+    assert noise.BLEND_MAX_LEVELS == 3, "企劃者與 PM 定的上限，不准調高"
+    assert noise.pixel_class(131, 2, view="1280", clean_strict=True) == "lcd-off-blend"
+    assert noise.pixel_class(100000, 3, view="1280", clean_strict=True) == "lcd-off-blend", "不設面積上限"
+    assert noise.pixel_class(131, 4, view="1280", clean_strict=True) is None, "4 級就不是這一類"
+    assert noise.pixel_class(131, 2, view="1280") is None, "沒說樣式全同（clean_strict）就不收"
+    assert noise.pixel_class(131, 2, view="1280", clean=False, clean_strict=True) is None
+    assert noise.pixel_class(131, 2, view="1280", clean_strict=True, same_size=False) is None
+    assert noise.pixel_class(131, 2, view="1280", clean_strict=True, unstable=True) is None
+    assert noise.pixel_class(100, 2, view="1280", clean_strict=True) == "aa", "小的照舊歸 aa（aa 在前）"
+
+
+def test_lcd_off_blend_in_a_walk_only_with_the_dom_and_every_style_the_same(compare, tmp_path):
+    a = _walk(tmp_path / "a", dots=0)
+    out = compare.compare(a, _walk_levels(tmp_path / "b", dots=500, level=3), HOSTS)
+    assert out["real"] == [] and out["noise"] == {"lcd-off-blend": 1}
+    assert out["noise_rows"] == [{"file": "001_scene__375-light.png", "class": "lcd-off-blend", "pixels": 500, "levels": 3, "box": [0, 0, 40, 13]}]
+    assert _classes(compare.compare(a, _walk_levels(tmp_path / "c", dots=500, level=4), HOSTS)) == ["pixel"], "一個色版差 4 級就紅"
+    out = compare.compare(a, _walk_levels(tmp_path / "d", dots=500, level=3, vals=("blue", "1px")), HOSTS)
+    assert _classes(out) == ["pixel", "style"], "樣式指紋不同（卡的底色改了）照紅"
+    out = compare.compare(a, _walk_levels(tmp_path / "e", dots=500, level=3, vals=("red", "312.5px")), HOSTS)
+    assert "pixel" in _classes(out) and "lcd-off-blend" not in out["noise"], "used 值動了也算樣式有差，不收"
+    out = compare.compare(a, _walk_levels(tmp_path / "f", dots=500, level=3, dom="<body><p>乙</p></body>"), HOSTS)
+    assert _classes(out) == ["dom", "pixel"], "DOM 有差照紅"
+    out = compare.compare(a, _walk_levels(tmp_path / "g", dots=60, level=3), HOSTS)
+    assert out["noise"] == {"aa": 1}, "100 px 以內照舊是 aa"
+
+
+def test_lcd_off_blend_has_its_own_column(noise):
+    rows = [{"round": "z", "file": "003_z_ad_battle_hold__1280.png", "class": "lcd-off-blend", "pixels": 131, "levels": 2},
+            {"round": "z", "file": "003_z_ad_battle_hold__1280__s1.png", "class": "lcd-off-blend", "pixels": 127, "levels": 2},
+            {"round": "z", "file": "005_z_ad_trend_hold__1280.png", "class": "lcd-off-blend", "pixels": 129, "levels": 3},
+            {"round": "z", "file": "041_z_op_seal_stir_close__375-dark.png", "class": "aa", "pixels": 14, "levels": 1}]
+    assert noise.blend_column(rows) == {"scenes": 2, "shots": 3, "max_px": 131, "max_levels": 3}
+    assert noise.blend_column([]) == {"scenes": 0, "shots": 0, "max_px": 0, "max_levels": 0}
+
+
+def test_the_blend_controls_change_what_they_say(tmp_path):
+    # 第 276 批：selftest 的兩個對照。img-plus4：戰報頁的場景圖每個像素每個色版加 4 級（255 停在 255）、同尺寸、存無損，指紋一樣、像素差 4 → 要紅；
+    # card-bg-4：.card 的底色暗 4 級，樣式指紋不同 → 要紅
+    Image = pytest.importorskip("PIL.Image")
+    gate = _load("gate")
+    ev = tmp_path / "web" / "img" / "events"
+    ev.mkdir(parents=True)
+    for name in ("fight.webp", "camp.webp"):
+        Image.new("RGB", (4, 3), (10, 200, 253)).save(ev / name, format="WEBP", lossless=True)
+    gate.mutate(str(tmp_path), gate.IMG_PLUS4)
+    for name, px in (("fight.webp", (14, 204, 255)), ("camp.webp", (10, 200, 253))):
+        with Image.open(ev / name) as im:
+            assert (im.format, im.size) == ("WEBP", (4, 3)) and im.convert("RGB").getpixel((3, 2)) == px, name
+    assert gate.IMG_PLUS4_FILE == "web/img/events/fight.webp"
+    assert '"/static/img/events/fight.webp"' in (ROOT / "web" / "jianghu.js").read_text(encoding="utf-8")  # 戰報頁的場景圖換了檔名，突變要跟著換
+    (tmp_path / "web" / "style.css").write_text("a { color: red; }\n.card { background: var(--card); }\n", encoding="utf-8")
+    gate.mutate(str(tmp_path), gate.CARD_BG_4)
+    css = (tmp_path / "web" / "style.css").read_text(encoding="utf-8")
+    assert css == "a { color: red; }\n.card { background: var(--card);   background: rgb(from var(--card) calc(r - 4) calc(g - 4) calc(b - 4));\n}\n"
