@@ -5,16 +5,13 @@
  *
  * 由上到下（第一批：骨架）：
  *   1. 場景圖滿版、往下暈進紙色；地名楷書大字題在畫上，旁邊一枚直書小印（戰火、荒……）
- *   2. 狀態一行疊在圖上：名號印、名號、等級與陣營、體力與氣血兩條細條加數字、時刻、右上設定鈕
+ *   2. 狀態列（2026-11-29 統一）：不再疊一條自己的在圖上，跟每一頁一樣用殼的那一條（app.js 的 topHtml，信匣那一種），圖從它底下開始
  *   3. 旁白不裝框：場景描述一兩行、剛發生的事一行
  *   4. 眼下（第二批換成一張卡）：這一批先照舊放進行中、來信、本週卡
  *   5. 四顆行動牌：同一種元件（第一批先套在原本的行動列上；軍務、行路的清單在第四批）
  *   6～7. 這裡的人、這裡的去處：第三、四批；這一批照舊畫原本那兩排
- * 銀兩、心神、元寶這一版不在狀態行（Joy 還沒回要不要放回來）：JH_PURSE 改 true 就畫回去。
  */
 "use strict";
-
-  const JH_PURSE = false; // 銀兩、心神放回狀態行：改 true（施工單「先做成容易加回去」）
 
   // 開著、又是閒著的那一刻才換排法（決戰面板開著、師父在說話的序章也不換）
   // 決戰集結中照常行動（第六批）：閒著的頁照畫，集結那一條在頁上；開打了換決戰面板
@@ -58,27 +55,6 @@
 
   // 一條細條：名字一個字、條、數字（數字寫在條右邊，不壓在條上）
   const jhBar = (cls, word, now, max) => `<div class="jh-bar ${cls}"><em>${word}</em><i style="--w:${pct(now, max)}%"></i><b>${now | 0}</b></div>`;
-
-  // 狀態一行：疊在圖最上面
-  function jhStatusHtml(m) {
-    const s = m.status || {};
-    const vit = [
-      shown("stamina") ? jhBar("stam", "體", s.stamina, s.stamina_max) : "",
-      shown("hp") ? jhBar("hp", "血", s.hp, s.hp_max) : "",
-    ].join("");
-    // 「丹 N」不在這一行（Joy 2026-11-25「可以」）：點體力那一條拉起體力的小卡，在那裡服；體力不夠被擋下來時提示上直接有「服一顆」
-    const pill = "";
-    const purse = JH_PURSE && shown("silver") ? `<div class="jh-purse"><span><em>銀</em>${s.silver | 0}</span>${s.xinshen ? `<span><em>${esc(s.xinshen.name)}</em>${s.xinshen.now | 0}</span>` : ""}</div>` : "";
-    const when = s.calendar ? s.calendar.text : `第${s.day}天 ${s.clock}`;
-    const help = S.stamOpen && s.stamina_help && s.stamina_help.length
-      ? `<div class="jh-help" id="stam-help">${s.stamina_help.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : "";
-    return `<header class="jh-st">
-        <button class="jh-me" data-act="hero-attrs" aria-label="看屬性">${esc((s.name || "").slice(0, 1))}${s.stat_points ? dotHtml(true) : ""}</button>
-        <div class="jh-nm"><b>${esc(s.name || "")}</b><small>${s.level | 0} 級・${esc(jhMySide(m) || JH_FREE)}${s.anonymous ? "・匿名" : ""}</small></div>
-        <div class="jh-vit"${shown("stamina") ? ` data-act="jh-sheet" data-sheet="stam" role="button" tabindex="0" aria-label="${JH_STAM}"` : ""}>${vit}<span class="jh-tm">${esc(when)}</span></div>${pill}
-        <button class="jh-gear" data-act="sheet" aria-label="設定">⚙${dotHtml(dotAt("sheet"))}</button>
-      </header>${purse}${help}`;
-  }
 
   // 場景圖：閒著時是地點的圖；眼前不是地點（少見：伺服器給的是別的圖）時用上一張地點的圖，都沒有就只有紙
   function jhArtSrc(m) {
@@ -493,7 +469,6 @@
   function jhMomentHero(m, title, seal, src) {
     try { document.documentElement.classList.add("jh2"); } catch (e) { /* 測試裡沒有 document */ }
     return `<section class="jh-hero">${src ? `<img class="jh-art" src="${esc(src)}" alt="" decoding="async">` : '<div class="jh-art none"></div>'}
-        ${jhStatusHtml(m)}
         <div class="jh-pl">${seal ? `<span class="jh-seal">${esc(seal)}</span>` : ""}<h1>${esc(title).replace(/（([^（）]*)）$/, '<small class="jh-ground">$1</small>')}</h1></div>
       </section>`; // 標題後面的地形（感悟「有所感・鐵匠鋪（城鎮）」）縮成一枚小字，不跟大字擠一行
   }
@@ -781,7 +756,6 @@
   const JH_KIN = "同門"; // 待 joy 潤
   const JH_ROW_MAX = 6; // 一排六格（390 寬），人再多也是一排
   const JH_SIDES2 = ["官軍", "黃巾"];
-  const JH_FREE = "散人"; // 狀態行只寫等級・陣營（PM 2026-11-25）：門派與頭銜在點名號印拉起的卡上
   function jhMySide(m) {
     return String((m.status && m.status.affiliation) || "").split("・").find((x) => JH_SIDES2.includes(x)) || "";
   }
@@ -985,7 +959,6 @@
     const name = jhPlaceName(m);
     const hero = `<section class="jh-hero${m.art && m.art.mood ? ` mood-${esc(m.art.mood)}` : ""}">
         ${src ? `<img class="jh-art" src="${esc(src)}" alt="" decoding="async">` : '<div class="jh-art none"></div>'}
-        ${jhStatusHtml(m)}
         <div class="jh-pl"><h1>${esc(name)}</h1>${seal ? `<span class="jh-seal">${esc(seal)}</span>` : ""}</div>
       </section>`;
     // 眼下一張卡排在旁白底下、行動牌上面（高度固定：事再多也只多「另有 N 件」那幾個字）
