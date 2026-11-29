@@ -83,10 +83,10 @@
     const x = c.match;
     if (x && c.phase === "fought") {
       const t = x.won === "us" ? LJ_SUB_WON : x.won === "them" ? LJ_SUB_LOST : LJ_SUB_TIE;
-      return { ...base, key: `lj:${c.week}:fought`, sub: ljFill(t, x) };
+      return { ...base, key: `lj:${c.week}:fought`, sub: ljFill(t, x), ack: true }; // 打完了只是告訴你：卡上第二顆是「知道了」，按了收起來
     }
     if (x && c.phase === "drawn" && c.plan && !c.plan.text) return { ...base, key: `lj:${c.week}:plan`, sub: ljFill(LJ_SUB_PLAN, { fight: c.fight }) };
-    if (x && c.phase === "drawn") return { ...base, key: `lj:${c.week}:drawn`, sub: ljFill(LJ_SUB_DRAWN, { ...x, fight: c.fight }) };
+    if (x && c.phase === "drawn") return { ...base, key: `lj:${c.week}:drawn`, sub: ljFill(LJ_SUB_DRAWN, { ...x, fight: c.fight }), wait: true }; // 戰策定了、等開打：在等的
     if (c.can_sign && !c.signed) return { ...base, key: `lj:${c.week}:sign`, sub: ljFill(LJ_SUB_SIGN, c) };
     return null;
   }
