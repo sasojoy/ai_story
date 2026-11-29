@@ -110,7 +110,8 @@ def test_the_wall_paints_each_weekly_winner_and_crowns_the_season():
     assert b.panels[1].foe == actions.GUEST_SECT and b.panels[0].fighters[-1] == ("baima師兄", True)
     assert b.first == "白馬寺" and not b.live
     html = wall_html.page([b])
-    assert "天下第一門・白馬寺" in html and "第三季" in html and "補位" in html
+    assert "天下第一門" in html and 'id="s3-crown"' in html and "第三季" in html and "補位" in html
+    assert html.index("s3-crown") < html.index("第三週")  # 收了季的那一面在這一季最新的那一頭
     assert html.index("第三週") < html.index("第一週")  # 新的在前（rtl：畫在最右邊）
     assert "論劍壁" in wall_html.page([]) and "素牆" in wall_html.page([])
 
