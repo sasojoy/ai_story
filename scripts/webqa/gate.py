@@ -112,6 +112,7 @@ NOT_ON_TABLE = {  # batch 110: page files no round reaches, and why; coverage.py
     "web/tiepu.js": "the 鐵匠鋪重排 package (Joy 2026-11-28) is on in week7 and season21 since Joy 2026-11-28「合 打開」, but the recorded rounds were cut before that and only call tpOn. Rebuild coverage.json on the host when it turns on",
     "web/wanbao.js": "the 萬寶閣重排 package (Joy 2026-11-28) is on in week7 and season21 since Joy 2026-11-28「合 打開」, but the recorded rounds were cut before that and only call wbOn. Rebuild coverage.json on the host when it turns on",
     "web/lunjian.js": "the 門派論劍 package (Joy 2026-11-28「機制這樣可以 開始做」) is off in every profile: lunjianEyeItem answers null until a profile turns it on",
+    "web/topup.js": "the 儲值 package (Joy 2026-11-29「金流的事情現在來處理吧」) is off in every profile until 金流 goes live: rounds only call topupOn and topupBtnHtml, which answer false and an empty string",
     "web/unfold.js": "the unfold package (Joy 2026-11-25) is off in week7 and season21: no round reaches it until a profile turns it on",
     "web/lingyan.js": "the lingyan package (Joy 2026-11-26) is off in every profile: lingyanEntryHtml answers empty until a profile turns it on",
 }

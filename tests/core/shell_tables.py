@@ -266,6 +266,13 @@ NO_LOGIN_ROUTES = {
     ("GET", "/api/mail/thread"): "mail：同上",
     ("POST", "/api/mail/{op}"): "mail：同上",
     ("GET", "/api/looks/img/{look}/{sheet}"): "形象圖，<img> 不帶登入、只回圖",
+    # topup（儲值；Joy 2026-11-29「金流的事情現在來處理吧」、決定卡選「照原計畫：藍新為主」）：藍新打回來的三條，關著 404（gate 先於一切）
+    ("POST", "/topup/notify"): "topup：藍新的伺服器打過來的付款結果通知，沒有 cookie；靠 TradeSha（HashKey、HashIV 只有藍新與我們有）認是藍新、靠單號認是哪一張，入帳編號不重複",
+    ("POST", "/topup/return"): "topup：付完被藍新送回來的瀏覽器，從藍新的網域 POST 過來，SameSite=Lax 的登入 cookie 不會帶；驗法同 notify，只回 303 到 /?topup=<單號>",
+    ("POST", "/topup/customer"): "topup：ATM 取號後被藍新送回來的瀏覽器；同 return，只記轉帳帳號與期限、回 303",
+    ("GET", "/api/topup"): "topup：Config.topup.enabled（與商城）關著 404，連登入都不問（同 /api/events）；開著沒登入 401",
+    ("POST", "/api/topup/order"): "topup：同上",
+    ("GET", "/api/topup/order/{order_no}"): "topup：同上",
     # 先於登入擋掉：沒登入也不是 401，但碰不到資料
     ("POST", "/api/mall/rename"): "先驗名號（空名 400），給了名號才問登入",
     ("GET", "/api/push"): "_web_push：沒開推送 404，開了要登入",
