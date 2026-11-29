@@ -1115,16 +1115,21 @@ def test_selftest_keeps_the_replay_work_only_when_the_animation_pass_is_red(tmp_
 
 
 # 第 276 批：driver.mjs 開 --disable-lcd-text（1280 那一窗場景圖上的字一邊 LCD 一邊灰階，第 272～274 批），旗標自己帶來的進位差
-# （z 回合管理頁分頁鈕底邊 127～131 px、2 級）歸 lcd-off-blend：DOM 與計算樣式全同（used 值也算差）、尺寸一樣、每個色版不超過 3 級
-def _walk_levels(root: Path, *, dots: int, level: int, **kw) -> Path:
-    """_walk 那一張 375-light 的圖改成塗 dots 個點、每點差 level 級（_walk 塗的是 5 級）。"""
+# （z 回合管理頁分頁鈕底邊 127～131 px、2 級）歸 lcd-off-blend：只在 1280 那一窗、DOM 與計算樣式全同（used 值也算差）、尺寸一樣、每個色版不超過 3 級
+def _walk_levels(root: Path, *, dots: int, level: int, view: str = "1280", **kw) -> Path:
+    """_walk 那一張圖改成塗 dots 個點、每點差 level 級（_walk 塗的是 5 級）；view 1280 就把那一窗整個改名成 1280（sw 1280）。"""
     from PIL import Image
 
-    _walk(root, dots=dots, **kw)
+    _walk(root, dots=dots, width=1280 if view == "1280" else None, **kw)
     img = Image.new("RGB", (40, 40), (255, 255, 255))
     for i in range(dots):
         img.putpixel((i % 40, i // 40), (255 - level, 255, 255))
-    img.save(root / "shots" / "001_scene__375-light.png")
+    img.save(root / "shots" / f"001_scene__{view}.png")
+    if view != "375-light":
+        (root / "shots" / "001_scene__375-light.png").unlink()
+        (root / "style" / "001_scene__375-light.json.gz").rename(root / "style" / f"001_scene__{view}.json.gz")
+        rp = root / "report.json"
+        rp.write_text(rp.read_text(encoding="utf-8").replace("375-light", view), encoding="utf-8")
     return root
 
 
@@ -1138,13 +1143,15 @@ def test_lcd_off_blend_takes_three_levels_and_never_four(noise):
     assert noise.pixel_class(131, 2, view="1280", clean_strict=True, same_size=False) is None
     assert noise.pixel_class(131, 2, view="1280", clean_strict=True, unstable=True) is None
     assert noise.pixel_class(100, 2, view="1280", clean_strict=True) == "aa", "小的照舊歸 aa（aa 在前）"
+    for view in ("375-light", "375-dark", "640", "900"):
+        assert noise.pixel_class(131, 2, view=view, clean_strict=True) is None, "只在 1280 那一窗（量到的、LCD 字也只在那一窗）"
 
 
 def test_lcd_off_blend_in_a_walk_only_with_the_dom_and_every_style_the_same(compare, tmp_path):
-    a = _walk(tmp_path / "a", dots=0)
+    a = _walk_levels(tmp_path / "a", dots=0, level=0)
     out = compare.compare(a, _walk_levels(tmp_path / "b", dots=500, level=3), HOSTS)
     assert out["real"] == [] and out["noise"] == {"lcd-off-blend": 1}
-    assert out["noise_rows"] == [{"file": "001_scene__375-light.png", "class": "lcd-off-blend", "pixels": 500, "levels": 3, "box": [0, 0, 40, 13]}]
+    assert out["noise_rows"] == [{"file": "001_scene__1280.png", "class": "lcd-off-blend", "pixels": 500, "levels": 3, "box": [0, 0, 40, 13]}]
     assert _classes(compare.compare(a, _walk_levels(tmp_path / "c", dots=500, level=4), HOSTS)) == ["pixel"], "一個色版差 4 級就紅"
     out = compare.compare(a, _walk_levels(tmp_path / "d", dots=500, level=3, vals=("blue", "1px")), HOSTS)
     assert _classes(out) == ["pixel", "style"], "樣式指紋不同（卡的底色改了）照紅"
@@ -1154,6 +1161,15 @@ def test_lcd_off_blend_in_a_walk_only_with_the_dom_and_every_style_the_same(comp
     assert _classes(out) == ["dom", "pixel"], "DOM 有差照紅"
     out = compare.compare(a, _walk_levels(tmp_path / "g", dots=60, level=3), HOSTS)
     assert out["noise"] == {"aa": 1}, "100 px 以內照舊是 aa"
+    out = compare.compare(_walk(tmp_path / "h", dots=0), _walk_levels(tmp_path / "i", dots=500, level=3, view="375-light"), HOSTS)
+    assert _classes(out) == ["pixel"], "375 那兩窗不收（selftest img-plus4：圖真的加 4 級、頁面壓暗後畫出來只差 2～3 級）"
+    # 淺色的景 1280 那一窗不傾印樣式（driver.mjs）：沒有樣式列不等於樣式一樣，不收（selftest card-bg-4：c 回合 bt_watch_open/shut 1280 卡的底色暗了、113979 px 3 級）
+    j, k = _walk_levels(tmp_path / "j", dots=0, level=0), _walk_levels(tmp_path / "k", dots=500, level=3)
+    for w in (j, k):
+        rep = json.loads((w / "report.json").read_text(encoding="utf-8"))
+        rep["scenes"]["001_scene"]["sty"] = {}
+        (w / "report.json").write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+    assert _classes(compare.compare(j, k, HOSTS)) == ["pixel"], "那一窗兩邊都要有樣式傾印"
 
 
 def test_lcd_off_blend_has_its_own_column(noise):

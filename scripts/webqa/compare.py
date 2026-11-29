@@ -361,7 +361,9 @@ def compare(a: str, b: str, origins, red_dir: str | None = None, red_budget: int
                 if "size" not in d:
                     cls = noise.pixel_class(d["pixels"], d["levels"], view=view, sw_a=at_a.get("sw"), sw_b=at_b.get("sw"), only_share=d.get("only_share", False),
                                             only_tale=d.get("only_tale", False), clean=clean, unstable=unstable,
-                                            clean_strict=dom_same and not props and view not in broken)  # batch 276: lcd-off-blend
+                                            # batch 276, lcd-off-blend: the styles of this window were dumped on both sides and agree (a light
+                                            # scene dumps none at 1280, driver.mjs: there "no style row" proves nothing; selftest card-bg-4)
+                                            clean_strict=dom_same and not props and view not in broken and view in x.get("sty", {}) and view in y.get("sty", {}))
                 if cls:
                     res.noise[cls] += 1
                     res.noise_rows.append({"file": f, "class": cls, "pixels": d["pixels"], "levels": d["levels"], "box": d["box"]})

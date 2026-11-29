@@ -26,8 +26,10 @@ The classes (each one came from a real row of waves B and C):
   lcd-off-blend  batch 276: driver.mjs starts chrome with --disable-lcd-text (text is grayscale everywhere, so the 1280 window's text
                on a scene picture can no longer be LCD on one side and grayscale on the other, batches 272-274). That flag brings its own
                rounding: the z round's admin tab pills, their bottom edge 127-131 px 2 levels at 1280 in most admin scenes, at random.
-               Only when the DOM and every computed style agree (no used value either), neither side unstable, the same size, and no
-               pixel of any channel more than BLEND_MAX_LEVELS (3) apart; no area limit. It comes after aa, so it only takes what aa does
+               Only at 1280, when the DOM and every computed style agree (no used value either), neither side unstable, the same size,
+               and no pixel of any channel more than BLEND_MAX_LEVELS (3) apart; no area limit. What it cannot tell: a picture really
+               changed by 4 levels but drawn dimmed on the page shows 2-3 levels apart (selftest img-plus4 at 1280); the gate stays red
+               on that one through the static file's hash, not through the pixels. It comes after aa, so it only takes what aa does
                not (over 100 px). gate.py prints it in its own line of report.txt and summary.json, never added to aa.
 Not a class: main's dadian_left at 375-light __s1 (19 px, 50 levels, the top corners of the shop's dark tiles; 1 run in 13 in batch 260):
 in the run kept to look, every later shot on a side was that side's first picture, and the red run had no picture in common, so
@@ -146,14 +148,16 @@ def pixel_class(pixels: int, levels: int, *, view: str, sw_a=None, sw_b=None, on
         return "gutter"
     if within_aa(pixels, levels):
         return "aa"
-    if within_blend(levels, clean_strict=clean_strict):
+    if within_blend(levels, view=view, clean_strict=clean_strict):
         return BLEND
     return None
 
 
-def within_blend(levels: int, *, clean_strict: bool) -> bool:
-    """Batch 276: lcd-off-blend's own test (pixel_class has already checked unstable, clean and the size)."""
-    return clean_strict and levels <= BLEND_MAX_LEVELS
+def within_blend(levels: int, *, view: str, clean_strict: bool) -> bool:
+    """Batch 276: lcd-off-blend's own test (pixel_class has already checked unstable, clean and the size). The 1280 window only: the
+    one LCD text was drawn in and the flag's rounding was measured in; at 375 (dpr 2) the selftest's img-plus4, a picture really
+    4 levels up but drawn dimmed to 2-3 on the screen, would have been taken too."""
+    return view == "1280" and clean_strict and levels <= BLEND_MAX_LEVELS
 
 
 def blend_column(noise_rows) -> dict:

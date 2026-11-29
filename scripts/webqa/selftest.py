@@ -137,18 +137,22 @@ def _blend_controls(a, rows: list) -> None:
     LCD flag was the trouble), on the y round's duel and sortie (about 3 minutes)."""
     only = a.only
     try:
-        a.only = a.only or "accounts,smoke"
+        a.only = None  # the whole c round: accounts,smoke draws no .card (measured: 3 scenes, nothing to see)
         s = _gate(a, "mut_" + gate.CARD_BG_4, "--mutate", gate.CARD_BG_4)
-        classes = sorted({x["class"] for x in s["real"]})
-        rows.append((f"c round --mutate {gate.CARD_BG_4} goes red (styles differ, never lcd-off-blend)", s["code"] == 1 and "style" in classes,
-                     f"exit {s['code']} real {len(s['real'])}: {classes} blend {s.get('blend')} {s['took']}s"[:300]))
+        classes = sorted({x["class"] for x in s["real"] if not x["round"].startswith("replay")})
+        rows.append((f"c round --mutate {gate.CARD_BG_4} goes red in the walk (styles differ, never lcd-off-blend)",
+                     s["code"] == 1 and bool({"style", "pixel"} & set(classes)),
+                     f"exit {s['code']} walk classes {classes} blend {s.get('blend')} {s['took']}s"[:300]))
         a.only = "accounts,rich,y_duel,y_sortie"
         s = _gate(a, "mut_" + gate.IMG_PLUS4, "--mutate", gate.IMG_PLUS4, rounds="y")
-        walk = [x for x in s["real"] if x["class"] == "pixel" and not x["round"].startswith("replay")]
+        walk = [x["detail"]["file"] for x in s["real"] if x["class"] == "pixel" and not x["round"].startswith("replay")]
+        static = [x for x in s["real"] if x["class"] == "static-file" and x["scene"].endswith("fight.webp")]
         taken = [r["file"] for r in s.get("noise_rows", []) if r["class"] == "lcd-off-blend" and "_y_so_" in r["file"]]
-        rows.append((f"y round --mutate {gate.IMG_PLUS4} goes red as pixels at 1280 and lcd-off-blend takes none of the 戰報頁",
-                     s["code"] == 1 and any("y_so_result" in x["scene"] and "__1280" in x["detail"]["file"] for x in walk) and not taken,
-                     f"exit {s['code']} pixel rows {len(walk)}: {sorted(x['detail']['file'] for x in walk)[:6]} blend on so {taken[:4]} {s['took']}s"[:300]))
+        # the page draws the picture dimmed: 4 levels in the file are 2-3 on the screen, so at 1280 lcd-off-blend takes it (said in
+        # noise.py); the 375 windows stay red as pixels and the static file's hash stays red
+        rows.append((f"y round --mutate {gate.IMG_PLUS4} goes red: the picture's file, and the 戰報頁's pixels at 375",
+                     s["code"] == 1 and bool(static) and any("y_so_result" in f and "__375" in f for f in walk) and not any("__375" in f for f in taken),
+                     f"exit {s['code']} static {len(static)} pixel rows {len(walk)}: {sorted(walk)[:4]} lcd-off-blend on so {taken[:4]} {s['took']}s"[:300]))
     finally:
         a.only = only
 
