@@ -1321,3 +1321,26 @@ def test_stage_mate_takes_a_figure_whose_side_fits():
     assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "hermit", "有主的跳過"
     owners["guanyu"] = owners["hermit"] = owners["zhangjiao"]
     assert stage.mate(chars, NS(characters={"guanyu": figures["guanyu"]}), world, "沈浪") is None
+
+
+# 第 281 批：等圖逾時（driver picturesIn 用完 3 秒或總預算）以前只印主控台；現在記在那一景的 picsLate，compare 收進 info、gate 收進 summary.json。只是看得到，不判定
+def test_pictures_not_in_goes_to_info_and_decides_nothing(compare, tmp_path):
+    a = _walk_1280(tmp_path / "a")
+    b = _walk_1280(tmp_path / "b")
+    rb = json.loads((b / "report.json").read_text(encoding="utf-8"))
+    rb["scenes"]["001_scene"]["picsLate"] = [["1280", 3004, 2]]
+    (b / "report.json").write_text(json.dumps(rb, ensure_ascii=False), encoding="utf-8")
+    out = compare.compare(a, b, HOSTS)
+    assert out["real"] == [] and out["tool"] == [], "不因此紅"
+    assert out["info"]["pictures not in"] == ["B 001_scene 1280 3004ms 2"]
+    assert "pictures not in" not in compare.compare(a, _walk_1280(tmp_path / "c"), HOSTS)["info"]
+
+
+def test_pictures_not_in_is_kept_on_the_scene_and_in_the_summary():
+    text = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    pics = text.split("async function picturesIn(", 1)[1].split("\n}\n", 1)[0]
+    assert "sceneFacts.picsLate = (sceneFacts.picsLate || []).concat([[view, Date.now() - t0, n]])" in pics, "哪一窗、等了幾 ms、還有幾張"
+    body = text.split("async function shoot(", 1)[1].split("\n}\n", 1)[0]
+    assert body.index("sceneFacts = facts;") < body.index("await shootWindow("), "記在拍著的那一景"
+    gate = (TOOL / "gate.py").read_text(encoding="utf-8")
+    assert '"info": {}' in gate and 'summary["info"][r] = out["info"]' in gate
