@@ -431,3 +431,25 @@ def lunjian_when(content, world):
     hour = float(calendar.cal_hour_seconds(content, s))
     return {"now": float(s.time), "week": week, "draw": rules.draw_at(week, content, s), "fight": rules.fight_at(week, content, s), "hour": hour,
             "wait": float(content.config.lunjian.judge_wait_hours) * hour}
+
+
+def open_sects(content):
+    """Batch 285: the open sects' ids, sorted (the list sect() picks its default from). Read only; [] when the content has none."""
+    return [s for s in sorted(getattr(content, "sects", {}) or {}) if content.sect_open(s)] if hasattr(content, "sect_open") else []
+
+
+def lunjian_next(content, world):
+    """Batch 285: the first week from now that the season still has whose sign-up is open (its draw later than now), with its times as
+    lunjian_when gives them. None when no such week is left (the fight would fall past the season's last week) or there is no 論劍.
+    Read only: the flow gets there with the admin's fast forward."""
+    t = lunjian_when(content, world)
+    if t is None:
+        return None
+    rules = importlib.import_module("tianxia.features.lunjian.rules")
+    calendar = importlib.import_module("tianxia.calendar")
+    s = world.get_season()
+    for week in range(t["week"], int(calendar.weeks(content, s)) + 1):
+        draw = rules.draw_at(week, content, s)
+        if draw > t["now"]:
+            return dict(t, week=week, draw=draw, fight=rules.fight_at(week, content, s))
+    return None
