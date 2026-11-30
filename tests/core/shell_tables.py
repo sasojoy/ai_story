@@ -79,7 +79,7 @@ answer-form arena-free create-form free-form gate-form outing-answer pw-form
 
 # web/app.js 比的 ev.target.id
 APP_JS_TARGET_IDS = frozenset("""
-adult anon hints-off mt-motto
+anon hints-off mt-motto
 """.split())
 
 # web/app.js 的頂層名字（scripts/test_for.py 的 _JS_TOP）
