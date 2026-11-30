@@ -90,6 +90,7 @@
   const ZM_DUHUA_N = "這一季歸來 {n} 人";
   const ZM_DUHUA_LINE = "你不是被打倒，你是被接回來。";
   const ZM_NEAR = "還差 {n} 次點化";
+  const ZM_NEAR_HOW = "遇上他時在他的玩家卡上按「點化」，打贏一次就記上一筆。";
   const ZM_NEAR_NONE = "眼下沒有快歸來的人。截殺時按「點化」，打贏了不拿東西，只在他心裡種下鐘聲。";
   const ZM_ORDAINED = "受戒中・{until}之後可以在山門還俗";
   const ZM_BELL = "夜裡又聽見鐘聲";
@@ -100,9 +101,9 @@
   const ZM_GIVE = "上繳";
   const ZM_GIVE_PH = "要放幾兩";
   const ZM_PURSE = "你身上 {n} 兩";
-  const ZM_TRIBUTE = "上供白馬寺：{until}之前寺裡的人度化不到寨裡的人";
+  const ZM_TRIBUTE = "已上供白馬寺：{until} 前，寺裡的人度化不了寨裡的兄弟";
   const ZM_OFFICIAL = "你在通官的罰裡，三面旗的好處這幾天沒有你的份";
-  const ZM_HALL_LOG = "最近";
+  const ZM_HALL_LOG = "寨中紀事";
   const ZM_PICKS = "門派給的四階";
   const ZM_PICKS_N = "還能挑 {n} 份";
   // 第二批：劍塚、清議（待 joy 潤）
@@ -130,11 +131,13 @@
   const ZM_QY_SHAMED = "你在有辱斯文的罰裡，這幾天不能發議、附議。";
   const ZM_PETITION = "聯名上書剿青旗寨：{n}／{need} 人";
 
-  const zmMarks = (z) => (z.marks || []).length ? `<div class="zm-marks">${z.marks.map((t) => `<span class="zm-mark">${esc(t)}</span>`).join("")}</div>` : "";
+  const ZM_MARKS = "名帖上掛著";
+  const zmMarks = (z) => (z.marks || []).length ? `<div class="zm-marks">${z.marks.map((t) => `<span class="zm-seal">${esc(t)}</span>`).join("")}</div>` : "";
+  const zmMarksRow = (z) => (z.marks || []).length ? `<div class="zm-marks-row"><small>${ZM_MARKS}</small>${zmMarks(z)}</div>` : ""; // 不在門下的人：小印前面一行說是什麼
 
   function zmDuhua(d) {
     if (!d) return "";
-    const near = d.near.length ? `<ul class="zm-near">${d.near.map((x) => `<li><b>${esc(x.who)}</b><small>${ZM_NEAR.replace("{n}", x.left)}</small></li>`).join("")}</ul>`
+    const near = d.near.length ? `<ul class="zm-near">${d.near.map((x) => `<li><b>${esc(x.who)}</b><small>${ZM_NEAR.replace("{n}", x.left)}</small></li>`).join("")}</ul><p class="zm-note">${ZM_NEAR_HOW}</p>`
       : `<p class="zm-empty">${ZM_NEAR_NONE}</p>`;
     return `<section class="zm-sec zm-duhua" aria-label="${ZM_DUHUA}"><div class="zm-sec-hd"><h4>${ZM_DUHUA}</h4><small>${ZM_DUHUA_N.replace("{n}", d.taken)}</small></div>
       ${d.ordained ? `<p class="zm-ordained">${ZM_ORDAINED.replace("{until}", esc(d.until))}</p>` : `<p class="zm-motto">${ZM_DUHUA_LINE}</p>`}${near}</section>`;
@@ -147,11 +150,11 @@
     const flags = h.perks.map((f) => `<li class="zm-flag${f.on ? " on" : ""}"><span class="zm-banner" aria-hidden="true">${esc(f.name)}</span>
       <div><b>${esc(f.name)}</b><small>${esc(f.note)}</small></div></li>`).join("");
     const next = h.next ? ZM_HALL_NEXT.replace("{n}", h.short.toLocaleString()) : ZM_HALL_FULL;
-    const give = gate ? `<form class="zm-give" id="zm-give-form"><input type="number" name="amount" min="1" max="${h.purse}" inputmode="numeric" placeholder="${ZM_GIVE_PH}" aria-label="${ZM_GIVE_PH}">
+    const give = gate ? `<form class="zm-give" id="zm-give-form"><input class="input" type="number" name="amount" min="1" max="${h.purse}" inputmode="numeric" placeholder="${ZM_GIVE_PH}" aria-label="${ZM_GIVE_PH}">
       <button class="btn primary zm-go" ${h.purse > 0 ? "" : "disabled"}>${ZM_GIVE}</button></form><small class="zm-purse">${ZM_PURSE.replace("{n}", h.purse.toLocaleString())}</small>` : "";
     const notes = [h.tribute ? ZM_TRIBUTE.replace("{until}", esc(h.tribute)) : "", h.official ? ZM_OFFICIAL : ""].filter(Boolean)
       .map((t) => `<p class="zm-hall-note">${t}</p>`).join("");
-    const log = (h.log || []).length ? `<div class="zm-hall-log"><small>${ZM_HALL_LOG}</small><ul>${h.log.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "";
+    const log = (h.log || []).length ? `<div class="zm-hall-log"><b>${ZM_HALL_LOG}</b><ol>${h.log.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></div>` : "";
     return `<section class="zm-sec zm-hall" aria-label="${ZM_HALL}"><div class="zm-sec-hd"><h4>${ZM_HALL}</h4><small>${"一二三"[h.flags - 1] ? `${"一二三"[h.flags - 1]}旗` : "還沒插旗"}</small></div>
       <div class="zm-chest"><b>${ZM_HALL_SILVER.replace("{n}", h.silver.toLocaleString())}</b><small>${next}</small></div>
       <ol class="zm-flags">${flags}</ol>${notes}${give}${log}</section>`;
@@ -179,11 +182,11 @@
     const wait = q.waiting.map((x) => `<li>${word(x)}<div><b>${esc(x.who)}</b><small>${ZM_QY_BY.replace("{poster}", esc(x.poster))}・${ZM_QY_LEFT.replace("{n}", x.left).replace("{until}", esc(x.until))}</small></div>
       ${x.mine ? `<em>${ZM_QY_MINE}</em>` : `<button class="btn zm-go" data-act="zm-second" data-id="${x.id}" ${q.shamed ? "disabled" : ""}>${ZM_QY_SECOND}</button>`}</li>`).join("");
     const listed = q.listed.map((x) => `<li>${word(x)}<div><b>${esc(x.who)}</b><small>${x.debated === "upheld" ? ZM_QY_UPHELD : ZM_QY_N.replace("{poster}", esc(x.poster)).replace("{n}", x.n)}</small></div></li>`).join("");
-    const body = wait || listed ? `${wait ? `<small class="zm-qy-hd">${ZM_QY_WAIT}</small><ul class="zm-qy">${wait}</ul>` : ""}${listed ? `<small class="zm-qy-hd">${ZM_QY_LISTED}</small><ul class="zm-qy">${listed}</ul>` : ""}`
-      : `<p class="zm-empty">${ZM_QY_EMPTY}</p>`;
     const petition = q.petition ? `<p class="zm-hall-note">${ZM_PETITION.replace("{n}", q.petition).replace("{need}", q.need)}</p>` : "";
-    return `<section class="zm-sec zm-qingyi" aria-label="${ZM_QY}"><div class="zm-sec-hd"><h4>${ZM_QY}</h4></div>
-      ${q.shamed ? `<p class="zm-hall-note">${ZM_QY_SHAMED}</p>` : ""}${body}${petition}</section>`;
+    const shamed = q.shamed ? `<p class="zm-hall-note">${ZM_QY_SHAMED}</p>` : "";
+    const sec = (title, sub, inner) => `<section class="zm-sec zm-qingyi" aria-label="${title}"><div class="zm-sec-hd"><h4>${title}</h4>${sub ? `<small>${sub}</small>` : ""}</div>${inner}</section>`;
+    if (!wait && !listed) return sec(ZM_QY, "", `${shamed}<p class="zm-empty">${ZM_QY_EMPTY}</p>${petition}`);
+    return `${wait ? sec(`${ZM_QY}・${ZM_QY_WAIT}`, `${q.waiting.length} 句`, `${shamed}<ul class="zm-qy">${wait}</ul>`) : ""}${listed ? sec(`${ZM_QY}・${ZM_QY_LISTED}`, "", `${wait ? "" : shamed}<ul class="zm-qy">${listed}</ul>`) : ""}${petition}`;
   }
 
   const zmLife = (z) => `${zmBell(z.bell)}${zmDuhua(z.duhua)}${zmHall(z.hall, z.gate)}${zmTomb(z.tomb)}${zmQingyi(z.qingyi)}${zmPicks(z.picks)}`;
@@ -192,7 +195,7 @@
   function zongmenHtml(m) {
     const z = m && m.zongmen;
     if (!z) return "";
-    if (!z.sect) return `<div class="zongmen">${zmMarks(z)}${zmLife(z)}${zmPagesSec(z)}${(z.pages || []).length ? zmRules(z) : ""}</div>`;
+    if (!z.sect) return `<div class="zongmen">${zmMarksRow(z)}${zmLife(z)}${zmPagesSec(z)}${(z.pages || []).length ? zmRules(z) : ""}</div>`;
     const art = ZM_ART[z.sect_id] || "town";
     const hero = `<header class="zm-hero">
       <div class="zm-hero-art" style="background-image:url('/static/img/events/${art}.webp')" role="img" aria-label="${esc(z.sect)}"></div>
