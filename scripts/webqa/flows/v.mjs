@@ -1,5 +1,5 @@
 // Melting for real, walking for real. Wave B's round 6.
-import { CH, CHP, ACT, place, ACCOUNTS, accounts, rich, hero, XK, SHEET, EYE, stepVia } from "./common.mjs";
+import { CH, CHP, ACT, place, ACCOUNTS, accounts, rich, hero, XK, SHEET, EYE } from "./common.mjs";
 import { x_week2 } from "./x.mjs";
 
 export { ACCOUNTS };

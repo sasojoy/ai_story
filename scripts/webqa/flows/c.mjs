@@ -1,5 +1,5 @@
 // Wave C's walk: the battle panel, the craft preview with two copies, one smoke each for 江湖 and 修練.
-import { hero } from "./common.mjs";
+import { hero, quietNews } from "./common.mjs";
 const CH = (id) => `[data-act="choose"][data-id="${id}"]`;
 const ACT = (a) => `[data-act="${a}"]:not([disabled])`;
 const place = (c, name, loc) => c.py(`out = stage.place(chars, '${name}', '${loc}')`);
@@ -66,6 +66,7 @@ const ALL = [
   }],
   ["smoke", async (c) => {
     await c.asPlayer("p1");
+    await quietNews(c); // batch 278: the 江湖新事 invite sat over 80 of this round's 112 pages (AP walk's DOM)
     await shot(c, "smoke_jianghu");
     await readLetter(c, "p1");
     await shot(c, "smoke_jianghu_strip");
@@ -129,6 +130,7 @@ const ALL = [
     await c.api("p2", "/api/main");
     c.log("brief", JSON.stringify(await brief(c)));
     await c.asPlayer("p1");
+    await quietNews(c); // batch 278: cs is a world (and a browser) of its own: the invite sat over all six of its pages
     await closeOv(c);
     await shot(c, "sg_muster");
     const m = await c.api("p1", "/api/main");

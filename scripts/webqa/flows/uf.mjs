@@ -11,9 +11,10 @@
 import { CH, ACCOUNTS, accounts, XK } from "./common.mjs";
 
 export { ACCOUNTS };
+// batch 278: counts its tries (ms / 100 of them, 100 ms apart) instead of reading the clock, so the cap is still a poll and a fake c
+// can test it
 async function until(c, expr, ms = 20000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) {
+  for (let i = 0, n = Math.ceil(ms / 100); i < n; i++) {
     if (await c.ev(expr).catch(() => false)) return true;
     await c.sleep(100);
   }
@@ -24,10 +25,15 @@ const BOOK = `(S.main && S.main.unfold)`;
 const fresh = (k) => `!!${BOOK} && ${BOOK}.fresh.includes(${JSON.stringify(k)}) && !${BOOK}.hide.includes(${JSON.stringify(k)})`;
 // nothing fresh is on the screen any more (web/unfold.js ufHere: what is open sends seen), and the answer is in
 const quiet = `!!${BOOK} && !${BOOK}.fresh.some((k) => typeof ufHere === "function" && ufHere(k)) && !(window.__inflight || 0)`;
+// batch 278: a picture whose state never came is not taken (it falls into not reached; a must-reach one turns the gate red)
 async function shootWhen(c, expr, name) {
-  await until(c, expr);
+  if (!(await until(c, expr))) {
+    c.report.steps.push(`uf: ${name} not shot: still waiting for ${expr.slice(0, 80)}`);
+    return false;
+  }
   await c.settle(300);
   await c.shoot(name, { who: "p1" });
+  return true;
 }
 export const flows = [
   accounts,

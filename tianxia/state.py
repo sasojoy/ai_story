@@ -597,9 +597,11 @@ class LunjianWeek(BaseModel):
 
 
 class LunjianWorld(BaseModel):
-    """門派論劍的全服那一份（WorldState.lunjian）：None 起家、第一次要開才建；換季整個重來（跨季的論劍壁在第二批）。"""
+    """門派論劍的全服那一份（WorldState.lunjian）：None 起家、第一次要開才建；換季整個重來（跨季的論劍壁照舊季的這一份現算）。"""
 
     weeks: list[LunjianWeek] = Field(default_factory=list)
+    crowned: bool = Field(False, json_schema_extra=QUIET)  # 這一季看過上一季的論劍榜了沒（第二批：一季只讀一次舊季）
+    crown: str = Field("", json_schema_extra=QUIET)  # 上一季論劍榜第一的門派 id：這一整季全門戴金印「天下第一門」（沒有是空的）
 
 
 class ZongmenBag(BaseModel):
@@ -628,7 +630,7 @@ class LunjianBag(BaseModel):
     seal_until: float = 0.0  # 朱印「論劍三傑」戴到這一刻（世界秒；下一場開打）；季的世界秒換季重來，換季時清
     seal_season: int = 0  # 朱印是哪一季的
     opened: list[str] = Field(default_factory=list)  # 最近開出的幾樣（畫面那一行；最多留 5 筆）
-    moves: int = 0  # 禮匣開出、還沒用的「免費製作一次絕招動畫」（畫坊那一頭第二批接上）
+    moves: int = 0  # 禮匣一共開出過幾次「免費製作一次絕招動畫」；還剩幾次＝它減掉畫坊用掉的（core/lunjian_base.vouchers_left，第二批）
     count: int = 0  # 一共開過幾個禮匣（元寶入帳的編號用，不重複）
 
 

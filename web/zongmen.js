@@ -217,7 +217,8 @@
       <ul class="zm-offers">${z.offers.map(offer).join("")}</ul></section>` : "";
     // 能做的排前面：在山門時試練與獻式在武譜上面；不在山門時武譜先（看得到、做不了）
     const acts = `${waiting}${offers}`;
-    return `<div class="zongmen">${hero}${zmLife(z)}${z.gate ? `${acts}${book}` : `${book}${acts}`}${zmPagesSec(z)}${zmRules(z)}</div>`;
+    const lj = typeof lunjianGateHtml === "function" ? lunjianGateHtml(m) : ""; // 門派論劍（web/lunjian.js）：天下第一門的匾、去論劍壁
+    return `<div class="zongmen">${hero}${lj}${zmLife(z)}${z.gate ? `${acts}${book}` : `${book}${acts}`}${zmPagesSec(z)}${zmRules(z)}</div>`;
   }
 
   async function zongmenClick(act, el, ev) {

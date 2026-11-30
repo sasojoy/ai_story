@@ -131,6 +131,40 @@ def divine_recipe(chars, content, world, name):
     return None
 
 
+def unnamed_divine(chars, world, name):
+    """Batch 278: the divine originals this one forged and has not named yet (forge_secrets.unnamed_originals), as their ids. Read only:
+    the flow names them through the server's own route (/api/menxia/name_divine, keep=True, the 沿用譜名 button). [] when the commit has none."""
+    fs = importlib.import_module("tianxia.forge_secrets")
+    if not hasattr(fs, "unnamed_originals"):
+        return []
+    return sorted(fs.unnamed_originals(chars.load(name), world))
+
+
+def mate(chars, content, world, name, cid="guanyu"):
+    """Batch 278: one historical figure taken into this one's 門下, so the 俠客頁's mates part has a face (xk_person, xk_teach, pr_release).
+    Written straight into the state, the way the companions tests stage one (world.try_recruit + team.append): the public act:recruit
+    rolls a chance on Game.rng, and the two sides' servers are not sure to roll the same. cid falls back to the first recruitable figure
+    whose side fits (or has none) when it is not in this content or someone has him. The flow lets him go through the public
+    /api/menxia/release. Returns the id, or None when nobody fits."""
+    st = chars.load(name)
+    p = st.player
+    side = getattr(p, "faction", None)
+    figures = content.characters
+    pool = [cid] if cid in figures else []
+    pool += [k for k, ch in figures.items() if k != cid]
+    for k in pool:
+        ch = figures[k]
+        if not getattr(ch, "recruitable", False) or getattr(ch, "side", None) not in (None, side):
+            continue
+        if not world.try_recruit(k, p.name):
+            continue
+        if k not in p.team:
+            p.team.append(k)
+        chars.save(st)
+        return k
+    return None
+
+
 def persuade_errand(chars, content, name, figure, errand):
     """A persuade errand on the character, who then stands at its target (the way the errand tests give one). None if the errand is not in this content."""
     errands = importlib.import_module("tianxia.features.companions.errands")
