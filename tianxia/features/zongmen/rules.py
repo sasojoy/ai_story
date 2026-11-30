@@ -5,7 +5,7 @@ from __future__ import annotations
 from tianxia.models import Content, Sect
 from tianxia.state import PlayerState
 
-SWITCH = "zongmen"  # Sect.switch 寫這個的是這一包管拜入的門派（白馬寺、南華觀、嵩陽劍廬、綠林山寨、鄉里結社）
+SWITCH = "zongmen"  # Sect.switch 寫這個的是這一包管拜入的門派（白馬寺、嵩陽劍廬、青旗寨；南華觀、鄉里結社 Joy 2026-11-30「遊戲裡的該門派也拿掉」）
 
 # 待 joy 潤：這一包新寫給玩家看的字
 JOIN = "拜入{sect}"
@@ -18,12 +18,13 @@ FIRST_ART = "在這裡就能學本門的第一式【{art}】。"
 LEFT = "你叛出了{sect}。"
 GONE = "此刻無法這麼做。"
 AT_GATE = "回{place}才學得"
+# 拿掉的門派（Joy 2026-11-30「遊戲裡的該門派也拿掉」）：id → 舊名，只拿來寫最後那一則紀錄
+GONE_SECTS = {"nanhua": "南華觀", "xiangshe": "鄉里結社"}
+SECT_GONE = "{sect}閉門謝客，門人各自散去。你又是一個人行走江湖了，學過的功夫都還在身上。"  # 待 joy 潤
 GREET = {  # 拜入那一刻的一句（門派 id → 話）
     "baima": "知客僧替你剃了一綹頭髮，算是記名：「寺裡不問你從哪裡來，只問你肯不肯救人。」",
-    "nanhua": "觀主沒有抬頭，只說了一句：「山上的東西，下山不要亂說。」",
     "songyang": "廬主丟給你一柄木劍：「劍是自己的，名字也是自己掙的。」",
     "lulin": "寨主拍了拍你的肩：「上了山，就是兄弟。」",
-    "xiangshe": "社長把你的名字寫進社簿：「鄉里的事，就是你的事。」",
 }
 
 

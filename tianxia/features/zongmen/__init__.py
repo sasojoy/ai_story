@@ -36,6 +36,12 @@ class ZongmenFeature(Feature):
 
         return Outcome(title=rules.TITLE, run=lambda: actions.choose(ctx, arg))
 
+    def on_sync(self, ctx, elapsed) -> None:
+        """拿掉的門派（Joy 2026-11-30「遊戲裡的該門派也拿掉」：南華觀、鄉里結社）：還掛著那一門的人同步時回散人，寫一則紀錄；武譜照留。"""
+        from . import actions  # noqa: PLC0415
+
+        actions.drop_gone(ctx)
+
     def on_season_start(self, ctx, old) -> None:
         from . import actions  # noqa: PLC0415
 

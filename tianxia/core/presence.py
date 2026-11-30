@@ -55,7 +55,7 @@ def affiliation(state: GameState, content: Content) -> str:
     """門派・陣營・頭銜・擂台稱號・上一季論功的稱號（有哪幾樣寫哪幾樣；稱號與官職開著時只到頭銜，戴的那一個另外寫在名字旁），都沒有是散人；散人有遊俠名號時寫「散人・江湖遊俠」（有門派時門派代替「散人」）。
     狀態列（Game.status_data）與玩家卡都用這一個。"""
     p = state.player
-    sect = content.sects[p.sect].name if p.sect else None
+    sect = content.sects[p.sect].name if p.sect in content.sects else None  # 拿掉的門派（Joy 2026-11-30 南華觀、鄉里結社）還沒同步清掉的人不寫
     faction = allied.label_of(state, content) or None  # 豪強分屬兩軍的季寫「地方豪強（依附官軍）」
     named = ranger.title(content, state)
     titles = content.config.titles.enabled  # 稱號與官職（features/titles）開著：擂台稱號與論功的稱號改成名字旁戴的那一個，這一行只寫門派・陣營・官職

@@ -46,7 +46,7 @@ def test_the_draw_fills_with_elders_and_orders_weak_to_strong():
     game = season21_game()
     actions.act(game, "sign")
     w = _week(game)
-    w.entries["甲"] = seat("甲", "nanhua", 40)
+    w.entries["甲"] = seat("甲", "lulin", 40)
     for n, p in (("乙", 10), ("丙", 90), ("丁", 50), ("戊", 70)):
         w.entries[n] = seat(n, "songyang", p)
     w = _fight(game)
@@ -55,8 +55,8 @@ def test_the_draw_fills_with_elders_and_orders_weak_to_strong():
     song = by["songyang"]
     seats = song.seats_a if song.a == "songyang" else song.seats_b
     assert [s.name for s in seats] == ["丁", "戊", "丙"]  # 取最高三位（乙落選），由弱到強
-    nan = by["nanhua"]
-    mine = nan.seats_a if nan.a == "nanhua" else nan.seats_b
+    lu = by["lulin"]
+    mine = lu.seats_a if lu.a == "lulin" else lu.seats_b
     assert sum(1 for s in mine if not s.key) == 2 and all(s.name.endswith("師兄") for s in mine if not s.key)
     assert [s.kit.power for s in mine] == sorted(s.kit.power for s in mine)
     # 三門：多出來的那一門對試劍客
@@ -66,7 +66,7 @@ def test_the_draw_fills_with_elders_and_orders_weak_to_strong():
 
 
 def test_elders_are_the_median_of_all_entries_times_the_share():
-    entries = [seat(n, "nanhua", p) for n, p in (("甲", 10), ("乙", 30), ("丙", 50))]
+    entries = [seat(n, "songyang", p) for n, p in (("甲", 10), ("乙", 30), ("丙", 50))]
     power, like = rules.elder_power(entries, 0.9)
     assert power == 27.0 and like.name == "乙"
     kit = rules.elder_kit("某師兄", power, like)
@@ -110,7 +110,7 @@ def test_a_sweep_gives_one_top_box_the_seal_and_a_pick_once():
     actions.act(game, "sign")
     _strong(game)
     for n, p in (("甲", 5), ("乙", 6), ("丙", 7)):
-        _week(game).entries[n] = seat(n, "nanhua", p)
+        _week(game).entries[n] = seat(n, "songyang", p)
     w = _fight(game)
     m = w.matches[0]
     side = rules.side_of(m, game._mall_owner())
@@ -130,7 +130,7 @@ def test_elders_and_guests_get_nothing_and_losers_get_no_box():
     actions.act(game, "sign")
     _strong(game, 0.01)
     for n, p in (("甲", 500), ("乙", 600), ("丙", 700)):
-        _week(game).entries[n] = seat(n, "nanhua", p)
+        _week(game).entries[n] = seat(n, "songyang", p)
     w = _fight(game)
     b = game.state.player.lunjian
     assert w.matches[0].winner and w.matches[0].winner != rules.side_of(w.matches[0], game._mall_owner())

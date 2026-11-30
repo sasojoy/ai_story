@@ -60,6 +60,15 @@ def choose(ctx: Game, arg: str) -> list[str]:
     return [rules.GONE]
 
 
+def drop_gone(ctx: Game) -> None:
+    """身上的門派已經不在內容裡（拿掉的門派）：回散人，寫一則江湖紀錄。學過的武學、武譜上的帳都不動。"""
+    p = ctx.state.player
+    if p.sect and p.sect not in ctx.content.sects:
+        name = rules.GONE_SECTS.get(p.sect, "")
+        p.sect = None
+        ctx._write(rules.TITLE, [rules.SECT_GONE.format(sect=name or "師門")])
+
+
 def carry(ctx: Game, old: GameState) -> None:
     """換季照帶門派身分（設計稿 v6「門派身分跨季保留」）：上一季拜的那一門還在就照舊是它的人。"""
     sect = old.player.sect

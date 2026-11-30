@@ -38,7 +38,7 @@
     "照殘頁偷學：只學得到入門（下品），心得 {page}，學了殘頁就沒了。",
   ];
   // 山門的圖（web/img/events/）：門派 id → 圖名；沒有對到的用 town
-  const ZM_ART = { baima: "temple", nanhua: "altar", songyang: "forest", lulin: "camp", xiangshe: "village", yingchuan_academy: "academy", cao_manor: "town" };
+  const ZM_ART = { baima: "temple", songyang: "forest", lulin: "camp", yingchuan_academy: "academy", cao_manor: "town" };
   const ZM_ATTR = { 剛: "gang", 快: "kuai", 柔: "rou", 慢: "man" };
 
   const zmKind = (e) => {
