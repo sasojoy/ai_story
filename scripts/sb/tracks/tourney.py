@@ -548,6 +548,6 @@ class TourneyScenario(Clocked):
 register_track("tourney", TourneyScenario, (("tianxia/features/lunjian/actions.py",), ("    if len(plan) > n:", "    if len(plan) > n + 1:")), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
                        "faction", "feast", "figure_acts", "gear", "guard", "guide", "heroines", "hire", "horses", "legacy",
-                       "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
-                       "zongmen"))
+                       "lingyan", "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

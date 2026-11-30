@@ -213,6 +213,6 @@ class SproutScenario(PeersScenario):
 # 改一個字（selftest）：見面禮在交差之前就出（第一件託付還開著就送），season21 half 那一段青蕪的小事卡抓到
 register_track("sprout", SproutScenario, (("tianxia/features/unfold/cards.py",), ('if e.status == "done"), None)', 'if e.status != "done"), None)')),
                "season21", covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
-                                   "figure_acts", "gear", "guard", "guide", "heroines", "horses", "legacy", "lunjian", "mall", "military",
-                                   "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                                   "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                                   "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jieyi", "legacy", "lunjian", "mall",
+                                   "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
+                                   "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
