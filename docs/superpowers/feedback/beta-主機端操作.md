@@ -602,10 +602,10 @@ Rename-Item tianxia.db.pre-restore-20261006-050000-shm tianxia.db-shm   # 腳本
 - 主機的 `.local/identity.json` 要有：`key`（至少 16 字的字串，`tianxia/core/identity_base.py` 的 `read_key`），加上 `google` 底下的 `client_id`、`client_secret` 兩欄（都要是不空的字串，`tianxia/features/identity/oauth.py` 的 `secrets`）。identity 算不算開著看 `identity_base.on`：開關開著**而且** `key` 讀得到；Google 鈕畫不畫看 `oauth.ready`：`ways` 有 `google`、`redirect_base` 不空、那兩欄都在（`routes.gate_info` 只列 ready 的那幾家）。
 - **備份不帶 `.local/`**：手動備份與每日備份都是 `scripts/backup_db.py`，它只備份主資料庫、`SIDE_FILES` 那幾個旁檔與 `<db>-support-files/` 夾（`SIDE_DIRS`），`.local/` 底下的檔一個都不抄（`scripts/daily_ops/README.md` 也寫了「每日備份不帶 `.local/`」）。所以換機器、重灌、搬資料夾，**要另外把 `.local/identity.json` 搬過去**，平常也另外找安全的地方存一份。
 - 丟了（或讀不到、格式不對）會怎樣：
-  - identity 整包算關著（`identity_base.on` 回假）：identity 的路由一律 404（`/api/identity/gate`、`/api/identity/start`、`/auth/google/callback`……，各路由第一行的 `gate`），登入頁不畫 Google 鈕。
+  - identity 整包算關著（`identity_base.on` 回假）：identity 的路由一律 404（`/api/identity/gate`、`/api/identity/start`、`/auth/google/callback`……，不用登入的路由第一行就是 `gate`；要登入的路由先查登入、沒登入回 401，登入了才過 `gate` 回 404），登入頁不畫 Google 鈕。
   - **用 Google 開的帳號沒有密碼**（`/api/identity/character` 用 `accounts.create_without_password` 開，帳號鍵是 `id:<n>`），密碼登入那條路找不到他們，所以登不進來；在設定裡補設過密碼的（`/api/identity/password/set`）照樣用那一組帳號密碼登得進。把 `identity.enabled` 關掉、或退回沒有 identity 包的程式，結果一樣。
   - 只剩 `key`、`google` 那兩欄沒了：identity 照開，但 Google 鈕不畫，`/api/identity/start` 回 404，Google 帳號一樣登不進。
-  - **生一把新的 `key` 頂替**：Google 帳號登得回來（`logins` 存的是 Google 給的身分原文，`accounts.login_key` 照原文查，不經金鑰），但 Email、手機綁定的雜湊（`identity_base.subject_hmac`）全部對不上，解綁之後 30 天內不能拿同一個身分開新帳號那一道（`identity/binding.py` 的 `subject_hash`）也認不出以前解綁的。所以丟了先找存的那一份放回去，不要先生新的。
+  - **生一把新的 `key` 頂替**：Google 帳號登得回來（`logins` 存的是 Google 給的身分原文，`accounts.login_key` 照原文查，不經金鑰），但 Email、手機綁定的雜湊（`identity_base.subject_hmac`）全部對不上，解綁之後 30 天內不能拿同一個身分開新帳號那一道（`identity/binding.py` 的 `subject_hash`）也認不出以前解綁的；Email、手機登入存的身分本身就是舊 `key` 的雜湊，換了新的那兩種方式也查不回原帳號（現在只開 Google，暫時碰不到；以後開了這一條就是最重的）。新的檔也要留著 `google` 那兩欄，只寫一個 `key` 的話 Google 鈕不畫。所以丟了先找存的那一份放回去，不要先生新的。
 
 **開 Email、手機驗證碼登入（K 波第 203 批）**：
 - `.local/identity.json` 要有 `key` 與 `turnstile_secret`（Cloudflare Turnstile 的 secret；網站金鑰是設定的 `identity.turnstile_site_key`）。伺服器端驗的時候 siteverify 回的 action 要等於設定的 `identity.turnstile_action`（預設 `identity_code`），Turnstile 元件那邊的 action 要寫一樣的。
@@ -824,7 +824,7 @@ cd C:\Ray\專案\天下大勢
 
 - 新程式第一次打開舊版的檔（伺服器、假人程式、`set_password.py` 誰先開都一樣），照 `MIGRATIONS` 一版一版升到第 10 版，在同一筆交易裡做完，中途出錯整筆撤回、檔還是原本那一版（`Database._ensure_schema`）。第 10 版不看 `mall.two_coins` 開不開，新程式一打開就升。
 - **舊程式打開新版的檔開不起來**：程式認得的版號比檔小，會直接報「資料庫結構是第 10 版，這版程式只認得第 N 版：<檔>」（`_ensure_schema` 那一句 `RuntimeError`）。所以要退回第 10 版以前的程式（2026-11-26 元寶拆兩種那一筆以前），**只能拿升級前的備份還原**，步驟照上面「怎麼還原」，不能直接換程式。升級之後玩家做的事（那之後的帳、角色、江湖史）會跟著備份回到升級前那一刻。
-- 所以每一次會升版的部署之前，照這一節上面那四步先**手動備份**（「怎麼備份資料庫」的手動備份；手動備份永遠留著），看備份印的「結構第 N 版」是升級前的版號，換程式之後再備份一次看到「結構第 10 版」、帳號角色季江湖史的數字對得上。
+- 所以每一次會升版的部署之前，照上面「商城上線：資料庫升到第 6 版」那一節的四步（停服、手動備份、換程式、再備份驗版號）先**手動備份**（「怎麼備份資料庫」的手動備份；手動備份永遠留著），看備份印的「結構第 N 版」是升級前的版號，換程式之後再備份一次看到「結構第 10 版」、帳號角色季江湖史的數字對得上。
 - 上面「裝備一」到「挑戰大勢人物每季都有」那幾段「退回舊程式」寫的第 4、5 版是當時的版號；現在要退到那些程式，一律先過這一條（拿當時升級前的備份還原）。
 
 ## 換成第一季濃縮版的那一天
