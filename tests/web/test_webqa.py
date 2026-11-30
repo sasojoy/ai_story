@@ -1368,3 +1368,34 @@ const c = { report: { steps, facts: {} },
     for k in ("a", "b"):
         assert any(s.startswith(f"wb: wb_{k} not shot") for s in got["steps"]), k
     assert got["facts"]["wb_cats"] == "a,b"
+
+
+def test_stage_mate_recruits_the_way_the_real_recruit_does(monkeypatch):
+    # 第 281 批：真的招募三條路（roster.attempt_recruit、roster.recruit、hire）都帶上限、配起手武學與內功、經 team.add_to_team 收進隊伍；mate 照那三步。名下滿了回 None、不寫
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    calls, owners = [], {}
+
+    def try_recruit(cid, who, cap=None):
+        calls.append(("try", cid, cap))
+        if cid in owners or sum(1 for v in owners.values() if v == who) >= cap:
+            return False
+        owners[cid] = who
+        return True
+
+    roster = NS(_capped=lambda content: {"cap": content.config.cap}, owned_by=lambda world, cid: owners.get(cid),
+                _seed_starting_skills=lambda world, cid, ch: calls.append(("seed", cid)))
+    team = NS(add_to_team=lambda state, cid: (state.player.team.append(cid), calls.append(("team", cid)))[1] or [])
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: {"tianxia.roster": roster, "tianxia.team": team}[n]))
+    figures = {"guanyu": NS(recruitable=True, side=None), "zhangfei": NS(recruitable=True, side=None), "hermit": NS(recruitable=True, side=None)}
+    st = NS(player=NS(name="沈浪", faction=None, team=[]))
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    content = NS(characters=figures, config=NS(cap=1))
+    assert stage.mate(chars, content, NS(try_recruit=try_recruit), "沈浪") == "guanyu"
+    assert calls == [("try", "guanyu", 1), ("seed", "guanyu"), ("team", "guanyu")] and st.player.team == ["guanyu"] and saved == [st]
+    calls.clear()
+    owners["zhangfei"] = "別人"
+    assert stage.mate(chars, content, NS(try_recruit=try_recruit), "沈浪", cid="zhangfei") is None, "名下滿了"
+    assert calls == [("try", "zhangfei", 1), ("try", "guanyu", 1), ("try", "hermit", 1)] and saved == [st] and st.player.team == ["guanyu"], "有主的跳過；沒人有而招不到＝滿了，就停、不寫"
