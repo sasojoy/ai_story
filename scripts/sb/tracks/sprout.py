@@ -15,9 +15,9 @@ class SproutScenario(PeersScenario):
     關著段：三位的 main.unfold 與存檔那一格（沒有）、三條路由各打一次（404）、沒登入的人打 /api/unfold/seen（401：先問帳號再問開關）。
     開著段（記憶體裡打開，兩個行程都開）：三位各讀一次 /api/main（青蕪拿新的一本、hide 全在；兩位舊角色拿 old 那一本）；
     青蕪選路（choice:0）→ 探索 → 鐵匠鋪買一把劍，每一步印 hide 少了哪幾格、fresh 與小事卡。
-    前半停在「青蕪身上有一件開著的託付、還沒交，見面禮還沒到」。後半第一件事無條件重新登入：交差（errand:deliver）→ 見面禮那一張 →
+    前半停在「青蕪身上有一件開著的託付、還沒交，見面禮還沒到」（season21、week7 選路之後身上沒有託付：照 companions 一軌直接開一件信）。後半第一件事無條件重新登入：交差（errand:deliver）→ 見面禮那一張 →
     錢包餘額與最後一筆帳 → /api/unfold/card {}（改天＝收下，入帳）→ 再打一次（不再入帳）；/api/unfold/seen 滅 fresh 前兩格；
-    舊角色那一本有卡就 {go: true} 再 /api/unfold/lead {stop: true}；收季、開下一季：三位的本子照帶。
+    石硯舟站到一座還沒拜過的山門口：舊角色那一本出「門派」那一張 → {go: true} 帶著做第一步 → /api/unfold/lead {stop: true}；柏簷生什麼卡都沒有；收季、開下一季：三位的本子照帶。
     這一軌走不到的（測試內容 test 設定沒有城門口的三選一：青蕪拿到的是 old 那一本，照實印）：
     改天之後隔 later_hours 再出一次（cards.close 的 later，包的 test_unfold.py 守）；帶著做的每一步（lead 的 report：寄信、讀結局、翻圖鑑，web 那一側回報，包的測試守）；
     煉製、自創、輿圖以外要問世界的那幾格（tab:craft 要兩個合得起來的意境）；瀏覽器真的藏分頁（web/unfold.js，網頁測試與走查守）。
@@ -179,4 +179,7 @@ class SproutScenario(PeersScenario):
 
 # 改一個字（selftest）：見面禮在交差之前就出（第一件託付還開著就送），season21 half 那一段青蕪的小事卡抓到
 register_track("sprout", SproutScenario, (("tianxia/features/unfold/cards.py",), ('if e.status == "done"), None)', 'if e.status != "done"), None)')),
-               "season21", covers=("unfold", "mall", "companions", "smithy"))
+               "season21", covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
+                                   "figure_acts", "gear", "guard", "guide", "heroines", "horses", "legacy", "lunjian", "mall", "military",
+                                   "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
+                                   "travel", "unfold", "yiwen", "zhuan", "zongmen"))
