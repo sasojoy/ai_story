@@ -39,9 +39,10 @@ export const sameWindow = (prev, v, dpr) => !!prev && prev[1] === dpr && prev[0]
 // lazy pictures were all in (complete, naturalWidth, currentSrc, two seconds before the shot), and still the band of card background and
 // shadow above and below each picture came out 1 level off, in fixed shapes, and the dpr flipped and back drew the same wrong picture
 // again (5 of 5). Flipping the colour scheme and back drew the right one every time. The driver only: every <img> load (capture, so the
-// load that does not bubble is seen) counts once in window.__qaImgLoads {n, t: performance.now()}. The driver marks window.__qaFlushed
+// load that does not bubble is seen) counts once in window.__qaImgLoads {n, t: performance.now()}. On the document, not the window: a
+// load event's path stops at the document (the first walk with it on window counted none). The driver marks window.__qaFlushed
 // (performance.now()) after a scheme flip; a navigation starts both again (a new page, a new clock). Nothing on the page reads them.
-export const IMG_LOADS_WATCH = `(() => { window.__qaImgLoads = { n: 0, t: 0 }; window.addEventListener("load", (e) => { const t = e && e.target; if (t && t.tagName === "IMG") { window.__qaImgLoads.n++; window.__qaImgLoads.t = performance.now(); } }, true); })();`;
+export const IMG_LOADS_WATCH = `(() => { window.__qaImgLoads = { n: 0, t: 0 }; document.addEventListener("load",(e) => { const t = e && e.target; if (t && t.tagName === "IMG") { window.__qaImgLoads.n++; window.__qaImgLoads.t = performance.now(); } }, true); })();`;
 export const IMG_LOADS_READ = `[window.__qaImgLoads || null, window.__qaFlushed || 0]`;
 // Did a picture come in after the last scheme flip (or, never flipped on this page, at all)? loads: window.__qaImgLoads or null.
 export const needsFlush = (loads, flushed) => !!loads && loads.n > 0 && loads.t > (flushed || 0);
