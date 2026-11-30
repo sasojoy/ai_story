@@ -2918,6 +2918,7 @@ AT_FLAKE_LENS = dict(key="flake2", text=(
     "②自己做圖餵 `noise.pixel_class`／`compare`（或看單元測試夠不夠）：3 級收、4 級 REAL、樣式指紋不同 REAL、used 值不同 REAL、沒有傾印 REAL、375 的窗不收。"
     "③z 回合 A 對 A 一次、y 回合一次：REAL 0；`report.txt` 有獨立的 `lcd-off-blend` 那一行，命中的景最大幾 px 幾級，是不是都是窄條（大片的命中列出來）。"
     "④`gate.py --mutate card-bg-4` 與 `img-plus4` 各走一次（照 `selftest.py --blend-only` 的回合）：都要紅；回報貼的完整 selftest 最後一行每一種是不是 ok。"
+    "**PM 把合好的那一筆自己對自己完整走了一次、圖都留著**（十回合，只讀，不准改、不准刪）：`C:\\Ray\\aq_pm\\p4\\out` 的 `report.txt`、`summary.json`，原圖在 `_work\\<回合>\\base\\shots\\` 與 `_work\\<回合>\\head\\shots\\`（旁邊的 `dom\\` 是那一景的 DOM 與樣式傾印）；能從這裡讀到的就不要自己走。"
     "⑤計畫裡的趟數表跟你量到的對不對得上；報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
 ))
 
@@ -2927,6 +2928,7 @@ AT_GAPS_LENS = dict(key="gaps", text=(
     "②`must_reach.txt` 對基準：拿掉的每一景的理由對現行 `web/`；新加的（`x_sm_brew` 等、`xk_person` 那一串）對 flows 看是真的點了才拍。"
     "③`stage_lib.py` 新加的擺局面：哪些經公開動作、哪些直接寫狀態（列出來）；直接寫的有沒有寫出真的玩不出來的局面（例：神器譜上有一格但沒有對應的原品）。"
     "④回報說收掉的「江湖新事」那一層：flows 裡是照玩家的點法收（點「之後再看」或關掉），不是直接改 localStorage 或刪節點。"
+    "**PM 把合好的那一筆自己對自己完整走了一次、圖都留著**（十回合，只讀，不准改、不准刪）：`C:\\Ray\\aq_pm\\p4\\out` 的 `report.txt`、`summary.json`，原圖在 `_work\\<回合>\\base\\shots\\` 與 `_work\\<回合>\\head\\shots\\`（旁邊的 `dom\\` 是那一景的 DOM 與樣式傾印）；能從這裡讀到的就不要自己走。"
     "⑤報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
 ))
 
