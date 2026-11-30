@@ -3,6 +3,7 @@
 No imports at the top: this file has to load on old commits too (reproductions), so anything newer goes through getattr inside the function that wants it.
 """
 import importlib
+import types
 
 
 def _insight_fx():
@@ -143,16 +144,29 @@ def unnamed_divine(chars, world, name):
 def divine_originals(chars, world, name):
     """Batch 281: the divine originals this one carries anywhere (forge_secrets.owned_gear: worn, rack, held) that are not worn yet, as
     their ids. Read only: the flow puts one on through the server's own route (/api/menxia/wield), and the next sync the titles package
-    wears 神器之主 on its own. [] when the commit has none."""
+    wears 神器之主 on its own. [] when the commit has none.
+    Batch 285: which pieces count is the titles package's own judgement (features/titles/rules.divine_owner: original, secret, no 無名
+    in the name), asked one piece at a time as if it were the only one worn; a commit without divine_owner keeps the batch 281 test."""
     fs = importlib.import_module("tianxia.forge_secrets")
     if not hasattr(fs, "owned_gear"):
         return []
+    try:
+        owner = importlib.import_module("tianxia.features.titles.rules").divine_owner
+    except (ImportError, AttributeError):
+        owner = None
     p = chars.load(name).player
     worn = {id(x) for x in (p.weapon, p.armor) if x is not None}
-    return sorted(item.id for item in fs.owned_gear(p) if getattr(item, "original", False) and getattr(item, "secret", None) and id(item) not in worn)
+
+    def counts(item):
+        if owner is None:
+            return getattr(item, "original", False) and getattr(item, "secret", None)
+        one = types.SimpleNamespace(player=types.SimpleNamespace(weapon=item, armor=None))
+        return owner(one)
+
+    return sorted(item.id for item in fs.owned_gear(p) if id(item) not in worn and counts(item))
 
 
-def mate(chars, content, world, name, cid="guanyu"):
+def mate(chars, content, world, name, cid="guanyu", why=None):
     """Batch 278: one historical figure taken into this one's 門下, so the 俠客頁's mates part has a face (xk_person, xk_teach, pr_release).
     Written straight into the state, the way the companions tests stage one (world.try_recruit + team.append): the public act:recruit
     rolls a chance on Game.rng, and the two sides' servers are not sure to roll the same. cid falls back to the first recruitable figure
@@ -161,11 +175,19 @@ def mate(chars, content, world, name, cid="guanyu"):
     Batch 281: the rest the way the real recruit does it (roster.attempt_recruit, roster.recruit, features/hire): the cap the companions
     switch sets (roster._capped), the starting arts and inner art from the content (roster._seed_starting_skills), into the party with
     team.add_to_team. 門下 full (try_recruit refused and nobody owns him): None, nothing written. A commit or content without those
-    (no roster._capped, no config) keeps the batch 278 way."""
+    (no roster._capped, no config) keeps the batch 278 way.
+    Batch 285: the real way also asks the real recruit's own checks, never a copy of them. roster.recruit_problem (side by
+    ch.side_in(world), 門下 full; asked only while roster.on(content), as roster.recruit does; off, the side is compared as before):
+    refused, it goes on to the next figure; 門下 full refuses every one, so None and nothing written. roster.historical_closed (no historical figure walks with
+    anyone in a 五項屬性 season, season21) is asked and only said, not obeyed: obeyed, no figure is ever taken and the 門下 faces this
+    stage is for are gone; the scene is one a player cannot reach there (said to the PM, batch 285). why (a list, optional) gets one
+    line per reason met: "refused <id>" for each one recruit_problem turned down, "closed <id>" when the one taken is closed."""
     roster = importlib.import_module("tianxia.roster")
     team = importlib.import_module("tianxia.team")
     real = (getattr(content, "config", None) is not None and all(hasattr(roster, n) for n in ("_capped", "_seed_starting_skills", "owned_by"))
             and hasattr(team, "add_to_team"))
+    gated = real and all(hasattr(roster, n) for n in ("recruit_problem", "on")) and roster.on(content)
+    why = why if why is not None else []
     st = chars.load(name)
     p = st.player
     side = getattr(p, "faction", None)
@@ -174,7 +196,9 @@ def mate(chars, content, world, name, cid="guanyu"):
     pool += [k for k, ch in figures.items() if k != cid]
     for k in pool:
         ch = figures[k]
-        if not getattr(ch, "recruitable", False) or getattr(ch, "side", None) not in (None, side):
+        if not getattr(ch, "recruitable", False):
+            continue
+        if not gated and getattr(ch, "side", None) not in (None, side):
             continue
         if not real:
             if not world.try_recruit(k, p.name):
@@ -183,6 +207,19 @@ def mate(chars, content, world, name, cid="guanyu"):
                 p.team.append(k)
             chars.save(st)
             return k
+        # the checks read the season off the state, as Game.sync puts it there (arms_fit); put back before anything else runs
+        saved = getattr(st, "world", None)
+        if hasattr(world, "get_season"):
+            st.world = world.get_season()
+        problem = roster.recruit_problem(st, content, world, k) if gated else None
+        closed = hasattr(roster, "historical_closed") and roster.historical_closed(st, content, k)
+        if hasattr(world, "get_season"):
+            st.world = saved
+        if problem is not None:  # side or 門下 full: the next one; full refuses every one, so the loop ends in None
+            why.append(f"refused {k}")
+            continue
+        if closed:
+            why.append(f"closed {k}")
         if not world.try_recruit(k, p.name, **roster._capped(content)):
             if roster.owned_by(world, k) is None:
                 return None  # nobody has him: this one's 門下 is full
