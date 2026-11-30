@@ -30,12 +30,12 @@ class Clocked(Scenario):
         self.latest(who, self.choose(who, oid), f"按 {oid}")
 
     def to_time(self, target: float, tag: str, poke: str, exact: bool = False) -> None:
-        """撥到世界秒 target 之後：管理者的快轉（/api/do/fast_forward，只收整數小時＝3600 世界秒）。exact：先撥到 target 前一小時以內，
+        """撥到世界秒 target 之後：管理者的快轉（/api/do/fast_forward，只收整數小時＝3600 世界秒）。exact：先撥到 target 前 600～4200 秒，
         再由 poke 一下一下讀 /api/main（每一步 60 秒，世界跟著現實時鐘走；不寫進輸出）直到剛過 target——快轉一次的粒度比
         season21 一個曆時（2400 世界秒）還粗，要落在「抽籤之後、開打之前」這種窗口裡只能這樣撥。不 exact 就一次撥過去（多出的不到一小時）。
         印的是快轉幾小時、走了幾步、到了沒，不印世界秒。"""
         gap = target - self.season_now()
-        hours = int(math.floor((gap - 3600.0) / 3600.0)) if exact else int(math.ceil(gap / 3600.0))
+        hours = int(math.floor((gap - 600.0) / 3600.0)) if exact else int(math.ceil(gap / 3600.0))
         if hours >= 1:
             self.do(ADMIN, "fast_forward", {"hours": hours})
         steps = 0
