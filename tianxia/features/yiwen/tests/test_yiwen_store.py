@@ -14,7 +14,7 @@ def side(tmp_path):
 
 def _node(st, tale, parent, pick, depth=1, by="甲"):
     return st.add_node(tale=tale, parent=parent, depth=depth, pick=pick, typed=False, by=by, shown=by, luck="good", text=["一段"],
-                       options=["a", "b", "c"], ledger=[], fallback=True, at=1.0, branch_cap=5, free_branches=2, can_pay=False, own=True)
+                       options=["a", "b", "c"], ledger=[], fallback=True, at=1.0, branch_cap=5, per_player=99)
 
 
 def test_side_file_beside_db_and_tables(tmp_path, side):

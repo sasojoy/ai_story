@@ -106,16 +106,19 @@ def test_walked_signs_first():
     choices = [{"i": 0, "label": "甲", "state": "free", "by": "", "steps": 0},
                {"i": 1, "label": "乙", "state": "walked", "by": "王五", "steps": 2},
                {"i": "zhupi", "label": "會背兵法的鵝", "state": "walked", "by": "陸三刀", "steps": 9, "typed": True},
-               {"i": 3, "label": "丙", "state": "incense", "by": "", "steps": 0}]
+               {"i": 3, "label": "丙", "state": "free", "by": "", "steps": 0}]
     html = run(f"return H.ywSigns({_js(_card(choices=choices))});")
     order = re.findall(r'data-i="([^"]+)"', html)
     assert order == ["zhupi", "1", "0", "3"]
-    assert 'yw-sign yw-zp"' in html and "「會背兵法的鵝」" in html and "陸三刀說的" in html and "問路香 1" in html
+    assert 'yw-sign yw-zp"' in html and "「會背兵法的鵝」" in html and "陸三刀說的" in html and "問路香" not in html
     full = [{"i": 0, "label": "官軍", "state": "walked", "by": "陸三刀", "steps": 4},
             {"i": 1, "label": "黃巾", "state": "full"}, {"i": 2, "label": "迷路的老人", "state": "full"}]
     html = run(f"return H.ywSigns({_js(_card(choices=full))});")
-    assert "黃巾・迷路的老人" in html and "開完了" in html and "這一則的岔路都開完了，只能走有人走過的路。" in html
+    assert "黃巾・迷路的老人" in html and "開完了" in html and "這一則的路都開滿了，只能走有人走過的路。" in html
     assert html.count('data-act="yw-step"') == 1
+    mine = [{"i": 0, "label": "官軍", "state": "walked", "by": "陸三刀", "steps": 4}, {"i": 1, "label": "黃巾", "state": "mine"}]
+    html = run(f"return H.ywSigns({_js(_card(choices=mine))});")
+    assert "你開過了" in html and "這一則你已經開過一條自己的路了" in html and html.count('data-act="yw-step"') == 1
 
 
 def test_wait_page_draws_ruled_dots():
@@ -258,15 +261,17 @@ def _tree():
 
 
 def test_map_cards_same_rows_and_unwalked():
-    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 3, 'free': 0, 'opened': 2}))});")
+    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 3, 'mine': 0, 'opened': 2}))});")
     assert "走到底的路・2 條" in html and len(re.findall(r'class="yw-path( me)?"', html)) == 2
     assert 'class="yw-path me"' in html and "你走的" in html and "陸三刀走出來的路" in html and "陸小滿 開的路" in html
     assert "同上・一隻會背兵法的鵝" in html  # 第二張卡跟上一張同一步
     assert "還沒人走過的岔路" in html and "官軍・黃巾" in html and "第一步・另外的猜法" in html
     assert "第三步・接在「請牠背完整本兵書」之後" in html
-    assert "還能開 3 條路" in html and "要一支問路香" in html
-    full = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 0, 'free': 0, 'opened': 5}))});")
-    assert "這一則的岔路都開完了" in full
+    assert "還能開 3 條路" in html and "你在這一則已經開過自己的路" in html and "問路香" not in html
+    yours = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 3, 'mine': 1, 'opened': 2}))});")
+    assert "你還能在這一則開一條自己的路" in yours
+    full = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 0, 'mine': 1, 'opened': 5}))});")
+    assert "這一則的路都開滿了" in full
 
 
 def test_map_entry_only_on_close_card_with_tree():
@@ -279,40 +284,23 @@ def test_map_escapes_player_words():
     tree = _tree()
     tree["paths"][0]["steps"][0]["label"] = BAD
     tree["unwalked"][1]["after"] = BAD
-    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=tree, left={'branches': 1, 'free': 1}))});")
+    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=tree, left={'branches': 1, 'mine': 1}))});")
     assert "<img" not in html and "&lt;img" in html
 
 
-def test_incense_sign_and_typed_pay_note():
-    choices = [{"i": 0, "label": "官軍", "state": "walked", "by": "陸三刀", "steps": 4},
-               {"i": 1, "label": "黃巾", "state": "incense", "by": "", "steps": 0}]
-    html = run(f"return H.ywSigns({_js(_card(choices=choices))});")
-    assert "問路香 1" in html and "disabled" not in html
-    box = run(f"return H.ywSayBox({_js(_card(typed={'state': 'open', 'max': 30, 'tries_left': 3, 'pay': True}))});")
-    assert "yw-say-pay" in box and "要一支問路香" in box
-    plain = run(f"return H.ywSayBox({_js(_card(typed={'state': 'open', 'max': 30, 'tries_left': 3, 'pay': False}))});")
-    assert "yw-say-pay" not in plain
-
-
-@pytest.mark.parametrize("have", [0, 2])
-def test_incense_sign_asks_before_sending(game, have):
-    choices = [{"i": 1, "label": "黃巾", "state": "incense", "by": "", "steps": 0}]
-    card = _card(choices=choices, incense=have, path_item="")
+def test_free_sign_sends_without_asking(game):
+    """拿掉問路香之後按沒人走過的那一顆直接送，不先問。"""
+    choices = [{"i": 1, "label": "黃巾", "state": "free", "by": "", "steps": 0}]
+    card = _card(choices=choices)
     script = DOM + """
     const bodies = [], asked = [];
     T.ctx.fetch = (url, opts) => { bodies.push(JSON.parse(opts.body)); return Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error: "x" }) }); };
     T.ctx.document.body.insertAdjacentHTML = (where, html) => asked.push(html);
-    const qs0 = T.ctx.document.querySelector; T.ctx.document.querySelector = (q) => (q.startsWith(".ask") ? { focus() {}, remove() {} } : qs0(q));
     const el = { dataset: { act: "yw-step", i: "1" }, disabled: false };
     return H.ywStep(el).then(() => JSON.stringify({ bodies, asked }));
     """
     out = json.loads(run(script, m=_main_with(game, card)))
-    assert out["bodies"] == []  # 問過才送
-    assert len(out["asked"]) == 1
-    if have:
-        assert "手上還有 2 支" in out["asked"][0] and "點香開路" in out["asked"][0]
-    else:
-        assert "要一支問路香" in out["asked"][0] and "點香開路" not in out["asked"][0]
+    assert [b.get("pick") for b in out["bodies"]] == [1] and "pay" not in out["bodies"][0] and out["asked"] == []
 
 
 def test_seek_strip_only_with_charm():

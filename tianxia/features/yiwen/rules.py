@@ -36,7 +36,7 @@ LINE_GROUPS: dict[str, int] = {
     "broken_end": 3,  # 第 264 批①：第三步的替身用這一組（事情收了，接 close）
     "fallback_options": 3, "close": 3, "verdict": 3, "no_verdict": 2, "pending": 1, "omen": 3, "omen_none": 2, "discover_rumor": 2,
     "busy": 2, "refuse_typed": 3, "taken": 1, "full_paths": 1, "full": 1, "removed": 2, "gone": 1, "drop": 1, "locked": 1,
-    "full_here": 1, "need_path": 1, "paid_retry": 1, "seek_none": 1, "seek_on": 1, "seek_off": 1,  # 異聞三（第 284 批）
+    "full_here": 1, "mine_here": 1, "paid_retry": 1, "seek_none": 1, "seek_on": 1, "seek_off": 1,  # 異聞三（第 284 批）
 }
 # 每組的填空（驗證：只能用這幾個、填得進去）
 LINE_SLOTS: dict[str, set[str]] = {
@@ -183,24 +183,26 @@ def stand_in_options(parent: dict | None, label: str, fallback: list[str], sets:
 
 # ── 異聞三：岔路（設計 2.2.2、2.2.8、2.3；總計畫「異聞三」）──
 
-FREE, PAY, FULL = "free", "incense", "full"  # 站在一個節點上開一條沒人走過的路：不用道具／要一支問路香／這一則的岔路開滿了
-PATH_TOKEN, SEEK_TOKEN = "yiwen_path", "yiwen_seek"  # 錢包的票（商城包 EFFECTS 的兩個鍵：問路香、尋異符）
+FREE, MINE, FULL = "free", "mine", "full"  # 站在一個節點上開一條沒人走過的路：開得了／自己在這一則已經開過一條／這一則的路開滿了
+SEEK_TOKEN = "yiwen_seek"  # 錢包的票（商城包 EFFECTS 的鍵：尋異符）
 
 
-def open_state(siblings: int, opened: int, cap: int, free: int) -> str:
-    """在一個節點底下寫一幕新的：父節點還沒有子節點＝接著寫、不算岔路（設計 2.2.8），一律 FREE；
-    已經有別的子節點＝開一條岔路：這一則已開的岔路到 cap 是 FULL，還在頭 free 條是 FREE，其餘 PAY。
-    第 284 批起「走在自己的路上」不另外豁免（撤回後接回的發掘者改按別顆，以前會多開一條不佔名額的路，第 253 批記下的現況）：
-    自己的路上父節點本來就還沒有子節點，照這一條就是 FREE。"""
+def open_state(siblings: int, opened: int, mine: int, cap: int, per_player: int) -> str:
+    """在一個節點底下寫一幕新的（Joy 2026-11-30：拿掉問路香，每個人在每一則上免費開一條自己的路）：
+    父節點還沒有子節點＝接著寫、不算岔路（設計 2.2.8；自己開的路往下也是這樣接），一律 FREE；
+    已經有別的子節點＝開一條岔路：這個人在這一則開過的岔路到 per_player 是 MINE，這一則的岔路到 cap 是 FULL，其餘 FREE。"""
     if siblings <= 0:
         return FREE
+    if mine >= per_player:
+        return MINE
     if opened >= cap:
         return FULL
-    return FREE if opened < free else PAY
+    return FREE
 
 
-def branches_opened(nodes: list[dict]) -> int:
-    return sum(1 for n in nodes if n.get("branch"))
+def branches_opened(nodes: list[dict], by: str | None = None) -> int:
+    """這一則開過幾條岔路；給 by 只數那個人開的。"""
+    return sum(1 for n in nodes if n.get("branch") and (by is None or n.get("by") == by))
 
 
 def tree(nodes: list[dict], steps: dict[int, int], footprints: dict[int, int], mine: list[int], key: str,
@@ -360,7 +362,6 @@ class YiwenRequest:
     prompt: str
     known: tuple[str, ...] = ()  # 提示裡本來就有的字（開場、玩家的原話）：夾英文那一條放行
     typed_words: tuple[str, ...] = ()  # 這條路上玩家自己打過的字（含這一步）：大勢人物名那一條放行
-    pay: bool = False  # 異聞三：A 看到這一步要一支問路香、玩家也按了「用一支」（C 照樣重數一次再決定）
 
     @property
     def node(self) -> int:

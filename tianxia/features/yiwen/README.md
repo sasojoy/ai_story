@@ -52,14 +52,14 @@
 
 ## 岔路與道具（第 284 批，異聞三；計畫 `docs/superpowers/plans/2026-11-30-異聞-第284批.md`）
 
-- 岔路：在一個節點底下寫新的一幕，父節點已經有子節點就是岔路（`rules.branches_opened` 數整則的岔路）。這一則開過的岔路少於 `free_branches`（2）不用香、少於 `branch_cap`（5）要一支問路香、滿了只能走已有的：`rules.open_state` 回 `FREE`／`PAY`／`FULL`。發掘者自己的路也照這條數（不另外豁免）。
-- 問路香（`rules.PATH_TOKEN` = `yiwen_path`）與尋異符（`SEEK_TOKEN` = `yiwen_seek`）是商城的一次性票（mall `EFFECTS` 兩格，一筆購買一張），異聞包經 `ctx.wallet.tokens`／`consume` 用；`mall.json` 還沒上架（價錢等 Joy）。
-- A 段：`FULL` 回 `full_here`；`PAY` 而請求沒帶 `pay: true` 回 `need_path`（手上沒有香也是這一句）；`YiwenRequest` 多 `branch`、`pay`。
-- C 段照旁檔重數一次：B 段中間別人先開了，`FREE` 變 `PAY` 而玩家沒說點香 → `need_path`（不自動扣），變 `FULL` → `full_paths`。**要香的那一步或尋異符的第一幕，草稿寫不成（替身）什麼都不寫、不扣，回 `paid_retry`**（計畫沒寫，這一批定的：付了錢不給替身）。寫成那一下才扣：`_write_node` 扣問路香（記 tale、node）、`store.set_paid`、多一行「問路香燃盡了。」。
+- 岔路（Joy 2026-11-30 改簡單：「一個異聞就是某一個玩家創造+走完，後面的可以開，但是有上限，可能五個，在後面的就只能選前面的人選過的」，問路香拿掉）：在一個節點底下寫新的一幕，父節點已經有子節點就是岔路（`rules.branches_opened(nodes, by=)` 數整則或某一個人的）。不用道具：一則最多 `branch_cap`（5）條岔路、一個人在一則最多開 `per_player_branches`（1）條（這一格是雲端加的，Joy 不要就改一行），`rules.open_state` 回 `FREE`／`MINE`／`FULL`；接在自己的路底下往下寫不是岔路、不算。發掘者自己的路也照這條數（不另外豁免）。
+- 尋異符（`SEEK_TOKEN` = `yiwen_seek`）是商城的一次性票（mall `EFFECTS` 一格，一筆購買一張；`mall.json` 的 `yiwen_seek_1` 200 元寶、rule `"yiwen"`：開關開著、這一季蓋了章才上架），異聞包經 `ctx.wallet.tokens`／`consume` 用。
+- A 段：`FULL` 回 `full_here`、`MINE` 回 `mine_here`；`YiwenRequest` 多 `branch`。
+- C 段照旁檔重數一次（`store.add_node` 在寫入交易裡再數，`AddResult("mine"|"full")`）：B 段中間別人先開了而滿了 → `full_paths`，自己已經開過 → `mine_here`。**尋異符撞見的第一幕，草稿寫不成（替身）什麼都不寫、不扣，回 `paid_retry`**（計畫沒寫，這一批定的：付了錢不給替身）。
 - 尋異符：`yiwen:seek:on|off`（`choose_unlisted`）存在 `YiwenWalk.seek_on`；帶著、手上有、這一季扣掉的還沒到 `seek_per_player`（3），下一段探索不擲發掘機率、必定撞見新的（`_seeking` → `_discover(seek=True)`）：不算 `free_found`、`free_today`，季的名額、`discover_until_day` 與地點類型照管；`YiwenClaim.seek` 記著，第一幕寫成（開則那一下）才扣一張、`seeks_used` 加一，放下不扣。撞不到（季名額滿或過了發掘的天數回 `full`，這一處沒有對得上的開場回 `seek_none`）留一句、不扣。
-- 全圖（`card.tree`，`rules.tree`）：只在走完時給，不給正文；一條走到底的路一格（照足跡多到少、再照建立先後），還沒人走過的岔路列名字與接在哪一步之後；`card.left` 寫還能開幾條、其中幾條不用香。畫面照丙版（`docs/superpowers/specs/2026-11-21-異聞-畫面/map-c.html`），定論、等定論那一行、「重讀這三幕」留給異聞四。
-- 畫面：要香的路牌掛「問路香 1」小牌，按了先跳一張問一次（`ywPay`；沒香改成帶去萬寶閣）；自己說在要香的節點底下多一行 `.yw-say-pay`、送出前也問；尋異符那一條（`.yw-seek`）只在江湖頁、眼前沒有異聞時畫，新江湖頁放在「探索」那一排上面。
-- 測試：`test_yiwen_branches.py`（11 條）、`test_yiwen_items.py`（11 條）、`test_yiwen_web.py` 多六條；比對軌 yiwen 後半多一段 `branches`（顧長風、沈鐵衣、柳如眉三個晚來的帳號）。
+- 全圖（`card.tree`，`rules.tree`）：只在走完時給，不給正文；一條走到底的路一格（照足跡多到少、再照建立先後），還沒人走過的岔路列名字與接在哪一步之後；`card.left` 寫 `branches`（還能開幾條）、`mine`（你還能開幾條）、`opened`。畫面照丙版（`docs/superpowers/specs/2026-11-21-異聞-畫面/map-c.html`），定論、等定論那一行、「重讀這三幕」留給異聞四。
+- 畫面：開滿了的、自己已經開過的併成一列（小牌「開完了」／「你開過了」）＋頁下灰字；尋異符那一條（`.yw-seek`）只在江湖頁、眼前沒有異聞時畫，新江湖頁放在「探索」那一排上面。
+- 測試：`test_yiwen_branches.py`（10 條）、`test_yiwen_items.py`；比對軌 yiwen 後半多一段 `branches`（`branch_cap` 暫時 3：柳岸生、顧長風各開一條，沈鐵衣重走後在第二步開，柳如眉碰到開滿）。
 
 ## 欄位與旁檔
 

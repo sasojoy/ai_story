@@ -1,6 +1,6 @@
-"""異聞三（第 284 批）：岔路（設計 2.2.2、2.2.4、2.2.5、2.2.8、2.3；總計畫「異聞三」）。
-一條岔路怎麼數、頭兩條免費、第三條起問路香、自己說也是岔路、開滿、同時開、寫不成不扣、全圖不露沒走過的字。
-測試內容的 game（yiwen_kit.use_test_lines）；問路香直接寫一筆購買（那一列就是一張票）。"""
+"""異聞三（第 284 批）：岔路（設計 2.2.2、2.2.4、2.2.5、2.2.8、2.3；Joy 2026-11-30 拿掉問路香：每個人在每一則上免費開一條自己的路，
+整則最多 branch_cap 條，滿了只能走前面的人選過的）。一條岔路怎麼數、一人一條、自己說也是岔路、開滿、同時開、全圖不露沒走過的字。
+測試內容的 game（yiwen_kit.use_test_lines）。"""
 import random
 
 import pytest
@@ -9,7 +9,6 @@ from tianxia.engine import Game
 from tianxia.features.yiwen import actions, rules
 from tianxia.features.yiwen.store import store_of
 from tianxia.state import YiwenWalk
-from tianxia.wallet import Wallet
 
 from yiwen_kit import claim, turn_on, use_test_lines, walk_all
 
@@ -27,20 +26,11 @@ def on(game, monkeypatch):
     use_test_lines(monkeypatch)
     turn_on(game)
     game.content.config.yiwen.discover_chance = 0.0
-    game.content.config.mall.enabled = True
     game.now = game.now or 1_800_000_000.0
     claim(game, OPENING)
     walk_all(game)  # 發掘者走完三步（替身）
     actions.drop(game)
     return game
-
-
-def give(game, kind=rules.PATH_TOKEN, n=1):
-    """寫 n 筆購買（每一筆一張票）。"""
-    game.now = game.now or 1_800_000_000.0
-    for _ in range(n):
-        Wallet(game.world.db).add_purchase(game._mall_owner(), f"t-{kind}-{random.random()}", "test", 0, time=game.now, day=0,
-                                           season=int(game.state.player.season_number or 0), data={kind: 1})
 
 
 def trail(finder, name):
@@ -82,29 +72,35 @@ def test_branch_counted_only_when_parent_has_child(on):
     assert flags == [(1, 1, "乙"), (2, 0, "乙"), (3, 0, "乙")]
 
 
-def test_first_two_free_then_incense(on):
+def test_one_path_each_then_walked_only(on):
     b = trail(on, "乙")
     assert states(b) == ["walked", "free", "free"]
-    assert actions.card(b)["left"] == {"branches": on.content.config.yiwen.branch_cap, "free": 2, "opened": 0}
-    step(b, 1)
-    c = trail(on, "丙")
+    assert actions.card(b)["left"] == {"branches": on.content.config.yiwen.branch_cap, "mine": 1, "opened": 0}
+    step(b, 1, good())
+    step(b, 0)
+    step(b, 0)
+    actions.drop(b)
+    b2 = trail(on, "乙")  # 同一個人再走一趟：自己那一條開過了
+    card = actions.card(b2)
+    assert [x["state"] for x in card["choices"]] == ["walked", "walked", "mine"] and card["typed"]["state"] == "locked"
+    assert card["left"]["mine"] == 0
+    assert step(b2, 2) == rules.lines()["mine_here"]
+    assert step(b2, "typed", text="一隻會背兵法的鵝") == rules.lines()["mine_here"]
+    c = trail(on, "丙")  # 別人照樣開得了
     assert states(c) == ["walked", "walked", "free"]
-    step(c, 2)
-    d = trail(on, "丁")
-    card = actions.card(d)
-    assert [x["state"] for x in card["choices"]] == ["walked", "walked", "walked"]
-    assert card["typed"]["pay"] is True and card["left"]["free"] == 0 and card["incense"] == 0
-    got = step(d, "typed", good(), text="一隻會背兵法的鵝")  # 沒按「用一支」：不寫
-    assert got == rules.lines()["need_path"] and d.state.player.yiwen.node == 0
-    got = step(d, "typed", good(), text="一隻會背兵法的鵝", pay=True)  # 按了、手上沒有：不寫
-    assert got == rules.lines()["need_path"]
-    give(d)
-    assert actions.card(d)["incense"] == 1
-    got = step(d, "typed", good(), text="一隻會背兵法的鵝", pay=True)
-    assert A in got and actions.PATH_USED in got
-    mine = [n for n in nodes(d) if n["by_shown"] == "丁"]
-    assert len(mine) == 1 and mine[0]["branch"] == 1 and mine[0]["paid"]
-    assert d.wallet.tokens(rules.PATH_TOKEN) == []
+    assert A in step(c, "typed", good(), text="一隻會背兵法的鵝")
+    mine = [n for n in nodes(c) if n["by_shown"] == "丙"]
+    assert len(mine) == 1 and mine[0]["branch"] == 1 and mine[0]["paid"] is None
+
+
+def test_own_path_continues_below_the_branch(on):
+    """開了自己的路之後，往下兩步接著寫（父節點還沒有子節點）不算岔路，也不會被「一人一條」擋住。"""
+    b = trail(on, "乙")
+    step(b, 1, good())
+    assert states(b) == ["free", "free", "free"]
+    step(b, 2, good())
+    assert all(st == "free" for st in states(b))
+    assert [n["branch"] for n in nodes(b) if n["by_shown"] == "乙"] == [1, 0]
 
 
 def test_typed_on_others_tale_is_a_branch(on):
@@ -140,46 +136,37 @@ def test_cap_closes_choices_and_typed(on):
     assert c.state.player.yiwen.node == 0
 
 
-def test_same_path_race_second_replays_pays_nothing(on):
-    on.content.config.yiwen.free_branches = 0
+def test_same_path_race_second_replays(on):
     b, c = trail(on, "乙"), trail(on, "丙")
-    give(b)
-    give(c)
-    rb = actions.step_request(b, body(b, 1, pay=True))
-    rc = actions.step_request(c, body(c, 1, pay=True))
-    assert rb.pay and rc.pay
+    rb = actions.step_request(b, body(b, 1))
+    rc = actions.step_request(c, body(c, 1))
     assert A in actions.apply_step(b, rb, good(), "")
     got = actions.apply_step(c, rc, good(), "")
-    assert got[0] == rules.lines()["taken"][0] and actions.PATH_USED not in got  # 當成重放
-    assert b.wallet.tokens(rules.PATH_TOKEN) == [] and len(c.wallet.tokens(rules.PATH_TOKEN)) == 1
+    assert got[0] == rules.lines()["taken"][0]  # 當成重放：丙沒有用掉自己那一條
+    assert actions.card(c)["left"]["mine"] == 1
 
 
 def test_different_paths_race_recount_in_c(on):
-    """設計 2.2.5：兩張單都在 A 看到免費名額；C 重數，後到的那一張沒有名額了：不寫、不扣（手上有香也不替他扣：沒問過他）。"""
-    on.content.config.yiwen.free_branches = 1
+    """設計 2.2.5：兩張單都在 A 看到還能開；C 重數，後到的那一張整則開滿了：不寫。"""
+    on.content.config.yiwen.branch_cap = 1
     b, c = trail(on, "乙"), trail(on, "丙")
-    give(c)
     rb = actions.step_request(b, body(b, 1))
     rc = actions.step_request(c, body(c, 2))
-    assert not rb.pay and not rc.pay
     assert A in actions.apply_step(b, rb, good(), "")
-    assert actions.apply_step(c, rc, good(), "") == rules.lines()["need_path"]
-    assert len(c.wallet.tokens(rules.PATH_TOKEN)) == 1 and c.state.player.yiwen.node == 0
-    # 再按一次（這一次 A 看到要香、他也按了用一支）：寫成、扣香
-    got = step(c, 2, good(), pay=True)
-    assert A in got and c.wallet.tokens(rules.PATH_TOKEN) == []
+    assert actions.apply_step(c, rc, good(), "") == rules.lines()["full_paths"]
+    assert c.state.player.yiwen.node == 0
 
 
-@pytest.mark.parametrize("draft", [None, "broken"])
-def test_failed_write_charges_nothing(on, draft):
-    """要香的那一步寫不成（叫不到、兩次都沒過檢查）：不寫替身、不扣香、不推進，再按一次。"""
-    on.content.config.yiwen.free_branches = 0
+def test_store_counts_mine_inside_the_write(on):
+    """旁檔 add_node 自己再數一次（一人一條）：繞過 A、C 直接寫第二條也寫不進去。"""
     b = trail(on, "乙")
-    give(b)
-    bad = None if draft is None else rules.SceneDraft(text=[A], problems=["paras"])
-    before = len(nodes(b))
-    assert step(b, 1, bad, pay=True) == rules.lines()["paid_retry"]
-    assert len(nodes(b)) == before and len(b.wallet.tokens(rules.PATH_TOKEN)) == 1 and b.state.player.yiwen.node == 0
+    step(b, 1, good())
+    tid = b.state.player.yiwen.tale
+    t = on.content.config.yiwen
+    got = store_of(b).add_node(tale=tid, parent=0, depth=1, pick="第四顆", typed=True, by=actions._key(b), shown="乙", luck=rules.GOOD,
+                               text=[A, B], options=["a", "b", "c"], ledger=[], fallback=False, at=1.0, branch_cap=t.branch_cap,
+                               per_player=t.per_player_branches)
+    assert got.kind == "mine"
 
 
 def test_tree_hides_unwalked_text(on):

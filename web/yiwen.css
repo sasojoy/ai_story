@@ -150,9 +150,7 @@
 .yw-say-msg { margin: -4px 0 0; font: 400 13px/1.6 var(--kai); color: var(--accent); }
 .yw-say-msg small { display: block; font: 400 12px var(--sans); color: var(--ink-2); }
 .yw-card .yw-stop { margin-top: 12px; }
-/* 異聞三（第 284 批）：要香的自己說、收尾卡的全圖入口、全圖（企劃者挑的丙版：一條路一張卡）、尋異符那一條 */
-.yw-say-pay { display: flex; align-items: center; gap: 6px; margin: -4px 0 0; font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
-.yw-say-pay .yw-chip { flex: none; }
+/* 異聞三（第 284 批）：收尾卡的全圖入口、全圖（企劃者挑的丙版：一條路一張卡）、尋異符那一條 */
 .yw-map-go { display: flex; align-items: center; justify-content: flex-end; width: 100%; min-height: 44px; padding: 0 2px; border: 0; border-top: 1px dashed var(--line);
   background: none; font: 700 15px var(--kai); letter-spacing: .06em; color: var(--ink-2); cursor: pointer; }
 .yw-map .yw-top { align-items: center; }

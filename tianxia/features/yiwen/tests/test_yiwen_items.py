@@ -129,9 +129,9 @@ def test_charm_used_at_season_start_not_reused(seeker):
     assert used.data["used"] and used.data["tale"] == seeker.state.player.yiwen.tale
 
 
-def test_effects_and_ticket_names_know_both():
-    for key, name in ((rules.SEEK_TOKEN, "尋異符"), (rules.PATH_TOKEN, "問路香")):
-        assert mall_rules.EFFECTS[key].kind == "consumable" and mall_rules.TICKET_NAMES[key] == name
+def test_effect_and_ticket_name_for_the_charm():
+    assert mall_rules.EFFECTS[rules.SEEK_TOKEN].kind == "consumable" and mall_rules.TICKET_NAMES[rules.SEEK_TOKEN] == "尋異符"
+    assert "yiwen_path" not in mall_rules.EFFECTS  # Joy 2026-11-30 拿掉問路香
 
 
 def test_refund_takes_back_unused_charm(seeker):
@@ -148,14 +148,14 @@ def test_refund_takes_back_unused_charm(seeker):
     assert seeker.state.player.yiwen.seeks_used == 1  # 用掉的那一則照舊算這一季用過
 
 
-def test_shop_lists_both_only_while_yiwen_runs():
-    """兩件商品寫 rule "yiwen"：異聞開關開著、而且這一季蓋了章才上架（Joy 2026-11-30 定價 200／50）；關著的季貨架上沒有。"""
+def test_shop_lists_the_charm_only_while_yiwen_runs():
+    """尋異符寫 rule "yiwen"：異聞開關開著、而且這一季蓋了章才上架（Joy 2026-11-30 定價 200）；關著的季貨架上沒有。問路香拿掉了。"""
     from tianxia.features.mall import actions as mall_actions
 
     game = season21_game()
-    items = {i: game.content.mall[i] for i in ("yiwen_seek_1", "yiwen_path_1")}
-    assert (items["yiwen_seek_1"].price, items["yiwen_path_1"].price) == (200, 50)
-    assert items["yiwen_seek_1"].effects == {rules.SEEK_TOKEN: 1} and items["yiwen_path_1"].effects == {rules.PATH_TOKEN: 1}
+    items = {"yiwen_seek_1": game.content.mall["yiwen_seek_1"]}
+    assert items["yiwen_seek_1"].price == 200 and items["yiwen_seek_1"].effects == {rules.SEEK_TOKEN: 1}
+    assert "yiwen_path_1" not in game.content.mall
     day, season = game._pill_day(), int(game.state.player.season_number or 0)
 
     def shelf():

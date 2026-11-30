@@ -486,21 +486,19 @@ def test_c_typed_locked_mid_b(on, monkeypatch, how):
     assert store_of(on).tale_by_opening(season, OPENING) is None and _stats() == seen["stats"]
 
 
-@pytest.mark.parametrize("cap", ["incense", "full"])
+@pytest.mark.parametrize("cap", ["mine", "full"])
 def test_c_other_pick_written_mid_b_recounts(on, monkeypatch, client, cap):
     """守 C 的重數（異聞三，設計 2.2.5「同時開不同的路」）：兩個後來的人站在發掘者停下的那一幕底下；柳岸生按第一顆（A 看到底下還沒有幕：
-    接著寫、不算岔路），B 中間吳江月按了**第二顆**、寫成一幕。C 重數：柳岸生這一下變成開岔路——免費名額用完（free_branches 0）回
-    need_path、開滿了（branch_cap 0）回 full_paths；都不多開一條、不給、不扣。同一顆的情形由 test_c_revalidates_season_switch_node[taken] 守。"""
+    接著寫、不算岔路），B 中間吳江月按了**第二顆**、寫成一幕。C 重數：柳岸生這一下變成開岔路——他自己的那一條已經用掉（per_player_branches 0）
+    回 mine_here、整則開滿了（branch_cap 0）回 full_paths；都不多開一條、不給。同一顆的情形由 test_c_revalidates_season_switch_node[taken] 守。"""
     t = server.CONTENT.config.yiwen
     monkeypatch.setattr(t, "luck_good", 0.0)
-    monkeypatch.setattr(t, "free_branches", 0)
-    if cap == "full":
-        monkeypatch.setattr(t, "branch_cap", 0)
+    monkeypatch.setattr(t, "per_player_branches" if cap == "mine" else "branch_cap", 0)
     tale, first, me, rival = _first_scene_then_trail(on, client)
     stats = _stats("柳岸生")
     calls = _meanwhile(monkeypatch, lambda: server.act(rival, lambda g: actions.step(g, {"tale": tale, "opening": OPENING, "node": first, "pick": 1})))
     got = server.OUTLOCK_OPS["yiwen_step"](me, {"tale": tale, "opening": OPENING, "node": first, "pick": 0})
-    want = "need_path" if cap == "incense" else "full_paths"
+    want = "mine_here" if cap == "mine" else "full_paths"
     assert len(calls) == 1 and got == [rules.lines()[want][0]]
     kids = store_of(on).children(tale, first)
     assert len(kids) == 1 and kids[0]["by_shown"] == "吳江月"

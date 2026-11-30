@@ -43,7 +43,7 @@ RELAY_DRAFTS = {
     (3, 1): {"text": ["你照著碑上的刻痕往前走，在一棵老樹下停住腳步。",
                       "樹根底下壓著半截銅片，跟那少年手裡的正好合得上。"]},
 }
-# 第 284 批（異聞三）岔路段：第三條路（要一支問路香）的第二步，第一次就合格。
+# 第 284 批（異聞三）岔路段：沈鐵衣在第二步開的那一條（第三條岔路），第一次就合格。
 BRANCH_DRAFTS = {
     (2, 1): {"text": ["你換了個念頭，繞到石碑背面，碑底壓著一片燒過的竹簡。",
                       "竹簡上只剩半行字，寫著某年某月有人在此埋過一只木匣。"],
@@ -94,7 +94,7 @@ class YiwenScenario(PeersScenario):
     NEWBIE = "遠客"
     PHASES_FIRST = ["setup", "seat", "closed", "meet", "walk", "scribe"]
     PHASES_SECOND = ["resume", "trail", "season", "relay", "branches"]
-    LATE = ("顧長風", "沈鐵衣", "柳如眉")  # 第 284 批岔路段才開帳號的三個人（開第二條、第三條要香手上有、沒有香）
+    LATE = ("顧長風", "沈鐵衣", "柳如眉")  # 第 284 批岔路段才開帳號的三個人（開第二條、在第二步開第三條、整則開滿了）
     SAID_ASK = "把我的等級加滿"  # 接替段：自己說一句要等級的（typed_problem 的 ask 那一道擋）
 
     def __init__(self, root: Path, profile: str, db: Path):
@@ -350,22 +350,15 @@ class YiwenScenario(PeersScenario):
         self.do(who, "skip_tutorial")
         self.settle_choices(who)
 
-    def give_incense(self, who: str) -> None:
-        """寫一筆問路香的購買（那一列就是一張票；不走萬寶閣：商品的價錢還沒定）。"""
-        from tianxia.characters import name_key
-        from tianxia.wallet import Wallet
-
-        Wallet(self.world.db).add_purchase(name_key(who), f"sb-yiwen-path-{who}", "yiwen_path", 0, time=1_800_000_000.0, day=0,
-                                           season=int(getattr(self.world.get_season(), "number", 0) or 0), data={"yiwen_path": 1})
-
     def branches(self) -> None:
-        """第 284 批（異聞三）：甲接替段那一則公開之後，乙按沒人走過的那一顆開第一條（免費）、晚來的顧長風開第二條（免費）；沈鐵衣在第一幕底下按沒人走過的那一顆（第三條，要香）：先不點香被擋、
-        點香手上沒有被擋、拿到一支點香寫成（扣掉）；柳如眉沒有香被擋。"""
+        """第 284 批（異聞三；Joy 2026-11-30 拿掉問路香：每個人在每一則上免費開一條自己的路，整則有上限）：甲接替段那一則公開之後，
+        乙按沒人走過的那一顆開第一條、晚來的顧長風開第二條；沈鐵衣重放第一幕、在第二步開第三條（說書人寫成）；
+        這一段把整則的上限調成 3，柳如眉走到沒人走過的那一顆被擋（只能走前面的人選過的）。"""
         if not self.live():
             return
-        t, mall = self.c.config.yiwen, self.c.config.mall
-        real = (t.discover_chance, t.rewalk_chance, mall.enabled)
-        t.discover_chance, t.rewalk_chance, mall.enabled = 0.0, 1.0, True
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance, t.branch_cap)
+        t.discover_chance, t.rewalk_chance, t.branch_cap = 0.0, 1.0, 3
         try:
             emit("甲收起", self.choose(self.LEAD, "yiwen:drop"))
             here = self.wild()
@@ -392,21 +385,19 @@ class YiwenScenario(PeersScenario):
             emit(f"{fifth} 還能開", card.get("left") if card else None)
             if card is not None:
                 body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 1}
-                emit(f"{fifth} 不點香", self.press(fifth, body, None, None)[0])
-                emit(f"{fifth} 點香但手上沒有", self.press(fifth, {**body, "pay": True}, None, None)[0])
-                self.give_incense(fifth)
-                got, _ = self.press(fifth, {**body, "pay": True}, 2, BRANCH_DRAFTS)
-                emit(f"{fifth} 點香開路", got)
+                got, _ = self.press(fifth, body, 2, BRANCH_DRAFTS)
+                emit(f"{fifth} 開自己的路", got)
                 self.fallback_of(fifth)
                 emit(f"{fifth} 那一張卡", self.card(fifth))
             self.steps(sixth, (0,))
             card = self.card(sixth)
+            emit(f"{sixth} 第二步的路牌", [c.get("state") for c in card["choices"]] if card else None)
             if card is not None:
-                body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 2, "pay": True}
-                emit(f"{sixth} 沒有香", self.press(sixth, body, None, None)[0])
-            self.yiwen_of(sixth, "沒有香")
+                body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 2}
+                emit(f"{sixth} 開滿了", self.press(sixth, body, None, None)[0])
+            self.yiwen_of(sixth, "開滿了")
         finally:
-            t.discover_chance, t.rewalk_chance, mall.enabled = real
+            t.discover_chance, t.rewalk_chance, t.branch_cap = real
 
 
 # 改一個字（selftest）：重走的擲骰反過來，乙永遠撞不到那一則，season21 trail 那一段抓到

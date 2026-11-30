@@ -89,7 +89,7 @@ def purchase(ctx: Game, item_id: str, ref: str, qty: int = 1) -> Receipt:
 
 
 def _rule_on(c, w, part: str) -> bool:
-    """商品寫的 rule 這一刻開不開：凝神香看心神的開關；異聞的兩件（rule "yiwen"，異聞三第 284 批）看 Config.yiwen.enabled 加這一季
+    """商品寫的 rule 這一刻開不開：凝神香看心神的開關；異聞的尋異符（rule "yiwen"，異聞三第 284 批）看 Config.yiwen.enabled 加這一季
     開季蓋的章 WorldState.yiwen_on（同 yiwen 包的 rules.on；包不 import 別包，這裡照讀核心的設定與存檔）；其他是 Config.jianfa 的子開關。"""
     if part == xinshen.EFFECT:
         return xinshen.on(c)
