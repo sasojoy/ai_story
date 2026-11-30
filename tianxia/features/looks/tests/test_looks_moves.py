@@ -299,3 +299,24 @@ def test_the_hero_page_has_no_move_strip_when_moves_are_not_sold(on):
     on.mall.pop("move_order")
     on.mall.pop("move_basic")
     assert "hero_move" not in _game(on).feature_status()
+
+
+def test_a_lunjian_box_pays_for_one_drawn_move_and_comes_back_when_withdrawn(on):
+    """門派論劍第二批（Joy 2026-11-28「直接開工」）：禮匣開出的「免費製作一次絕招動畫」接上畫坊——只換獨門、價錢 0、不扣元寶；
+    用完了擋；撤回（或管理者退回）那一次還回來（lunjian_base.vouchers_left 只數沒退的）。"""
+    from tianxia.state import LunjianBag
+
+    game = _game(on)
+    _art(game)
+    wallet = Wallet(game.world.db)
+    assert actions.view(game)["moves"]["free"] == 0
+    assert "用完了" in actions.order_move(game, BUDDHA, "move-ref-free0", free=True)[-1]
+    game.state.player.lunjian = LunjianBag(moves=1)
+    assert actions.view(game)["moves"]["free"] == 1
+    msgs = actions.order_move(game, BUDDHA, "move-ref-free1", basic=True, free=True)  # 免費的只換獨門：basic 不算數
+    assert "免費一次" in msgs[-1] and wallet.balance("沈浪") == 5000
+    row = actions.view(game)["moves"]["list"][0]
+    assert row["status"] == orders.PENDING and wallet.purchase(row["id"]).price == 0
+    assert actions.view(game)["moves"]["free"] == 0
+    assert "還給你" in actions.withdraw(game, row["id"], "move")[-1] and wallet.balance("沈浪") == 5000
+    assert actions.view(game)["moves"]["free"] == 1

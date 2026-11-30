@@ -25,6 +25,7 @@ from tianxia import (
 )
 from tianxia import rules as core_rules  # 核心（add_rumor）
 from tianxia.core import annal_base as annals  # 核心（行狀）
+from tianxia.core import lunjian_base  # 核心（論劍榜、季末第一、免費絕招動畫還剩幾次；第二批）
 from tianxia.core.option import Option
 from tianxia.state import (
     ArenaEntry,
@@ -81,6 +82,11 @@ PLAN_LONG = "戰策最多 {n} 個字。"  # 待 joy 潤
 SWAPPED = "{a}改當{sa}，{b}改當{sb}。"  # 待 joy 潤
 NOT_LEADER = "排陣是帶隊的人的事。"  # 待 joy 潤
 STORY_RUMOR = "門派論劍台上，{text}"  # 待 joy 潤（模型寫的那一版過程上江湖傳聞）
+CROWN = "天下第一門"  # 待 joy 潤（季末論劍榜第一的門派，下一整季全門戴的金印）
+CROWN_NOTE = "第{season}季門派論劍第一"  # 待 joy 潤（金印底下那一行）
+CROWN_NOTE_LAST = "上一季門派論劍第一"  # 待 joy 潤
+CROWN_RUMOR = "上一季門派論劍，{sect}居論劍榜之首。這一季{sect}門下，人人戴金印「天下第一門」。"  # 待 joy 潤（開季第一則）
+WALL = "/lunjian/wall"
 CJK = __import__("re").compile(r"[\u4e00-\u9fff]")
 OPENED_KEEP = 5
 DIGITS = "〇一二三四五六七八九"
@@ -304,10 +310,35 @@ def _pay(ctx, w: LunjianWeek, m: LunjianMatch, side: str) -> None:
     ctx._write(TITLE, lines)
 
 
+def _crown(ctx) -> bool:
+    """這一季第一次同步：讀上一季的論劍榜，記下第一的門派（金印「天下第一門」戴一整季）。回 True＝全服那一份動了。"""
+    if not _running(ctx):
+        return False
+    lw = _lw(ctx)
+    if lw is not None and lw.crowned:
+        return False
+    n = _season(ctx)
+    past = getattr(ctx.world, "past_season", None)
+    old = past(n - 1) if n > 1 and past is not None else None
+    sect = lunjian_base.champion(old)
+    lw = _lw(ctx, make=True)
+    lw.crowned, lw.crown = True, sect if sect and ctx.content.sect_open(sect) else ""
+    if lw.crown:
+        core_rules.add_rumor(ctx.state, CROWN_RUMOR.format(sect=sect_name(ctx, lw.crown)), content=ctx.content, named=False)
+    return True
+
+
+def crown(ctx) -> str:
+    """這一季戴金印的門派 id（沒有是空字串）。"""
+    lw = _lw(ctx)
+    return lw.crown if lw is not None else ""
+
+
 def on_sync(ctx) -> None:
     if not _on(ctx):
         return
-    changed = resolve(ctx)
+    changed = _crown(ctx)
+    changed = resolve(ctx) or changed
     lw, key = _lw(ctx), _key(ctx)
     for w in (lw.weeks if lw is not None else []):
         if not w.fought or key in w.paid:
@@ -563,7 +594,7 @@ def status(ctx) -> dict:
     sect, b, key = _sect(ctx), bag(ctx), _key(ctx)
     loot = b is not None and (b.picks or b.boxes or b.top_boxes)
     if sect is None and not loot:
-        return {}
+        return {"lunjian": {"title": TITLE, "outside": True, "wall": WALL, "crown": _crown_view(ctx, None)}}  # 沒拜門：只畫見聞的論劍壁那一塊
     week = _week(ctx)
     w = week_of(ctx, week)
     mine = None
@@ -590,12 +621,46 @@ def status(ctx) -> dict:
         "picks": b.picks if b else 0,
         "boxes": b.boxes if b else 0,
         "top_boxes": b.top_boxes if b else 0,
-        "moves": b.moves if b else 0,
+        "moves": lunjian_base.vouchers_left(ctx.state, ctx._wallet(), key),
         "opened": list(b.opened) if b else [],
         "claim": [{"id": f"lunjian:claim:{mid}", "name": ctx.content.materials[mid].name} for mid in claim_mats(ctx.content)] if b and b.picks else [],
         "options": [o.model_dump() for o in options(ctx)],
         "plan": _plan_view(ctx),
+        "board": board_view(ctx, sect),
+        "crown": _crown_view(ctx, sect),
+        "wall": WALL,
+        "sect_id": sect or "",
     }}
+
+
+def board_view(ctx, sect: str | None) -> dict:
+    """這一季的論劍榜（打過的門派照名次）：門派、勝和負、分、單挑贏幾場、是不是我這一門；收了季的第一多一個 first。"""
+    lw = _lw(ctx)
+    rows = lunjian_base.standings(lw)
+    ended = bool(ctx.state.world.ended)
+    return {
+        "rows": [{"sect": sect_name(ctx, r.sect), "won": r.won, "drawn": r.drawn, "lost": r.lost, "points": r.points, "bouts": r.bouts,
+                  "mine": r.sect == sect, "first": ended and i == 0 and r.points > 0} for i, r in enumerate(rows)],
+        "ended": ended,
+    }
+
+
+def _crown_view(ctx, sect: str | None) -> dict | None:
+    """金印那一塊：這一季戴金印的門派（上一季論劍榜第一）；我是那一門的 mine。沒有是 None。"""
+    got = crown(ctx)
+    if not got:
+        return None
+    n = _season(ctx) - 1
+    note = CROWN_NOTE.format(season=_cn(n)) if n >= 1 else CROWN_NOTE_LAST  # 第一季不會有金印（管理者手動放的才會走到這裡）
+    return {"seal": CROWN, "sect": sect_name(ctx, got), "mine": got == sect, "note": note}
+
+
+def _cn(n: int) -> str:
+    """季數寫成中文（同凌煙閣：十、十一、二十）。"""
+    if n < 10:
+        return DIGITS[max(0, n)]
+    tens, ones = divmod(n, 10)
+    return ("" if tens == 1 else DIGITS[tens]) + "十" + (DIGITS[ones] if ones else "")
 
 
 def _plan_view(ctx) -> dict | None:

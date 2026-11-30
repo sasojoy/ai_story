@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tianxia import speech  # 共用規則層（玩家寫的字過字表）
+from tianxia.core import lunjian_base  # 核心（門派論劍禮匣開出的免費絕招動畫；第二批）
 from tianxia.models import Content, MallItem
 from tianxia.wallet import Purchase, Wallet
 
@@ -53,6 +54,8 @@ NOT_MINE = "招式庫裡沒有這一招。"
 WRONG_STYLE = "這一招是{want}的，你手上的打法是{have}：換一樣兵器，或重新下單。"
 # 綁著、但手上的打法變了：擂台上不會演（出招的身體圖四種打法各一套，拳腳的光效疊在揮砍上對不準）
 ASLEEP = "這一招是{want}的，你現在的打法是{have}——擂台上不會演，換回{want}才演得出來。"
+NO_FREE = "論劍禮匣開出的免費絕招動畫已經用完了。"  # 待 joy 潤
+FREE_PLACED = "替「{art}」下單了絕招（{style}）：用的是論劍禮匣開出的免費一次，不扣元寶。要畫的「{arts}」畫好、審過了就放進招式庫；沒過免費那一次還給你。"  # 待 joy 潤
 ORDER_STYLE = "照你現在的打法（{style}）登記。換成別種兵器時這一招不會演，要另外下一張。"
 
 
@@ -124,13 +127,19 @@ def item_of(content: Content, basic: bool = False) -> MallItem | None:
 def place(
     content: Content, wallet: Wallet, owner: str, art: str, art_name: str, style: str, prompt: str, ref: str, *,
     now: float, day: int, season: int, move_name: str = "", draft: dict | None = None, basic: bool = False,
+    free_earned: int | None = None,
 ) -> tuple[int | None, str]:
     """下單（同 orders.place 的那幾步）。art 是呼叫端驗過的、自己合成或自創的武功（空字串是沒有）。
     prompt 是玩家寫的一句（scenes.MAX_TEXT 字內、只能中文），當場變成導演稿（scenes.direct）存在這一列；
     draft 是模型在行動鎖外填好的那一張表（server.py 的三段式；沒有就走關鍵字導演）；
     basic 是通用絕招（60 元寶，企劃者 2026-11-02）：不另外畫圖、只用現成的光效，當場上架（學成）；
     獨門（300 元寶）一定要畫（法相、巨物），送出變等圖、畫好待審、管理者上架，那一句導不出東西就不收錢。
-    move_name 是落款寫的招名。"""
+    move_name 是落款寫的招名。
+    free_earned 不是 None：用門派論劍禮匣開出的免費一次（只換獨門；那個數是開出過幾次，用掉的在交易裡數，lunjian_base.VOUCHER），
+    購買那一列價錢 0、不扣元寶；退回、撤回那一次自然還回來（vouchers_left 只數沒退的）。"""
+    free = free_earned is not None
+    if free:
+        basic = False
     item = item_of(content, basic)
     if item is None:
         return None, NOT_SOLD
@@ -154,7 +163,11 @@ def place(
         # 身上空著，做好的那一招自己會穿上（worn 的規則：沒自己動過就是最早做好的那一招）；
         # 已經穿著別的，新的先進招式庫（獨門還要等畫好審過才上得了身，當場把能用的那一招脫掉，等圖那幾天就沒招可演）。
         taken = bool(worn(wallet, owner))
-        short = orders.short_problem(content, wallet, owner, item, SHORT)
+        if free:
+            used = sum(1 for b in wallet.purchases(owner) if (b.data or {}).get(lunjian_base.VOUCHER) and b.refunded is None)
+            if used >= int(free_earned):
+                return None, NO_FREE
+        short = None if free else orders.short_problem(content, wallet, owner, item, SHORT)
         if short:
             return None, short
         scene = scenes.direct(prompt, move_name or art_name, draft)
@@ -166,12 +179,17 @@ def place(
             return None, NO_SUBJECT.format(price=other.price if other is not None else 0)
         data = {EFFECT: 1, "art": art, "art_name": art_name, "style": style, "prompt": prompt, "status": orders.PENDING,
                 "scene": scene, "basic": basic}
-        pid = wallet.add_purchase(owner, full, item.id, item.price, time=now, day=day, season=season, data=data)
-        orders.pay(content, wallet, owner, item, full, pid, now)
+        if free:
+            data[lunjian_base.VOUCHER] = 1
+        pid = wallet.add_purchase(owner, full, item.id, 0 if free else item.price, time=now, day=day, season=season, data=data)
+        if not free:
+            orders.pay(content, wallet, owner, item, full, pid, now)
         if not arts:  # 不用畫：當場學成
             wallet.update_data(pid, status=orders.MADE, move_id=move_id(pid))
         left = wallet.balance(owner)
     words = {"art": art_name, "style": STYLES.get(style, style), "price": item.price, "left": left}
+    if free:
+        return pid, FREE_PLACED.format(arts="」「".join(a["label"] for a in arts), **words) + (NOT_WORN if taken else "")
     line = (WAIT_ART.format(arts="」「".join(a["label"] for a in arts), **words) if arts
             else (LEARNED_BASIC if basic else LEARNED).format(**words))
     return pid, (line + NOT_WORN if taken else line)
@@ -228,7 +246,7 @@ def find(wallet: Wallet, items, pid: int) -> Move | None:
     return next((m for m in every(wallet, items) if m.pid == pid), None)
 
 
-def view(content: Content, wallet: Wallet, owner: str, art: str, art_name: str, style: str, season: int) -> dict | None:  # noqa: ARG001
+def view(content: Content, wallet: Wallet, owner: str, art: str, art_name: str, style: str, season: int, free: int = 0) -> dict | None:  # noqa: ARG001
     """萬寶閣「形象」那一頁的絕招：現在練的那一門（自己的才畫得了，下單用）、手上的打法、兩種版本的價錢
     （通用 price_basic：不畫圖、當場學成；獨門 price：畫圖、送出等審核）、招式庫（上架了的，寫身上穿的是哪一招）、訂單。
     穿哪一招跟練哪一門武功無關、換季也帶著走（企劃者 2026-11-02「這應該跟穿衣服一樣」）。"""
@@ -258,6 +276,7 @@ def view(content: Content, wallet: Wallet, owner: str, art: str, art_name: str, 
         "asleep_text": next((r["asleep_text"] for r in rows if r["asleep"]), ""),
         "worn": next((r["art"] for r in rows if r["worn"]), ""),  # 身上穿的那一招（寫字用）
         "open": any(m.status in (orders.PENDING, orders.REVIEW) for m in moves),  # 獨門一次只能有一張在做
+        "free": int(free),  # 門派論劍禮匣開出、還沒用的免費一次（只換獨門）
         "library": rows,
         "list": [row(m) for m in moves if m.status != orders.MADE],
     }

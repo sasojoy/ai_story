@@ -1,5 +1,6 @@
 """門派論劍的殼那一側（只在殼建動作表、開背景執行緒時 import；引擎與假人程式不碰）：
 
+- GET /lunjian/wall：論劍壁的整頁 HTML（wall_html；第二批）。沒登入 401、開關關著 404。
 - POST /api/lunjian/plan（body {"text": 戰策}）：上了台的人自己寫的一句戰策（老法子是選項 lunjian:preset:<n>，不走這裡）。
   沒登入 401、開關關著 404（同江湖錄）；回 {main, message}。
 - 背景那一條（Feature.threads；只有 server.main 叫，測試直接叫 judge_round）：開打的時刻過了、還沒開打的那一週，一輪挑一對還沒判的，
@@ -10,10 +11,11 @@ from __future__ import annotations
 import threading
 
 from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.responses import HTMLResponse
 
 from tianxia.state import WorldState
 
-from . import actions, judge, rules
+from . import actions, judge, rules, wall, wall_html
 
 STOP = threading.Event()
 QUEUE_KEY = "門派論劍"  # 佇列裡的名號（不是任何角色）
@@ -32,6 +34,14 @@ def router(shell) -> APIRouter:
         text = str(body.get("text", ""))[:200]
         msgs = shell.act(game, lambda g: _plan(g, text))
         return {"main": shell.look(game, shell.main_view), "message": " ".join(msgs or [])}
+
+    @r.get("/lunjian/wall")
+    def wall_page(request: Request):
+        """論劍壁（第二批）：每週勝的門派一格，季季累積（新的季在上、同一季新的在右）；登入才看得到。"""
+        shell._account(request)  # 沒登入 401（先於開關，同上）
+        if not rules.on(shell.CONTENT):
+            raise HTTPException(404)
+        return HTMLResponse(wall_html.page(wall.wall(shell.open_world(), shell.CONTENT, actions.GUEST_SECT)))
 
     return r
 
