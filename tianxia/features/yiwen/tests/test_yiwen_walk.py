@@ -172,17 +172,6 @@ def test_switch_off_midwalk_releases_menu(on):
     assert actions.step(on, {"tale": on.state.player.yiwen.tale, "opening": OPENING, "node": on.state.player.yiwen.node, "pick": 0}) == []
 
 
-def test_others_unwalked_choice_locked(on):
-    _finished(on)
-    actions.drop(on)
-    other = _trail(on)
-    card = actions.card(other)
-    assert [c["state"] for c in card["choices"]] == ["walked", "locked", "locked"]
-    got = actions.step(other, {"tale": card["tale"], "opening": OPENING, "node": 0, "pick": 1})
-    assert got == rules.lines()["locked"]
-    assert len(store_of(on).nodes(card["tale"])) == 3 and other.state.player.yiwen.node == 0
-
-
 def test_drop_three_roles(on):
     # ① 發掘者、一幕都還沒寫：開場放回，free_found 不退
     w = claim(on, OPENING)

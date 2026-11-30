@@ -61,6 +61,9 @@ EFFECTS: dict[str, EffectSpec] = {
     # 凝神香（心神，Joy 2026-11-06「可以 寫」）：不改角色，那一列購買記存了幾點；用掉的記在帳號（tianxia/core/xinshen.py）。
     # 帳號的，不過期、換季帶著走；扣的時候先扣每天補的那兩份。效果名就是 xinshen.EFFECT
     "xinshen": EffectSpec("consumable", "心神 {n} 點（存著，換季也帶著走）", 999),
+    # 異聞（功能包 yiwen，異聞三第 284 批；設計 7.1）：不改角色，那一列購買就是一張（一筆一次，n 只能是 1）；異聞包經 ctx.wallet 用，
+    # 寫成那一幕才扣（data 記 used、tale、opening／node）。換季也帶著走（同題壁墨）
+    "yiwen_seek": EffectSpec("consumable", "尋異符 {n} 張（帶著出門，下一段探索必定撞見一件怪事）", 1),  # 待 joy 潤
     # 擂台形象（功能包 looks；Joy 2026-10-31「預設形象就是斗笠小子」、買的東西不能不見）：商品的 look 寫哪一套，購買那一列的 data 記
     # look_id，那一列就是這一套（帳號的，換季也帶著走）；穿哪一套在萬寶閣的「形象」那一頁換
     "look": EffectSpec("look", "擂台形象一套（換季也帶著走）", 1),
@@ -71,7 +74,9 @@ EFFECTS: dict[str, EffectSpec] = {
     "move_order": EffectSpec("look", "獨門絕招一招（替自己的武功寫一句樣子，畫好審過放進招式庫）", 1),
     "move_basic": EffectSpec("look", "通用絕招一招（替自己的武功寫一句樣子，用現成的光效，當場學成）", 1),
 }
-TICKET_NAMES = {"zhuan_art": "列傳插畫", "zhuan_seal": "紀念印", "zhuan_quote": "人物親筆評曰", "deep_slot": "深交名額", "inscribe": "題壁墨"}  # 退款那一句
+YIWEN_RULE = "yiwen"  # 異聞的商品（尋異符）寫的上架開關（異聞三第 284 批）：異聞開著、這一季蓋了章才上架（mall.actions._rule_on）
+TICKET_NAMES = {"zhuan_art": "列傳插畫", "zhuan_seal": "紀念印", "zhuan_quote": "人物親筆評曰", "deep_slot": "深交名額", "inscribe": "題壁墨",
+                "yiwen_seek": "尋異符"}  # 退款那一句（異聞的尋異符：第 284 批）
 KIND_NAMES = {"look": "形象", "consumable": "消耗品", "card": "月卡", "pass": "通行證"}
 REASONS = {"grant": "封測發放", "buy": "購買", "refund": "退款", "reissue": "補發", "revoke": "扣回", "topup": "儲值"}
 # 月卡的元寶照舊記成 grant（帳本的原因有 CHECK，加原因要改結構；不改結構版本），照編號的開頭認是月卡的哪一份：
@@ -830,7 +835,7 @@ def item_problems(item: MallItem, content: Content) -> list[str]:
         out.append(f"{where}：上架日期的開始（{window.start}）在結束（{window.end}）之後")
     if any(n < 1 for n in window.seasons):
         out.append(f"{where}：上架的季要是正整數（寫了 {window.seasons}）")
-    if window.rule is not None and window.rule != xinshen.EFFECT and not isinstance(getattr(content.config.jianfa, window.rule, None), bool):
+    if window.rule is not None and window.rule not in (xinshen.EFFECT, YIWEN_RULE) and not isinstance(getattr(content.config.jianfa, window.rule, None), bool):
         out.append(f"{where}：上架的子開關 {window.rule} 不是 Config.jianfa 的子開關")
     for slot in re.findall(r"\{[^{}]*\}", item.note):  # 說明裡照季換字的插槽（FB-849）
         if slot not in SLOTS:

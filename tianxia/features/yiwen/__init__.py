@@ -47,6 +47,16 @@ class YiwenFeature(Feature):
 
         return Outcome(title=actions.title(ctx), run=lambda: actions.act(ctx, arg))
 
+    def choose_unlisted(self, ctx, option_id):
+        """異聞三：「帶著尋異符｜不帶」（yiwen:seek:on／off）不在選單上，在這裡接走；其餘照舊查選單。"""
+        if option_id not in (f"{self.prefix}:seek:on", f"{self.prefix}:seek:off") or not self.enabled(ctx):
+            return None
+        from . import actions, rules  # noqa: PLC0415
+
+        if not rules.on(ctx.content, ctx.state.world):
+            return None
+        return ctx._log(actions.set_seek(ctx, option_id.endswith(":on")))
+
     # core_eventbus：探索那一下撞見一則（BUS_ORDER 的 outing 那一列尾端；企劃者 2026-11-21「五處都可以」）
     _bus = None
 

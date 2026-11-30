@@ -33,7 +33,7 @@ class YiwenTuning(BaseModel):
     retry: int = 1  # 【草】程式檢查沒過重問幾次
     fallback_max_per_path: int = 1  # 【草】一條路最多幾幕是替身，超過那一條不算數
     branch_cap: int = 5  # 【草】一則最多開幾條岔路（異聞三）
-    free_branches: int = 2  # 一則頭幾條岔路不用道具【定：頭兩條】（異聞三）
+    per_player_branches: int = 1  # 一個人在一則異聞上最多開幾條自己的路，不用道具【定：一條】（Joy 2026-11-30 拿掉問路香）
     verdict_hours: float = 72  # 發掘之後多久定論【定：三天】（異聞四）
     omen_min_steps: int = 5  # 【草】定論那條路至少幾個足跡才給兆頭（異聞四）
     omen_margin: int = 2  # 【草】兩軍足跡差幾個以上才給邊（異聞四）

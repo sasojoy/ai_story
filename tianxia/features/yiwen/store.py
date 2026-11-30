@@ -43,9 +43,8 @@ class Taken(Exception):
 
 @dataclass
 class AddResult:
-    kind: str  # "new"／"taken"（同父同 pick 已經有人寫了：node 是那一列）／"full"（岔路開滿、或沒有免費名額又不能付）
+    kind: str  # "new"／"taken"（同父同 pick 已經有人寫了：node 是那一列）／"full"（這一則的岔路開滿）／"mine"（這個人在這一則開過自己的路了）
     node: dict | None = None
-    needs_pay: bool = False
 
 
 def side_path(db_path: Path) -> Path:
@@ -166,10 +165,9 @@ class YiwenStore:
         return self._read("SELECT * FROM nodes WHERE tale = ? ORDER BY id", (tale,))
 
     def add_node(self, *, tale: int, parent: int, depth: int, pick: str, typed: bool, by: str, shown: str, luck: str, text: list[str],
-                 options: list[str], ledger: list[str], fallback: bool, at: float, branch_cap: int, free_branches: int,
-                 can_pay: bool, own: bool) -> AddResult:
-        """一筆 BEGIN IMMEDIATE：同父同 pick 已在 → taken（那一列）；父節點已有別的子節點而且不是自己的路 → 這是一條岔路：
-        重數已開的岔路，滿了 full；還有免費名額就寫；沒有就 can_pay 才寫（needs_pay），不然 full。寫成 new。"""
+                 options: list[str], ledger: list[str], fallback: bool, at: float, branch_cap: int, per_player: int) -> AddResult:
+        """一筆 BEGIN IMMEDIATE：同父同 pick 已在 → taken（那一列）；父節點已有別的子節點 → 這是一條岔路（rules.open_state）：
+        重數這個人在這一則開過的岔路，到 per_player 回 mine；重數整則的，到 branch_cap 回 full。寫成 new。"""
         self._ensure()
         with contextlib.closing(self._conn()) as conn:
             conn.isolation_level = None
@@ -180,17 +178,13 @@ class YiwenStore:
                     conn.execute("ROLLBACK")
                     return AddResult("taken", _row(same))
                 siblings = conn.execute("SELECT COUNT(*) FROM nodes WHERE tale = ? AND parent = ?", (tale, parent)).fetchone()[0]
-                branch, needs_pay = bool(siblings) and not own, False
+                branch = bool(siblings)
                 if branch:
+                    mine = conn.execute("SELECT COUNT(*) FROM nodes WHERE tale = ? AND branch = 1 AND by = ?", (tale, by)).fetchone()[0]
                     opened = conn.execute("SELECT COUNT(*) FROM nodes WHERE tale = ? AND branch = 1", (tale,)).fetchone()[0]
-                    if opened >= branch_cap:
+                    if mine >= per_player or opened >= branch_cap:
                         conn.execute("ROLLBACK")
-                        return AddResult("full")
-                    if opened >= free_branches:
-                        if not can_pay:
-                            conn.execute("ROLLBACK")
-                            return AddResult("full")
-                        needs_pay = True
+                        return AddResult("mine" if mine >= per_player else "full")
                 cur = conn.execute(
                     "INSERT INTO nodes (tale, parent, depth, pick, typed, by, by_shown, luck, text, options, ledger, fallback, branch, created_at) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -202,10 +196,7 @@ class YiwenStore:
                 with contextlib.suppress(sqlite3.Error):
                     conn.execute("ROLLBACK")
                 raise
-        return AddResult("new", _row(row), needs_pay)
-
-    def set_paid(self, nid: int, purchase_id) -> None:
-        self._write("UPDATE nodes SET paid = ? WHERE id = ?", (None if purchase_id is None else str(purchase_id), nid))
+        return AddResult("new", _row(row))
 
     # ── 走 ──
 
