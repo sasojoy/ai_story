@@ -1,5 +1,5 @@
 // What the main walk did not reach: seals, gear, sorties, crafting from the panel, the push prompts. Wave B's round 3.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero, SHOP_OUT, news as newsPart, quietNews, smith, forgeDivine } from "./common.mjs";
 
 export { ACCOUNTS };
 export const x_week2 = ["x_week2", async (c) => {
@@ -11,6 +11,7 @@ export const x_week2 = ["x_week2", async (c) => {
     await place(c, "白飛", "wan_city");
     await c.api("p2", "/api/main");
     await c.asPlayer("p1");
+    await quietNews(c); // batch 278: the 江湖新事 invite and the 改版資訊 sheet sat over every round that walks this (v, x, extra, y, z)
     await c.shoot("x_j", { who: "p1" });
   }];
 export const flows = [
@@ -41,13 +42,19 @@ export const flows = [
     const news = async () => { await c.load("/"); await c.tab("news"); };
     await news();
     await c.shoot("x_news", { who: "p1" });
-    await c.crawl("xn", news, ["news", "board", "board-card", "report-list", "report"], { depth: 3, total: 26, cap: 8 });
+    await c.crawl("xn", news, ["news", "jw-open", "jw-close", "board", "board-card", "report-list", "report"], { depth: 3, total: 26, cap: 8 });
     // batch 110: 〈天下形勢〉 (web/territory_acts.js) only shows in a season that has it (main.xingshi); walk it when it is there, say so when not
     await news();
-    if (await c.ev(`!!document.querySelector('[data-act="news"][data-news="reports"]')`)) { await c.click('[data-act="news"][data-news="reports"]'); await c.settle(300); }
+    // batch 275: 戰況 is a plaque on the redone 見聞頁 (jianwen); 形勢 rides in it when the season has it
+    await newsPart(c, "reports");
     // batch 111: 形勢 has no segment of its own since the news page redo; it is a card on 戰況 (web/news.js newsXingshiHtml), opened by its summary
-    const XS = ".nw-xs .nw-xs-top > summary";
-    const xs = await c.ev(`!!document.querySelector(${JSON.stringify(XS)})`);
+    // batch 275: on the redone page it is 天下形勢 at the foot of 戰況, opened by 讀全篇 (jw-more xs), fetched after the reports
+    const XS = '.nw-xs .nw-xs-top > summary, .jw-sheet [data-act="jw-more"][data-key="xs"]';
+    let xs = false;
+    for (let i = 0; i < 20 && !xs; i++) {
+      xs = await c.ev(`!!document.querySelector(${JSON.stringify(XS)})`);
+      if (!xs) await c.sleep(150);
+    }
     c.log("xingshi seg", xs);
     if (xs) await c.step(XS, "x_news_xingshi", { who: "p1", wait: 600 });
     await c.load("/");
@@ -99,7 +106,7 @@ out = 1`);
     await c.api("p1", "/api/main");
   }],
   ["x_gear", async (c) => {
-    const gear = async (key) => { await c.load("/"); await c.tab("practice"); await c.click('[data-act="hero-tab"][data-tab="gear"]'); await c.click(`[data-act="hero-node"][data-kind="gear"][data-key="${key}"]`); };
+    const gear = async (key) => { await c.load("/"); await hero(c, "gear"); await c.click(`[data-act="hero-node"][data-kind="gear"][data-key="${key}"]`); };
     for (const key of ["weapon", "armor", "mount", "treasure"]) {
       await gear(key);
       await c.shoot(`x_gear_${key}`, { who: "p1" });
@@ -147,19 +154,21 @@ st = chars.load('沈浪'); st.player.stamina = 240; st.player.sortie_cooldown_un
     await c.api("p1", "/api/main");
     await c.load("/");
     await c.shoot("x_so_result", { who: "p1" });
-    await c.step(ACT("rounds-more"), "x_so_rounds", {});
+    await stepVia(c, ACT("rounds-more"), SHEET("fight"), "x_so_rounds", {}); // batch 272: in 全部戰報 on the new page's fight page
     await c.load("/");
     await c.step(ACT("sortie-far"), "x_so_far", { who: "p1" });
     await place(c, "沈浪", "yingchuan_wilds");
     await c.load("/");
-    await c.step(CH("act:duty"), "x_so_duty", { who: "p1" });
+    // batch 272: 巡哨 (act:duty) is a row of the new 江湖頁's 軍務 list (web/jianghu.js jhKinds, jh-sheet duty)
+    await stepVia(c, CH("act:duty"), DUTY, "x_so_duty", { who: "p1" });
     await c.load("/");
     // batch 233: with 江湖錄's 進行中 on (#267) the 要事 card is not drawn; a player opens the 事 seal of the 進行中 line (web/codex.js codexTrackHtml)
-    await c.step('button.cx-tk-all[data-act="cx-tk"]', "x_so_tk_open", {});
+    // batch 272: the new 江湖頁 draws no 進行中 line; the same list (tkItems) is the 眼下 card's 另有 N 件 (jh-sheet eye)
+    await c.step(EYE, "x_so_tk_open", {});
     await place(c, "沈浪", "wan_city");
   }],
   ["x_craft", async (c) => {
-    const craft = async () => { await c.load("/"); await c.tab("practice"); await c.click('[data-act="tab"][data-tab="craft"]'); };
+    const craft = async () => { await c.load("/"); await hero(c, "arts"); await c.click('[data-act="tab"][data-tab="craft"]'); }; // batch 273: craft's entry is in the arts part
     await craft();
     await c.step(ACT("pot-open"), "x_cr_pot", {});
     await c.step('[data-act="pick"][data-id="feng"]', "x_cr_pick1", {});
@@ -173,7 +182,7 @@ st = chars.load('沈浪'); st.player.stamina = 240; st.player.sortie_cooldown_un
     await c.step(ACT("secret-book"), "x_cr_secret", {});
     await c.step(ACT("secret-close"), "x_cr_secret_close", { light: true });
     await c.load("/");
-    await c.tab("practice");
+    await hero(c, "arts");
     await c.step(ACT("create-open"), "x_ct_open", { who: "p1" });
     await c.step('[data-act="create-kind"]:not(.on)', "x_ct_kind", {});
     await c.step(ACT("create-pick"), "x_ct_pick", {});
@@ -196,21 +205,34 @@ st = chars.load('沈浪'); st.player.stamina = 240; st.player.sortie_cooldown_un
     await c.load("/");
   }],
   ["x_smith", async (c) => {
+    // batch 278: stage.rich leaves every material at 9, and the 熬 cell is drawn only for a tier the bag has none of (web/smithy.js
+    // brewRowHtml): 沈浪 lends the shop his 二階剛 for the brew (the way extra's brew does) and has them back after it
+    const kept = await c.py("st = chars.load('沈浪'); out = st.player.materials.pop('gang_2', 0); chars.save(st)");
+    // the 神器譜's cells are buttons only for what was forged this season: 白飛 forges two (both 沿用譜名), so two cells open
+    const forged = [await forgeDivine(c, "p2", "白飛"), await forgeDivine(c, "p2", "白飛")].filter(Boolean).length;
+    c.report.facts.x_divine_forged = forged;
     await c.py("out = stage.place(chars, '沈浪', 'wan_city')");
     await c.load("/");
     await c.click(CH("act:smith"));
     await c.step('[data-act="shop-tab"][data-tab="forge"]', "x_sm_forge", {});
     await c.step('[data-act="shop-brew"]', "x_sm_brew", {});
-    await c.step(".shop-brew-go, [data-act=\"shop-brew-go\"]", "x_sm_brew_go", { who: "p1" });
+    // the 熬 cell's slip is the ask layer (brewAskHtml): its 熬 is ask-yes (there is no .shop-brew-go)
+    await c.step('.ask [data-act="ask-yes"]', "x_sm_brew_go", { who: "p1", wait: 800 });
+    if (Number(kept) > 0) await c.py(`st = chars.load('沈浪'); st.player.materials['gang_2'] = ${Number(kept)}; chars.save(st); out = 1`);
     await c.load("/");
     await c.step('[data-act="shop-tab"][data-tab="divine"]', "x_sm_divine", {});
     await c.step('[data-act="dv-cell"]', "x_sm_dv1", {});
-    await c.ev(`(() => { const s = [...document.querySelectorAll('[data-act="dv-cell"]')]; if (s[3]) s[3].click(); return s.length; })()`);
-    await c.settle(300);
-    await c.shoot("x_sm_dv2", {});
-    await c.step('[data-act="book-open"]', "x_sm_book", {});
+    // the last cell that opens, not a fixed fourth one: with fewer than two there is no second picture (not reached), and the steps say so
+    const n = await c.ev(`(() => { const s = [...document.querySelectorAll('[data-act="dv-cell"]')]; if (s.length > 1) s[s.length - 1].click(); return s.length; })()`);
+    if (n > 1) {
+      await c.settle(300);
+      await c.shoot("x_sm_dv2", {});
+    } else c.report.steps.push(`x_sm_dv2 not shot: ${n} 神器譜 cell(s) open`);
+    // 鑄譜 (book-open) sits in the 打造 part, not the 神器 one
+    await smith(c, "forge");
+    await c.step('.tp-sheet [data-act="book-open"]', "x_sm_book", {});
     await c.load("/");
-    await c.step('.shop-layer .shop-back', "x_sm_left", { who: "p1" });
+    await c.step(SHOP_OUT, "x_sm_left", { who: "p1" }); // batch 275: the 鐵匠鋪's way out is .tp-out
     await c.load("/");
   }],
   ["x_push", async (c) => {

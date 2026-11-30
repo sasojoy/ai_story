@@ -2,6 +2,7 @@
 
 - 做什麼：新角色還用不到的分頁先不畫，玩到才長出來；長出來的那一塊亮紅點，點開才滅，長出來就不收回。
 - 導覽：`docs/guide/地圖與介面.md` 的「慢慢長出來」那一節
+- 網頁走查：這一包只在 uf 回合（`scripts/webqa/flows/uf.mjs`）打開，其餘回合 `scripts/webqa/serve.py` 在記憶體裡關掉；`coverage.json` 每一回合都列 `web/unfold.js`（關著也載入），所以改它會走全部回合，波收尾的網頁比對看長出來與紅點要看 uf 那一回合。改這一包的 Python 是 `web/` 以外的檔，網頁比對照規矩走全部回合。
 - 設計稿：提案表 https://claude.ai/artifact/YUs4edGz4zdhy4pckYeYCv（Joy 2026-11-25 三個決定：商城越快越好、舊角色不要收、說明框一起換）
 - 開關：`Config.unfold.enabled`（預設關，`tianxia/core/tuning/unfold.py`；三種設定都還沒開）；路由 `/api/unfold/seen` 關著 404。
 

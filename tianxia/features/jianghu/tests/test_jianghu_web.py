@@ -334,3 +334,18 @@ def test_only_peers_here_draw_a_crowd_card_not_plus_n(wan):  # noqa: F811
     m["here"] = [{"name": f"俠{i}", "side": ""} for i in range(9)]
     people = run(m, "return H.pageJianghu();").split('class="jh-blk jh-people"')[1].split("</section>")[0]
     assert "jh-crowd" not in people and '<button class="jh-ic all" data-act="jh-sheet" data-sheet="people">' in people and "＋9 俠客" in people
+
+
+def test_one_bar_on_every_page(wan):  # noqa: F811
+    """全站一條狀態列（Joy 2026-11-29 選「全部改成疊在圖上的那條」）：新江湖頁開著時，殼的 #top（輿圖、信匣這些沒有大圖的頁）
+    畫的也是江湖頁那一條（墨底），不畫原本的頭像、元寶鈕與四格數字；在路上時路程一行寫在底下；點體力在底下攤開，服丹的鈕在那裡。"""
+    wan.content.config.jianghu.enabled = True
+    m = server.main_view(wan)
+    top = run(m, "return H.topHtml();")
+    assert top.startswith('<div class="top-ink"><header class="jh-st">') and 'data-act="stam-help"' in top
+    assert "who-ava" not in top and "mall-btn" not in top and 'class="vitals"' not in top
+    wan.state.player.stamina_pills = 5
+    opened = run(server.main_view(wan), "return H.topHtml();", S={"stamOpen": True})
+    assert 'id="stam-help"' in opened and 'data-act="pill"' in opened
+    wan.content.config.jianghu.enabled = False
+    assert "top-ink" not in run(server.main_view(wan), "return H.topHtml();")

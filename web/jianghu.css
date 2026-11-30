@@ -49,6 +49,14 @@
 .jh-help { position: relative; z-index: 3; margin: 8px 14px 0; padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font: 400 13px/1.55 var(--sans); color: var(--ink); }
 .jh-help p { margin: 0 0 4px; }
 
+/* 沒有大圖的頁：殼的 #top 也畫這一條（jhShellBar，Joy 2026-11-29「統一成新版」），墊一條墨底（兩種模式同一條：本身是一件東西），字照圖上的淡色 */
+.shell > header.top:has(> .top-ink) { padding: var(--top) 0 8px; border-bottom: 0;
+  background: linear-gradient(180deg, #2b2119 0%, #3a2c20 70%, #33271d 100%); backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); }
+.top-ink .jh-help { margin-bottom: 4px; }
+.top-ink .jh-help .pill-btn { margin-top: 6px; }
+.jh-trip { position: relative; z-index: 2; padding: 4px 14px 0 68px; font: 400 12px/1.4 var(--sans); color: #fbf3e2; opacity: 0.9; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
+
 /* 地名：題在畫上（楷書大字），旁邊一枚直書小印 */
 .jh-pl { position: absolute; z-index: 2; left: 20px; right: 16px; bottom: 0; display: flex; align-items: flex-end; gap: 10px; }
 .jh-pl h1 { margin: 0; font: 700 44px/1.05 var(--kai); letter-spacing: 0.08em; color: var(--ink); min-width: 0; overflow-wrap: anywhere;
@@ -331,3 +339,13 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-desc.clamp.one[data-act] { border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin: -8px 0; } /* 收一行的字：overflow 切在 padding 外緣，透明邊框才點得到又不露出第二行 */
 .tx-chg[data-act] { position: relative; }
 .tx-chg[data-act]::after { content: ""; position: absolute; inset: -12px -4px; } /* 紀錄裡「名號傳開 ›」那一顆字籤：點的範圍撐到 44 */
+
+/* 眼下只放能做的事（Joy 2026-11-29）：沒有能做的不出大卡，只剩一行淡字；右上那顆只在還有別件能做時是紅的 */
+.jh-more.quiet { background: transparent; color: var(--ink-2); border: 1px solid var(--line); }
+.jh-eye.idle { padding: 0; border-left-width: 1px; box-shadow: none; background: transparent; }
+.jh-eye-idle { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; text-align: left; }
+.jh-eye-idle b { font: 400 15px var(--kai); letter-spacing: 0.06em; }
+.jh-eye-idle span { flex: none; font: 400 13px var(--sans); }
+.jh-eye-idle i { font-style: normal; margin-left: 4px; }
+.jh-hids { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font: 400 13px var(--sans); color: var(--ink-2); }
+.jh-row .jh-row-go.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }

@@ -10,11 +10,12 @@
  *   4. 眼下（第二批換成一張卡）：這一批先照舊放進行中、來信、本週卡
  *   5. 四顆行動牌：同一種元件（第一批先套在原本的行動列上；軍務、行路的清單在第四批）
  *   6～7. 這裡的人、這裡的去處：第三、四批；這一批照舊畫原本那兩排
- * 銀兩、心神、元寶這一版不在狀態行（Joy 還沒回要不要放回來）：JH_PURSE 改 true 就畫回去。
+ * 2026-11-29 Joy「統一成新版」：這一條就是全站的狀態列。圖上疊著畫（江湖、俠客、見聞），沒有大圖的頁由殼的 #top 叫 jhShellBar 畫在一條墨底上；
+ *   Joy 選的是「照原本的畫法」：元寶、銀兩、心神不放這一條（JH_PURSE 改 true 就畫回去：元寶鈕在齒輪左邊，銀兩、心神一行在底下）。
  */
 "use strict";
 
-  const JH_PURSE = false; // 銀兩、心神放回狀態行：改 true（施工單「先做成容易加回去」）
+  const JH_PURSE = false; // 元寶鈕、銀兩與心神放回狀態列：改 true（Joy 2026-11-29 選了不放）
 
   // 開著、又是閒著的那一刻才換排法（決戰面板開著、師父在說話的序章也不換）
   // 決戰集結中照常行動（第六批）：閒著的頁照畫，集結那一條在頁上；開打了換決戰面板
@@ -59,8 +60,8 @@
   // 一條細條：名字一個字、條、數字（數字寫在條右邊，不壓在條上）
   const jhBar = (cls, word, now, max) => `<div class="jh-bar ${cls}"><em>${word}</em><i style="--w:${pct(now, max)}%"></i><b>${now | 0}</b></div>`;
 
-  // 狀態一行：疊在圖最上面
-  function jhStatusHtml(m) {
+  // 狀態一行：疊在圖最上面；o.shell 是殼的 #top 那一條（沒有大圖的頁）：點體力在狀態列底下攤開（照舊 stam-help），路程一行寫在最底下
+  function jhStatusHtml(m, o = {}) {
     const s = m.status || {};
     const vit = [
       shown("stamina") ? jhBar("stam", "體", s.stamina, s.stamina_max) : "",
@@ -68,16 +69,24 @@
     ].join("");
     // 「丹 N」不在這一行（Joy 2026-11-25「可以」）：點體力那一條拉起體力的小卡，在那裡服；體力不夠被擋下來時提示上直接有「服一顆」
     const pill = "";
-    const purse = JH_PURSE && shown("silver") ? `<div class="jh-purse"><span><em>銀</em>${s.silver | 0}</span>${s.xinshen ? `<span><em>${esc(s.xinshen.name)}</em>${s.xinshen.now | 0}</span>` : ""}</div>` : "";
+    const purse = JH_PURSE && shown("silver") ? `<div class="jh-purse"><span><em>銀</em>${s.silver | 0}</span>${s.xinshen ? `<span title="${esc(s.xinshen.name)}：跟人物交談用，每天 00:00 補滿"><em>${esc(s.xinshen.name)}</em>${s.xinshen.now | 0}/${s.xinshen.cap | 0}</span>` : ""}</div>` : ""; // 待 joy 潤
+    const mall = JH_PURSE && typeof mallShown === "function" && mallShown() && typeof mallBtnHtml === "function" && m.mall ? mallBtnHtml(m.mall) : "";
+    const stamAct = o.shell ? ` data-act="stam-help" aria-expanded="${!!S.stamOpen}" aria-controls="stam-help"` : ' data-act="jh-sheet" data-sheet="stam"';
     const when = s.calendar ? s.calendar.text : `第${s.day}天 ${s.clock}`;
-    const help = S.stamOpen && s.stamina_help && s.stamina_help.length
+    const help = o.shell ? o.help || "" : S.stamOpen && s.stamina_help && s.stamina_help.length
       ? `<div class="jh-help" id="stam-help">${s.stamina_help.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : "";
     return `<header class="jh-st">
         <button class="jh-me" data-act="hero-attrs" aria-label="看屬性">${esc((s.name || "").slice(0, 1))}${s.stat_points ? dotHtml(true) : ""}</button>
         <div class="jh-nm"><b>${esc(s.name || "")}</b><small>${s.level | 0} 級・${esc(jhMySide(m) || JH_FREE)}${s.anonymous ? "・匿名" : ""}</small></div>
-        <div class="jh-vit"${shown("stamina") ? ` data-act="jh-sheet" data-sheet="stam" role="button" tabindex="0" aria-label="${JH_STAM}"` : ""}>${vit}<span class="jh-tm">${esc(when)}</span></div>${pill}
+        <div class="jh-vit"${shown("stamina") ? `${stamAct} role="button" tabindex="0" aria-label="${JH_STAM}"` : ""}>${vit}<span class="jh-tm">${esc(when)}</span></div>${pill}${mall}
         <button class="jh-gear" data-act="sheet" aria-label="設定">⚙${dotHtml(dotAt("sheet"))}</button>
-      </header>${purse}${help}`;
+      </header>${purse}${o.sub || ""}${help}`;
+  }
+  // 殼的 #top 叫的：新江湖頁開著才畫（關著回空字串，殼照舊畫原本那一條）
+  function jhShellBar(m, help, sub) {
+    // 不看 revampOn（它只認閒著的江湖頁）：事件中、趕路中換到輿圖、信匣也是這一條；序章、初入江湖照舊用原本那一條
+    if (!(m && m.jianghu && m.jianghu.on && typeof uiV2 === "function" && uiV2() && !pro() && !onb())) return "";
+    return `<div class="top-ink">${jhStatusHtml(m, { shell: true, help, sub })}</div>`;
   }
 
   // 場景圖：閒著時是地點的圖；眼前不是地點（少見：伺服器給的是別的圖）時用上一張地點的圖，都沒有就只有紙
@@ -207,7 +216,9 @@
     // 換週那一刻、這一回的大事在集結或開打：兩軍態勢自己變成眼下的一件，排最前（PM 2026-11-25；平常只在清單裡）
     if (w && slim && typeof codexWeekShow === "function" && codexWeekShow(m)) {
       const live = !!(w.chapter && w.chapter.live);
-      on.push({ key: `w:${w.when}`, seal: live ? JH_WEEK_LIVE : JH_WEEK_SEAL, title: w.theme || w.when, sub: [jhTugWords(m), w.when].filter(Boolean).join("・"), btn: JH_LOOK, attrs: 'data-act="cx-tk-why"', alt: { label: JH_GUIDE_OK, attrs: `data-act="jh-later" data-key="w:${esc(w.when)}"` } }); // 第二顆「知道了」（PM 11/25）
+      // 看過一次（按「看看」或「知道了」）就收起來，之後只在兩軍態勢那一行（Joy 2026-11-29「知道了也是一直存在」）；集結、開打換了一步才再出來
+      const key = `w:${w.when}:${live ? w.chapter.live : "week"}`;
+      on.push({ key, seal: live ? JH_WEEK_LIVE : JH_WEEK_SEAL, title: w.theme || w.when, sub: [jhTugWords(m), w.when].filter(Boolean).join("・"), btn: JH_LOOK, attrs: `data-act="jh-ack" data-then="why" data-key="${esc(key)}"`, ack: true });
     }
     const g = m.guide; // 說書人、老石的話（新角色那一包說好：開場那幾句排在眼下最前面，不另畫一個框）
     if (g && g.text && !g.pending && !(typeof pro === "function" && pro()) && (g.end || typeof guideShut !== "function" || typeof guideKey !== "function" || guideShut() !== guideKey(g))) {
@@ -237,13 +248,14 @@
       const x = m.letter;
       on.push({ key: `l:${x.id}`, seal: x.kind || "來信", title: `${x.sender}來信`, sub: x.task ? x.task.how : x.errand ? x.errand.text : x.text, btn: JH_READ, attrs: 'data-act="jh-sheet" data-sheet="letter"' });
     }
-    if (typeof difangEyeItem === "function") { const df = difangEyeItem(m); if (df) on.push(df); } // 地方大事（web/difang.js）：此地這一週那一件，主鈕拉起它那一層
-    if (typeof lunjianEyeItem === "function") { const lj = lunjianEyeItem(m); if (lj) on.push(lj); } // 門派論劍（web/lunjian.js）：這一週到哪一步，主鈕拉起它那一層
+    // 地方大事（web/difang.js）、門派論劍（web/lunjian.js）：主鈕拉起它那一層；此刻做不了的（今天赴完了、等開打）排進在等的
+    if (typeof difangEyeItem === "function") { const df = difangEyeItem(m); if (df) (df.wait ? wait : on).push(df); }
+    if (typeof lunjianEyeItem === "function") { const lj = lunjianEyeItem(m); if (lj) (lj.wait ? wait : on).push(lj); }
     if (p.daily) { // 月卡今天的份：主鈕直接領
       const today = m.mall && m.mall.daily;
       on.push({ key: "daily", seal: "月卡", title: JH_DAILY, sub: today && typeof dailyWhat === "function" ? dailyWhat(today) : "", btn: "領取", attrs: 'data-act="mall-claim"' });
     }
-    for (const t of jhRenowns(m)) on.push({ key: `r:${t}`, seal: "名聲", title: JH_RENOWN.replace("{t}", t), sub: "", btn: JH_LOOK, attrs: 'data-act="renown-open" role="button"' });
+    for (const t of jhRenowns(m)) on.push({ key: `r:${t}`, seal: "名聲", title: JH_RENOWN.replace("{t}", t), sub: "", btn: JH_LOOK, attrs: 'data-act="renown-open" role="button"', ack: true });
     const joined = !m.sides_card || !!m.sides_card.joined;
     if (!joined && m.sides_card) on.push({ key: "sides", seal: "投靠", title: JH_SIDES, sub: JH_SIDES_SUB, btn: JH_LOOK, attrs: 'data-act="jh-sheet" data-sheet="sides"' });
     const got = typeof tkItems === "function" ? tkItems(m, p.parts) : null;
@@ -274,24 +286,67 @@
   const jhPlain = (t) => String(t || "").replace(/^[^\p{L}\p{N}（「]+/u, "");
 
   const jhSealHtml = (t) => `<span class="jh-k">${esc(t)}</span>`;
-  // 眼下那一張：挑第一件不在「稍後」裡的（都稍後了就從頭再來）
-  function jhEyeHtml(m, p) {
-    const { on, wait } = jhEyeItems(m, p);
-    // 開場的話說完之後，新角色那一包的「剛長出來」卡先排（unfoldNowHtml，web/unfold.js）：它在就只畫它，不算進「另有 N 件」
-    const uf = !(on[0] && on[0].guide) && typeof unfoldNowHtml === "function" ? unfoldNowHtml(m) : "";
-    if (uf) return uf;
-    if (!on.length && !wait.length) return "";
-    const later = S.jhLater || [];
-    const top = on.find((x) => !later.includes(x.key)) || on[0];
-    const rest = on.length - (top ? 1 : 0);
-    const more = rest || wait.length ? `<button class="jh-more" data-act="jh-sheet" data-sheet="eye" aria-label="${esc(JH_MORE.replace("{n}", rest))}">${rest ? esc(JH_MORE.replace("{n}", rest)) : esc(JH_WAITS.replace("{n}", wait.length))}<i aria-hidden="true">›</i></button>` : "";
-    if (!top) { // 都在等：一行就好，點了拉起清單
-      return `<section class="jh-eye idle"><div class="jh-eye-hd">${jhSealHtml(wait[0].seal)}<b>${esc(jhPlain(wait[0].title))}</b>${more}</div></section>`;
+  // 「知道了」「稍後」記在這個瀏覽器（tianxia.jhEye）：{ 那一件的鍵: 0＝知道了（那件事有變化、鍵換了才再出來）| 稍後到幾點（毫秒）}。
+  // 只是方便，讀不到照樣畫（Joy 2026-11-29「就算玩家按稍後或是知道了 也是一直存在」）
+  const JH_EYE_STORE = "tianxia.jhEye";
+  const JH_LATER_MS = 3 * 3600 * 1000; // 稍後：收三個鐘頭
+  function jhMemo() {
+    if (!S.jhMemo) {
+      try { S.jhMemo = JSON.parse(localStorage.getItem(JH_EYE_STORE) || "null"); } catch (e) { S.jhMemo = null; }
+      if (!S.jhMemo || typeof S.jhMemo !== "object" || Array.isArray(S.jhMemo)) S.jhMemo = {};
     }
+    return S.jhMemo;
+  }
+  function jhMemoSave() {
+    const memo = jhMemo(), keys = Object.keys(memo);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete memo[k]; // 只留最近六十件
+    try { localStorage.setItem(JH_EYE_STORE, JSON.stringify(memo)); } catch (e) { /* 私密視窗：這一次收著就好 */ }
+  }
+  function jhHidden(key) {
+    const v = jhMemo()[key];
+    return v === 0 || (typeof v === "number" && v > Date.now());
+  }
+  function jhHide(key, ms) {
+    const memo = jhMemo();
+    delete memo[key];
+    memo[key] = ms ? Date.now() + ms : 0;
+    jhMemoSave();
+  }
+  // 眼下分三堆：show 是此刻能做、沒收起來的（排第一的上卡、亮）；hid 是能做但按過知道了、稍後的；wait 是此刻做不了的。
+  // 變成做不了的那一件把它的收起記號清掉：明天又能做時回到眼下、再亮一次
+  function jhEyeSort(m, p) {
+    const { on, wait } = jhEyeItems(m, p);
+    const memo = jhMemo();
+    let dirty = false;
+    for (const it of wait) if (it.key in memo) { delete memo[it.key]; dirty = true; }
+    if (dirty) jhMemoSave();
+    const hid = on.filter((x) => !x.guide && jhHidden(x.key));
+    return { show: on.filter((x) => !hid.includes(x)), hid, wait };
+  }
+  const JH_HIDS = "收起來的 {n} 件"; // 待 joy 潤
+  const JH_IDLE = "一時風靜，且歇歇腳"; // 待 joy 潤：能做的都做了（或收起來了），只剩在等的
+  // 眼下那一張：只放此刻能做、沒收起來的第一件；都沒有就不出大卡，只留一行淡字（點了拉起清單看在等的、收起的）
+  function jhEyeHtml(m, p) {
+    const { show, hid, wait } = jhEyeSort(m, p);
+    // 開場的話說完之後，新角色那一包的「剛長出來」卡先排（unfoldNowHtml，web/unfold.js）：它在就只畫它，不算進「另有 N 件」
+    const uf = !(show[0] && show[0].guide) && typeof unfoldNowHtml === "function" ? unfoldNowHtml(m) : "";
+    if (uf) return uf;
+    const top = show[0];
+    const rest = show.length - 1, quiet = hid.length + wait.length;
+    if (!top) {
+      if (!quiet) return "";
+      const label = !hid.length ? JH_WAITS.replace("{n}", wait.length) : !wait.length ? JH_HIDS.replace("{n}", hid.length) : JH_MORE.replace("{n}", quiet);
+      return `<section class="jh-eye idle"><button class="jh-eye-idle" data-act="jh-sheet" data-sheet="eye"><b>${JH_IDLE}</b><span>${esc(label)}<i aria-hidden="true">›</i></span></button></section>`;
+    }
+    // 右上那一顆：還有別件能做的才是紅的「另有 N 件」；只剩在等的、收起的是淡的
+    const more = rest > 0 ? `<button class="jh-more" data-act="jh-sheet" data-sheet="eye">${esc(JH_MORE.replace("{n}", rest))}<i aria-hidden="true">›</i></button>`
+      : quiet ? `<button class="jh-more quiet" data-act="jh-sheet" data-sheet="eye">${esc((wait.length ? JH_WAITS : JH_HIDS).replace("{n}", wait.length || hid.length))}<i aria-hidden="true">›</i></button>` : "";
+    // 第二顆：自己帶的（邀約的婉拒、老石的知道了）；只是告訴你的（本週、名聲、論劍打完了）是「知道了」；其餘是「稍後」
+    const alt = top.alt ? top.alt : top.guide ? null : top.ack ? { label: JH_GUIDE_OK, attrs: `data-act="jh-ack" data-key="${esc(top.key)}"` } : { label: JH_LATER, attrs: `data-act="jh-later" data-key="${esc(top.key)}"` };
     return `<section class="jh-eye" aria-label="眼下">
         <div class="jh-eye-hd">${jhSealHtml(top.seal)}<b>${esc(jhPlain(top.title))}</b>${more}</div>
         <p class="jh-eye-sub">${esc(top.sub || "")}</p>
-        <div class="jh-eye-row"><button class="btn jh-eye-go" ${top.attrs}>${esc(top.btn)}</button>${top.alt ? `<button class="btn jh-eye-later" ${top.alt.attrs}>${esc(top.alt.label)}</button>` : on.length > 1 && !top.guide ? `<button class="btn jh-eye-later" data-act="jh-later" data-key="${esc(top.key)}">${JH_LATER}</button>` : ""}</div>
+        <div class="jh-eye-row"><button class="btn jh-eye-go" ${top.attrs}>${esc(top.btn)}</button>${alt ? `<button class="btn jh-eye-later" ${alt.attrs}>${esc(alt.label)}</button>` : ""}</div>
       </section>`;
   }
 
@@ -732,17 +787,24 @@
       if (!html) { S.jhSheet = null; return ""; }
       return wrap(JH_SIDES, html);
     }
-    const { on, wait } = jhEyeItems(m, p);
-    const row = (it, go) => `<div class="jh-row${go ? "" : " wait"}">${jhSealHtml(it.seal)}<span class="jh-row-t"><b>${esc(jhPlain(it.title))}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>${go ? `<button class="btn small jh-row-go" ${it.attrs}>${esc(it.btn)}</button>` : ""}</div>`;
+    const { show: on, hid, wait } = jhEyeSort(m, p);
+    // 在等的那一列有地方看（地方大事的進度、論劍的對陣）就留一顆淡的鈕：做不了，但看得到大家走到哪
+    const row = (it, go) => `<div class="jh-row${go ? "" : " wait"}">${jhSealHtml(it.seal)}<span class="jh-row-t"><b>${esc(jhPlain(it.title))}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>${go || it.attrs ? `<button class="btn small jh-row-go${go ? "" : " ghost"}" ${it.attrs}>${esc(it.btn)}</button>` : ""}</div>`;
+    const hids = hid.length ? `<p class="jh-hids">${esc(JH_HIDS.replace("{n}", hid.length))}</p>${hid.map((it) => row(it, true)).join("")}` : "";
     const tug = typeof tkTugHtml === "function" ? tkTugHtml(m) : "";
-    const why = m.week_card ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
+    const why = m.week_card && !tug ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
     const waits = wait.length ? `<button class="jh-waits" data-act="jh-wait" aria-expanded="${!!S.jhWait}">${esc(JH_WAITS.replace("{n}", wait.length))}<i aria-hidden="true">${S.jhWait ? "▴" : "▾"}</i></button>${S.jhWait ? wait.map((it) => row(it, false)).join("") : ""}` : "";
-    return wrap(JH_LIST, `${tug}${on.length ? on.map((it) => row(it, true)).join("") : `<p class="jh-none">${JH_NONE}</p>`}${waits}${why}`);
+    return wrap(JH_LIST, `${tug}${on.length ? on.map((it) => row(it, true)).join("") : hid.length || wait.length ? "" : `<p class="jh-none">${JH_NONE}</p>`}${hids}${waits}${why}`);
   }
 
   async function jianghuClick(act, el, ev) {
     switch (act) {
-        case "jh-later": S.jhLater = [...(S.jhLater || []).filter((k) => k !== el.dataset.key), el.dataset.key]; renderPage(); break;
+        case "jh-later": jhHide(el.dataset.key, JH_LATER_MS); renderPage(); break; // 稍後：收三個鐘頭
+        case "jh-ack": // 知道了（本週那一件的「看看」也算看過）：收到那件事有變化
+          jhHide(el.dataset.key, 0);
+          if (el.dataset.key.startsWith("w:") && typeof tkMemo === "function" && S.main && S.main.week_card) { tkMemo().week = tkWeekKey(S.main.week_card); tkSave(); }
+          if (el.dataset.then === "why") { S.jhSheet = null; S.cxTk = false; S.cxWhy = true; }
+          renderPage(); break;
         case "jh-sheet": S.jhSheet = el.dataset.sheet || null; S.jhWait = false; S.jhStamWhy = ""; renderPage(); break;
         case "jh-stam": S.jhSheet = "stam"; S.jhStamWhy = el.dataset.why || ""; renderPage(); break;
         case "jh-map": S.jhSheet = null; await goTab("map"); break;
@@ -768,7 +830,7 @@
         }
     } // jianghuClick
   } // jianghuClick
-  registerClicks(jianghuClick, ["jh-later", "jh-sheet", "jh-stam", "jh-map", "jh-wait", "jh-peer-pick", "jh-peer-back", "jh-peer-choice", "jh-peer-go", "jh-ev-more", "jh-muster-skip", "jh-card-on", "jh-go"]);
+  registerClicks(jianghuClick, ["jh-later", "jh-ack", "jh-sheet", "jh-stam", "jh-map", "jh-wait", "jh-peer-pick", "jh-peer-back", "jh-peer-choice", "jh-peer-go", "jh-ev-more", "jh-muster-skip", "jh-card-on", "jh-go"]);
 
   // ── 6. 這裡的人（第三批）：一排方格。大勢人物全放（立繪），俠客只放跟你有關的（邀你的、義兄弟、敵方），最後一格「＋N 俠客」拉起全部。
   // 有事找你的人頭上一枚小印（軍令、託付、邀戰……）。人是入口：點人物拉起他的卡（他交代的事、交談、護衛、犒軍、挑戰），點俠客照舊開玩家卡
