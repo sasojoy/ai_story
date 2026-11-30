@@ -12,7 +12,7 @@ import math
 import random
 from typing import TYPE_CHECKING
 
-from tianxia import materials, roster, tactics, team, treasures
+from tianxia import materials, renown, roster, tactics, team, treasures
 from tianxia import rules as game_rules
 from tianxia.characters import CharacterStore, name_key
 from tianxia.core import arena_bout, jieyi_base
@@ -283,8 +283,7 @@ def _claim_owed(ctx: Game) -> None:
     p = ctx.state.player
     lines = [OWED_GOT, *owed.lines]
     if owed.fame:  # 清議上榜、辯輸（第二批）：名望照動，破戒也一樣
-        p.stats["fame"] = p.stats.get("fame", 0) + owed.fame
-        lines.append(f"名望 {owed.fame:+d}")
+        lines += renown.gain(ctx.state, ctx.content, "fame", owed.fame)
     if owed.verdict:
         b = Z.bag(p)
         b.verdict, b.verdict_praise, b.verdict_until = owed.verdict, owed.verdict_praise, owed.verdict_until

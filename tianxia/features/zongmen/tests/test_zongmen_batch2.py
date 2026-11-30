@@ -247,9 +247,9 @@ def test_a_verdict_needs_two_seconds_then_lands_on_the_target(pair):
     assert any("上榜" in m for m in msgs)
     lf = _life(world)
     assert lf.verdicts[0].listed_at is not None and lf.owed[name_key("甲")].picks == 1 and lf.owed[name_key("丙")].picks == 1
-    fame = _load(world, "乙").player.stats.get("fame", 0)
+    _set(world, "乙", stats={**_load(world, "乙").player.stats, "fame": 50})
     _, g = _do(content, world, "乙", lambda g: None)
-    assert g.state.player.stats.get("fame", 0) == fame - content.config.zongmen.verdict_fame
+    assert g.state.player.stats.get("fame", 0) == 50 - content.config.zongmen.verdict_fame
     assert "清議「見利忘義」" in Z.marks(g.state, content)
 
 

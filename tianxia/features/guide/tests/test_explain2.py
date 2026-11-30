@@ -304,6 +304,9 @@ def test_only_events_and_the_first_echo_give_fame_in_the_code():
         ("features/territory_acts/day_actions.py", 'lines += renown.gain(s, c, "fame", pay.fame)'),  # 領地爭奪的分紅與守城功（翻地與爭搶，day_actions.deliver_conquest）
         # yiwen：異聞發掘者走完三步（第 247 批，設計 6.1 discover_fame；開關預設關；照路徑排在地盤包後面）
         ("features/yiwen/actions.py", 'gains += renown.gain(s, ctx.content, "fame", t.discover_fame)'),  # 異聞：首見（actions._finish）
+        # zongmen：書院清議（四門獨門玩法第二批，Joy 2026-11-30「四個都做！」；小開關預設關）：上榜與辯輸在本人同步時領、辯贏還回去
+        ("features/zongmen/life.py", 'lines += renown.gain(ctx.state, ctx.content, "fame", owed.fame)'),  # 清議上榜 ±、辯輸的發議人反扣（life._claim_owed）
+        ("features/zongmen/qingyi.py", 'gained = renown.gain(ctx.state, c, "fame", t.verdict_fame)'),  # 來辯辯贏還回去（qingyi.debate）
     ]
     givers = []
 

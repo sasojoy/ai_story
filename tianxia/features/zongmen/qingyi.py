@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from tianxia import roster
+from tianxia import renown, roster
 from tianxia import rules as game_rules
 from tianxia.characters import name_key
 from tianxia.core import cards, jieyi_base
@@ -273,10 +273,10 @@ def debate(ctx: Game, arg: str) -> list[str]:
     if not won:
         return [*lines, DEBATE_LOSE.format(word=v.word), f"體力 -{t.siege_stamina}"]
     b = Z.bag(p)
-    p.stats["fame"] = p.stats.get("fame", 0) + t.verdict_fame
+    gained = renown.gain(ctx.state, c, "fame", t.verdict_fame)
     if b.verdict == v.word:
         b.verdict, b.verdict_until = "", 0.0
-    return [*lines, DEBATE_WIN.format(word=v.word), f"名望 +{t.verdict_fame}", f"體力 -{t.siege_stamina}"]
+    return [*lines, DEBATE_WIN.format(word=v.word), *gained, f"體力 -{t.siege_stamina}"]
 
 
 def petition(ctx: Game) -> list[str]:

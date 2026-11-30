@@ -274,7 +274,7 @@ def test_held_notes_come_first_with_drop_and_fill_the_held_row(content, world):
     note = view["notes"][1]
     b = game.state.world.bounties[0]
     assert note["head"] == content.locations["lake"].name and note["kind_name"] == "打探" and note["issuer"] == "官軍"
-    assert note["action"] == {"id": f"bounty:take:{scout}", "verb": "take", "enabled": True, "why": None}
+    assert note["action"] == {"id": f"bounty:take:{scout}", "verb": "take", "enabled": True, "why": None, "confirm": ""}
     assert (note["due"], note["reward"], note["how"]) == (bounties.due_line(game.state, content, b), bounties.reward_text(game.state, content, b), bounties.how(content, b))
 
 
