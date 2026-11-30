@@ -151,9 +151,9 @@ export const flows = [
     await open("v_lj_fought");
     await c.step(ACT("lj-bout"), "v_lj_bout", { light: true });
     // Batch 285: the rest of 論劍's second part (#343). The first week's foe is the 試劍客, who is not on the board, so it had one row of 0.
-    // 白飛 joins a second open sect (stage.sect, as 沈浪 did) and both sign the next week through the public option: two sects meet, one
-    // scores (v_lj_board: two rows), the winner goes on the wall (v_lj_wall). Then the admin ends the season (the board's 第一, 凌煙閣's
-    // 天下第一門 cell) and opens the next one: the first sync of a season crowns last season's first (金印 on the winner's 論劍 layer, the
+    // 白飛 joins a second open sect (stage.sect, as 沈浪 did) and both sign the next week through the public option: two sects meet and
+    // score (v_lj_board: two rows with points); a winner would go on the wall (v_lj_wall, soft: measured a draw, below). Then the admin ends the season (凌煙閣's 天下第一門 cell)
+    // and opens the next one: the first sync of a season crowns last season's first (金印 on the winner's 論劍 layer, the
     // 師門's plaque, the other one's line). Only public routes and the admin's tools; WorldState.lunjian is never written.
     const ids = (await c.py("out = stage.open_sects(content)")) || [];
     const other = ids.find((s) => s !== sid);
@@ -166,6 +166,9 @@ export const flows = [
     if (!nx) { c.report.steps.push("v_lj_board not shot: no week left this season"); return; }
     await ff(Math.max(0, Math.floor((nx.draw - nx.now - nx.hour / 2) / 3600)));
     for (const w of ["p1", "p2"]) c.log("sign", w, (await c.api(w, "/api/choose", { id: "lunjian:sign" })).status);
+    // Measured (batch 285): this week is the season's last (week 3) and all three bouts come out 僵持, a draw, 1 point each; a draw goes
+    // on no wall, so v_lj_wall finds no panel and is not shot (a line in steps). 白飛 countering the foes' lean with a plan through the
+    // public route left it a draw too. The crown still goes to one sect (the tie broken on the board), so the crown scenes are there.
     t = await when();
     await ff(Math.ceil((nx.fight + nx.wait - t.now) / 3600) + 1);
     await open(null);
@@ -174,12 +177,10 @@ export const flows = [
     if (rows >= 2) await c.shoot("v_lj_board", { who: "p1" });
     else c.report.steps.push(`v_lj_board not shot: ${rows} rows`);
     await wall("v_lj_wall", ".lw-wall:not(.lw-blank)");
-    // the season ended: the board's first is 第一, and 凌煙閣 (lingyan, a whole page) has the 天下第一門 cell
+    // the season ended: 凌煙閣 (lingyan, a whole page) has the 天下第一門 cell. The board's 第一 (board.first, only once the season has
+    // ended) is not shot: between seasons the 江湖頁 has no 眼下 list, so the 論劍 layer cannot be pulled up (first walk of batch 285)
     c.log("end", (await c.api("admin", "/api/do/end_season", {})).status);
     for (const [w] of ACCOUNTS) await c.api(w, "/api/main");
-    await open(null);
-    if (await c.ev(`!!document.querySelector(".lj-brows .lj-rank b")`)) await c.shoot("v_lj_first", { who: "p1" });
-    else c.report.steps.push("v_lj_first not shot: no 第一 on the board");
     await c.loadRaw("/lingyan");
     if (await c.ev(`document.body.innerText.includes("天下第一門")`)) await c.shootRaw("v_lingyan_first");
     else c.report.steps.push("v_lingyan_first not shot: no 天下第一門");
