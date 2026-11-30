@@ -140,6 +140,18 @@ def unnamed_divine(chars, world, name):
     return sorted(fs.unnamed_originals(chars.load(name), world))
 
 
+def divine_originals(chars, world, name):
+    """Batch 281: the divine originals this one carries anywhere (forge_secrets.owned_gear: worn, rack, held) that are not worn yet, as
+    their ids. Read only: the flow puts one on through the server's own route (/api/menxia/wield), and the next sync the titles package
+    wears 神器之主 on its own. [] when the commit has none."""
+    fs = importlib.import_module("tianxia.forge_secrets")
+    if not hasattr(fs, "owned_gear"):
+        return []
+    p = chars.load(name).player
+    worn = {id(x) for x in (p.weapon, p.armor) if x is not None}
+    return sorted(item.id for item in fs.owned_gear(p) if getattr(item, "original", False) and getattr(item, "secret", None) and id(item) not in worn)
+
+
 def mate(chars, content, world, name, cid="guanyu"):
     """Batch 278: one historical figure taken into this one's 門下, so the 俠客頁's mates part has a face (xk_person, xk_teach, pr_release).
     Written straight into the state, the way the companions tests stage one (world.try_recruit + team.append): the public act:recruit

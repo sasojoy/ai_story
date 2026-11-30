@@ -1399,3 +1399,19 @@ def test_stage_mate_recruits_the_way_the_real_recruit_does(monkeypatch):
     owners["zhangfei"] = "別人"
     assert stage.mate(chars, content, NS(try_recruit=try_recruit), "沈浪", cid="zhangfei") is None, "名下滿了"
     assert calls == [("try", "zhangfei", 1), ("try", "guanyu", 1), ("try", "hermit", 1)] and saved == [st] and st.player.team == ["guanyu"], "有主的跳過；沒人有而招不到＝滿了，就停、不寫"
+
+
+def test_round_x_wears_a_title_through_the_public_route():
+    # 第 281 批：web/titles.js 只有 main、extra 碰得到。x 的白飛在 x_smith 鑄的神器原品都進了裝備庫：x_peer 開頭經 /api/menxia/wield 換上一件，
+    # 下一次同步 titles 的 on_sync 戴上「神器之主」；名帖上看得到印才拍 x_peer_seal（必到），看不到寫進 steps
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    sword, axe, plain = NS(id="兵:2", original=True, secret="s1"), NS(id="兵:1", original=True, secret="s2"), NS(id="兵:3", original=False, secret=None)
+    p = NS(weapon=axe, armor=None, rack=[sword, plain], held_gear=[])
+    assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2"], "戴著的、不是原品的不算"
+    text = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    body = text.split('["x_peer", async (c) => {', 1)[1].split("\n  }],", 1)[0]
+    assert body.index('"/api/menxia/wield"') < body.index('c.api("p2", "/api/main")') < body.index('c.shoot("x_peer", ') < body.index('c.shoot("x_peer_seal"')
+    assert 'c.report.steps.push("x_peer_seal not shot: no title seal")' in body
+    assert "x:x_peer_seal" in (TOOL / "must_reach.txt").read_text(encoding="utf-8").split()
