@@ -52,7 +52,7 @@ class TourneyScenario(Clocked):
     判（假的 client）：撥到開打之後、等模型的時限之內（同步了還沒開打：fought false、calls 空的）；直接叫 routes.judge_round(server, FakeJudge())
     （同步呼叫、鎖外、不開執行緒：第一輪寫了一對三場、問了三次，第二輪沒事），calls 三場 model true、優勢 6；再同步一下就開打。賞：五位各同步一下（_pay：戰報、素材份數、禮匣、朱印），有的照選單挑素材（lunjian:claim:<素材>）、開禮匣（open_top、open）。
     第二週：快轉到下一週，兩門各一位報名（各配兩位師兄），撥到開打加等模型的時限之後，不叫判讀，同步就照關鍵字判開打（calls 空的、bouts 三場）；兩位同步拿賞。
-    換季：收季、開下一季，WorldState.lunjian 清掉（跟季走），PlayerState.lunjian 還沒用的照帶、朱印清掉（跟帳號走）。
+    換季：收季、開下一季，上一季那一份留在上一季（跟季走）；新的一季第一次同步就新開一份、只寫上一季論劍榜第一的金印（crowned、crown，週數空的；有金印另多一則傳聞，main.lunjian.crown 讀它），PlayerState.lunjian 還沒用的照帶、朱印清掉（跟帳號走）。
     假人：一位假人直接拜進第一門（zongmen.rules.join，假人沒有帳號、不走 API；同 oath 直接建檔），印 bots.idle、打分數、整季機器人的挑法、輪到自己一步。
     輸出裡分不出誰是假人（名字是原創的，跟真人同一種寫法）。
     test 設定：測試內容沒有門派，拜不了門、報不了名，main 沒有 lunjian 鍵、戰策一律回 PLAN_SHUT（只比得到關著與報不了的樣子）。
