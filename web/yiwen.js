@@ -49,6 +49,38 @@
   const YW_WAIT_SEAL = "開路"; // 待 joy 潤
   const YW_TRAIL_NOTE = "朱字是你開的路，往後撞見的人都踩得到你的腳印。"; // 待 joy 潤（「記進異聞錄」那半句異聞四加回）
   const YW_BACK = "回江湖"; // 待 joy 潤
+  // 異聞三（第 284 批）：問路香、全圖、尋異符
+  const YW_PAY_ASK = "這一則不用香的路已經有人開走了。開這一條要點一支問路香（你手上還有 {n} 支），說書人當場寫，寫不成不扣。"; // 待 joy 潤
+  const YW_PAY_GO = "點香開路"; // 待 joy 潤
+  const YW_PAY_NONE = "這一則不用香的路已經有人開走了，開這一條要一支問路香。"; // 待 joy 潤
+  const YW_PAY_BUY = "去萬寶閣"; // 待 joy 潤
+  const YW_PAY_OK = "知道了"; // 待 joy 潤
+  const YW_TYPED_PAY = "在別人的異聞上自己說，也是開一條新路：要一支問路香。"; // 待 joy 潤
+  const YW_MAP_OPEN = "看這一則的全圖 ›"; // 待 joy 潤
+  const YW_MAP_BACK = "‹ 回去"; // 待 joy 潤
+  const YW_MAP_CAP = "這一則的全圖"; // 待 joy 潤
+  const YW_MAP_PATHS = "走到底的路・{n} 條"; // 待 joy 潤
+  const YW_MAP_SORT = "照足跡排"; // 待 joy 潤
+  const YW_MAP_MINE = "你走的"; // 待 joy 潤
+  const YW_MAP_OPENED = "{who} 開的路"; // 待 joy 潤
+  const YW_MAP_FIRST = "{who}走出來的路"; // 待 joy 潤
+  const YW_MAP_SAME = "同上・"; // 待 joy 潤
+  const YW_MAP_UNW = "還沒人走過的岔路"; // 待 joy 潤
+  const YW_MAP_AFTER = "{step}・接在「{after}」之後"; // 待 joy 潤
+  const YW_MAP_GUESS = "第一步・另外的猜法"; // 待 joy 潤
+  const YW_MAP_LEFT = "還能開 {n} 條路"; // 待 joy 潤
+  const YW_MAP_FREE = "其中 {n} 條不用問路香"; // 待 joy 潤
+  const YW_MAP_NOFREE = "不用香的路已經有人開走，再開要一支問路香"; // 待 joy 潤
+  const YW_MAP_FULL = "這一則的岔路都開完了"; // 待 joy 潤
+  const YW_MAP_NONE = "還沒有人走到底。"; // 待 joy 潤
+  const YW_MAP_ROW = "條"; // 待 joy 潤
+  const YW_STEPS = ["第一步", "第二步", "第三步"]; // 待 joy 潤
+  const YW_SEEK_TITLE = "尋異符"; // 待 joy 潤
+  const YW_SEEK_ON = "帶著"; // 待 joy 潤
+  const YW_SEEK_OFF = "不帶"; // 待 joy 潤
+  const YW_SEEK_NOTE = "手上 {n} 張・這一季還用得上 {left} 張"; // 待 joy 潤
+  const YW_SEEK_HINT = "帶著出門，下一段探索必定撞見一件怪事；第一幕寫成才扣一張。"; // 待 joy 潤
+  const YW_SEEK_CLOSED = "這一季已經撞不見新的怪事了，符留著。"; // 待 joy 潤
 
   function ywFill(text, slots) { // 一次換完：放進去的字不會再被當成空格換一次（玩家寫的 {who} 原樣留著）
     return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in slots ? String(slots[k]) : m));
@@ -130,8 +162,9 @@
     const ty = (card && card.typed) || {};
     if (ty.state === "open") {
       const msg = S.ywSayMsg ? `<p class="yw-say-msg" role="status">${esc(S.ywSayMsg)}${Number.isFinite(Number(ty.tries_left)) ? `<small>${ywFill(YW_TYPED_LEFT, { n: Number(ty.tries_left) })}</small>` : ""}</p>` : "";
+      const pay = ty.pay ? `<p class="yw-say-pay"><span class="yw-chip paid">${YW_CHIP_INCENSE}</span>${YW_TYPED_PAY}</p>` : "";
       return `<form class="yw-say yw-say-open" id="yw-say-form"><input class="input" name="text" maxlength="${Number(ty.max) || 30}" placeholder="${YW_TYPED_PH}" aria-label="${YW_TYPED_PH}" autocomplete="off" value="${esc(S.ywDraft || "")}">
-        <button class="btn primary yw-say-go" type="submit">${YW_TYPED_GO}</button></form>${msg}`;
+        <button class="btn primary yw-say-go" type="submit">${YW_TYPED_GO}</button></form>${pay}${msg}`;
     }
     if (ty.state === "spent" || ty.state === "locked") return `<div class="yw-say off" aria-disabled="true"><span>${YW_TYPED_PICK}</span></div>`;
     return "";
@@ -171,6 +204,7 @@
       <div class="yw-fin"><span class="yw-seal solid">${YW_MARK_DONE}</span><b class="yw-fin-title">${esc(card.title)}</b></div>
       ${trail ? `<div class="yw-trail3"><span>${trail}</span>${note}</div>` : ""}
       ${gains.length ? `<div class="yw-gain">${gains.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+      ${card.tree ? `<button class="yw-map-go" data-act="yw-map">${YW_MAP_OPEN}</button>` : ""}
       <button class="btn primary yw-btn" data-act="choose" data-id="yiwen:drop">${YW_BACK}</button></div>`;
   }
 
@@ -230,12 +264,13 @@
   function yiwenSync() {
     if (typeof document === "undefined" || !document.body) return;
     const card = S.stage === "game" && S.main && S.main.yiwen ? S.main.yiwen.card : null;
-    if (!card) S.ywHide = false;
+    if (!card) { S.ywHide = false; S.ywMap = false; }
     ywTrackSync(card);
+    ywSeekSync(S.stage === "game" && S.main && S.main.yiwen ? S.main.yiwen.seek : null, card);
     let box = document.getElementById("yw-pop");
     if (!card || S.ywHide) { if (box) box.remove(); S.ywSig = ""; return; }
     const art = S.main.art && S.main.art.src ? S.main.art.src : "";
-    const sig = [JSON.stringify(card), JSON.stringify(S.ywLast || []), S.ywWait || "", S.ywHelp ? 1 : 0, JSON.stringify(S.ywOpen || {}), art].join("|");
+    const sig = [JSON.stringify(card), JSON.stringify(S.ywLast || []), S.ywWait || "", S.ywHelp ? 1 : 0, JSON.stringify(S.ywOpen || {}), art, S.ywMap ? 1 : 0].join("|");
     if (box && S.ywSig === sig) return;
     S.ywSig = sig;
     if (!box) { box = document.createElement("div"); box.id = "yw-pop"; box.className = "yw-wrap"; document.body.appendChild(box); }
@@ -243,7 +278,7 @@
     const said = box.querySelector(".yw-say input");
     if (said) S.ywDraft = said.value; // 輸入中的字：重畫、等待頁、被擋、接不下去都留著（這一步推進了才清，見 ywSend）
     const keep = said ? said.value : S.ywDraft || "";
-    box.innerHTML = S.ywWait ? yiwenWait(card, S.ywWait) : yiwenCard(card);
+    box.innerHTML = S.ywWait ? yiwenWait(card, S.ywWait) : S.ywMap && card.tree ? yiwenMap(card) : yiwenCard(card);
     const again = box.querySelector(".yw-say input");
     if (again && keep) again.value = keep;
     const jump = S.ywJump || !!S.ywWait;
@@ -292,7 +327,79 @@
     const label = el.dataset.label || "";
     const c = (card.choices || []).find((x) => String(x.i) === raw && (raw !== "zhupi" || x.label === label));
     const slow = !!c && (c.state === "free" || c.state === "incense");
-    await ywSend(raw === "zhupi" ? { pick, text: label } : { pick }, c ? c.label : "", slow);
+    const go = (pay) => ywSend(raw === "zhupi" ? { pick, text: label } : { pick, ...(pay ? { pay: true } : {}) }, c ? c.label : "", slow);
+    if (c && c.state === "incense") { ywPay(card, () => go(true)); return; }
+    await go(false);
+  }
+
+  // 要一支問路香的那一步（第三條起的岔路）：問一次；手上沒有就指去萬寶閣（有賣的話）
+  function ywPay(card, go) {
+    const n = Number(card.incense) || 0;
+    if (n > 0) { ask(ywFill(YW_PAY_ASK, { n }), YW_PAY_GO, go); return; }
+    if (card.path_item && typeof openMall === "function") {
+      ask(YW_PAY_NONE, YW_PAY_BUY, async () => { S.ywHide = true; yiwenSync(); await openMall(); if (typeof mallPick === "function") mallPick(card.path_item); });
+      return;
+    }
+    ask(YW_PAY_NONE, YW_PAY_OK, () => {});
+  }
+
+  // ── 全圖（設計 2.3，企劃者挑的丙版：一條走到底的路一張卡、照足跡排；沒人走過的岔路收在最後一張虛線卡，不放正文）──
+  function ywMapPath(p, prev, top) {
+    const steps = p.steps || [];
+    const rows = steps.map((st, k) => {
+      const same = prev && prev.steps && prev.steps[k] && prev.steps[k].node === st.node;
+      const name = YW_STEPS[k] || "";
+      if (same) return `<div class="yw-stp same"><span class="k">${name}</span><span class="t">${YW_MAP_SAME}${esc(st.label)}</span></div>`;
+      return `<div class="yw-stp${st.typed || k === 0 ? " zp" : ""}"><span class="k">${name}</span><span class="t">${esc(st.label)}<small>${esc(st.by)}・${Number(st.steps) || 0}</small></span></div>`;
+    }).join("");
+    const width = top > 0 ? Math.max(4, Math.round(((Number(p.walkers) || 0) / top) * 100)) : 0;
+    const who = ywFill(p.first ? YW_MAP_FIRST : YW_MAP_OPENED, { who: esc(p.by) });
+    return `<div class="yw-path${p.mine ? " me" : ""}">${p.mine ? `<span class="yw-path-tag">${YW_MAP_MINE}</span>` : ""}
+      <div class="yw-path-hd"><div class="x"><b>${esc(p.label)}</b><small>${who}</small></div><div class="fp">${Number(p.walkers) || 0}<small>${YW_FOOT}</small></div></div>
+      <div class="yw-rail"><i style="width:${width}%"></i></div><div class="yw-chain">${rows}</div></div>`;
+  }
+
+  function yiwenMap(card) {
+    const tree = card.tree || { paths: [], unwalked: [] };
+    const paths = tree.paths || [];
+    const top = paths.reduce((m, p) => Math.max(m, Number(p.walkers) || 0), 0);
+    const cards = paths.length ? paths.map((p, k) => ywMapPath(p, k ? paths[k - 1] : null, top)).join("") : `<p class="yw-grey">${YW_MAP_NONE}</p>`;
+    const unw = (tree.unwalked || []).map((u) => `<div class="r"><b>${(u.labels || []).map(esc).join("・")}</b><small>${
+      u.after ? ywFill(YW_MAP_AFTER, { step: YW_STEPS[(Number(u.depth) || 1) - 1] || "", after: esc(u.after) }) : YW_MAP_GUESS}</small></div>`).join("");
+    const left = card.left || {};
+    const n = Number(left.branches) || 0, free = Number(left.free) || 0;
+    const leftHtml = `<div class="yw-left"><div class="n">${n}<small>${YW_MAP_ROW}</small></div><div class="t"><b>${n ? ywFill(YW_MAP_LEFT, { n }) : YW_MAP_FULL}</b>${
+      n ? `<small>${free ? ywFill(YW_MAP_FREE, { n: Math.min(free, n) }) : YW_MAP_NOFREE}</small>` : ""}</div></div>`;
+    return `<div class="yw-card yw-map" role="dialog" aria-label="${esc(card.title)}"><div class="yw-top"><button class="btn ghost yw-map-back" data-act="yw-map">${YW_MAP_BACK}</button><small>${YW_MAP_CAP}</small></div>
+      <div class="yw-scr"><div class="yw-cd yw-map-open"><div class="ti"><b>${esc(card.title)}</b><small>${ywFill(YW_WALKERS, { n: Number(card.walkers) || 0 })}</small></div><p class="yw-hook">${esc(card.hook)}</p></div>
+      <div class="yw-sec">${ywFill(YW_MAP_PATHS, { n: paths.length })}<small>${YW_MAP_SORT}</small></div>${cards}
+      ${unw ? `<div class="yw-unw"><p class="h">${YW_MAP_UNW}</p>${unw}</div>` : ""}${leftHtml}</div></div>`;
+  }
+
+  // ── 尋異符那一條（設計 7.1：「帶著｜不帶」，亮著的是現在的選擇；手上有符、或選了帶著才畫，只在江湖頁、眼前沒有異聞時）──
+  function yiwenSeek(seek) {
+    if (!seek) return "";
+    const on = !!seek.on;
+    const seg = (want, label) => `<button class="yw-seg${on === want ? " on" : ""}" data-act="yw-seek" data-on="${want ? 1 : 0}" aria-pressed="${on === want}">${label}</button>`;
+    const note = seek.closed ? YW_SEEK_CLOSED : YW_SEEK_HINT;
+    return `<div class="yw-seek"><div class="yw-seek-tx"><b>${YW_SEEK_TITLE}</b><small>${ywFill(YW_SEEK_NOTE, { n: Number(seek.have) || 0, left: Number(seek.left) || 0 })}</small><small>${note}</small></div>
+      <div class="yw-segs" role="group" aria-label="${YW_SEEK_TITLE}">${seg(true, YW_SEEK_ON)}${seg(false, YW_SEEK_OFF)}</div></div>`;
+  }
+
+  function ywSeekSync(seek, card) {
+    const old = document.querySelector(".yw-seek");
+    const page = document.getElementById("page");
+    const want = !card && S.tab === "jianghu" ? yiwenSeek(seek) : "";
+    if (!want || !page) { if (old) old.remove(); return; }
+    if (old && old.dataset.sig === want && page.contains(old)) return;
+    if (old) old.remove();
+    const tmp = document.createElement("div");
+    tmp.innerHTML = want;
+    const el = tmp.firstElementChild;
+    el.dataset.sig = want;
+    const anchor = document.querySelector(".yw-track") || document.querySelector(".cx-track");
+    const acts = document.querySelector("#page .jh-acts"); // 新江湖頁：放在「探索」那一排牌的上面，不壓在狀態列上面
+    if (anchor) anchor.insertAdjacentElement("afterend", el); else if (acts) acts.insertAdjacentElement("beforebegin", el); else page.insertAdjacentElement("afterbegin", el);
   }
 
 
@@ -324,15 +431,20 @@
         case "yw-help": S.ywHelp = !S.ywHelp; yiwenSync(); break;
         case "yw-open": { const n = Number(el.dataset.node) || 0; S.ywOpen = { ...(S.ywOpen || {}), [n]: !(S.ywOpen && S.ywOpen[n]) }; yiwenSync(); break; }
         case "yw-drop": ask(YW_DROP_ASK, YW_DROP, () => choose(document.querySelector('[data-act="yw-drop"]') || el, "yiwen:drop")); break;
+        case "yw-map": S.ywMap = !S.ywMap; { const box = document.getElementById("yw-pop"); if (box) box.scrollTop = 0; } yiwenSync(); break;
+        case "yw-seek": { const want = el.dataset.on === "1"; const seek = S.main && S.main.yiwen ? S.main.yiwen.seek : null;
+          if (seek && !!seek.on !== want) await choose(el, want ? "yiwen:seek:on" : "yiwen:seek:off"); break; }
     } // yiwenClick
   } // yiwenClick
-  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop"]);
+  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-seek"]);
   // 自己說的那一格送出
   async function yiwenForm(form, data) {
       if (form.id === "yw-say-form") {
         const text = String(data.text || "").trim();
         if (!text) return;
         S.ywDraft = text;
+        const card = S.main && S.main.yiwen ? S.main.yiwen.card : null;
+        if (card && card.typed && card.typed.pay) { ywPay(card, () => ywSend({ pick: "typed", text, pay: true }, text, true)); return; }
         await ywSend({ pick: "typed", text }, text, true);
       } // yiwenForm
   } // yiwenForm

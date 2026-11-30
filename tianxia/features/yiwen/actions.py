@@ -10,6 +10,7 @@ from tianxia import rules as core_rules  # 核心（apply_effect、add_rumor）
 from tianxia.core import annal_base as annals  # 核心（行狀「首見異聞」）
 from tianxia.core import explore_base  # 核心（地點是六種裡的哪一種）
 from tianxia.core.option import IDLE_MARK, Option
+from tianxia.core.services import item_for
 from tianxia.models import Effect
 from tianxia.state import Rumor, YiwenClaim, YiwenWalk, YiwenWorld
 
@@ -25,6 +26,8 @@ FIRST_ANNAL = "首見異聞〈{title}〉"  # 待 joy 潤（行狀）
 CHRONICLE = "{who}首見〈{title}〉"  # 待 joy 潤（江湖史那一行，具名：總計畫「對不上的」第 14 條）
 JOURNAL_TITLE = "異聞・{title}"  # 待 joy 潤（江湖紀錄的標題）
 GONE_TITLE = "異聞"  # 待 joy 潤（同步時那一則不見了：江湖紀錄的標題）
+SEEK_USED = "尋異符化成了灰。"  # 待 joy 潤（第一幕寫成、扣掉一張尋異符）
+PATH_USED = "問路香燃盡了。"  # 待 joy 潤（第三條起的岔路寫成、扣掉一支問路香）
 
 
 def _t(ctx):
@@ -98,6 +101,12 @@ def on_explore(ctx, loc_id: str) -> list[str]:
     w = p.yiwen
     r_walk, r_find = rng.random(), rng.random()
     known = rules.openings()
+    note: list[str] = []
+    if _seeking(ctx, w):  # 異聞三：帶著尋異符，這一段不擲發掘機率、必定撞見新的（還是受季的名額、天數、地點類型管）
+        got = _discover(ctx, loc_id, pick, seek=True)
+        if got:
+            return got
+        note = [_line(ctx, "full" if _season_closed(ctx) else "seek_none")]
     old = [x for x in store.tales(season) if x["place"] == loc_id and x["status"] in (rules.OPEN, rules.SETTLED)
            and x["opening"] in known and (w is None or x["id"] not in w.done) and not _finished(store, x["id"], key)]
     if old and r_walk < t.rewalk_chance:
@@ -106,18 +115,40 @@ def on_explore(ctx, loc_id: str) -> list[str]:
         _clear(w)
         w.opening, w.tale, w.place, w.role = tale["opening"], tale["id"], loc_id, rules.TRAIL
         store.restart_walk(tale=tale["id"], account=key)
-        return [_line(ctx, "lead_in", tale=tale["id"])]
+        return note + [_line(ctx, "lead_in", tale=tale["id"])]
     if r_find >= t.discover_chance:
+        return note
+    yw = s.world.yiwen
+    if w is not None and w.free_found >= t.free_per_player:
+        return note
+    today = ctx._pill_day()
+    if yw is not None and yw.free_day == today and yw.free_today >= t.free_daily_cap:
+        return note
+    return note + _discover(ctx, loc_id, pick, seek=False)
+
+
+def _season_closed(ctx) -> bool:
+    """這一季不再發掘：過了 discover_until_day，或名額滿了。"""
+    t, yw = _t(ctx), ctx.state.world.yiwen
+    taken = yw.taken if yw is not None else {}
+    return _clock(ctx) > t.discover_until_day * rules.DAY or len(taken) >= t.season_cap
+
+
+def _seeking(ctx, w: YiwenWalk | None) -> bool:
+    """帶著尋異符：選了帶、手上有一張沒用的、這一季扣掉的還沒到 seek_per_player。"""
+    return (w is not None and w.seek_on and w.seeks_used < _t(ctx).seek_per_player
+            and bool(ctx.wallet.tokens(rules.SEEK_TOKEN)))
+
+
+def _discover(ctx, loc_id: str, pick, *, seek: bool) -> list[str]:
+    """發掘一則新的（名額、天數、地點類型對得上還沒被佔的開場）；seek 的不算不用道具的那兩個數（free_found、free_today）。"""
+    s, p, store = ctx.state, ctx.state.player, store_of(ctx)
+    key, season, known = _key(ctx), _season(ctx), rules.openings()
+    if _season_closed(ctx):
         return []
     yw = s.world.yiwen
     taken = yw.taken if yw is not None else {}
-    if _clock(ctx) > t.discover_until_day * rules.DAY or len(taken) >= t.season_cap:
-        return []
-    if w is not None and w.free_found >= t.free_per_player:
-        return []
     today = ctx._pill_day()
-    if yw is not None and yw.free_day == today and yw.free_today >= t.free_daily_cap:
-        return []
     kind = _kind(ctx, loc_id)
     used = {x["opening"] for x in store.tales(season)} | set(taken)
     free = [o for o in known.values() if kind in o.get("kinds", []) and o["id"] not in used]
@@ -125,14 +156,16 @@ def on_explore(ctx, loc_id: str) -> list[str]:
         return []
     opening = free[pick.randrange(len(free))]
     yw = s.world.yiwen = s.world.yiwen or YiwenWorld()
-    yw.taken[opening["id"]] = YiwenClaim(by=key, at=_clock(ctx))
-    if yw.free_day != today:
-        yw.free_day, yw.free_today = today, 0
-    yw.free_today += 1
+    yw.taken[opening["id"]] = YiwenClaim(by=key, at=_clock(ctx), seek=seek)
+    if not seek:
+        if yw.free_day != today:
+            yw.free_day, yw.free_today = today, 0
+        yw.free_today += 1
     w = p.yiwen = p.yiwen or YiwenWalk()
     _clear(w)
     w.opening, w.place, w.role, w.own_from = opening["id"], loc_id, rules.FIND, 0
-    w.free_found += 1
+    if not seek:
+        w.free_found += 1
     core_rules.add_rumor(s, _line(ctx, "discover_rumor", place=_place_name(ctx, loc_id)), loc_id, content=ctx.content, layer="local", named=False)
     ctx._save_season()
     return [_line(ctx, "lead_in")]
@@ -253,12 +286,20 @@ def _luck_material(ctx, w: YiwenWalk, nid: int) -> list[str]:
     return [got] if got else []
 
 
-def _writable(store, w: YiwenWalk, node: int) -> bool:
-    """這一步沒人走過的那一顆寫不寫得下去（異聞一、二）：走在自己的路上，或這一個節點底下還沒有任何一幕（接著寫，不算岔路，設計 2.2.8）；
-    別人的則上已經有人走過別的做法的，鎖著（開岔路是異聞三）。"""
-    if w.tale == 0 or w.own_from >= 0:
-        return True
-    return not store.children(w.tale, node)
+def _open_state(ctx, store, tale: int, node: int) -> str:
+    """異聞三（第 284 批）：在這一則這一個節點底下開一條沒人走過的路，現在是 rules.FREE／PAY／FULL（rules.open_state；
+    則還沒開＝發掘者第一步，FREE）。A 段、C 段、畫面都照它；C 段在鎖裡重數一次才算數，旁檔 add_node 再數一次。"""
+    if not tale:
+        return rules.FREE
+    t = _t(ctx)
+    nodes = store.nodes(tale)
+    siblings = sum(1 for n in nodes if int(n["parent"]) == int(node))
+    return rules.open_state(siblings, rules.branches_opened(nodes), t.branch_cap, t.free_branches)
+
+
+def _incense(ctx) -> int:
+    """手上還沒用掉的問路香（商城關著是 0）。"""
+    return len(ctx.wallet.tokens(rules.PATH_TOKEN))
 
 
 def step(ctx, body: dict, draft: rules.SceneDraft | None = None, screened: str = "") -> list[str]:
@@ -286,13 +327,6 @@ def _tale_here(ctx, store, w: YiwenWalk, key: str, season: int) -> int:
     return int(row["id"])
 
 
-def _walkable(store, w: YiwenWalk, tale: int, node: int) -> bool:
-    """_writable 的 A 段版（則還沒接回時照「有效的則」問）。"""
-    if tale == 0 or w.own_from >= 0:
-        return True
-    return not store.children(tale, node)
-
-
 def step_request(ctx, body: dict) -> rules.YiwenRequest | rules.Replay | list[str]:
     """A 段（鎖內只讀，不寫任何東西）：驗眼前那一則、這一步、按的是哪一顆。已經有人寫過那一顆→Replay；擋下→回那一句（或空清單）；
     其餘開一張 YiwenRequest（順逆在這裡擲定，種子照異聞一）。自己說（pick "typed"）：speech.clean 之後過 typed_problem（擋下回 refuse_typed，
@@ -311,14 +345,15 @@ def step_request(ctx, body: dict) -> rules.YiwenRequest | rules.Replay | list[st
     tale = _tale_here(ctx, store, w, key, season)
     kids = store.children(tale, w.node) if tale else []
     pick, typed, text = body.get("pick"), False, ""
+    state = _open_state(ctx, store, tale, w.node)
     if pick == "typed":
         text = speech.clean(body.get("text", ""))
         if rules.typed_problem(text, ctx.content, t) is not None:
             return [_line(ctx, "refuse_typed", tale=tale, node=w.node)]
         label, typed = text, text not in choices
-        if typed and (w.tries >= t.typed_tries or not _walkable(store, w, tale, w.node) or store.muted(key, clock)):
+        if typed and (w.tries >= t.typed_tries or state == rules.FULL or store.muted(key, clock)):
             if not any(n["pick"] == label for n in kids):
-                return [_line(ctx, "locked", tale=tale, node=w.node)]
+                return [_line(ctx, "full_here" if state == rules.FULL else "locked", tale=tale, node=w.node)]
     elif pick == "zhupi":
         label = str(body.get("text", ""))
         if not any(n["pick"] == label and n["typed"] for n in kids):
@@ -330,8 +365,11 @@ def step_request(ctx, body: dict) -> rules.YiwenRequest | rules.Replay | list[st
     child = next((n for n in kids if n["pick"] == label), None)
     if child is not None:
         return rules.Replay(season=season, key=key, opening=w.opening, tale=tale, node=w.node, pick=label)
-    if not _walkable(store, w, tale, w.node):
-        return [_line(ctx, "locked", tale=tale, node=w.node)]
+    if state == rules.FULL:
+        return [_line(ctx, "full_here", tale=tale, node=w.node)]
+    pay = state == rules.PAY
+    if pay and not (body.get("pay") and _incense(ctx)):  # 要一支問路香：畫面先問過一次（pay），手上也要有
+        return [_line(ctx, "need_path", tale=tale, node=w.node)]
     luck = rules.GOOD if rules.roll("yiwen", season, key, tale or w.opening, w.node).random() < t.luck_good else rules.BAD
     nodes = store.nodes(tale) if tale else []
     by_id = {n["id"]: n for n in nodes}
@@ -341,7 +379,8 @@ def step_request(ctx, body: dict) -> rules.YiwenRequest | rules.Replay | list[st
     prompt = rules.build_prompt(opening, path, rules.ledger_of(path), label, typed, luck, depth,  # 第 264 批②(b)：替身沒有帳，往上找
                                 place=_place_name(ctx, w.place))
     return rules.YiwenRequest(season=season, key=key, opening=w.opening, tale=tale, parent=w.node, depth=depth, pick=label, typed=typed,
-                              text=text if typed else "", luck=luck, branch=False, prompt=prompt, known=known, typed_words=typed_words)
+                              text=text if typed else "", luck=luck, branch=bool(kids), prompt=prompt, known=known, typed_words=typed_words,
+                              pay=pay)
 
 
 def apply_step(ctx, req, draft: rules.SceneDraft | None, screened: str) -> list[str]:
@@ -378,14 +417,19 @@ def apply_step(ctx, req, draft: rules.SceneDraft | None, screened: str) -> list[
     elif isinstance(req, rules.Replay):
         return []
     else:
-        if not _writable(store, w, w.node):
-            return [_line(ctx, "locked", tale=w.tale, node=w.node)]
+        state = _open_state(ctx, store, w.tale, w.node)  # C 段重數（設計 2.2.5：同時開不同的路，A 看到的不算數）
+        if state == rules.FULL:
+            return [_line(ctx, "full_paths", tale=w.tale, node=w.node)]
+        if state == rules.PAY and not (req.pay and _incense(ctx)):
+            return [_line(ctx, "need_path", tale=w.tale, node=w.node)]
         if req.typed and (w.tries >= t.typed_tries or store.muted(key, clock)):
             return [_line(ctx, "locked", tale=w.tale, node=w.node)]
         if req.typed and (screened == "bad" or (draft is not None and draft.verdict == rules.IMPROPER)):
             w.tries += 1
             return [_line(ctx, "refuse_typed", tale=w.tale, node=w.node)]
-        got = _write_node(ctx, store, w, req, opening, depth, draft, here=here)
+        if (state == rules.PAY or _seek_claim(ctx, w)) and _broken(draft):
+            return [_line(ctx, "paid_retry", tale=w.tale, node=w.node)]  # 用道具的那一幕要真的寫成：替身不寫、什麼都不扣
+        got = _write_node(ctx, store, w, req, opening, depth, draft, here=here, pay=state == rules.PAY)
         if isinstance(got, list):
             return got
         nid, ndepth, written = got
@@ -411,13 +455,28 @@ def _replay(ctx, w: YiwenWalk, child: dict) -> list[str]:
     return out
 
 
+def _broken(draft: rules.SceneDraft | None) -> bool:
+    """這一幕要寫替身（叫不到、寫壞、兩次都沒過檢查）。"""
+    return draft is None or bool(draft.problems) or len(draft.text) != 2
+
+
+def _seek_claim(ctx, w: YiwenWalk) -> bool:
+    """眼前這一則是帶尋異符撞見、第一幕還沒寫（寫成那一刻才扣符，設計 12.3 第 5 題）。"""
+    if w.role != rules.FIND or w.tale:
+        return False
+    yw = ctx.state.world.yiwen
+    claim = yw.taken.get(w.opening) if yw is not None else None
+    return claim is not None and claim.seek and claim.by == _key(ctx)
+
+
 def _write_node(ctx, store, w: YiwenWalk, req: rules.YiwenRequest, opening: dict, depth: int, draft: rules.SceneDraft | None,
-                here: dict | None = None):
+                here: dict | None = None, pay: bool = False):
     """寫一幕（替身與模型的字共用）：發掘的第一幕先開則；回 (節點 id, 深度, 回話) 或擋下的那一句（list）。
     here 是上一個節點（開場是 None；第 264 批：替身的做法從它來）。"""
     s, p, t = ctx.state, ctx.state.player, _t(ctx)
     key, season, clock = _key(ctx), _season(ctx), _clock(ctx)
     label, luck = req.pick, req.luck
+    out: list[str] = []
     if w.tale == 0:
         yw = s.world.yiwen
         claim = yw.taken.get(w.opening) if yw is not None else None
@@ -429,6 +488,10 @@ def _write_node(ctx, store, w: YiwenWalk, req: rules.YiwenRequest, opening: dict
             return [_line(ctx, "taken")]
         if claim is not None:
             claim.tale = w.tale
+            if claim.seek and claim.by == key:  # 尋異符：第一幕寫成（開則）這一刻才扣（設計 7.1）
+                if ctx.wallet.consume(rules.SEEK_TOKEN, tale=w.tale, opening=w.opening) is not None:
+                    w.seeks_used += 1
+                    out.append(SEEK_USED)
             ctx._save_season()
     thing = opening.get("thing_word", "")
     if draft is None or draft.problems or len(draft.text) != 2:  # 寫壞、叫不到、兩次都沒過：替身（模型的字不存）
@@ -445,13 +508,19 @@ def _write_node(ctx, store, w: YiwenWalk, req: rules.YiwenRequest, opening: dict
     own = w.own_from >= 0
     got = store.add_node(tale=w.tale, parent=w.node, depth=depth, pick=label, typed=req.typed, by=key, shown=p.name, luck=luck, text=text,
                          options=options, ledger=ledger, fallback=fallback, at=clock, branch_cap=t.branch_cap, free_branches=t.free_branches,
-                         can_pay=False, own=True)
+                         can_pay=pay, own=False)
+    if got.kind == "full":
+        return [_line(ctx, "need_path" if got.needs_pay else "full_paths", tale=w.tale, node=w.node)]
     if got.kind != "new":
         return [_line(ctx, "taken")]
     if not own:
         w.own_from = w.node  # 接著別人停下的地方寫：從這裡往下是自己的路
     nid = got.node["id"]
-    out = list(text)
+    if got.needs_pay:  # 第三條起的岔路：寫進旁檔之後才扣香（設計 7.1），扣到的那一張記在節點上
+        pid = ctx.wallet.consume(rules.PATH_TOKEN, tale=w.tale, node=nid)
+        store.set_paid(nid, pid)
+        out.append(PATH_USED)
+    out = list(text) + out
     if nid not in w.paid_scenes:
         w.paid_scenes.append(nid)
         out += _grant(ctx, t.per_scene)
@@ -520,7 +589,7 @@ def _int(value) -> int:
 def status(ctx) -> dict:
     if not _on(ctx):
         return {}
-    return {"yiwen": {"card": card(ctx), "seek": None}}
+    return {"yiwen": {"card": card(ctx), "seek": seek_view(ctx)}}
 
 
 def card(ctx) -> dict | None:
@@ -553,21 +622,21 @@ def card(ctx) -> dict | None:
     choices = []
     t = _t(ctx)
     typed_state = "off"
+    state = rules.FREE
     if not done and depth <= rules.DEPTH:
         kids = {n["pick"]: n for n in store.children(w.tale, w.node)} if w.tale else {}
-        writable = _writable(store, w, w.node)
+        state = _open_state(ctx, store, w.tale, w.node)  # 異聞三：沒人走過的那幾顆一起是 free／incense／full
         labels = rules.labels(o, here)
         for i, label in enumerate(labels):
             kid = kids.get(label)
             if kid is not None:
                 choices.append({"i": i, "label": label, "state": "walked", "by": kid["by_shown"], "steps": steps.get(kid["id"], 0)})
             else:
-                choices.append({"i": i, "label": label, "state": "free" if writable else "locked", "by": "", "steps": 0,
-                                "note": "" if writable else _line(ctx, "locked", tale=w.tale, node=w.node)})
+                choices.append({"i": i, "label": label, "state": state, "by": "", "steps": 0})
         for label, kid in kids.items():  # 自己說寫成的那幾幕：各一塊路牌（送 pick "zhupi"＋那一句）
             if kid["typed"] and label not in labels:
                 choices.append({"i": "zhupi", "label": label, "state": "walked", "by": kid["by_shown"], "steps": steps.get(kid["id"], 0), "typed": True})
-        if not writable:
+        if state == rules.FULL:
             typed_state = "locked"
         elif w.tries >= t.typed_tries or store.muted(key, _clock(ctx)):
             typed_state = "spent"
@@ -579,6 +648,45 @@ def card(ctx) -> dict | None:
         "opening": w.opening, "tale": w.tale, "title": o["title"], "place": w.place, "place_name": place, "kind": kind,
         "kind_word": rules.KINDS.get(kind, ""), "mark": "first" if w.role == rules.FIND else "trail", "frame": frame, "hook": o["hook"],
         "walkers": walkers, "depth": min(depth, rules.DEPTH), "node": w.node, "scenes": scenes, "choices": choices,
-        "typed": {"state": typed_state, "max": t.typed_max, "tries_left": max(0, t.typed_tries - w.tries)},
+        "typed": {"state": typed_state, "max": t.typed_max, "tries_left": max(0, t.typed_tries - w.tries), "pay": state == rules.PAY},
         "done": done, "close": _line(ctx, "close", tale=w.tale, node=w.node) if done else "", "gains": "",
+        "incense": _incense(ctx) if state == rules.PAY else 0, "path_item": item_for(ctx.content, rules.PATH_TOKEN) or "",
+        "left": _left(ctx, nodes), "tree": _tree(ctx, nodes, steps, path, o) if done else None,  # 全圖只在走完的收尾卡上（不先劇透）
     }
+
+
+def _left(ctx, nodes: list[dict]) -> dict:
+    """這一則還能開幾條岔路、其中幾條不用問路香（全圖最底下那一塊）。"""
+    t = _t(ctx)
+    opened = rules.branches_opened(nodes)
+    return {"branches": max(0, t.branch_cap - opened), "free": max(0, t.free_branches - opened), "opened": opened}
+
+
+def _tree(ctx, nodes: list[dict], steps: dict, path: list[int], opening: dict) -> dict:
+    """全圖（設計 2.3；丙版）：走到底的路、沒人走過的岔路（只有做法，不放正文）。"""
+    store = store_of(ctx)
+    return rules.tree(nodes, steps, store.footprints(ctx.state.player.yiwen.tale), path, _key(ctx), list(opening.get("guesses", [])))
+
+
+# ── 尋異符（設計 7.1：「帶著尋異符｜不帶」那一條；選擇存在 YiwenWalk.seek_on）──
+
+
+def seek_view(ctx) -> dict | None:
+    """手上有尋異符、或選了帶著，才有這一條（main.yiwen.seek）。"""
+    w = ctx.state.player.yiwen
+    have = len(ctx.wallet.tokens(rules.SEEK_TOKEN))
+    on = bool(w is not None and w.seek_on)
+    if not have and not on:
+        return None
+    used = w.seeks_used if w is not None else 0
+    return {"have": have, "on": on, "left": max(0, _t(ctx).seek_per_player - used), "closed": _season_closed(ctx)}
+
+
+def set_seek(ctx, on: bool) -> list[str]:
+    """yiwen:seek:on／off（不在選單上，choose_unlisted 接走；不叫模型、不花體力）。"""
+    p = ctx.state.player
+    if on and not ctx.wallet.tokens(rules.SEEK_TOKEN):
+        return []
+    w = p.yiwen = p.yiwen or YiwenWalk()
+    w.seek_on = on
+    return [_line(ctx, "seek_on" if on else "seek_off")]

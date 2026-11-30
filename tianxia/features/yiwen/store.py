@@ -43,7 +43,7 @@ class Taken(Exception):
 
 @dataclass
 class AddResult:
-    kind: str  # "new"／"taken"（同父同 pick 已經有人寫了：node 是那一列）／"full"（岔路開滿、或沒有免費名額又不能付）
+    kind: str  # "new"／"taken"（同父同 pick 已經有人寫了：node 是那一列）／"full"（岔路開滿；needs_pay 是真的＝沒有免費名額又不能付）
     node: dict | None = None
     needs_pay: bool = False
 
@@ -168,7 +168,8 @@ class YiwenStore:
     def add_node(self, *, tale: int, parent: int, depth: int, pick: str, typed: bool, by: str, shown: str, luck: str, text: list[str],
                  options: list[str], ledger: list[str], fallback: bool, at: float, branch_cap: int, free_branches: int,
                  can_pay: bool, own: bool) -> AddResult:
-        """一筆 BEGIN IMMEDIATE：同父同 pick 已在 → taken（那一列）；父節點已有別的子節點而且不是自己的路 → 這是一條岔路：
+        """一筆 BEGIN IMMEDIATE：同父同 pick 已在 → taken（那一列）；父節點已有別的子節點而且不是自己的路 → 這是一條岔路
+        （異聞包第 284 批起一律傳 own=False：岔路照父節點有沒有子節點數，rules.open_state）：
         重數已開的岔路，滿了 full；還有免費名額就寫；沒有就 can_pay 才寫（needs_pay），不然 full。寫成 new。"""
         self._ensure()
         with contextlib.closing(self._conn()) as conn:
@@ -189,7 +190,7 @@ class YiwenStore:
                     if opened >= free_branches:
                         if not can_pay:
                             conn.execute("ROLLBACK")
-                            return AddResult("full")
+                            return AddResult("full", needs_pay=True)  # 還沒開滿、只是要香而沒給：呼叫的人回 need_path
                         needs_pay = True
                 cur = conn.execute(
                     "INSERT INTO nodes (tale, parent, depth, pick, typed, by, by_shown, luck, text, options, ledger, fallback, branch, created_at) "

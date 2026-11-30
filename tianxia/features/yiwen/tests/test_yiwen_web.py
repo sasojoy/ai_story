@@ -12,7 +12,7 @@ import webharness
 
 pytestmark = pytest.mark.skipif(webharness.NODE is None, reason="沒有 node，前端畫面測試略過")
 NAMES_START = 'wholeApp(["S", '
-DRIVER = PROLOGUE_DRIVER.replace(NAMES_START, 'wholeApp(["S", "yiwenCard", "yiwenScene", "yiwenClose", "yiwenWait", "yiwenTrack", "ywSigns", "ywSayBox", "yiwenForm", "ywStep", ')
+DRIVER = PROLOGUE_DRIVER.replace(NAMES_START, 'wholeApp(["S", "yiwenCard", "yiwenScene", "yiwenClose", "yiwenWait", "yiwenTrack", "ywSigns", "ywSayBox", "yiwenForm", "ywStep", "yiwenMap", "yiwenSeek", ')
 BAD = '<img src=x onerror="alert(1)">&\'"{who}'
 
 
@@ -241,3 +241,84 @@ def test_typed_sign_sends_label(game):
     """
     bodies = json.loads(run(script, m=_main_with(game, card)))
     assert bodies == [{"tale": 3, "opening": "fog_figure", "node": 0, "pick": "zhupi", "text": "穿窄袖怪衣的胡商"}]
+
+
+# ── 異聞三（第 284 批）：要香的路牌與自己說、全圖、尋異符那一條 ──
+
+def _tree():
+    a = [{"node": 1, "depth": 1, "label": "一隻會背兵法的鵝", "by": "陸三刀", "typed": True, "steps": 7},
+         {"node": 2, "depth": 2, "label": "請牠背完整本兵書", "by": "陸三刀", "typed": False, "steps": 6},
+         {"node": 3, "depth": 3, "label": "跟牠拜把子", "by": "陸三刀", "typed": False, "steps": 5}]
+    b = [a[0], {"node": 4, "depth": 2, "label": "順著鵝眼望進霧裡", "by": "陸小滿", "typed": False, "steps": 1},
+         {"node": 5, "depth": 3, "label": "等霧散了再上路", "by": "陸小滿", "typed": False, "steps": 1}]
+    return {"paths": [{"leaf": 3, "label": "跟牠拜把子", "by": "陸三刀", "own": False, "first": True, "walkers": 5, "mine": True, "steps": a},
+                      {"leaf": 5, "label": "等霧散了再上路", "by": "陸小滿", "own": False, "first": False, "walkers": 1, "mine": False, "steps": b}],
+            "unwalked": [{"depth": 1, "labels": ["官軍", "黃巾"], "after": ""},
+                         {"depth": 3, "labels": ["回他：鵝是我的兵"], "after": "請牠背完整本兵書"}]}
+
+
+def test_map_cards_same_rows_and_unwalked():
+    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 3, 'free': 0, 'opened': 2}))});")
+    assert "走到底的路・2 條" in html and len(re.findall(r'class="yw-path( me)?"', html)) == 2
+    assert 'class="yw-path me"' in html and "你走的" in html and "陸三刀走出來的路" in html and "陸小滿 開的路" in html
+    assert "同上・一隻會背兵法的鵝" in html  # 第二張卡跟上一張同一步
+    assert "還沒人走過的岔路" in html and "官軍・黃巾" in html and "第一步・另外的猜法" in html
+    assert "第三步・接在「請牠背完整本兵書」之後" in html
+    assert "還能開 3 條路" in html and "要一支問路香" in html
+    full = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 0, 'free': 0, 'opened': 5}))});")
+    assert "這一則的岔路都開完了" in full
+
+
+def test_map_entry_only_on_close_card_with_tree():
+    done = _card(done=True, close="霧散了。", scenes=[_scene()])
+    assert "看這一則的全圖" not in run(f"return H.yiwenCard({_js(done)});")
+    assert 'data-act="yw-map"' in run(f"return H.yiwenCard({_js({**done, 'tree': _tree()})});")
+
+
+def test_map_escapes_player_words():
+    tree = _tree()
+    tree["paths"][0]["steps"][0]["label"] = BAD
+    tree["unwalked"][1]["after"] = BAD
+    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=tree, left={'branches': 1, 'free': 1}))});")
+    assert "<img" not in html and "&lt;img" in html
+
+
+def test_incense_sign_and_typed_pay_note():
+    choices = [{"i": 0, "label": "官軍", "state": "walked", "by": "陸三刀", "steps": 4},
+               {"i": 1, "label": "黃巾", "state": "incense", "by": "", "steps": 0}]
+    html = run(f"return H.ywSigns({_js(_card(choices=choices))});")
+    assert "問路香 1" in html and "disabled" not in html
+    box = run(f"return H.ywSayBox({_js(_card(typed={'state': 'open', 'max': 30, 'tries_left': 3, 'pay': True}))});")
+    assert "yw-say-pay" in box and "要一支問路香" in box
+    plain = run(f"return H.ywSayBox({_js(_card(typed={'state': 'open', 'max': 30, 'tries_left': 3, 'pay': False}))});")
+    assert "yw-say-pay" not in plain
+
+
+@pytest.mark.parametrize("have", [0, 2])
+def test_incense_sign_asks_before_sending(game, have):
+    choices = [{"i": 1, "label": "黃巾", "state": "incense", "by": "", "steps": 0}]
+    card = _card(choices=choices, incense=have, path_item="")
+    script = DOM + """
+    const bodies = [], asked = [];
+    T.ctx.fetch = (url, opts) => { bodies.push(JSON.parse(opts.body)); return Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error: "x" }) }); };
+    T.ctx.document.body.insertAdjacentHTML = (where, html) => asked.push(html);
+    const qs0 = T.ctx.document.querySelector; T.ctx.document.querySelector = (q) => (q.startsWith(".ask") ? { focus() {}, remove() {} } : qs0(q));
+    const el = { dataset: { act: "yw-step", i: "1" }, disabled: false };
+    return H.ywStep(el).then(() => JSON.stringify({ bodies, asked }));
+    """
+    out = json.loads(run(script, m=_main_with(game, card)))
+    assert out["bodies"] == []  # 問過才送
+    assert len(out["asked"]) == 1
+    if have:
+        assert "手上還有 2 支" in out["asked"][0] and "點香開路" in out["asked"][0]
+    else:
+        assert "要一支問路香" in out["asked"][0] and "點香開路" not in out["asked"][0]
+
+
+def test_seek_strip_only_with_charm():
+    assert run("return H.yiwenSeek(null);") == ""
+    on = run(f"return H.yiwenSeek({_js({'have': 2, 'on': True, 'left': 3, 'closed': False})});")
+    assert "尋異符" in on and "手上 2 張" in on and "還用得上 3 張" in on
+    assert re.search(r'class="yw-seg on" data-act="yw-seek" data-on="1"', on) and 'data-on="0" aria-pressed="false"' in on
+    off = run(f"return H.yiwenSeek({_js({'have': 1, 'on': False, 'left': 0, 'closed': True})});")
+    assert re.search(r'class="yw-seg on" data-act="yw-seek" data-on="0"', off) and "撞不見新的怪事" in off
