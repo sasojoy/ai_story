@@ -1344,3 +1344,27 @@ def test_pictures_not_in_is_kept_on_the_scene_and_in_the_summary():
     assert body.index("sceneFacts = facts;") < body.index("await shootWindow("), "記在拍著的那一景"
     gate = (TOOL / "gate.py").read_text(encoding="utf-8")
     assert '"info": {}' in gate and 'summary["info"][r] = out["info"]' in gate
+
+
+def test_a_mall_part_whose_pictures_never_come_in_is_not_shot():
+    # 第 281 批：第 278 批 wbReady 等不到那一支只有原文的字串測試。真的跑 main 的 mall：假的 c 只答萬寶閣的分類（a、b），圖永遠等不到
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    main = (TOOL / "flows" / "main.mjs").as_uri()
+    fake = """
+const shot = [], steps = [];
+const c = { report: { steps, facts: {} },
+  ev: async (js) => (js.includes(`data-act="wb-cat"]')].map`) ? ["a", "b"] : false),
+  sleep: async () => {}, settle: async () => {}, load: async () => {}, crawl: async () => {}, log: () => {},
+  click: async () => "ok", step: async () => "ok", shoot: async (name) => { shot.push(name); } };
+"""
+    code = (fake + f"const {{ flows }} = await import({json.dumps(main)});"
+            "await Object.fromEntries(flows)['mall'](c);"
+            "console.log(JSON.stringify({ shot, steps, facts: c.report.facts }));")
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    got = json.loads(out.stdout)
+    assert "wb_a" not in got["shot"] and "wb_b" not in got["shot"], "等不到圖的那一類不拍"
+    for k in ("a", "b"):
+        assert any(s.startswith(f"wb: wb_{k} not shot") for s in got["steps"]), k
+    assert got["facts"]["wb_cats"] == "a,b"
