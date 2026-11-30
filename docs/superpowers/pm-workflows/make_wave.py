@@ -3027,10 +3027,13 @@ AU_TRACKS_LENS = dict(key="tracks", text=(
     "第三，這一條列成 nit、should 還是 blocker，理由寫明。**不要在這一波的修正輪改挑法或 `verify`**（那是下一批的事，要帶自己的測試）。"
     "⑦第 280 批自己列的幾處直接寫狀態（pavilion：`renown.gain` 記名望善惡名、擂台 `wins` 加 1、貢獻擺成 80；easel：`world.try_recruit` 加 `team.append`；sprout：`errands.give` 開第一件信、舊角色站到山門口）：逐處判理由成不成立、"
     "有沒有寫出玩不出來的局面（例：`wins` 是 1 而沒有對應的場次紀錄，凌煙閣讀到的跟真打一場的差在哪）；第 281 批已經把走查的 `stage_lib.mate` 改成照真的招募（`roster._capped`、`_seed_starting_skills`、`team.add_to_team`），easel 這一軌還是 `team.append`——兩邊不一樣要不要緊，照實報。"
+    "⑧**這幾條軌寫好之後 Joy 又合了一批**（#343 門派論劍第二批，11/30 16:57 進 develop，已經在你看的這一筆裡）：核心多 `tianxia/core/lunjian_base.py`（論劍榜 `standings`、季末第一 `champion`、免費絕招動畫還剩幾次 `vouchers_left`）、`LunjianWorld` 多 `crowned`、`crown` 兩格、新路由 `GET /lunjian/wall`（論劍壁）、凌煙閣多「天下第一門」一格（`lingyan/hall.py` 的 `_lunjian`）、畫坊 `order_move` 多 `free`（用掉禮匣開出的免費一次）。"
+    "PM 在合好的這一筆上驗過兩件（都不花 token）：`same_behavior.py selftest --tracks tourney,pavilion,easel,levee,sprout,guard` 三設定全部「跑兩次一樣、改一個字抓得到」（195 秒）；`covers_measure measure`＋`write` 重量一次（`C:\\Ray\\aq_pm\\cov6`，只讀），`write` 之後 `git diff` 是空的——各軌 covers 沒有因為 #343 過期（共同組 season21 2765 → 2772 個函式）。"
+    "請你列出 #343 帶來、**這幾條軌走不到的**（tourney 有沒有走到論劍榜、金印 `crown`、論劍壁那一頁；pavilion 有沒有走到「天下第一門」那一格；畫坊免費那一次有沒有任何一軌走到）——這是軌寫完之後才有的東西，**不算這一波的 blocker**，列成 nit 給 PM 排進下一個工具批；但如果 #343 讓哪一條軌的 docstring 變成寫錯（寫了「走到」其實現在走的是別的），那算 should。"
 ))
 
 AU_WALK_LENS = dict(key="walk3", text=(
-    "**第 281 批：走查的小事**（工具批，只該動 `scripts/webqa/`、`tests/web/test_webqa.py` 檔尾與計畫）。**不跑完整走查**（閘門同時在走）；可以跑單一個小回合（先看有沒有別的 `gate.py` 在跑，有就不跑、只讀）。PM 在合好的那一筆（`865797765`）上完整走了一次、十回合的圖都留著：`C:\\Ray\\aq_pm\\p5\\out`（`summary.json`、`report.txt`、各回合的圖；只讀、不要刪）。第 281 批自己的 `selftest --walk-only --rounds c` 碰到 4 小時上限只走完三趟（same1、same2、card-padding），`--blend-only` 兩種走完；PM 會在這一波的閘門之後、在合好的那一筆上重跑完整 selftest（不跟走查並排），這一點不用你列，"
+    "**第 281 批：走查的小事**（工具批，只該動 `scripts/webqa/`、`tests/web/test_webqa.py` 檔尾與計畫）。**不跑完整走查**（閘門同時在走）；可以跑單一個小回合（先看有沒有別的 `gate.py` 在跑，有就不跑、只讀）。PM 在第 279～281 批合好的那一筆（`865797765`）上完整走過一次（`C:\\Ray\\aq_pm\\p5\\out`）：REAL 2，都在 main 的 `277_wb_tie` 375 淺色——走查自己的偶發，所以補了第 282 批（另一個鏡頭 `flake2` 看）。第 282 批回來之後 PM 把 develop（Joy 這期間合了 #343 門派論劍第二批）合進來，在**最後這一筆（`446b86c07`）**上再完整走了一次、十回合的圖都留著：`C:\\Ray\\aq_pm\\p6\\out`（`summary.json`、`report.txt`、各回合的圖；只讀、不要刪）——十回合 650 景 3876 張、45.9 分，REAL 0、必到全到、tool 0，info 裡沒有 unstable、沒有 scheme flip not drawn、沒有 pictures not in（gutterOdd 的筆數跟 p5 一樣：main 40、z 40、extra 16）。第 281 批自己的 `selftest --walk-only --rounds c` 碰到 4 小時上限只走完三趟（same1、same2、card-padding），`--blend-only` 兩種走完；PM 會在這一波的閘門之後、在合好的那一筆上重跑完整 selftest（不跟走查並排），這一點不用你列，"
     "但請你讀 `driver.mjs`、`compare.py`、`gate.py` 這一批的差，判沒走到的那六種（css-last、img-battle、img-battle-spot、card-bg-4、樣式表加註解、卡死與 alert）有沒有哪一種的判定會被這一批的改動碰到。第 281 批還自己報了兩件：比對軌那條線的 compare 在跑時誤開過一次 blend 自測（一分鐘內關掉）、main 與 x 兩趟開跑前沒先列行程——只記，不用你追。"
     "①`noise.py`、`compare.py` 對基準：判定一行沒動（aa 100 px、12 級，`BLEND_MAX_LEVELS` 3，沒有新類、白名單、遮罩、固定睡）；`gate.py` 新收的「等圖逾時」只進 info、不改 exit。"
     "②`stage_lib.mate` 的上限與起手武學：對真的招募那一支，是叫同一個函式還是自己抄了數字；寫進來的同伴跟真的招進來的差在哪（列出來）。"
@@ -3080,6 +3083,21 @@ WAVES["AU2"] = dict(
     lines=[dict(name="萬寶閣貨卡圖的 1 級偶發", batches=[b282])],
     merge_port=8705, fix_port=8706,
 )
+
+
+# AU 的閘門一次驗四批：finish 用 AU，built 是 AU（第 279～281 批）與 AU2（第 282 批）接起來（照 X／Y、AP／AQ 的做法）。
+AU2_FLAKE_LENS = dict(key="flake2", text=(
+    "**第 282 批：走查自己的偶發——萬寶閣貨卡圖在 375 淺色差 1 級**（工具批，只該動 `scripts/webqa/driver.mjs`、`snippets.mjs`、`compare.py`、`tests/web/test_webqa.py` 檔尾與計畫 `docs/superpowers/plans/2026-11-30-工具批-第282批.md`，**先讀計畫**）。**不跑完整走查**（閘門同時在走）；可以跑它計畫第一節那個小做法一兩趟（`--only accounts,rich,week1,mall`，一趟約 5 分鐘；先看有沒有別的 `gate.py` 在跑，有就只讀）。"
+    "留著的圖：修之前紅的那一趟 `C:\\Ray\\aq_pm\\p5\\out`、修之後最後這一筆的完整走查 `C:\\Ray\\aq_pm\\p6\\out`（都只讀、不要刪）。"
+    "①**原因證實到哪**：計畫第三節分了證實、推翻、還是猜。對它列的證據判每一條站不站得住（「圖早就到了」「翻 dpr 回來照樣是壞的那一張 5／5」「翻一次深淺色就好」）；「為什麼只有 wb_tie」「為什麼翻 dpr 回來沿用舊的」它照實寫還是猜——**修法建立在量到的第 3 條、不是建立在猜上**，這樣夠不夠，你判。"
+    "②**修法是不是條件**：`schemeFlush`（driver.mjs）只在 `needsFlush`（上一次翻深淺色之後有 `<img>` 載入）成立時翻；有沒有任何固定睡；兩邊是不是同一份 driver；等不到影格（-1）是不是只記 log 與 info「scheme flip not drawn」、不改判定與結束碼。`noise.py`、aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）、`must_reach.txt`、chrome 旗標一個字沒動。"
+    "③**翻深淺色有沒有副作用**：只套在 light 景的第一個視窗（`sameWindow` 那一支）。頁面上有沒有東西聽 `prefers-color-scheme` 的變化（`matchMedia` 的 listener、照深淺色換圖的 `<picture>`／`srcset`、canvas 重畫）——翻過去再翻回來會不會留下跟沒翻不一樣的狀態（讀 `web/` 找；找到的列出來，判兩邊都翻是不是就抵得掉）。"
+    "`IMG_LOADS_WATCH` 掛在 `document` 的 capture `load`：會不會漏（`<img>` 在 shadow DOM、CSS 背景圖、`<image>` in SVG、canvas 的 `drawImage` 來源）——萬寶閣那一類以外的景如果圖是 CSS 背景圖晚到，這個條件看不到，照實列成已知限制，不用修。fingerprint 讀不讀得到 `window.__qaImgLoads`、`__qaFlushed`（不該）。replay 那一側是不是一個字沒動。"
+    "④**證明夠不夠**：修之前 29 趟紅 4 趟（4／58 邊），修之後 21 趟全綠（0／42 邊，其中 10 趟佔 8 核）。照 4／58 的比率，42 邊全好的機率大約多少（自己算），這個證明強到什麼程度，寫一句。它第一版監聽掛在 `window`、一次都沒翻而那一趟照樣綠——它有沒有照實把那一趟從證據裡拿掉（計畫第五節的 21 趟是不是都是改掛 `document` 之後跑的）。"
+    "⑤**它自己列的沒做完的**，逐條判要不要排下一批：g3 那一趟出現一次 info `unstable: 020_wb_card`（修之前 29 趟沒有、修之後 31 次走查一次）——讀 `C:\\Ray\\aq_pm\\p6\\out\\summary.json` 的 `info`，跟 `C:\\Ray\\aq_pm\\p5\\out\\summary.json` 比 `unstable` 有沒有變多；`gate.py` 檔頭沒提新的 info 名稱；`IMG_LOADS_WATCH` 每一景都裝、只有 light 景第一個視窗讀；第 254 批 driver 那段註說「翻一次 dpr＝整頁重畫」現在知道不一定成立（註是程式檔，這一波的文件輪不改它——列成下一個工具批順手改的）。"
+    "⑥新加的兩條測試是不是對行為（node 裡真的跑條件、假 document 真的數 load），不只是對原文的字串。報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑（它的計畫第五節寫了暫存夾，用的是 `…\\scratchpad\\` 的省略寫法，確認沒有完整路徑）。用完**只刪你自己開的那一個夾**。"
+))
+WAVES["AU"]["extra_lenses"].append(AU2_FLAKE_LENS)
 
 
 def leftovers_for(path):
