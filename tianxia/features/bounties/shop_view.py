@@ -80,8 +80,9 @@ def board_view(state: GameState, content: Content, world: WorldStateStore) -> di
             note["action"] = {"id": f"bounty:pick:{b.id}", "verb": "pick", "enabled": bool(items), "why": why}
         else:
             problem = bounties.take_problem(state, content, b, world)
-            note["action"] = {"id": f"bounty:take:{b.id}", "verb": "take", "enabled": problem is None, "why": problem,
-                              "confirm": zongmen_base.take_warning(state, content, b)}  # 青旗寨的門規（空字串不問）
+            note["action"] = {"id": f"bounty:take:{b.id}", "verb": "take", "enabled": problem is None, "why": problem}
+            if ask := zongmen_base.take_warning(state, content, b):  # 青旗寨的門規（不犯門規不寫這一鍵，小開關關著時一個字都不變）
+                note["action"]["confirm"] = ask
         ranked.append((rank, order, note))
     hand_in = []
     if picked is not None:

@@ -85,7 +85,7 @@
       if (m.guard) return mates.length ? `${m.guard.name}・同伴 ${mates.length}` : m.guard.name;
       return mates.length ? `出戰 ${fight}・共 ${mates.length}` : "還沒有同伴";
     }
-    if (k === "sect") return (m.zongmen && m.zongmen.sect) || (m.zongmen && (m.zongmen.pages || []).length ? "師門殘頁" : m.zongmen && m.zongmen.bell ? "夜裡的鐘聲" : "門派");
+    if (k === "sect") return (m.zongmen && m.zongmen.sect) || (m.zongmen && m.zongmen.bell ? "夜裡的鐘聲" : "師門殘頁");
     if (k === "attrs") return (s.stat_points | 0) > 0 ? `可配 ${s.stat_points | 0} 點` : `第 ${s.level | 0} 級`;
     if (k === "codex") return "奇遇與圖鑑";
     return "";
