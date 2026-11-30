@@ -628,7 +628,7 @@ Rename-Item tianxia.db.pre-restore-20261006-050000-shm tianxia.db-shm   # 腳本
 
 橋把新單、玩家再回、找真人、補的截圖貼到 Discord 的 #客服（只讀客服旁檔、不寫；規則見 `tianxia/features/support/README.md`「主機端」）。要先在 `.local/support.json` 寫好 `discord_webhook`（與找真人要點的 `mention`）；沒寫就只記 log、不貼。跟 `server.py` 用同一個 `TIANXIA_DB`。
 
-**開橋之前**：橋貼到 Discord 的東西第 250 批已經寫進隱私權條款第三條（`2026-11-v2`）；**條款 `2026-11-v2` 上線之後才開橋**（上線那天的順序在「開真人客服之前」第 3 步）。橋不記 Discord 的訊息 id，貼出去的訊息程式刪不了（客服單到期刪除那一批要人工清頻道，或先改橋）。
+**開橋之前**：橋貼到 Discord 的東西第 250 批已經寫進隱私權條款第三條（`2026-11-v2`）；**條款 `2026-11-v2` 上線之後才開橋**（上線那天的順序在「開真人客服之前」第 3 步）。2026-11-30 起橋記下 Discord 的訊息 id（進度檔 `posted`），單到期刪了、貼滿一年就由橋刪掉那幾則；人在 #客服 打的字照舊要人工清。
 
 1. **第一次開之前先試一輪、把舊單記成貼過**（進度檔不在時會把現有的單全部當新單貼一次）：
    `& "C:\Ray\專案\天下大勢\.venv\Scripts\python.exe" -u "C:\Ray\專案\天下大勢\scripts\support_bridge.py" --once --dry-run --db <線上資料庫檔> --log C:\Ray\tianxia-support\bridge.log`
