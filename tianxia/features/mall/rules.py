@@ -75,6 +75,7 @@ EFFECTS: dict[str, EffectSpec] = {
     "move_order": EffectSpec("look", "獨門絕招一招（替自己的武功寫一句樣子，畫好審過放進招式庫）", 1),
     "move_basic": EffectSpec("look", "通用絕招一招（替自己的武功寫一句樣子，用現成的光效，當場學成）", 1),
 }
+YIWEN_RULE = "yiwen"  # 異聞的兩件商品寫的上架開關（異聞三第 284 批）：異聞開著、這一季蓋了章才上架（mall.actions._rule_on）
 TICKET_NAMES = {"zhuan_art": "列傳插畫", "zhuan_seal": "紀念印", "zhuan_quote": "人物親筆評曰", "deep_slot": "深交名額", "inscribe": "題壁墨",
                 "yiwen_seek": "尋異符", "yiwen_path": "問路香"}  # 退款那一句（異聞兩件：第 284 批）
 KIND_NAMES = {"look": "形象", "consumable": "消耗品", "card": "月卡", "pass": "通行證"}
@@ -835,7 +836,7 @@ def item_problems(item: MallItem, content: Content) -> list[str]:
         out.append(f"{where}：上架日期的開始（{window.start}）在結束（{window.end}）之後")
     if any(n < 1 for n in window.seasons):
         out.append(f"{where}：上架的季要是正整數（寫了 {window.seasons}）")
-    if window.rule is not None and window.rule != xinshen.EFFECT and not isinstance(getattr(content.config.jianfa, window.rule, None), bool):
+    if window.rule is not None and window.rule not in (xinshen.EFFECT, YIWEN_RULE) and not isinstance(getattr(content.config.jianfa, window.rule, None), bool):
         out.append(f"{where}：上架的子開關 {window.rule} 不是 Config.jianfa 的子開關")
     for slot in re.findall(r"\{[^{}]*\}", item.note):  # 說明裡照季換字的插槽（FB-849）
         if slot not in SLOTS:

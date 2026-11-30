@@ -146,3 +146,25 @@ def test_refund_takes_back_unused_charm(seeker):
         assert mall_rules.TICKET_BACK.format(name="尋異符") in said
     assert seeker.wallet.tokens(rules.SEEK_TOKEN) == [] and actions.seek_view(seeker)["have"] == 0
     assert seeker.state.player.yiwen.seeks_used == 1  # 用掉的那一則照舊算這一季用過
+
+
+def test_shop_lists_both_only_while_yiwen_runs():
+    """兩件商品寫 rule "yiwen"：異聞開關開著、而且這一季蓋了章才上架（Joy 2026-11-30 定價 200／50）；關著的季貨架上沒有。"""
+    from tianxia.features.mall import actions as mall_actions
+
+    game = season21_game()
+    items = {i: game.content.mall[i] for i in ("yiwen_seek_1", "yiwen_path_1")}
+    assert (items["yiwen_seek_1"].price, items["yiwen_path_1"].price) == (200, 50)
+    assert items["yiwen_seek_1"].effects == {rules.SEEK_TOKEN: 1} and items["yiwen_path_1"].effects == {rules.PATH_TOKEN: 1}
+    day, season = game._pill_day(), int(game.state.player.season_number or 0)
+
+    def shelf():
+        m = mall_actions.moment(game)
+        return {i for i, item in items.items() if mall_rules.on_sale(item, day, season, m)}
+
+    assert shelf() == set(items)
+    game.state.world.yiwen_on = False  # 這一季沒蓋章
+    assert shelf() == set()
+    game.state.world.yiwen_on = True
+    game.content.config.yiwen.enabled = False  # 開關關著
+    assert shelf() == set()

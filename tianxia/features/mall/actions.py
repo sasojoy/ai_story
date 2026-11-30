@@ -88,6 +88,16 @@ def purchase(ctx: Game, item_id: str, ref: str, qty: int = 1) -> Receipt:
     return Receipt(ctx._log(result.lines), bought=result.item.id)
 
 
+def _rule_on(c, w, part: str) -> bool:
+    """商品寫的 rule 這一刻開不開：凝神香看心神的開關；異聞的兩件（rule "yiwen"，異聞三第 284 批）看 Config.yiwen.enabled 加這一季
+    開季蓋的章 WorldState.yiwen_on（同 yiwen 包的 rules.on；包不 import 別包，這裡照讀核心的設定與存檔）；其他是 Config.jianfa 的子開關。"""
+    if part == xinshen.EFFECT:
+        return xinshen.on(c)
+    if part == mall.YIWEN_RULE:
+        return bool(c.config.yiwen.enabled) and bool(getattr(w, "yiwen_on", False))
+    return jianfa(c, w, part)
+
+
 def moment(ctx: Game) -> mall.Moment:
     """上架看的「此刻」（減法季批 7b：MallWindow 的 rule、phases、from_week）：休季或季中、開打的季是季曆第幾週、這一季（開季的章）
     開著哪幾個商品寫到的子開關；segments 是這一季的季曆照不照段（7 天濃縮季），商品說明的上架時機（{上架}）照它寫（FB-849）；
@@ -97,7 +107,7 @@ def moment(ctx: Game) -> mall.Moment:
     phase = ctx.world.season_phase()
     rules_named = {item.on_sale.rule for item in c.mall.values() if item.on_sale.rule}
     # 凝神香寫 rule "xinshen"：看心神的開關（Config.xinshen.enabled），不是 Config.jianfa 的子開關
-    rules = frozenset(part for part in rules_named if (xinshen.on(c) if part == xinshen.EFFECT else jianfa(c, w, part)))
+    rules = frozenset(part for part in rules_named if _rule_on(c, w, part))
     blocked: dict[str, str] = {}
     if "zhuan_end" in rules and (unfit := art_problem(ctx.state, c, w)):  # 這一季用不上的插畫票不賣（FB-845）
         blocked.update({item.id: unfit for item in c.mall.values() if item.effects.get(ZHUAN_ART)})
