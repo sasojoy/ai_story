@@ -257,7 +257,8 @@
     const formOpen = S.moveForm || !lib.length;
     const own = m.open ? `<span class="move-opt off"><b>獨門</b><small>還有一張獨門在畫：等它好了、或撤回，才能再下一張。</small></span>`
       : `<span class="move-opt own"><b>獨門</b><small>照你寫的另外畫，畫好審過才上身；沒過全退。</small>
-          <button class="btn small primary buy" data-act="move-order">${ingotSvg()}${m.price | 0}</button></span>`;
+          ${m.free ? `<button class="btn small primary buy move-free" data-act="move-order" data-free="1">論劍免費一次<small>還有 ${m.free | 0} 次</small></button>` // 待 joy 潤：門派論劍禮匣開出的
+            : `<button class="btn small primary buy" data-act="move-order">${ingotSvg()}${m.price | 0}</button>`}</span>`;
     const form = !m.has_art || S.moveShow ? "" : !formOpen ? `<button class="btn primary buy move-new" data-act="move-form">＋ 寫一招新的</button>`
       : `<div class="move-form"><div class="mall-sub">寫一句<small>${m.prompt_max | 0} 字內・只能中文</small></div>
       <div class="look-order-form"><label for="move-prompt">這一招長什麼樣子</label><textarea class="input" id="move-prompt" maxlength="${m.prompt_max | 0}" rows="2">${esc(S.moveDraft || "")}</textarea>
@@ -313,7 +314,7 @@
     if (S.movePreview.scene) sceneAsMe((looksMoves() || {}).style);
     if (S.movePreview.scene && typeof scenePreview === "function") scenePreview(S.movePreview.scene);
   }
-  function moveOrderAsk(basic) {
+  function moveOrderAsk(basic, free) {
     const prompt = (document.getElementById("move-prompt")?.value || "").trim();
     S.moveDraft = prompt;
     const m = S.mallLooks && S.mallLooks.moves;
@@ -321,13 +322,14 @@
     const ref = mallRef();
     const price = (basic ? (m ? m.price_basic : 0) : (m ? m.price : 0)) | 0;
     const tail = basic ? "用現成的光效，當場學成。" : "照你寫的東西畫一張圖，送出之後可以先去忙；審核沒過元寶全退。";
+    if (free) { ask(`用論劍禮匣開出的免費一次，替「${m ? m.art : ""}」下單獨門絕招？照你寫的東西畫一張圖，不扣元寶；審核沒過，那一次還給你。`, "下單", () => moveOrder(prompt, ref, false, true)); return; } // 待 joy 潤
     ask(`花 ${price} 元寶替「${m ? m.art : ""}」下單${basic ? "通用" : "獨門"}絕招？${tail}`, "下單", () => moveOrder(prompt, ref, basic));
   }
-  async function moveOrder(prompt, ref, basic) {
+  async function moveOrder(prompt, ref, basic, free) {
     await busy(async () => {
       // 帶上預覽那一份（只有那一句一字沒改才算同一份；改過就讓伺服器重新問，不要拿舊的充數）
       const shown = S.moveShown && S.moveShown.text === prompt ? S.moveShown.draft : null;
-      const r = await api("/api/looks/move", { prompt, ref, basic: !!basic, draft: shown });
+      const r = await api("/api/looks/move", { prompt, ref, basic: !!basic, free: !!free, draft: shown });
       if (r.looks) S.mallLooks = r.looks;
       if (r.main) setMain(r.main);
       if (r.main && r.main.mall && S.mallData) S.mallData.balance = r.main.mall.balance;
@@ -600,7 +602,7 @@
         case "look-wear": await lookWear(el.dataset.id || ""); break; // 萬寶閣「形象」那一頁換上一套
         case "look-order": lookOrderAsk(); break; // 自建形象下單（先問一次）
         case "look-withdraw": lookWithdrawAsk(el); break; // 撤回還沒上架的單（先問一次，元寶全退）
-        case "move-order": moveOrderAsk(el.dataset.basic === "1"); break; // 絕招下單（先問一次）：通用 60 不畫圖、獨門 300 畫圖等審核
+        case "move-order": moveOrderAsk(el.dataset.basic === "1", el.dataset.free === "1"); break; // 絕招下單（先問一次）：通用 60 不畫圖、獨門 300 畫圖等審核
         case "move-preview": await movePreview(); break; // 一句話自創的絕招：先看看（不扣元寶）
         case "move-show": await moveShowTo(el.dataset.id || ""); break; // 招式庫做好了的那一招演一次
         case "look-show": lookShowTo(el.dataset.id || "", el.dataset.name || ""); break; // 一套形象看動作（再按一次收起）

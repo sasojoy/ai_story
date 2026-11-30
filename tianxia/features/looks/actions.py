@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from tianxia import journal  # 核心（江湖紀錄）
 from tianxia.characters import name_key
 from tianxia.core import identity_base  # 綁手機才能上架與買市集形象（帳號與客服第 205 批；核心，phone_gate 預設關）
+from tianxia.core import lunjian_base  # 核心（門派論劍禮匣開出的免費絕招動畫還剩幾次；第二批）
 from tianxia.core.services import paid_only  # 元寶拆成兩種：市集只收元寶嗎
 from tianxia.state import JournalEntry
 
@@ -133,7 +134,8 @@ def withdraw(ctx: Game, pid: int, kind: str) -> list[str]:
         return ctx._log([f"（沒有第 {pid} 號訂單。）"])
     line = orders.withdraw(wallet, found, now=ctx.pill_now())
     if not line.startswith("（"):
-        journal.add_entry(ctx.state, JournalEntry(time=ctx.state.world.time, title=TITLE, lines=[line], changes=[f"元寶 +{item.price}"]))
+        free = bool((wallet.purchase(pid).data or {}).get(lunjian_base.VOUCHER))  # 論劍的免費一次：沒有元寶進出
+        journal.add_entry(ctx.state, JournalEntry(time=ctx.state.world.time, title=TITLE, lines=[line], changes=[] if free else [f"元寶 +{item.price}"]))
     return ctx._log([line])
 
 
@@ -268,10 +270,11 @@ def moves_view(ctx: Game) -> dict | None:
     if wallet is None or not rules.on(ctx.content):
         return None
     art, name = current_art(ctx)
-    return moves.view(ctx.content, wallet, ctx._mall_owner(), art, name, current_style(ctx), ctx.world.get_season_number())
+    free = lunjian_base.vouchers_left(ctx.state, wallet, ctx._mall_owner())  # 門派論劍禮匣開出的免費一次（第二批）
+    return moves.view(ctx.content, wallet, ctx._mall_owner(), art, name, current_style(ctx), ctx.world.get_season_number(), free)
 
 
-def order_move(ctx: Game, prompt: str, ref: str, draft: dict | None = None, basic: bool = False) -> list[str]:
+def order_move(ctx: Game, prompt: str, ref: str, draft: dict | None = None, basic: bool = False, free: bool = False) -> list[str]:
     """替現在練的武功下單絕招（moves.place）：成了寫一則「形象」江湖紀錄；生圖器是 fake 就當場抄範例、變成待審。
     basic 是通用絕招（60，用現成的光效、當場學成）；不然是獨門（300，照寫的東西畫圖、送出等審核）。"""
     wallet = ctx._wallet()
@@ -281,13 +284,15 @@ def order_move(ctx: Game, prompt: str, ref: str, draft: dict | None = None, basi
     if held:
         return ctx._log([held])
     art, name = current_art(ctx)
+    bag = ctx.state.player.lunjian  # free：用門派論劍禮匣開出的免費一次（只換獨門，不扣元寶）
+    earned = (int(bag.moves) if bag is not None else 0) if free else None
     pid, line = moves.place(ctx.content, wallet, ctx._mall_owner(), art, name, current_style(ctx), prompt, ref,
                             now=ctx.pill_now(), day=ctx._pill_day(), season=ctx.world.get_season_number(),
-                            move_name=current_move_name(ctx), draft=draft, basic=basic)
+                            move_name=current_move_name(ctx), draft=draft, basic=basic and not free, free_earned=earned)
     if pid is None:
         return ctx._log([line])
-    item = moves.item_of(ctx.content, basic)
-    journal.add_entry(ctx.state, JournalEntry(time=ctx.state.world.time, title=TITLE, lines=[line], changes=[f"元寶 -{item.price}"]))
+    item = moves.item_of(ctx.content, basic and not free)
+    journal.add_entry(ctx.state, JournalEntry(time=ctx.state.world.time, title=TITLE, lines=[line], changes=[] if free else [f"元寶 -{item.price}"]))
     found = moves.find(wallet, moves.item_ids(ctx.content), pid)
     if gen_mode() == "fake" and found.scene is None:  # 舊的光效單才抄範例；一句話自創要畫的等管理者上傳
         moves.fake_generate(image_root(ctx), moves.move_id(pid), FX_SAMPLE)

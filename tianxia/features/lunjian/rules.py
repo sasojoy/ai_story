@@ -18,6 +18,7 @@ from tianxia import (
 )
 from tianxia import world as world_rules  # 核心（季末）
 from tianxia.core import arena_bout  # 核心（分身的一回合與勝負）
+from tianxia.core import lunjian_base  # 核心（論劍榜、季末第一；第二批）
 from tianxia.models import BEATS, MOVES
 from tianxia.state import (
     ArenaEntry,
@@ -32,7 +33,7 @@ from tianxia.state import (
 HERE = Path(__file__).resolve().parent
 FILE = HERE / "content" / "lunjian.json"  # 包自己讀（同 difang：Content 不加欄位）
 SEAT_NAMES = ("先鋒", "中堅", "大將")  # 待 joy 潤
-WIN_TIERS = ("大勝", "險勝")
+WIN_TIERS = lunjian_base.WIN_TIERS
 SCORE = {"大勝": 1.0, "險勝": 1.0, "僵持": 0.5, "落敗": 0.0}
 FLIP = {"大勝": "落敗", "險勝": "落敗", "僵持": "僵持", "落敗": "險勝"}
 

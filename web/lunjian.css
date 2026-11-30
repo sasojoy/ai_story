@@ -2,9 +2,11 @@
 .lj { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
 .lj p { margin: 0; }
 
-/* 頁首：淡墨底，右上一枚朱印，左下寫哪一門、第幾週 */
-.lj-hero { position: relative; height: 64px; margin: 0 -2px; border-radius: 10px; overflow: hidden;
-  background: linear-gradient(160deg, var(--card-2) 0, color-mix(in srgb, var(--ink) 14%, var(--card-2)) 100%); }
+/* 頁首：論劍台的圖（第二批），右上一枚朱印，左下寫哪一門、第幾週；本門戴金印時左上多一枚金印 */
+.lj-hero { position: relative; height: 118px; margin: 0 -2px; border-radius: 10px; overflow: hidden;
+  background: var(--card-2) center 40% / cover no-repeat; }
+.lj-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, color-mix(in srgb, var(--paper) 88%, transparent) 100%); }
+.lj-hero > * { z-index: 1; }
 .lj-seal { position: absolute; top: 10px; right: 10px; padding: 3px 8px; border: 2px solid var(--accent); border-radius: 4px; background: var(--card); color: var(--accent); font: 700 14px/1.2 var(--kai); letter-spacing: .2em; transform: rotate(-4deg); }
 .lj-where { position: absolute; left: 12px; bottom: 10px; font: 700 18px/1.3 var(--kai); letter-spacing: .08em; color: var(--ink); }
 
@@ -83,3 +85,39 @@
 .lj-order .lj-ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lj-lines p.lj-said { font: 400 13px/1.6 var(--sans); color: var(--ink-2); }
 .lj-lines p.lj-crowd { color: var(--ink-2); }
+
+/* 金印「天下第一門」（第二批）：上一季論劍榜第一的門派這一季全門戴著 */
+.lj-gold { position: absolute; top: 10px; left: 10px; padding: 3px 8px; border-radius: 4px; background: linear-gradient(#e7c873, #b8913e); color: #3e2716;
+  font: 700 14px/1.2 var(--kai); letter-spacing: .12em; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.lj-gold.sm { position: static; flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; letter-spacing: 0; font-size: 13px; }
+.lj-crown { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card-2); font: 400 14.5px/1.5 var(--kai); color: var(--ink); }
+.lj-crown.mine { box-shadow: inset 0 0 0 1.5px #c9a25a; }
+
+/* 這一季的論劍榜 */
+.lj-table h4 { margin: 0 0 2px; font: 700 16px var(--kai); color: var(--ink); }
+.lj-table .lj-how { margin-bottom: 8px; }
+.lj-brows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lj-brows li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px;
+  border-radius: 8px; background: var(--card-2); }
+.lj-brows li.mine { box-shadow: inset 3px 0 0 var(--accent); }
+.lj-rank { font: 700 15px var(--kai); color: var(--ink-2); text-align: center; }
+.lj-rank b { display: inline-block; padding: 0 4px; border-radius: 3px; background: linear-gradient(#e7c873, #b8913e); color: #3e2716; font: 700 13px/1.5 var(--kai); }
+.lj-bsect { font: 700 15.5px var(--kai); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lj-brows small { font: 12.5px var(--sans); color: var(--ink-2); }
+.lj-pts { font: 700 14px var(--kai); color: var(--accent); }
+
+/* 去論劍壁（整頁 /lunjian/wall） */
+.lj .lj-wall { display: flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
+
+/* 山門底下那一條（web/zongmen.js）：天下第一門的匾、去論劍壁 */
+.lj-gate { display: flex; flex-direction: column; gap: 8px; }
+.lj-gate-plaque { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 10px 10px; border: 3px solid #c9a25a; border-radius: 6px;
+  background: linear-gradient(#5b3b22, #3e2716); box-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
+.lj-gate-plaque b { color: #f1d48a; font: 700 24px/1.2 var(--kai); letter-spacing: .35em; text-indent: .35em; }
+.lj-gate-plaque small { color: #e2c88f; font: 13px var(--kai); letter-spacing: .1em; }
+.lj-gate-go { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 6px 14px; border-radius: var(--radius, 12px);
+  background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.lj-gate-go span { display: flex; flex-direction: column; gap: 1px; }
+.lj-gate-go b { font: 700 16px var(--kai); }
+.lj-gate-go small { font: 12.5px var(--sans); color: var(--ink-2); }
+.lj-gate-go i { font-style: normal; color: var(--ink-2); font-size: 18px; }

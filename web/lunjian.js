@@ -8,6 +8,9 @@
  * 自己寫的戰策是表單 lj-plan（送 /api/lunjian/plan）；這一包另登記收放的那兩顆。
  * 打法第四版（Joy 2026-11-28「可以」）：抽籤之後、開打之前，上了台的人定一句戰策（自己寫或挑老法子），帶隊的人排陣；
  * 對面三位看得到武學與最拿手的招，誰對上誰開打才知道。戰報先寫兩邊的戰策，再寫那一場的過程。
+ * 第二批（Joy 2026-11-28「直接開工」）：頁首換論劍台的圖、這一季的論劍榜、金印「天下第一門」（上一季榜首的門派戴一整季）、
+ * 論劍壁（伺服器的整頁 /lunjian/wall）的兩個入口：見聞江湖史那一塊（lunjianHallHtml，web/jianwen.js 問）與山門底下那一條
+ * （lunjianGateHtml，web/zongmen.js 問）。沒拜門的人也送 main.lunjian（outside：只畫見聞那一塊）。
  */
 "use strict";
 
@@ -43,7 +46,17 @@
   const LJ_PICK = "挑一份四階素材（還有 {n} 份）"; // 待 joy 潤
   const LJ_BOX = "開論劍禮匣"; // 待 joy 潤
   const LJ_TOP = "開上等論劍禮匣"; // 待 joy 潤
-  const LJ_MOVES = "免費製作絕招動畫 {n} 次，畫坊接上之後就能用"; // 待 joy 潤
+  const LJ_MOVES = "免費製作絕招動畫還有 {n} 次：到萬寶閣「形象」的絕招下一張獨門，就能用"; // 待 joy 潤
+  const LJ_BOARD = "這一季的論劍榜"; // 待 joy 潤
+  const LJ_BOARD_SUB = "勝一場 2 分、和 1 分，同分看單挑贏的場數；收季那一刻定第一"; // 待 joy 潤
+  const LJ_BOARD_ROW = "{won}勝{drawn}和{lost}負"; // 待 joy 潤
+  const LJ_PTS = "{n} 分"; // 待 joy 潤
+  const LJ_FIRST = "第一"; // 待 joy 潤
+  const LJ_WALL = "論劍壁"; // 待 joy 潤
+  const LJ_WALL_SUB = "每週勝的門派畫上此壁"; // 待 joy 潤
+  const LJ_WALL_GO = "看論劍壁"; // 待 joy 潤
+  const LJ_CROWN_MINE = "本門是{note}，這一季全門戴金印「{seal}」"; // 待 joy 潤
+  const LJ_CROWN_OTHER = "{sect}是{note}，這一季全門戴金印「{seal}」"; // 待 joy 潤
   const LJ_SEALED = "你戴著朱印「{t}」"; // 待 joy 潤
   const LJ_SUB_PLAN = "抽好籤了，{fight}前定戰策"; // 待 joy 潤
   const LJ_PLAN = "你的戰策"; // 待 joy 潤
@@ -68,6 +81,8 @@
     "帶隊的人（本門上台的人裡身手最高的那一位）可以重排先鋒、中堅、大將；對面怎麼排，開打才知道。",
     "三場贏兩場的那一門勝；一勝一負一和看大將那一場。",
     "上台贏一場單挑，一份四階素材自己挑；門派贏了，上台的人各得一個論劍禮匣、戴朱印「論劍三傑」到下一場；三場全勝換上等禮匣。",
+    "論劍榜一季累計：勝一場 2 分、和局 1 分，同分看單挑贏的場數。收季那一刻的第一，下一整季全門戴金印「天下第一門」，也登凌煙閣。",
+    "每週贏的門派畫上論劍壁一格：上台的三位、對手、比數，季季累積。入口在見聞的江湖史與山門。",
   ];
 
   const ljData = (m) => (m && m.lunjian) || null;
@@ -77,7 +92,7 @@
   // 江湖頁眼下的一件：能報名、抽過籤、打完了、有賞沒拿才排
   function lunjianEyeItem(m) {
     const c = ljData(m);
-    if (!c) return null;
+    if (!c || c.outside) return null;
     const base = { seal: LJ_SEAL, title: `${LJ_KIND}・${ljFill(LJ_WEEK, { n: c.week })}`, btn: LJ_GO, attrs: 'data-act="jh-sheet" data-sheet="lunjian"' };
     if (ljLoot(c)) return { ...base, key: `lj:loot:${c.picks}:${c.boxes}:${c.top_boxes}`, sub: LJ_SUB_LOOT };
     const x = c.match;
@@ -165,17 +180,55 @@
     return parts.length ? `<section class="lj-loot"><h4>${LJ_LOOT}</h4>${parts.join("")}</section>` : "";
   }
 
-  function lunjianSheetHtml(m) {
+  const ljCrownSeal = (c) => (c.crown && c.crown.mine ? `<span class="lj-gold" aria-label="${esc(c.crown.seal)}">${esc(c.crown.seal)}</span>` : "");
+
+  function ljCrownHtml(c) { // 金印那一行：上一季論劍榜第一的門派，這一季全門戴著
+    const k = c.crown;
+    if (!k) return "";
+    const t = k.mine ? LJ_CROWN_MINE : LJ_CROWN_OTHER;
+    return `<p class="lj-crown${k.mine ? " mine" : ""}"><span class="lj-gold sm" aria-hidden="true">金</span>${esc(ljFill(t, k))}</p>`;
+  }
+
+  function ljBoardHtml(c) { // 這一季的論劍榜：打過的門派照名次；我這一門標出來
+    const rows = (c.board && c.board.rows) || [];
+    if (!rows.length) return "";
+    const li = rows.map((r, i) => `<li class="${r.mine ? "mine" : ""}"><span class="lj-rank">${r.first ? `<b>${LJ_FIRST}</b>` : i + 1}</span>
+        <b class="lj-bsect">${esc(r.sect)}</b><small>${esc(ljFill(LJ_BOARD_ROW, r))}</small><span class="lj-pts">${esc(ljFill(LJ_PTS, { n: r.points }))}</span></li>`).join("");
+    return `<section class="lj-table"><h4>${LJ_BOARD}</h4><p class="lj-how">${LJ_BOARD_SUB}</p><ol class="lj-brows">${li}</ol></section>`;
+  }
+
+  // 見聞「江湖史」最上面那一排（web/jianwen.js 的 halls）：論劍壁的牌子，誰都看得到
+  function lunjianHallHtml(m) {
     const c = ljData(m);
     if (!c) return "";
+    return `<a class="jw-hall" href="${esc(c.wall || "/lunjian/wall")}"><img src="/static/img/lunjian/wall.webp" alt=""><span class="plq">${LJ_WALL}</span><span class="bd"><small>${LJ_WALL_SUB}</small></span></a>`;
+  }
+
+  // 師門頁山門底下那一條（web/zongmen.js 問）：本門戴金印就掛匾「天下第一門」；底下一顆去論劍壁
+  function lunjianGateHtml(m) {
+    const c = ljData(m);
+    if (!c || c.outside) return "";
+    const k = c.crown && c.crown.mine ? c.crown : null;
+    const plaque = k ? `<div class="lj-gate-plaque"><b>${esc(k.seal)}</b><small>${esc(k.note)}</small></div>` : "";
+    const mine = ((c.board && c.board.rows) || []).findIndex((r) => r.mine);
+    const rank = mine >= 0 ? `<small>${esc(LJ_BOARD)}・第 ${mine + 1}</small>` : `<small>${esc(LJ_WALL_SUB)}</small>`;
+    return `<div class="lj-gate">${plaque}<a class="lj-gate-go" href="${esc(c.wall || "/lunjian/wall")}"><span><b>${LJ_WALL}</b>${rank}</span><i aria-hidden="true">›</i></a></div>`;
+  }
+
+  function lunjianSheetHtml(m) {
+    const c = ljData(m);
+    if (!c || c.outside) return "";
     const head = c.sect ? `${esc(c.sect)}・${esc(ljFill(LJ_WEEK, { n: c.week }))}` : esc(ljFill(LJ_WEEK, { n: c.week }));
     return `<div class="lj">
-        <div class="lj-hero"><span class="lj-seal">${LJ_STAMP}</span><p class="lj-where">${head}</p></div>
+        <div class="lj-hero" style="background-image:url('/static/img/lunjian/stage.webp')"><span class="lj-seal">${LJ_STAMP}</span><p class="lj-where">${head}</p>${ljCrownSeal(c)}</div>
         ${c.sect ? ljSteps(c) : ""}
         ${ljSignHtml(m, c)}
         ${ljBoard(c)}
         ${ljPlanHtml(c)}
         ${ljLootHtml(c)}
+        ${ljBoardHtml(c)}
+        ${ljCrownHtml(c)}
+        <a class="btn lj-wall" href="${esc(c.wall || "/lunjian/wall")}">${LJ_WALL_GO} ›</a>
         <button class="lj-help" data-act="lj-help" aria-expanded="${!!S.ljHelp}">？ ${LJ_HELP}<i aria-hidden="true">${S.ljHelp ? "▴" : "▾"}</i></button>
         ${S.ljHelp ? `<ul class="lj-rules">${LJ_RULES.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
       </div>`;

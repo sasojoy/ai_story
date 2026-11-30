@@ -123,7 +123,7 @@
     if (id === "chronicle") {
       const n = jwSealCount(m);
       const seal = n == null ? "" : n ? `玉璽現世 ${n} 片` : "七片玉璽都沒現世"; // 待 joy 潤
-      return [seal, m.lingyan ? "凌煙閣" : ""].filter(Boolean).join("・") || "這一季的大事"; // 待 joy 潤
+      return [seal, m.lingyan ? "凌煙閣" : "", m.lunjian ? "論劍壁" : ""].filter(Boolean).join("・") || "這一季的大事"; // 待 joy 潤（論劍壁：門派論劍那一包開著才有 main.lunjian）
     }
     if (id === "boards") {
       const top = jwMyTop();
