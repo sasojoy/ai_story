@@ -7,6 +7,8 @@
   首功次數最多的那一位
 - 各榜第一：收季時寫進江湖史的榜單那一行（leaderboard.chronicle_lines：「第 N 季名人榜：甲（名望 120）、乙……」）的第一名
 - 第一個練成絕學：那一季江湖史裡第一則「某某把【甲】練成絕學，為之定名【乙】。」（修練包 cultivation.py 的那一句）
+- 天下第一門：那一季 WorldState.lunjian 的論劍榜第一的門派（核心 lunjian_base.champion；門派論劍第二批，Joy 2026-11-28「直接開工」），
+  一門佔一格（格子的名字是門派的名字），事蹟寫那一季替本門上台最多的幾位
 - 評曰：那一季的列傳（biographies 表）有公開分享、寫了「評曰」的，掛那一句、連到公開的傳
 
 同一個人（名號的 casefold）一季只佔一格，事蹟疊在那一格上；第幾次上閣照季數往前數。假人跟真人一樣排（畫面上看不出來）。
@@ -19,6 +21,7 @@ from dataclasses import dataclass, field
 
 from tianxia import leaderboard
 from tianxia.core import battle_base
+from tianxia.core import lunjian_base  # 核心（門派論劍季末第一）
 
 # 一格上的事蹟，照這個先後排（越前面越大）；格子之間照每一格最大的那一件排
 ARENA = "arena"
@@ -26,7 +29,9 @@ MERIT = "merit"
 TOP = "top"
 BOARD = "board"
 MASTER = "master"
-ORDER = (ARENA, MERIT, TOP, BOARD, MASTER)
+LUNJIAN = "lunjian"
+ORDER = (ARENA, MERIT, TOP, LUNJIAN, BOARD, MASTER)
+LUNJIAN_FIGHTERS = 3  # 天下第一門那一格寫幾位上台的
 
 # 各榜第一要讀的榜（擂台另讀季末名次，武學、內功只上天下武學榜那一張）；照這個先後
 BOARD_KINDS = ("名人", "宗師", "武學", "善人", "惡人")
@@ -125,6 +130,17 @@ def _tops(battles, content, cells: dict[str, Cell]) -> None:
     _cell(cells, names[key]).honors.append(Honor(TOP, "決戰首功", f"首功 {best} 次"))  # 待 joy 潤
 
 
+def _lunjian(season, content, cells: dict[str, Cell]) -> None:
+    sect = lunjian_base.champion(season)
+    if not sect:
+        return
+    d = content.sects.get(sect)
+    row = lunjian_base.standings(season.lunjian)[0]
+    names = [n for n, _ in sorted(row.fighters.items(), key=lambda kv: (-kv[1], kv[0]))[:LUNJIAN_FIGHTERS]]
+    deed = f"門派論劍第一・上台的有{'、'.join(names)}" if names else "門派論劍第一"  # 待 joy 潤
+    _cell(cells, d.name if d is not None else sect).honors.append(Honor(LUNJIAN, "天下第一門", deed))  # 待 joy 潤
+
+
 def _first_of(names: str) -> tuple[str, str] | None:
     """榜單那一行的第一名（名號, 後面那一段）。名號只准中文（naming），所以「（」「【」一定是名號的後面。"""
     head = names.split("、", 1)[0]
@@ -176,6 +192,7 @@ def scroll(number: int, season, content, chronicle: list[str], battles, bios: di
     _arena(season, cells)
     _merit(season, content, cells)
     _tops(battles, content, cells)
+    _lunjian(season, content, cells)
     _boards(chronicle, cells)
     _master(chronicle, cells)
     for cell in cells.values():

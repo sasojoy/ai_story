@@ -6,7 +6,7 @@ import webharness
 from test_prologue_web import DRIVER as PROLOGUE_DRIVER
 
 pytestmark = [pytest.mark.skipif(webharness.NODE is None, reason="沒有 node，前端畫面測試略過")]
-DRIVER = PROLOGUE_DRIVER.replace('wholeApp(["S", ', 'wholeApp(["S", "lunjianEyeItem", "lunjianSheetHtml", ', 1)
+DRIVER = PROLOGUE_DRIVER.replace('wholeApp(["S", ', 'wholeApp(["S", "lunjianEyeItem", "lunjianSheetHtml", "lunjianHallHtml", "lunjianGateHtml", ', 1)
 SEATS_US = [{"name": "陸三刀", "me": True, "elder": False}, {"name": "丁", "me": False, "elder": False}, {"name": "慧明師兄", "me": False, "elder": True}]
 SEATS_THEM = [{"name": "沈石師兄", "me": False, "elder": True}, {"name": "葉松崖師兄", "me": False, "elder": True}, {"name": "丙", "me": False, "elder": False}]
 BOUTS = [{"seat": "先鋒", "tier": "落敗", "lines": ["一句。"]}, {"seat": "中堅", "tier": "險勝", "lines": []}, {"seat": "大將", "tier": "大勝", "lines": []}]
@@ -71,3 +71,35 @@ def test_after_the_fight_the_bout_quotes_both_plans_and_the_story():
     html = _run(_lj(phase="fought", can_sign=False, match=match), "return H.lunjianSheetHtml(m);", S={"ljBout": 0})
     assert "陸三刀的戰策：以靜制動" in html and "沈石師兄沒定戰策" in html and "滴水不漏" in html and "喝了一聲彩" in html
     assert "一句。" not in html  # 有模型的過程就不寫引擎的回合
+
+
+BOARD = {"rows": [{"sect": "白馬寺", "won": 2, "drawn": 1, "lost": 0, "points": 5, "bouts": 5, "mine": True, "first": True},
+                  {"sect": "南華觀", "won": 2, "drawn": 0, "lost": 1, "points": 4, "bouts": 6, "mine": False, "first": False}], "ended": True}
+CROWN = {"seal": "天下第一門", "sect": "白馬寺", "mine": True, "note": "第九季門派論劍第一"}
+
+
+def test_batch_two_the_stage_art_the_board_the_crown_and_the_wall():
+    """第二批：頁首是論劍台的圖、這一季的論劍榜（本門標出、收季的第一蓋金）、金印那一行、去論劍壁的鈕。"""
+    html = _run(_lj(board=BOARD, crown=CROWN, wall="/lunjian/wall", moves=2), "return H.lunjianSheetHtml(m);")
+    assert "/static/img/lunjian/stage.webp" in html and "這一季的論劍榜" in html and html.count("<li class=") >= 2
+    assert '<li class="mine">' in html and "<b>第一</b>" in html and "5 分" in html and "2勝1和0負" in html
+    assert "lj-gold" in html and "本門是第九季門派論劍第一" in html and 'href="/lunjian/wall"' in html
+    assert "還有 2 次" in html and "萬寶閣" in html
+    other = _run(_lj(crown=dict(CROWN, mine=False)), "return H.lunjianSheetHtml(m);")
+    assert "白馬寺是第九季門派論劍第一" in other and 'class="lj-gold"' not in other
+
+
+def test_outsiders_see_only_the_wall_plaque_in_the_news():
+    m = {"lunjian": {"title": "門派論劍", "outside": True, "wall": "/lunjian/wall", "crown": None}, "options": []}
+    assert _run(m, "return H.lunjianEyeItem(m);") is None
+    assert _run(m, "return H.lunjianSheetHtml(m);") == "" and _run(m, "return H.lunjianGateHtml(m);") == ""
+    hall = _run(m, "return H.lunjianHallHtml(m);")
+    assert 'class="jw-hall" href="/lunjian/wall"' in hall and "論劍壁" in hall and "wall.webp" in hall
+    assert _run({"options": []}, "return H.lunjianHallHtml(m);") == ""
+
+
+def test_the_gate_hangs_the_plaque_for_the_crowned_sect():
+    gate = _run(_lj(board=BOARD, crown=CROWN, wall="/lunjian/wall"), "return H.lunjianGateHtml(m);")
+    assert "lj-gate-plaque" in gate and "天下第一門" in gate and "第 1" in gate and 'href="/lunjian/wall"' in gate
+    plain = _run(_lj(board={"rows": [], "ended": False}, crown=None, wall="/lunjian/wall"), "return H.lunjianGateHtml(m);")
+    assert "lj-gate-plaque" not in plain and "論劍壁" in plain

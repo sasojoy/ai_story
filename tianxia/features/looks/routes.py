@@ -138,7 +138,8 @@ def router(shell) -> APIRouter:
         else:
             draft = _draft(shell, game, prompt)  # B：沒預覽過（或舊版網頁）才問模型
         basic = bool(body.get("basic"))  # 通用絕招（60，不畫圖、當場學成）；不然是獨門（300，畫圖、送出等審核）
-        msgs = shell.act(game, lambda g: actions.order_move(g, prompt, ref, draft, basic))  # C：扣元寶、存稿
+        free = bool(body.get("free"))  # 用門派論劍禮匣開出的免費一次（只換獨門、不扣元寶）
+        msgs = shell.act(game, lambda g: actions.order_move(g, prompt, ref, draft, basic, free))  # C：扣元寶（或用掉免費的那一次）、存稿
         shell._tell_tabs(game)
         return {"message": shell.joined(msgs), "looks": shell.look(game, lambda g: actions.view(g)),
                 "main": shell.look(game, shell.main_view)}

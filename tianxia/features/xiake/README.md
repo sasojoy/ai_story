@@ -6,3 +6,4 @@
 - 設計稿：示意稿 https://claude.ai/artifact/QYC9xRw99gfH3ULcRLxLJC（Joy 2026-11-26「好 很棒」；原始檔 `/mnt/project-files/ui/hero-redraw/mock/index.html`）
 - 畫面：`web/xiake.js`、`web/xiake.css`；伺服器那一半 `view.py`（`main.xiake`）。
 - 測試：`tests/test_xiake_smoke.py`、`tests/test_xiake_web.py`。
+- 網頁走查：走到俠客頁的回合都走新俠客頁（`coverage.json` 裡 `web/xiake.js` 在 z、cs 以外的每一回合），flows 用 `scripts/webqa/flows/common.mjs` 的 `hero(c,K)`／`XK(K)` 拉起那一面牌；只驗這一包的樣式用 `scripts/webqa/selftest.py --xk-only`（突變 `xk-padding`，在 v 回合）。
