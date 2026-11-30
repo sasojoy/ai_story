@@ -398,7 +398,8 @@ class StripScenario(EventScenario):
 
 
 register_track("strip", StripScenario, (("tianxia/treasures.py",), ("靜心感悟擲中的機會 +", "靜心感悟擲中的機會＋")), "week7",
-               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jieyi", "legacy", "looks",
-                       "mall", "map", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jianghu", "jieyi",
+                       "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion",
+                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

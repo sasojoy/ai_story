@@ -140,12 +140,32 @@ def unnamed_divine(chars, world, name):
     return sorted(fs.unnamed_originals(chars.load(name), world))
 
 
+def divine_originals(chars, world, name):
+    """Batch 281: the divine originals this one carries anywhere (forge_secrets.owned_gear: worn, rack, held) that are not worn yet, as
+    their ids. Read only: the flow puts one on through the server's own route (/api/menxia/wield), and the next sync the titles package
+    wears 神器之主 on its own. [] when the commit has none."""
+    fs = importlib.import_module("tianxia.forge_secrets")
+    if not hasattr(fs, "owned_gear"):
+        return []
+    p = chars.load(name).player
+    worn = {id(x) for x in (p.weapon, p.armor) if x is not None}
+    return sorted(item.id for item in fs.owned_gear(p) if getattr(item, "original", False) and getattr(item, "secret", None) and id(item) not in worn)
+
+
 def mate(chars, content, world, name, cid="guanyu"):
     """Batch 278: one historical figure taken into this one's 門下, so the 俠客頁's mates part has a face (xk_person, xk_teach, pr_release).
     Written straight into the state, the way the companions tests stage one (world.try_recruit + team.append): the public act:recruit
     rolls a chance on Game.rng, and the two sides' servers are not sure to roll the same. cid falls back to the first recruitable figure
     whose side fits (or has none) when it is not in this content or someone has him. The flow lets him go through the public
-    /api/menxia/release. Returns the id, or None when nobody fits."""
+    /api/menxia/release. Returns the id, or None when nobody fits.
+    Batch 281: the rest the way the real recruit does it (roster.attempt_recruit, roster.recruit, features/hire): the cap the companions
+    switch sets (roster._capped), the starting arts and inner art from the content (roster._seed_starting_skills), into the party with
+    team.add_to_team. 門下 full (try_recruit refused and nobody owns him): None, nothing written. A commit or content without those
+    (no roster._capped, no config) keeps the batch 278 way."""
+    roster = importlib.import_module("tianxia.roster")
+    team = importlib.import_module("tianxia.team")
+    real = (getattr(content, "config", None) is not None and all(hasattr(roster, n) for n in ("_capped", "_seed_starting_skills", "owned_by"))
+            and hasattr(team, "add_to_team"))
     st = chars.load(name)
     p = st.player
     side = getattr(p, "faction", None)
@@ -156,10 +176,19 @@ def mate(chars, content, world, name, cid="guanyu"):
         ch = figures[k]
         if not getattr(ch, "recruitable", False) or getattr(ch, "side", None) not in (None, side):
             continue
-        if not world.try_recruit(k, p.name):
+        if not real:
+            if not world.try_recruit(k, p.name):
+                continue
+            if k not in p.team:
+                p.team.append(k)
+            chars.save(st)
+            return k
+        if not world.try_recruit(k, p.name, **roster._capped(content)):
+            if roster.owned_by(world, k) is None:
+                return None  # nobody has him: this one's 門下 is full
             continue
-        if k not in p.team:
-            p.team.append(k)
+        roster._seed_starting_skills(world, k, ch)
+        team.add_to_team(st, k)
         chars.save(st)
         return k
     return None

@@ -206,14 +206,21 @@ async function taleReady() {
 // scrolled to) was in on one side and not yet on the other. Before each picture of a window, wait until no <img> inside the window is
 // still loading (complete false), checked every 50 ms, at most 3 s a picture and a budget for the walk, like taleReady. A condition, not a
 // fixed wait; both sides run this one driver. Out of time: shoot anyway and say so.
+// Batch 281: out of time is also kept on the scene, facts.picsLate [window, ms waited, pictures still out] (the scene shoot() is on, sceneFacts),
+// so compare.py lists it in info "pictures not in" and gate.py in summary.json and report.txt. Only to be seen: it decides nothing.
 let picBudget = 60000;
+let sceneFacts = null;
 const PICS_OUT = `(() => { const h = innerHeight, w = innerWidth; let n = 0; for (const im of document.images) { if (im.complete) continue; const r = im.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < h && r.right > 0 && r.left < w) n++; } return n; })()`;
 async function picturesIn(id, view) {
   const t0 = Date.now();
   for (;;) {
     const n = await ev(PICS_OUT).catch(() => 0);
     if (!n) return;
-    if (picBudget <= 0 || Date.now() - t0 >= 3000) { log(id, view, "pictures not in", String(n)); return; }
+    if (picBudget <= 0 || Date.now() - t0 >= 3000) {
+      log(id, view, "pictures not in", String(n));
+      if (sceneFacts) sceneFacts.picsLate = (sceneFacts.picsLate || []).concat([[view, Date.now() - t0, n]]);
+      return;
+    }
     await sleep(50);
     picBudget -= 50;
   }
@@ -311,6 +318,7 @@ async function shoot(name, { light = false, toast = false, who = null } = {}) {
   const toastText = await ev(`(() => { const t = document.querySelector("#toast"); return t && t.classList.contains("show") ? t.innerText : ""; })()`);
   if (!toast) await ev(`(() => { let s = document.getElementById("__qa_notoast"); if (!s) { s = document.createElement("style"); s.id = "__qa_notoast"; s.textContent = "#toast{visibility:hidden!important}"; document.head.appendChild(s); } })()`);
   const facts = { toast: toastText, layout: {}, shots: [], sty: {}, vol: {}, unstable: false };
+  sceneFacts = facts;
   const dpr = light ? 1 : 2;
   for (const v of QUICK ? [] : VIEWS) {
     const d = v[1] > 1000 ? 1 : dpr;

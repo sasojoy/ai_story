@@ -676,5 +676,5 @@ class CrossbladeScenario(PeersScenario):
 register_track("crossblade", CrossbladeScenario, (("tianxia/engine.py", "tianxia/features/peers/raid_actions.py"), ("剛被人截殺過，元氣未復，這時下手太不講江湖道義。", "剛被人截殺過，元氣未復，這時下手太不講江湖道義！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
                        "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jieyi", "legacy", "looks",
-                       "mall", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "zhuan", "zongmen"))
+                       "lunjian", "mall", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

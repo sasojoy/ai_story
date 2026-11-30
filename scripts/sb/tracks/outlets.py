@@ -505,7 +505,8 @@ class OutletsScenario(Scenario):
 # week7 抓不到；打點那一間店 week7、season21 照舊走得到（史臨淵、計玄機進店）
 register_track("outlets", OutletsScenario, (("tianxia/features/outlets/silver_actions.py",),
                                             ('Option(id="act:dadian", label=silver.SHOP)', 'Option(id="act:dadian", label=silver.SHOP + "！")')), "week7",
-               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jieyi", "legacy", "looks",
-                       "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
-                       "story", "tavern", "territory_acts", "titles", "travel", "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jieyi", "legacy",
+                       "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
+                       "zongmen"))

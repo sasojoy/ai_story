@@ -1321,3 +1321,97 @@ def test_stage_mate_takes_a_figure_whose_side_fits():
     assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "hermit", "有主的跳過"
     owners["guanyu"] = owners["hermit"] = owners["zhangjiao"]
     assert stage.mate(chars, NS(characters={"guanyu": figures["guanyu"]}), world, "沈浪") is None
+
+
+# 第 281 批：等圖逾時（driver picturesIn 用完 3 秒或總預算）以前只印主控台；現在記在那一景的 picsLate，compare 收進 info、gate 收進 summary.json。只是看得到，不判定
+def test_pictures_not_in_goes_to_info_and_decides_nothing(compare, tmp_path):
+    a = _walk_1280(tmp_path / "a")
+    b = _walk_1280(tmp_path / "b")
+    rb = json.loads((b / "report.json").read_text(encoding="utf-8"))
+    rb["scenes"]["001_scene"]["picsLate"] = [["1280", 3004, 2]]
+    (b / "report.json").write_text(json.dumps(rb, ensure_ascii=False), encoding="utf-8")
+    out = compare.compare(a, b, HOSTS)
+    assert out["real"] == [] and out["tool"] == [], "不因此紅"
+    assert out["info"]["pictures not in"] == ["B 001_scene 1280 3004ms 2"]
+    assert "pictures not in" not in compare.compare(a, _walk_1280(tmp_path / "c"), HOSTS)["info"]
+
+
+def test_pictures_not_in_is_kept_on_the_scene_and_in_the_summary():
+    text = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    pics = text.split("async function picturesIn(", 1)[1].split("\n}\n", 1)[0]
+    assert "sceneFacts.picsLate = (sceneFacts.picsLate || []).concat([[view, Date.now() - t0, n]])" in pics, "哪一窗、等了幾 ms、還有幾張"
+    body = text.split("async function shoot(", 1)[1].split("\n}\n", 1)[0]
+    assert body.index("sceneFacts = facts;") < body.index("await shootWindow("), "記在拍著的那一景"
+    gate = (TOOL / "gate.py").read_text(encoding="utf-8")
+    assert '"info": {}' in gate and 'summary["info"][r] = out["info"]' in gate
+
+
+def test_a_mall_part_whose_pictures_never_come_in_is_not_shot():
+    # 第 281 批：第 278 批 wbReady 等不到那一支只有原文的字串測試。真的跑 main 的 mall：假的 c 只答萬寶閣的分類（a、b），圖永遠等不到
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    main = (TOOL / "flows" / "main.mjs").as_uri()
+    fake = """
+const shot = [], steps = [];
+const c = { report: { steps, facts: {} },
+  ev: async (js) => (js.includes(`data-act="wb-cat"]')].map`) ? ["a", "b"] : false),
+  sleep: async () => {}, settle: async () => {}, load: async () => {}, crawl: async () => {}, log: () => {},
+  click: async () => "ok", step: async () => "ok", shoot: async (name) => { shot.push(name); } };
+"""
+    code = (fake + f"const {{ flows }} = await import({json.dumps(main)});"
+            "await Object.fromEntries(flows)['mall'](c);"
+            "console.log(JSON.stringify({ shot, steps, facts: c.report.facts }));")
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    got = json.loads(out.stdout)
+    assert "wb_a" not in got["shot"] and "wb_b" not in got["shot"], "等不到圖的那一類不拍"
+    for k in ("a", "b"):
+        assert any(s.startswith(f"wb: wb_{k} not shot") for s in got["steps"]), k
+    assert got["facts"]["wb_cats"] == "a,b"
+
+
+def test_stage_mate_recruits_the_way_the_real_recruit_does(monkeypatch):
+    # 第 281 批：真的招募三條路（roster.attempt_recruit、roster.recruit、hire）都帶上限、配起手武學與內功、經 team.add_to_team 收進隊伍；mate 照那三步。名下滿了回 None、不寫
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    calls, owners = [], {}
+
+    def try_recruit(cid, who, cap=None):
+        calls.append(("try", cid, cap))
+        if cid in owners or sum(1 for v in owners.values() if v == who) >= cap:
+            return False
+        owners[cid] = who
+        return True
+
+    roster = NS(_capped=lambda content: {"cap": content.config.cap}, owned_by=lambda world, cid: owners.get(cid),
+                _seed_starting_skills=lambda world, cid, ch: calls.append(("seed", cid)))
+    team = NS(add_to_team=lambda state, cid: (state.player.team.append(cid), calls.append(("team", cid)))[1] or [])
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: {"tianxia.roster": roster, "tianxia.team": team}[n]))
+    figures = {"guanyu": NS(recruitable=True, side=None), "zhangfei": NS(recruitable=True, side=None), "hermit": NS(recruitable=True, side=None)}
+    st = NS(player=NS(name="沈浪", faction=None, team=[]))
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    content = NS(characters=figures, config=NS(cap=1))
+    assert stage.mate(chars, content, NS(try_recruit=try_recruit), "沈浪") == "guanyu"
+    assert calls == [("try", "guanyu", 1), ("seed", "guanyu"), ("team", "guanyu")] and st.player.team == ["guanyu"] and saved == [st]
+    calls.clear()
+    owners["zhangfei"] = "別人"
+    assert stage.mate(chars, content, NS(try_recruit=try_recruit), "沈浪", cid="zhangfei") is None, "名下滿了"
+    assert calls == [("try", "zhangfei", 1), ("try", "guanyu", 1), ("try", "hermit", 1)] and saved == [st] and st.player.team == ["guanyu"], "有主的跳過；沒人有而招不到＝滿了，就停、不寫"
+
+
+def test_round_x_wears_a_title_through_the_public_route():
+    # 第 281 批：web/titles.js 只有 main、extra 碰得到。x 的白飛在 x_smith 鑄的神器原品都進了裝備庫：x_peer 開頭經 /api/menxia/wield 換上一件，
+    # 下一次同步 titles 的 on_sync 戴上「神器之主」；名帖上看得到印才拍 x_peer_seal（必到），看不到寫進 steps
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    sword, axe, plain = NS(id="兵:2", original=True, secret="s1"), NS(id="兵:1", original=True, secret="s2"), NS(id="兵:3", original=False, secret=None)
+    p = NS(weapon=axe, armor=None, rack=[sword, plain], held_gear=[])
+    assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2"], "戴著的、不是原品的不算"
+    text = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    body = text.split('["x_peer", async (c) => {', 1)[1].split("\n  }],", 1)[0]
+    assert body.index('"/api/menxia/wield"') < body.index('c.api("p2", "/api/main")') < body.index('c.shoot("x_peer", ') < body.index('c.shoot("x_peer_seal"')
+    assert 'c.report.steps.push("x_peer_seal not shot: no title seal")' in body
+    assert "x:x_peer_seal" in (TOOL / "must_reach.txt").read_text(encoding="utf-8").split()
