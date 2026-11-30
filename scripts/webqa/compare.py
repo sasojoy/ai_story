@@ -256,6 +256,13 @@ def compare(a: str, b: str, origins, red_dir: str | None = None, red_budget: int
                 res.info["gutterOdd"].append(f"{side} {sid}")
             if f.get("moved"):
                 res.info["gutter moved"].append(f"{side} {sid} {','.join(f['moved'])}")
+            # batch 281: a window shot before its pictures were all in (driver picturesIn out of time). Only to be seen, it decides nothing.
+            if f.get("picsLate"):
+                res.info["pictures not in"].append(f"{side} {sid} " + "; ".join(f"{w} {ms}ms {n}" for w, ms, n in f["picsLate"]))
+            # batch 282: the driver's scheme flip (schemeFlush) found no two frames drawn. Only to be seen, it decides nothing.
+            late = [w for w, ms, _n in f.get("schemeFlip") or [] if ms < 0]
+            if late:
+                res.info["scheme flip not drawn"].append(f"{side} {sid} {','.join(late)}")
         # the toast's words: screenshots hide it and the DOM masks it. It goes by itself after 3.2 s, so it only counts when both sides still show it
         ta, tb = x.get("toast"), y.get("toast")
         if ta and tb:

@@ -350,6 +350,7 @@ x:x_push_how
 x:x_push_how_back
 x:x_push_close
 x:x_peer
+x:x_peer_seal
 x:x_peer_renown
 x:x_peer_p2
 y:x_j

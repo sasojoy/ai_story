@@ -1,6 +1,6 @@
 # 凌煙閣（`tianxia/features/lingyan/`）
 
-- 做什麼：跨季的名人堂。每一季收季之後，把那一季最出眾的人掛上閣（一季一卷、一個人一格），往後每一季都看得到。開關 `Config.lingyan.enabled`（`tianxia/core/tuning/lingyan.py`）預設關，week7、season21 都還沒開。
+- 做什麼：跨季的名人堂。每一季收季之後，把那一季最出眾的人掛上閣（一季一卷、一個人一格），往後每一季都看得到。開關 `Config.lingyan.enabled`（`tianxia/core/tuning/lingyan.py`）預設關，week7、season21 的設定覆寫檔 2026-11-26 打開。
 - 導覽：`docs/guide/大勢人物與賽季.md` 的「凌煙閣」那一節
 - 設計稿：玩家一起玩設計稿第三節甲「凌煙閣」（https://claude.ai/artifact/J2hWqymn9SXRgw1qashgKb，Joy 2026-11-26「做」）
 
@@ -28,3 +28,7 @@
 ## 測試
 
 `tests/test_lingyan.py`（排法、第二次上閣、換季之後舊季照讀、評曰與連結、首功、跳脫、路由）、`tests/test_lingyan_smoke.py`。另外要跑：`tests/core/test_shell_stays_thin.py`、`tests/web/test_webqa.py -k coverage`（`web/lingyan.js` 列在 `scripts/webqa/gate.py` 的 `NOT_ON_TABLE`：開關關著沒有回合走得到，打開時重建 coverage.json）。
+
+比對軌（工具批第 280 批）：`scripts/sb/tracks/pavilion.py`（`pavilion`）。每一次讀閣都讀 `main.lingyan`、登入與沒登入各 `GET /lingyan`（狀態、長度、整頁 sha256），兩份把「‹ 回江湖」「入江湖，爭此一席 ›」那一顆換成同一個記號之後相同不相同，加上 `hall.hall` 算的卷（每一格的名號、印、評曰、第幾次上閣）。走到的：關著段（`main` 沒有 `lingyan`、兩種 `/lingyan` 都 404）；開著段季在跑、閣是空的；收季第 1 卷（擂台天下第一、論功第一、名人、善人、惡人、武學榜第一）；前半停在收了季、傳寫好還沒公開；公開分享之後那一格多評曰與「讀列傳」的連結；開下一季第 1 卷不變；收第二季第 2 卷在前、第 1 卷照舊、第二次上閣的那幾格；開關關掉再讀一次 404。事蹟是直接擺的（論功的貢獻、擂台那一格記贏過一場、名望善名惡名經 `renown.gain` 記），不是真的打出來。selftest 改一個字是 `hall.py` 擂台那一格（`place == 1` 改 `== 2`）。
+走不到的：絕學首成（arts 一軌守）、決戰首功（battle 一軌守）、宗師榜第一（季末那一行有沒有照實印）、「天下第一門」那一格（門派論劍 #343 加的，這一軌沒人報名論劍）；四勝利關著的季的論功（test 設定沒有陣營，照實印）；真的擂台對打（bout 一軌守）；沒有假人段（假人跟真人一樣排，`tests/test_lingyan.py` 守）。
+另外要跑的（改這一包時）：那一軌的 selftest `python scripts/same_behavior.py selftest --base <sha> --tmp <暫存夾> --tracks pavilion`、前後對照 `compare --base <sha> --head <sha> --tmp <暫存夾> --tracks pavilion`（`PYTHONHASHSEED=0`，環境裡不帶 `TIANXIA_DB`）。

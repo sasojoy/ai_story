@@ -6,4 +6,7 @@
 - 開關：`Config.difang.enabled`（`config.json` 預設關；week7、season21 2026-11-26 打開）。欄位：`WorldState.difang`（QUIET）。內容：`content/difang.json`（包自己讀，`rules.FILE`）。
 - 測試：`tests/`（煙霧、三幕與收場、畫面）；另外動到的：`tests/server/test_server.py`（推送指紋的分類）、
   `tianxia/features/guide/tests/test_explain2.py`（名望來源兩行）；`scripts/webqa/gate.py` 的 `NOT_ON_TABLE` 第 275 批拿掉了這一包那一行。
+- 比對軌（工具批第 279 批）：`scripts/sb/tracks/levee.py`（`levee`）。走到的：關著段（`/api/main` 沒有 `difang` 鍵與 `difang:` 選項、硬按 `difang:go`、`WorldState.difang` 是 None）；開著段第一個同步的人開這一週的那一件，人在別區讀得到那一層、沒有鈕；三幕（記憶體裡把三幕要的份數設成 [3, 5, 3]）：第一幕赴大事、挑做法、湊滿換幕，第二幕赴到一天三次、鈕灰掉，第三幕上前湊滿；謝禮（出力前十多一份、同一人再領、沒出過力的硬按、走到別區照樣領）；換週輪到下一區；再過一週沒湊滿（饑荒、江湖史、出過力的人下一次同步記名聲）；換季整份重來；假人打分數、整季機器人的挑法、輪到自己一步。前半停在第二幕按了赴大事、還沒挑做法。selftest 改一個字是 `actions.py` 推幕那一行（`a.got < a.need[...]` 改 `<=`）。
+  走不到的：引擎在選單那一層先擋掉的那幾句（`GO_FULL`、`STRIKE_DONE`、`CLAIM_DONE`、`GONE`：硬按時那一下之後最上面那一則不變，包的 `tests/test_difang_acts.py` 直接叫 `actions.act` 守）；跨日之後次數重算（`_pill_day` 是現實的台灣日，整軌在同一天）；江湖頁「大事」那一層的畫面（網頁走查 v 回合守）。test 設定開不出任何一件（`difang.json` 的地點都是正式內容的），那一種設定只比得到 `WorldState.difang` 只記週、`affairs` 空的樣子。
+- 另外要跑的（改這一包時）：那一軌的 selftest `python scripts/same_behavior.py selftest --base <sha> --tmp <暫存夾> --tracks levee`、前後對照 `compare --base <sha> --head <sha> --tmp <暫存夾> --tracks levee`（`PYTHONHASHSEED=0`，環境裡不帶 `TIANXIA_DB`）。
 - 網頁走查：v 回合最後那一段的 `v_df_*` 會走到這一包（`scripts/webqa/stage_lib.py` 的 `difang_here` 把人放到這一件的地點、`difang_away` 放到別區、`difang_fill` 把第三幕撥到差一步）。
