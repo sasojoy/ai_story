@@ -62,6 +62,7 @@ main:sm_forge_go
 main:sm_forge_unwrap
 main:sm_forge_keep
 main:sm_furnace
+main:sm_brew
 main:sm_rack
 main:sm_rack_pick
 main:sm_rack_melt
@@ -71,6 +72,7 @@ main:sm_trade
 main:sm_trade_sell
 main:sm_trade_up
 main:sm_divine
+main:sm_divine_cell
 main:tp_close
 main:tp_later
 main:sm_armor
@@ -204,6 +206,12 @@ main:pr_mates
 main:xk_guard
 main:xk_guard_all
 main:xk_guard_back
+main:xk_person
+main:xk_teach
+main:xk_teach_fold
+main:xk_person_close
+main:pr_release
+main:pr_release_no
 main:pr_move_go
 main:pr_xinde
 main:pr_codex
@@ -327,8 +335,12 @@ x:x_ct_begin
 x:x_ct_form
 x:x_ct_after_intent
 x:x_sm_forge
+x:x_sm_brew
+x:x_sm_brew_go
 x:x_sm_divine
+x:x_sm_dv1
 x:x_sm_dv2
+x:x_sm_book
 x:x_sm_left
 x:x_push_sheet
 x:x_push_on
