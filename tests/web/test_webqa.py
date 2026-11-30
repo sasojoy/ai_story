@@ -1268,3 +1268,56 @@ def test_1280_dumps_styles_on_every_scene_and_waits_for_the_pictures():
     assert "sc.ch)}; 0`);\n      await picturesIn(id, v[0]);\n      await sleep(70);" in body, "等圖在捲好之後、拍之前"
     pics = text.split("async function picturesIn(", 1)[1].split("\n}\n", 1)[0]
     assert "im.complete" in text and "picBudget" in pics and "3000" in pics and "pictures not in" in pics, "等條件、有上限與總預算，不是睡固定秒數"
+
+
+_FAKE_C = """
+const shot = [], steps = [];
+const c = { report: { steps, facts: {} }, ev: async () => false, sleep: async () => {}, settle: async () => {}, load: async () => {},
+  tab: async () => "ok", click: async () => "ok", api: async () => ({ status: 200 }), py: async () => 1, step: async () => "ok",
+  shoot: async (name) => { shot.push(name); } };
+"""
+
+
+def test_a_wait_that_never_comes_is_not_shot():
+    # 第 278 批：等不到照樣拍的話，條件從沒成立的景也算到了（uf_attrs、uf_hero、uf_attrs_seen、jw_reports）。假的 c 什麼都等不到：一張都不拍、steps 寫明等什麼
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    uf, common = (TOOL / "flows" / "uf.mjs").as_uri(), (TOOL / "flows" / "common.mjs").as_uri()
+    code = (_FAKE_C + f"const {{ flows }} = await import({json.dumps(uf)}); const {{ news }} = await import({json.dumps(common)});"
+            "await Object.fromEntries(flows)['uf_grow'](c); const r = await news(c, 'reports');"
+            "console.log(JSON.stringify({ shot, steps, r }));")
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    got = json.loads(out.stdout)
+    assert got["shot"] == [], "等不到的景不拍：落進 not reached"
+    for name in ("uf_attrs", "uf_hero", "uf_attrs_seen"):
+        assert any(f"uf: {name} not shot" in s for s in got["steps"]), name
+    assert got["r"] != "ok" and got["r"].startswith("not ready")
+    assert any(s.startswith("news: reports not ready") for s in got["steps"])
+    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
+    assert "if (!(await wbReady()))" in text and "return got;" in text, "萬寶閣那一類等不到圖也不拍"
+
+
+def test_stage_mate_takes_a_figure_whose_side_fits():
+    # 第 278 批：走查的帳號有親衛、沒有同伴，俠客頁同伴那一格一張臉都沒有（xk_person、xk_teach、pr_release 走不到）。直接寫狀態（公開的招募擲成功率）
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    figures = {"guanyu": NS(recruitable=True, side="guan"), "zhangjiao": NS(recruitable=True, side="huang"), "hermit": NS(recruitable=True, side=None)}
+    st = NS(player=NS(name="沈浪", faction="huang", team=[]))
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    owners = {}
+
+    def try_recruit(cid, who, cap=None):
+        if cid in owners:
+            return False
+        owners[cid] = who
+        return True
+
+    world = NS(try_recruit=try_recruit)
+    assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "zhangjiao", "關羽是官軍的：換一位陣營合的"
+    assert st.player.team == ["zhangjiao"] and saved == [st]
+    assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "hermit", "有主的跳過"
+    owners["guanyu"] = owners["hermit"] = owners["zhangjiao"]
+    assert stage.mate(chars, NS(characters={"guanyu": figures["guanyu"]}), world, "沈浪") is None

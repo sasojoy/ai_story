@@ -10,7 +10,7 @@
 //   yw_trail  the second account meets the same tale (a walked one: replayed, its 自己說 box greyed), its first act, put away.
 // The waiting page is gone in an instant on the dead port: serve.py holds writer.write_scene while the walk has hold['armed'], and the walk
 // releases it when the picture is taken (finally: a flow that throws must not leave a request hanging).
-import { CH, ACT, place, ACCOUNTS, accounts } from "./common.mjs";
+import { CH, ACT, place, ACCOUNTS, accounts, quietNews } from "./common.mjs";
 
 export { ACCOUNTS };
 const BAD = "瞎說一通"; // serve.py YW_BAD_WORDS: the one line its fake screen calls bad
@@ -56,6 +56,7 @@ export const flows = [
     }
     await place(c, "沈浪", "yingchuan_wilds");
     await c.asPlayer("p1");
+    await quietNews(c); // batch 278: the 江湖新事 invite sat over 36 of this round's 40 pages (AP walk's DOM)
     await tripOut(c);
     await c.shoot("yw_meet", { who: "p1" });
     // put away over the trip: the trip's card offers the tale (yiwen:open) and 放下 as its menu
