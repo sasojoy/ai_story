@@ -49,7 +49,7 @@
 - 列傳：收養、投效各記一則行狀（`annal_base.DEED`），季末的傳照行事寫。
 - 上陣：照設計稿是專長＋台詞，不佔隊上的位子、不進 team 的名冊（打法不變）。
 - 專長的數字照 `scripts/measure_guard.py` 量過填進 `core/tuning/guard.py`：人人養得到，一格不超過玉璽碎片（威力 ×1.10、閃避 +0.03）的一半。將軍大場面 +3 個百分點、謀士與殺手威力 ×1.05、遊俠賞銀 +10%、鐵匠造化分 +4、農夫每天 +24 體力、乞丐問酒家多 1 次、弓箭手 +3 個百分點、醫者少扣 +5%、斥候破境丹機會 ×1.25；恩深擋刀 +0.02、敬重 +0.01。
-- 比對軌 `scripts/sb/tracks/guard.py`（`--track guard`）。
+- 比對軌 `scripts/sb/tracks/guard.py`（`--track guard`）。工具批第 280 批在後半最後多一段 `say`（新的一季、已投效）：`/api/do/guard_say` 自己寫的那一句，開關關著、對手沒有孩子（都回「沒有這件事」）、61 個字（字數不對，A 段就回、不叫模型）、模型判跟這件事無關（沒聽懂，那一件還攤著）、判到了（你：「…」加他的反應），每一下之後讀 `main.guard` 與存檔。判讀是假的 client（換在 `OllamaClient.from_config` 最外層，只回 `_Judged` 那一種，其餘照舊丟連線錯誤，所以前面各段不變）；B 段逾時與排隊忙走不到（`server.model_call` 的測試守）。selftest 改一個字照舊是 `core/guard_base.py` 名帖那一行。跑那一軌：`python scripts/same_behavior.py selftest --base <sha> --tmp <暫存夾> --tracks guard`、前後對照 `compare --base <sha> --head <sha> --tmp <暫存夾> --tracks guard`（`PYTHONHASHSEED=0`，環境裡不帶 `TIANXIA_DB`）。
 
 ## 收尾（Joy 2026-11-25「前三項還沒開工的開工來做」）
 
