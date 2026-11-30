@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from tianxia.core import annal_base as annals  # 核心（行狀記一筆，第 29 批之二）
 from tianxia.core import guard_base  # 親衛隊長（謀士、斥候，第三批 Joy 2026-11-09「好」）：伏兵的威力 ×(1+Config.guard.perks)，預設 0
 from tianxia.core import jieyi_base  # 結義第一批「替兄出頭」：伏兵打贏、被埋伏的人有結義兄弟就記一筆仇（開關關著不動）
+from tianxia.core import zongmen_base  # 青旗寨的旗（門派四門獨門玩法，Joy 2026-11-30）：哨卡設伏少花體力、暗樁被劫少丟；小開關關著時不變
 from tianxia import battlelog, calendar, encounter, four_tiers, gender, prologue, roster, team, wins
 from tianxia.characters import name_key
 from tianxia.core.services import RaidSpoils
@@ -35,7 +36,7 @@ def act(ctx: Game, arg: str) -> list[str]:
         ambush_rules.lift(s.world, p.ambush, p.name, s.world.time)
         p.ambush = None
         return [ambush_rules.LIFTED]
-    cost = c.config.ambush.stamina
+    cost = c.config.ambush.stamina - zongmen_base.ambush_cut(s, c, ctx.world)
     problem = ambush_rules.set_problem(s, c, to)
     if problem is None and p.stamina < cost:
         problem = f"體力不夠（要 {cost} 點）"
@@ -146,6 +147,7 @@ def spoils(ctx: Game, loser: Game) -> RaidSpoils:
     lp, wp = loser.state.player, ctx.state.player
     purse = lp.stats.get("silver", 0)
     lost = min(cfg.silver_cap, math.ceil(purse * cfg.silver_share)) if purse > 0 else 0
+    lost = math.ceil(lost * zongmen_base.loss_share(loser.state, c, loser.world))  # 青旗寨二旗・暗樁：少丟一半
     taken = math.ceil(lost * cfg.take_share)
     lp.stats["silver"] = purse - lost
     wp.stats["silver"] = wp.stats.get("silver", 0) + taken

@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 from tianxia.characters import CharacterStore, name_key
 from tianxia.core.option import Option
 from tianxia import insight_fx, insights, library, team
+from tianxia.core import zongmen_base
 from tianxia.world_state import SectBook
 
 from . import book as B
-from . import rules
+from . import life, rules
 
 if TYPE_CHECKING:
     from tianxia.engine import Game
@@ -33,17 +34,26 @@ def options(ctx: Game) -> list[Option]:
     mine = c.sects.get(p.sect) if p.sect else None
     if mine is not None and mine.location == p.location:
         out += _try_options(ctx, mine.id)
-        out.append(Option(
-            id=f"{KIND}:leave:{mine.id}", label=rules.LEAVE.format(sect=mine.name),
-            confirm=rules.LEAVE_CONFIRM.format(sect=mine.name), confirm_yes="叛出",
-        ))
-    return out
+        if zongmen_base.ordained(ctx.state, c):
+            pass  # 被強行度化的人受戒期間不能走；期滿走「還俗」（life.options）
+        elif mine.id == zongmen_base.LULIN and zongmen_base.sect_on(c, zongmen_base.LULIN):
+            out += life.leave_options(ctx, mine)  # 上山容易下山難：交錢下山或硬闖
+        else:
+            out.append(Option(
+                id=f"{KIND}:leave:{mine.id}", label=rules.LEAVE.format(sect=mine.name),
+                confirm=rules.LEAVE_CONFIRM.format(sect=mine.name) + (rules.TRAITOR_NOTE if zongmen_base.on(c, "traitor_on") else ""),
+                confirm_yes="叛出",
+            ))
+    return out + life.options(ctx)
 
 
 def choose(ctx: Game, arg: str) -> list[str]:
     verb, _, sect_id = arg.partition(":")
     sect_id = sect_id.partition(":")[0]
     p, c = ctx.state.player, ctx.content
+    done = life.choose(ctx, verb, sect_id)
+    if done is not None:
+        return done
     sect = c.sects.get(sect_id)
     if sect is None:
         return [rules.GONE]
@@ -54,9 +64,9 @@ def choose(ctx: Game, arg: str) -> list[str]:
     if verb == "try":
         return try_entry(ctx, sect_id_of(arg)[0], sect_id_of(arg)[1])
     if verb == "leave":
-        if p.sect != sect.id or sect.location != p.location or p.journey is not None:
+        if p.sect != sect.id or sect.location != p.location or p.journey is not None or zongmen_base.ordained(ctx.state, c):
             return [rules.GONE]
-        return rules.leave(p, c)
+        return rules.leave(p, c) + life.mark_traitor(ctx, sect)
     return [rules.GONE]
 
 
@@ -70,10 +80,16 @@ def drop_gone(ctx: Game) -> None:
 
 
 def carry(ctx: Game, old: GameState) -> None:
-    """換季照帶門派身分（設計稿 v6「門派身分跨季保留」）：上一季拜的那一門還在就照舊是它的人。"""
+    """換季照帶門派身分（設計稿 v6「門派身分跨季保留」）：上一季拜的那一門還在就照舊是它的人。
+    四門獨門玩法身上那一份只帶還沒挑的四階（門規的罰、叛徒、受戒都是這一季的事；受戒中換季回原本的門派）。"""
     sect = old.player.sect
+    b = old.player.zongmen
+    if b is not None and b.ordained_until > 0 and sect == zongmen_base.BAIMA:
+        sect = b.origin or None
     if sect and sect in ctx.content.sects and ctx.content.sect_open(sect):
         ctx.state.player.sect = sect
+    if b is not None and b.picks > 0:
+        zongmen_base.bag(ctx.state.player).picks = b.picks
 
 
 # ── 師門武譜（第二批）──────────────────────────────
@@ -317,6 +333,27 @@ def raid_win(ctx: Game, target: str) -> list[str]:
     寫自己那一則江湖紀錄（不混進懸賞榜那一則），回 []。"""
     if not ctx.content.config.zongmen.enabled:
         return []
+    told = life.raid_win(ctx, target)  # 四門獨門玩法：清理門戶、白馬寺度化
+    if told and ctx._draft is None:
+        ctx._write(rules.TITLE, told)
+    out = _page_drop(ctx, target, "page")
+    if out and ctx._draft is None:
+        ctx._write(rules.TITLE, out)
+        return []
+    return out
+
+
+def spar_win(ctx: Game, rival: str) -> list[str]:
+    """切磋打贏 rival（事件 spar_win 的 zongmen 那一格）：嵩陽劍廬的人試劍，打贏別門的親傳一樣照機率撿殘頁（四門獨門玩法，
+    設計稿 v8 往來「嵩陽劍廬・各門 試劍」）。回的那幾句併進切磋那一則。"""
+    cfg = ctx.content.config.zongmen
+    if not cfg.enabled or ctx.state.player.sect != zongmen_base.SONGYANG or not zongmen_base.sect_on(ctx.content, zongmen_base.SONGYANG):
+        return []
+    return _page_drop(ctx, rival, "spar")
+
+
+def _page_drop(ctx: Game, target: str, salt: str) -> list[str]:
+    """打贏 target：他是別門的親傳、我不是那一門的人，照機率撿一張殘頁。回撿到的那一句（沒撿到是 []）。"""
     from tianxia.characters import CharacterStore  # noqa: PLC0415
 
     cfg, me = ctx.content.config.zongmen, ctx.state.player
@@ -330,7 +367,7 @@ def raid_win(ctx: Game, target: str) -> list[str]:
     bk = book_of(ctx, sect.id)
     if not B.is_inner(them, bk, cfg):
         return []
-    seed = f"zongmen|page|{name_key(me.name)}|{name_key(them.name)}|{ctx.state.world.time}"
+    seed = f"zongmen|{salt}|{name_key(me.name)}|{name_key(them.name)}|{ctx.state.world.time}"
     if (_hash(seed) % 10000) / 10000 >= cfg.page_chance:
         return []
     out: list[str] = []
@@ -344,9 +381,6 @@ def raid_win(ctx: Game, target: str) -> list[str]:
         out.append(B.PAGE_FOUND.format(who=them.name, sect=sect.name, num=B.num(entry.number), name=B.name_of(entry)))
 
     ctx.world.mutate(_apply)
-    if out and ctx._draft is None:
-        ctx._write(rules.TITLE, out)
-        return []
     return out
 
 
@@ -412,8 +446,9 @@ def view(ctx: Game) -> dict | None:
     sect = _member_sect(ctx)
     c, cfg, p = ctx.content, ctx.content.config.zongmen, ctx.state.player
     pages = _pages_view(ctx)
+    extra = life.view(ctx)  # 四門獨門玩法：度化、鐘聲、聚義廳、門派給的四階、門規小印
     if sect is None:
-        return {"sect": None, "pages": pages, "page_xinde": cfg.page_xinde} if pages else None
+        return {"sect": None, "pages": pages, "page_xinde": cfg.page_xinde, **extra} if pages or extra else None
     bk = book_of(ctx, sect.id)
     gate = _at_gate(ctx, sect)
     me = name_key(p.name)
@@ -432,5 +467,5 @@ def view(ctx: Game) -> dict | None:
     return {
         "sect": sect.name, "sect_id": sect.id, "desc": sect.desc, "place": c.locations[sect.location].name, "gate": gate, "entries": entries, "waiting": waiting,
         "offers": offers, "learn_xinde": cfg.learn_xinde, "trial_xinde": cfg.trial_xinde,
-        "inner": B.is_inner(p, bk, cfg), "pages": pages, "page_xinde": cfg.page_xinde,
+        "inner": B.is_inner(p, bk, cfg), "pages": pages, "page_xinde": cfg.page_xinde, **extra,
     }

@@ -118,6 +118,7 @@ _BUS_CORE: dict[str, dict[str, Callable[..., Any]]] = {
     "explore": {},
     "arrive": {},
     "raid_win": {},
+    "spar_win": {},
     "aid": {},
     "battle_end": {},
     "showdown_pay": {},

@@ -928,6 +928,7 @@ def test_the_bus_order_is_the_table_in_the_plan():
         "explore": ("bounties", "guard"),
         "arrive": ("convoy", "bounties"),
         "raid_win": ("bounties", "zongmen"),
+        "spar_win": ("zongmen",),  # 四門獨門玩法：劍廬試劍（Joy 2026-11-30「四個都做！」）
         "aid": ("bounties",),  # 全部拆包第 45 批：人物託付開成事件（PM 點頭，只加這一列）
         "battle_end": ("seal",),
         "showdown_pay": ("horses",),  # 馬的來路：論功賜馬（同上）
@@ -1100,7 +1101,7 @@ def test_the_core_and_the_packages_take_every_event_slot_exactly_once():
         # 全部拆包第 45 批：懸賞榜包登記六格（原本 engine._BUS_CORE 那五格，加 aid），_BUS_CORE 每一列都空了
         "bounties": [("win", "bounties"), ("outing", "bounties"), ("explore", "bounties"), ("arrive", "bounties"), ("raid_win", "bounties"), ("aid", "bounties")],
         # 門派第三批：截殺打贏親傳撿殘頁（Joy 2026-11-08「不錯，按照設計稿動工」）
-        "zongmen": [("raid_win", "zongmen")],
+        "zongmen": [("raid_win", "zongmen"), ("spar_win", "zongmen")],
         # 馬的來路：奪馬、論功賜馬（Joy 2026-11-10 選擇卡選「奪馬+馴野馬+論功賜馬」）
         "horses": [("win", "horses"), ("showdown_pay", "horses")],
         # 親衛隊長：探索時撞見那個孩子（Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from tianxia.core.features import BusHook, Feature, Outcome
 
+from . import qingyi as _qingyi  # noqa: F401  清議的「品評」登記進玩家卡的動作表（cards.ACTIONS）；載入這一包就登記（同結義）
+
 
 class ZongmenFeature(Feature):
     name = "zongmen"
@@ -41,6 +43,9 @@ class ZongmenFeature(Feature):
         from . import actions  # noqa: PLC0415
 
         actions.drop_gone(ctx)
+        from . import life  # noqa: PLC0415
+
+        life.sync(ctx)  # 四門獨門玩法（Joy 2026-11-30「四個都做！」）：度化值滿了入寺、聽得見鐘聲、領門派欠的賞、寨裡的人抄分身
 
     def on_season_start(self, ctx, old) -> None:
         from . import actions  # noqa: PLC0415
@@ -62,7 +67,10 @@ class ZongmenFeature(Feature):
         """截殺、設伏打贏（raid_win）：打贏別門的親傳，照機率撿殘頁（第三批）。在叫的那一下才照模組屬性找 actions.raid_win。"""
         from . import actions  # noqa: PLC0415
 
-        return (BusHook("raid_win", "zongmen", lambda ctx, target: actions.raid_win(ctx, target)),)
+        return (
+            BusHook("raid_win", "zongmen", lambda ctx, target: actions.raid_win(ctx, target)),
+            BusHook("spar_win", "zongmen", lambda ctx, rival: actions.spar_win(ctx, rival)),  # 劍廬試劍（四門獨門玩法）
+        )
 
     def bot_pick(self, ctx, option):
         from . import bots  # noqa: PLC0415

@@ -36,6 +36,7 @@ class RaidSpoils:
     contrib: int
     goods: tuple[tuple[str, int], ...] = ()  # 設伏劫道：贏的搶走的素材（素材 id, 個數）；截殺沒有
     evil: int = 0  # 名聲 5.4：贏的人揭著輸的人的官府通緝，輸的人惡名少幾點（Config.renown.official_evil_loss）
+    spared: bool = False  # 白馬寺「點化」打贏（門派四門獨門玩法，Joy 2026-11-30）：不拿他的銀兩，只記度化值
 
 
 # travel（全部拆包第 47 批：原本寫在 engine.py；移動包的路上小事選單與結伴分收穫要讀、核心的換季重設與讀檔清舊〔_drop_stale_references〕也讀，**留在核心**〔第 48 批 PM 認定〕）

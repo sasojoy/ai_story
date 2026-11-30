@@ -14,6 +14,7 @@ from .. import prologue as prologue_rules
 from ..characters import CharacterStore
 from ..state import GameState
 from . import arena_ranks
+from . import zongmen_base  # 門派四門獨門玩法（Joy 2026-11-30「四個都做！」）：受戒、叛徒與門規的小印
 
 if TYPE_CHECKING:
     from ..engine import Game
@@ -56,6 +57,8 @@ def affiliation(state: GameState, content: Content) -> str:
     狀態列（Game.status_data）與玩家卡都用這一個。"""
     p = state.player
     sect = content.sects[p.sect].name if p.sect in content.sects else None  # 拿掉的門派（Joy 2026-11-30 南華觀、鄉里結社）還沒同步清掉的人不寫
+    if sect and zongmen_base.sect_suffix(state, content):  # 被白馬寺強行度化、還沒還俗：「白馬寺・受戒」（門派四門獨門玩法，Joy 2026-11-30）
+        sect = f"{sect}・{zongmen_base.sect_suffix(state, content)}"
     faction = allied.label_of(state, content) or None  # 豪強分屬兩軍的季寫「地方豪強（依附官軍）」
     named = ranger.title(content, state)
     titles = content.config.titles.enabled  # 稱號與官職（features/titles）開著：擂台稱號與論功的稱號改成名字旁戴的那一個，這一行只寫門派・陣營・官職
@@ -65,5 +68,7 @@ def affiliation(state: GameState, content: Content) -> str:
     else:
         base = "・".join(name for name in (sect, faction, ranks.title(content, state)) if name) or "散人"
     base = f"{base}・{ring}" if ring else base
+    marks = zongmen_base.marks(state, content)  # 叛徒、犯了門規還在罰的（小開關關著時沒有）
+    base = "・".join([base, *marks]) if marks else base
     # 上一季論功的稱號（減法季設計 3.3；PlayerState.season_title，換季時掛上）：沒有是空字串，一個字都不多
     return f"{base}・{p.season_title}" if p.season_title and not titles else base

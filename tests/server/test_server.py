@@ -4759,6 +4759,7 @@ NOT_IN_THE_FINGERPRINT = {
         # 3b-2 接線了（main.sortie_card、main.sorties）；搬進指紋要在 server_push.world_fingerprint 加一格、server.current_fingerprint 傳
         # shared.sorties——server_push 是雲端側的檔，交雲端側改（計畫 4.0 之三第 5 條）
         "sect_books": "師門武譜：只在同門自己的畫面，獻式、試練、入譜都寫各人的江湖紀錄（自己的動作走 self 通知），別的同門下次輪詢才補也不礙事",
+        "sect_life": "四門獨門玩法的全服帳（度化、聚義廳、劍塚、清議）：別人的度化、上繳、葬劍、發議都在各人自己同步時補（門派欠的賞 owed），畫面只在師門頁，等下一次輪詢就好",
         "sorties": "出陣約戰（減法季批 3b）：接線了，但推送指紋的那一格在雲端側的 server_push，等他們改；之前開著的分頁照輪詢看到別人貼的約戰",
     },
     "WorldState": {

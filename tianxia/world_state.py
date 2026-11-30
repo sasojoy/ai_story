@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field, model_serializer, model_validator
 from .core.battle_base import BattleInstance, BattleRoundRecord, SiegeInfo
 from .martial_arts import Insight, MartialArt
 from .models import DEFAULT_SEASON_DAYS, BattleDef, Content
-from .state import GearFind, InsightFx, Rumor, SignatureClaim, WeaponRecipe, WorldState
+from .state import ArenaEntry, Equipment, GearFind, InsightFx, Rumor, SignatureClaim, WeaponRecipe, WorldState
 from .tactics import Bout, BoutSide
 
 SeasonPhase = Literal["preparing", "running", "resting"]  # 籌備（管理者還沒開季）／進行中／休季（這一季已結束）
@@ -334,6 +334,93 @@ class SectBook(BaseModel):
     seq: int = 0
 
 
+class DuhuaMark(BaseModel):
+    """白馬寺的度化值（門派四門獨門玩法；Joy 2026-11-30「四個都做！」）記在被打倒的那個人身上的一筆：照世界秒每天自己退。"""
+
+    pts: float = 0.0  # 記在 at 那一刻的點數（此刻有幾點照 zongmen_base.duhua_now 退過再算）
+    at: float = 0.0  # 上一次記帳的世界秒
+    by: list[str] = Field(default_factory=list)  # 這一輪出過手的寺裡的人（名號，照先後）
+    days: dict[str, int] = Field(default_factory=dict)  # 寺裡的人名號鍵 → 最後記他的那個遊戲日（同一對一天一次）
+    warned: bool = False  # 到了聽得見鐘聲的點數，已經在他的江湖紀錄寫過那一句
+
+
+class SectOwed(BaseModel):
+    """門派欠某人的賞（度化成了、上供收到）：他自己下一次同步時領。"""
+
+    pills: int = 0  # 破境丹
+    picks: int = 0  # 第四階素材（自己挑）
+    lines: list[str] = Field(default_factory=list)  # 領的時候寫進江湖紀錄的話
+    fame: int = 0  # 名望（清議上榜、撤下、辯輸；第二批）
+    verdict: str = ""  # 清議上榜：印在名帖上的那一句（「-」＝撤下）
+    verdict_praise: bool = True
+    verdict_until: float = 0.0
+
+
+class SectHall(BaseModel):
+    """青旗寨的聚義廳（這一季）：公庫、上繳過的人、寨裡人的分身（攻寨時守寨用）、攻寨的帳、上供。"""
+
+    silver: int = 0
+    givers: list[str] = Field(default_factory=list)  # 這一季上繳過的（名號鍵）
+    kits: dict[str, ArenaEntry] = Field(default_factory=dict)  # 寨裡的人的分身（名號鍵 → 最近一次同步時抄的）
+    raided_at: float | None = None  # 上一次被攻破的世界秒
+    tries: dict[str, int] = Field(default_factory=dict)  # 攻過寨的人名號鍵 → 那一天的遊戲日（一天一次）
+    log: list[str] = Field(default_factory=list)  # 攻寨與上供的紀事（新的在後，留最近幾筆）
+    tribute_until: float = 0.0  # 上供白馬寺到這一刻（世界秒）
+
+
+class TombSword(BaseModel):
+    """嵩陽劍廬劍塚的一座（第二批）：季末葬的兵器與葬的那一刻抄的分身（劍靈）。跨季留著（SectLife.tomb）。"""
+
+    id: int
+    sword: Equipment
+    owner: str  # 葬劍的人（名號）
+    season: int  # 葬在哪一季
+    guard: ArenaEntry  # 劍靈：葬的那一刻抄的分身
+    taken_by: str = ""  # 問劍得之的人（名號）；空的是還在
+    taken_season: int = 0
+
+
+class Verdict(BaseModel):
+    """潁川書院的一句清議（第二批）：發議的人、評誰、哪一句；兩位同門附議就上榜。"""
+
+    id: int
+    target: str  # 名號
+    poster: str  # 名號
+    word: str
+    praise: bool
+    at: float  # 發議的世界秒（附議的期限從這裡起算）
+    seconds: list[str] = Field(default_factory=list)  # 附議的同門（名號）
+    listed_at: float | None = None  # 上榜的世界秒；None 是還沒上榜
+    kit: ArenaEntry | None = None  # 發議那一刻抄的分身：被貶的人來辯打的是它
+    end: str = ""  # ""＝還在；"withdrawn"＝辯贏撤下；"upheld"＝辯輸；"lapsed"＝沒湊滿附議
+
+
+class SectLife(BaseModel):
+    """四門獨門玩法的全服帳（SharedWorldState.sect_life）。season 是下面這些「這一季」的帳屬於哪一季：對不上就清掉重來（owed 不清）。"""
+
+    season: int = 0
+    duhua: dict[str, DuhuaMark] = Field(default_factory=dict)  # 名號鍵 → 身上的度化值
+    taken: list[str] = Field(default_factory=list)  # 這一季被強行度化過的（名號鍵；一季一次）
+    converters: list[str] = Field(default_factory=list)  # 這一季度化過人的寺裡的人（名號，照先後；上供分破境丹）
+    owed: dict[str, SectOwed] = Field(default_factory=dict)  # 名號鍵 → 門派欠他的賞
+    hall: SectHall = Field(default_factory=SectHall)
+    # 嵩陽劍廬・劍塚（第二批）：tomb、tomb_seq 跨季留著（life_of 換季不清）；其餘是這一季的
+    tomb: list[TombSword] = Field(default_factory=list)
+    tomb_seq: int = 0
+    buried: list[str] = Field(default_factory=list)  # 這一季葬過劍的（名號鍵；一季一把）
+    asked: dict[str, int] = Field(default_factory=dict)  # 名號鍵 → 最後一次問劍的遊戲日（一天一次）
+    tickets: list[str] = Field(default_factory=list)  # 買了試劍帖還沒用的外人（名號鍵）
+    # 潁川書院・清議（第二批）
+    verdicts: list[Verdict] = Field(default_factory=list)
+    verdict_seq: int = 0
+    posted: dict[str, int] = Field(default_factory=dict)  # 名號鍵 → 最後一次發議的遊戲日（一天一句）
+    rewarded: dict[str, list[int]] = Field(default_factory=dict)  # 名號鍵 → [第幾週, 這一週拿了幾份四階]
+    petition: list[str] = Field(default_factory=list)  # 聯名上書剿青旗寨的書院的人（名號）
+
+    def empty(self) -> bool:
+        return self.season == 0 and not self.owed and not self.tomb
+
+
 class JieyiBond(BaseModel):
     """一組結義（結義包 tianxia/features/jieyi/；設計稿 v2 卷一，Joy 2026-11-07「先做丙，跨季保留關係」）：全服、不分季，存在 SharedWorldState.jieyi。
     members 是名號（不是鍵：易名帖整個字串相等的地方都換，名號跟著換），照入義的先後排，就是排行。"""
@@ -442,6 +529,8 @@ class SharedWorldState(BaseModel):
     sect_books: dict[str, SectBook] = Field(default_factory=dict)
     # 結義（結義包，Joy 2026-11-07）：全服、不分季，換季不清。空的時候不寫這個鍵
     jieyi: JieyiBook = Field(default_factory=JieyiBook)
+    # 四門獨門玩法（門派包；Joy 2026-11-30「四個都做！」）：度化值、聚義廳……一律經 core/zongmen_base 讀寫。沒用過的不寫這個鍵
+    sect_life: SectLife = Field(default_factory=SectLife)
 
     @model_serializer(mode="wrap")
     def _drop_empty_sorties(self, handler):
@@ -453,6 +542,8 @@ class SharedWorldState(BaseModel):
                     del data[key]
         if isinstance(data, dict) and "jieyi" in data and self.jieyi.empty():
             del data["jieyi"]
+        if isinstance(data, dict) and "sect_life" in data and self.sect_life.empty():
+            del data["sect_life"]
         return data
 
     def season_phase(self) -> SeasonPhase:
