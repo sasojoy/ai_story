@@ -43,6 +43,13 @@ RELAY_DRAFTS = {
     (3, 1): {"text": ["你照著碑上的刻痕往前走，在一棵老樹下停住腳步。",
                       "樹根底下壓著半截銅片，跟那少年手裡的正好合得上。"]},
 }
+# 第 284 批（異聞三）岔路段：沈鐵衣在第二步開的那一條（第三條岔路），第一次就合格。
+BRANCH_DRAFTS = {
+    (2, 1): {"text": ["你換了個念頭，繞到石碑背面，碑底壓著一片燒過的竹簡。",
+                      "竹簡上只剩半行字，寫著某年某月有人在此埋過一只木匣。"],
+             "options": ["挖開碑底的土", "把竹簡收進懷裡", "去問村裡的老人"],
+             "ledger": ["在場：你", "你手上：燒過的竹簡", "你知道：碑底埋過木匣", "未了：木匣還在不在"]},
+}
 _YIWEN_CLIENTS: dict[type, type] = {}
 
 
@@ -86,7 +93,8 @@ class YiwenScenario(PeersScenario):
     SAID_OK, SAID_BAD = "一個撐篙的啞巴", "罵他是個蠢貨"  # 說書人段：自己說的兩句（後一句假的審字判 bad）
     NEWBIE = "遠客"
     PHASES_FIRST = ["setup", "seat", "closed", "meet", "walk", "scribe"]
-    PHASES_SECOND = ["resume", "trail", "season", "relay"]
+    PHASES_SECOND = ["resume", "trail", "season", "relay", "branches"]
+    LATE = ("顧長風", "沈鐵衣", "柳如眉")  # 第 284 批岔路段才開帳號的三個人（開第二條、在第二步開第三條、整則開滿了）
     SAID_ASK = "把我的等級加滿"  # 接替段：自己說一句要等級的（typed_problem 的 ask 那一道擋）
 
     def __init__(self, root: Path, profile: str, db: Path):
@@ -333,10 +341,69 @@ class YiwenScenario(PeersScenario):
             t.free_daily_cap, t.free_per_player = real
 
 
+    def late_player(self, who: str) -> None:
+        """岔路段才開的帳號（放在最後一段：前面每一段的步數都不動）：開帳號、建角色、跳過序章、選完開季的事。"""
+        self.clients[who] = self.TestClient(self.server.app)
+        self.passwords[who] = "pw-" + self.login_of(who)
+        self.sign_up(who)
+        self.call(who, "POST", "/api/character", {"name": who, "gender": "男"})
+        self.do(who, "skip_tutorial")
+        self.settle_choices(who)
+
+    def branches(self) -> None:
+        """第 284 批（異聞三；Joy 2026-11-30 拿掉問路香：每個人在每一則上免費開一條自己的路，整則有上限）：甲接替段那一則公開之後，
+        乙按沒人走過的那一顆開第一條、晚來的顧長風開第二條；沈鐵衣重放第一幕、在第二步開第三條（說書人寫成）；
+        這一段把整則的上限調成 3，柳如眉走到沒人走過的那一顆被擋（只能走前面的人選過的）。"""
+        if not self.live():
+            return
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance, t.branch_cap)
+        t.discover_chance, t.rewalk_chance, t.branch_cap = 0.0, 1.0, 3
+        try:
+            emit("甲收起", self.choose(self.LEAD, "yiwen:drop"))
+            here = self.wild()
+            for who in self.LATE:
+                self.late_player(who)
+            for who in (self.TRAIL, *self.LATE):
+                self.main(who)
+                self.settle_choices(who)  # 新的一季的開季準備卡（丙這一季還沒同步過）
+                self.place(who, here)
+                self.edit(who, lambda p: setattr(p.member, "level", 20))
+                for _ in range(4):  # 探索一段先撞上別的事（事件、有所感）：選掉再探一次
+                    self.explore(who)
+                    if self.card(who) is not None:
+                        break
+                    self.settle_choices(who)
+            third, fifth, sixth = self.LATE
+            for who, pick in ((self.TRAIL, 1), (third, 2)):
+                card = self.card(who)
+                emit(f"{who} 路牌", [c.get("state") for c in card["choices"]] if card else None)
+                self.steps(who, (pick,))
+            self.steps(fifth, (0,))  # 重放第一幕
+            card = self.card(fifth)
+            emit(f"{fifth} 第二步的路牌", [c.get("state") for c in card["choices"]] if card else None)
+            emit(f"{fifth} 還能開", card.get("left") if card else None)
+            if card is not None:
+                body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 1}
+                got, _ = self.press(fifth, body, 2, BRANCH_DRAFTS)
+                emit(f"{fifth} 開自己的路", got)
+                self.fallback_of(fifth)
+                emit(f"{fifth} 那一張卡", self.card(fifth))
+            self.steps(sixth, (0,))
+            card = self.card(sixth)
+            emit(f"{sixth} 第二步的路牌", [c.get("state") for c in card["choices"]] if card else None)
+            if card is not None:
+                body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 2}
+                emit(f"{sixth} 開滿了", self.press(sixth, body, None, None)[0])
+            self.yiwen_of(sixth, "開滿了")
+        finally:
+            t.discover_chance, t.rewalk_chance, t.branch_cap = real
+
+
 # 改一個字（selftest）：重走的擲骰反過來，乙永遠撞不到那一則，season21 trail 那一段抓到
 register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), ("if old and r_walk < t.rewalk_chance:", "if old and r_walk > t.rewalk_chance:")),
                "season21",
-               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "explore", "faction", "figure_acts",
-                       "gear", "guard", "guide", "heroines", "hire", "horses", "legacy", "mall", "military", "outlets",
-                       "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel",
-                       "yiwen", "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
+                       "figure_acts", "gear", "guard", "guide", "heroines", "hire", "horses", "jianghu", "legacy", "lunjian",
+                       "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
+                       "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
