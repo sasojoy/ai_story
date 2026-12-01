@@ -50,6 +50,23 @@ BRANCH_DRAFTS = {
              "options": ["挖開碑底的土", "把竹簡收進懷裡", "去問村裡的老人"],
              "ledger": ["在場：你", "你手上：燒過的竹簡", "你知道：碑底埋過木匣", "未了：木匣還在不在"]},
 }
+# 第 287 批 mine 段：柳如眉在第二步開的那一條（整則第四條岔路），第一次就合格。
+MINE_DRAFTS = {
+    (2, 1): {"text": ["你不看碑，反倒順著荊棘叢往低處走，聽見草裡有細細的水聲。",
+                      "一道山泉從石縫裡流出來，泉邊擱著一只缺了口的陶碗，碗底還是濕的。"],
+             "options": ["端起陶碗細看", "順著泉水往上找", "在泉邊坐下等人"],
+             "ledger": ["在場：你", "你手上：無", "你知道：泉邊有人剛喝過水", "未了：喝水的人去了哪裡"]},
+}
+# 第 287 批 seek 段：帶尋異符撞見的那一則的第一幕：第一次只有一段（paras，不合格）、重問兩段三個做法（合格）＝寫成、扣一張。
+SEEK_DRAFTS = {
+    (1, 1): {"text": ["你走到渡口，船家正收起纜繩，說今晚不再開船了。"],
+             "options": ["問船家為何不開", "在渡口等到天黑", "沿著河岸往下走"],
+             "ledger": ["在場：你、收纜的船家", "你手上：無", "未了：今晚為何不開船"]},
+    (1, 2): {"text": ["你走到渡口，船家正收起纜繩，說今晚不再開船了。",
+                      "你瞥見他腳邊放著一盞沒點的燈，燈罩上貼著一張寫了字的黃紙。"],
+             "options": ["問船家為何不開", "看清燈罩上的字", "沿著河岸往下走"],
+             "ledger": ["在場：你、收纜的船家", "你手上：無", "對方手上：纜繩", "未了：燈罩上寫的是什麼"]},
+}
 _YIWEN_CLIENTS: dict[type, type] = {}
 
 
@@ -85,16 +102,30 @@ class YiwenScenario(PeersScenario):
     （refuse_typed、tries 1、什麼都沒寫）、再按第一顆（第一次一段太長，重問那一句印出來，重問寫成），第三步寫成（收場）；每一下印那一幕的 fallback。
     接替段（第 269 批，後半最後一段 relay，新的一季）：甲在野地撞見，第一步寫成、第二步自己說要等級的（ask 那一道擋：refuse_typed、tries 不加）、
     再按第一顆兩次都不合格＝替身（做法是第一步沒被選的兩顆加補位）、第三步寫成（提示裡的帳是第一步的，印出來）。
+    以下是異聞三（#354：Joy 2026-11-30 拿掉問路香，一個人在一則上免費開一條自己的路〔per_player_branches〕、整則到 branch_cap 就滿；尋異符）：
+    岔路段（第 284 批，branches）：整則的上限記憶體調成 3；乙、晚來的顧長風在第一步各開一條，沈鐵衣重放甲的第一幕、在第二步開第三條（寫成），
+    柳如眉在同一處看到那一顆 full、按下去回 full_here。
+    開過了段（第 287 批，mine）：上限放回 5；顧長風收起、重走、重放到第二步：沒人走過的那一顆是 mine、自己說 locked，按與自己說都回 mine_here；
+    柳如眉在同一處是 free、開第四條（寫成）。
+    全圖段（第 287 批，tree）：沈鐵衣第三步寫成、柳岸生兩幕替身，各走完印全圖（card.tree，只在走完的卡上）與 left；上限記憶體調成 4 看 branches 0；
+    沈鐵衣用易名帖改名（管理者發元寶、買帖、/api/mall/rename）：旁檔的鍵跟著換（own、left.mine），署名（by_shown）照舊。
+    尋異符段（第 287 批，seek）：新帳號沒有符按帶著回空；異聞記憶體關著買不到、打開買兩張；帶著到野地（這一季野地那一句被佔了）回 seek_none；
+    到渡口必定撞見、看開場、放下都不扣；叫不到說書人回 paid_retry 不扣；第一次不合格、重問合格＝寫成，扣一張、多 SEEK_USED；
+    一季上限記憶體調成 1 後回到原本的機率（調成 0：撞不到）；發掘天數記憶體調成 0 帶著探索回 full；收起符。
     這一軌走不到的：測試內容（test 設定）走舊探索，撞不到異聞（總計畫「對不上的」第 13 條）：那一種設定兩邊照樣一樣；
-    真的模型、B 段排隊與 busy（佇列在測試裡守）、岔路與道具（異聞三）、定論與逾時（異聞四）。"""
+    真的模型、B 段排隊與 busy（佇列在測試裡守）；C 段重數的 full_paths／mine_here 與旁檔 add_node 的 mine、full（要 A、C 之間有人搶先寫）、
+    taken；商品下架之後手上的符、季中關開關；定論與逾時（異聞四）。"""
 
     LEAD, TRAIL, SCRIBE = "霜橋客", "柳岸生", "墨池翁"
     PLAYERS = {LEAD: None, TRAIL: None, SCRIBE: None}
     SAID_OK, SAID_BAD = "一個撐篙的啞巴", "罵他是個蠢貨"  # 說書人段：自己說的兩句（後一句假的審字判 bad）
     NEWBIE = "遠客"
     PHASES_FIRST = ["setup", "seat", "closed", "meet", "walk", "scribe"]
-    PHASES_SECOND = ["resume", "trail", "season", "relay", "branches"]
+    PHASES_SECOND = ["resume", "trail", "season", "relay", "branches", "mine", "tree", "seek"]
     LATE = ("顧長風", "沈鐵衣", "柳如眉")  # 第 284 批岔路段才開帳號的三個人（開第二條、在第二步開第三條、整則開滿了）
+    SAID_MINE = "回頭看一眼來時的路"  # 第 287 批 mine 段：開過一條的人在別處自己說（A 段就擋：mine_here）
+    RENAMED = "寒汀叟"  # 第 287 批 tree 段：沈鐵衣用易名帖改成的名號（原創）
+    SEEKER = "聽松客"  # 第 287 批 seek 段才開帳號的人（帶尋異符）
     SAID_ASK = "把我的等級加滿"  # 接替段：自己說一句要等級的（typed_problem 的 ask 那一道擋）
 
     def __init__(self, root: Path, profile: str, db: Path):
@@ -398,6 +429,181 @@ class YiwenScenario(PeersScenario):
             self.yiwen_of(sixth, "開滿了")
         finally:
             t.discover_chance, t.rewalk_chance, t.branch_cap = real
+
+    # ── 第 287 批：#354 補的三段（mine、tree、seek；接在 branches 後面，前面每一段的步數都不動）──
+
+    def signs(self, who: str, tag: str):
+        """印路牌（每一顆的 state）、left、自己說那一格的 state；回那一張卡。"""
+        card = self.card(who)
+        emit(f"{who} {tag}：路牌", [c.get("state") for c in card["choices"]] if card else None)
+        emit(f"{who} {tag}：還能開", card.get("left") if card else None)
+        emit(f"{who} {tag}：自己說", card["typed"].get("state") if card else None)
+        return card
+
+    def mine(self) -> None:
+        """「你開過了」：顧長風（第一步開過第二條）收起、重走這一則，重放甲的第一幕到第二步：沒人走過的那一顆是 mine、自己說那一格 locked，
+        按下去與自己說都回 mine_here；柳如眉（還沒開過）停在同一個節點，那一顆是 free，開第四條（說書人寫成）；顧長風再看一次三顆都 walked。"""
+        if not self.live():
+            return
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance)
+        t.discover_chance, t.rewalk_chance = 0.0, 1.0
+        third, _, sixth = self.LATE
+        try:
+            emit(f"{third} 收起", self.choose(third, "yiwen:drop"))
+            for _ in range(4):  # 同 branches：探索先撞上別的事就選掉再探
+                self.explore(third)
+                if self.card(third) is not None:
+                    break
+                self.settle_choices(third)
+            self.signs(third, "重走第一步")
+            self.steps(third, (0,))  # 重放甲的第一幕
+            card = self.signs(third, "第二步")
+            if card is not None:
+                body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 2}
+                emit(f"{third} 按沒人走過的那一顆", self.press(third, body, None, None)[0])
+                self.say(third, self.SAID_MINE)
+            card = self.signs(sixth, "第二步")
+            if card is not None:
+                body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 2}
+                got, _ = self.press(sixth, body, 2, MINE_DRAFTS)
+                emit(f"{sixth} 開自己的路", got)
+                self.fallback_of(sixth)
+                self.signs(sixth, "開了之後")
+            self.signs(third, "柳如眉開了之後")
+        finally:
+            t.discover_chance, t.rewalk_chance = real
+
+    def tree(self) -> None:
+        """走完看全圖：沈鐵衣在自己開的那一條走第三步（寫成）、柳岸生在自己那一條按兩下（替身）走完，各印全圖（card.tree）與 left；
+        整則的上限在記憶體調成 4（已經開了四條）再讀一次：left.branches 0、沒人走過的做法照列。
+        沈鐵衣用易名帖改名（管理者發元寶、買帖、POST /api/mall/rename）：旁檔的鍵跟著換，全圖的 own、left.mine 照新的鍵算；
+        署名（by，存的是說話那一刻的名號）照舊。"""
+        if not self.live():
+            return
+        t = self.c.config.yiwen
+        _, fifth, _ = self.LATE
+        real = t.branch_cap
+        try:
+            seen = self.steps(fifth, (0,), 3, RELAY_DRAFTS)
+            emit(f"{fifth} 第三步問了幾次", len(seen))
+            self.done_card(fifth, fifth, "走完")
+            self.steps(self.TRAIL, (0, 0))
+            self.done_card(self.TRAIL, self.TRAIL, "走完")
+            t.branch_cap = 4
+            self.done_card(self.TRAIL, self.TRAIL, "上限 4")
+        finally:
+            t.branch_cap = real
+        self.do(ADMIN, "mall_reissue", {"name": fifth, "amount": 300, "note": "易名", "ref": "sb287-rename-grant"})
+        self.call(fifth, "POST", "/api/mall/buy", {"item": "rename", "ref": "sb287-rename-buy"})
+        self.call(fifth, "POST", "/api/mall/rename", {"name": self.RENAMED})
+        name = self.RENAMED if self.chars.load(self.RENAMED) is not None else fifth  # 改成了就是新名號（伺服器的 session 跟著帳號走）
+        emit(f"{fifth} 改名之後的名號", name)
+        self.done_card(fifth, name, "改名之後")
+        self.done_card(self.TRAIL, self.TRAIL, "沈鐵衣改名之後")
+
+    def done_card(self, who: str, name: str, tag: str) -> None:
+        """走完的那張卡：done、全圖、left、存檔的 done。who 是登入用的（client 照開帳號時的名號），name 是現在的名號。"""
+        card = self.card(who)
+        emit(f"{name} {tag}：done", card.get("done") if card else None)
+        emit(f"{name} {tag}：全圖", card.get("tree") if card else None)
+        emit(f"{name} {tag}：還能開", card.get("left") if card else None)
+        state = self.chars.load(name)
+        w = state.player.yiwen if state is not None else None
+        emit(f"{name} {tag}：存檔的 done", list(w.done) if w is not None else None)
+
+    def roam(self, who: str) -> None:
+        """探索一次；選單被別的事接管（有所感、事件）就照第一顆選掉再探（最多四次），直到撞見卡、或這一段探索走完回到閒著
+        （選單上又有探索＝異聞那一格這一下擲過了）。"""
+        for _ in range(4):
+            self.explore(who)
+            main = self.main(who)
+            ids = self.ids(main)
+            if "act:explore" in ids or any(i.startswith("yiwen:") for i in ids):
+                return
+            for _ in range(6):
+                first = [i for i, o in ids.items() if i.startswith(("choice:", "sense:")) and o.get("enabled")]
+                if not first:
+                    break
+                pick = "sense:let" if "sense:let" in first else first[0]  # 有所感的「畫下來」要另送一筆畫：順其自然
+                ids = self.ids(self.choose(who, pick))
+
+    def seek_of(self, who: str, tag: str) -> None:
+        """main.yiwen.seek、錢包餘額、存檔的 seek_on／seeks_used。"""
+        from tianxia.characters import name_key
+        from tianxia.wallet import Wallet
+
+        main = self.main(who)
+        main = main.get("main", main) if isinstance(main, dict) else {}
+        y = main.get("yiwen") if isinstance(main, dict) else None
+        emit(f"{who} {tag}：main.yiwen.seek", y.get("seek") if isinstance(y, dict) else None)
+        w = self.chars.load(who).player.yiwen
+        emit(f"{who} {tag}：存檔", [w.seek_on, w.seeks_used] if w is not None else None)
+        emit(f"{who} {tag}：餘額", Wallet(self.world.db).balance(name_key(who)))
+
+    def seek(self) -> None:
+        """尋異符：聽松客沒有符按帶著（回空）；異聞在記憶體關著時買不到（沒上架）、打開買兩張；帶著到野地探索（野地唯一那句這一季被佔了：seek_none）；
+        到渡口探索必定撞見、看開場、放下（不扣）；再撞見，叫不到說書人回 paid_retry（不扣）、說書人第一次不合格重問合格＝寫成（扣一張、多 SEEK_USED 那一句）；
+        放下（提早公開）、一季上限在記憶體調成 1：再探索回到原本的機率（調成 0：撞不到）；上限放回、季的發掘天數調成 0：帶著探索回 full 那一句；收起符。"""
+        if not self.live():
+            return
+        who = self.SEEKER
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance, t.seek_per_player, t.discover_until_day, t.enabled)
+        t.discover_chance, t.rewalk_chance = 0.0, 0.0
+        try:
+            self.late_player(who)
+            self.main(who)
+            self.settle_choices(who)
+            self.place(who, self.wild())
+            self.edit(who, lambda p: setattr(p.member, "level", 20))
+            emit(f"{who} 沒有符按帶著", self.choose(who, "yiwen:seek:on"))
+            self.seek_of(who, "沒有符")
+            self.do(ADMIN, "mall_reissue", {"name": who, "amount": 1000, "note": "尋異", "ref": "sb287-seek-grant"})
+            t.enabled = False
+            self.call(who, "POST", "/api/mall/buy", {"item": "yiwen_seek_1", "ref": "sb287-seek-off"})
+            t.enabled = real[4]
+            for n in (1, 2):
+                self.call(who, "POST", "/api/mall/buy", {"item": "yiwen_seek_1", "ref": f"sb287-seek-{n}"})
+            self.seek_of(who, "買了兩張")
+            emit(f"{who} 帶著", self.choose(who, "yiwen:seek:on"))
+            self.roam(who)
+            emit(f"{who} 野地的卡", self.card(who))
+            self.seek_of(who, "野地撞不到")
+            self.place(who, self.place_of("ford"))
+            self.roam(who)
+            card = self.card(who)
+            emit(f"{who} 渡口的卡", [card.get("mark"), card.get("opening"), card.get("tale")] if card else None)
+            self.seek_of(who, "撞見")
+            emit(f"{who} 看開場", self.choose(who, "yiwen:open"))
+            emit(f"{who} 放下", self.choose(who, "yiwen:drop"))
+            self.seek_of(who, "放下")
+            self.roam(who)
+            card = self.card(who)
+            emit(f"{who} 再撞見的卡", [card.get("mark"), card.get("opening"), card.get("tale")] if card else None)
+            if card is not None:
+                body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": 0}
+                emit(f"{who} 叫不到說書人", self.press(who, body, None, None)[0])
+                self.seek_of(who, "叫不到")
+                got, seen = self.press(who, body, 1, SEEK_DRAFTS)
+                emit(f"{who} 第一幕", got)
+                emit(f"{who} 第一幕問了幾次", len(seen))
+                self.fallback_of(who)
+            self.seek_of(who, "寫成")
+            emit(f"{who} 放下寫成的那一則", self.choose(who, "yiwen:drop"))
+            t.seek_per_player = 1
+            self.roam(who)
+            emit(f"{who} 用滿了之後的卡", self.card(who))
+            self.seek_of(who, "用滿了")
+            t.seek_per_player = real[2]
+            t.discover_until_day = 0
+            self.roam(who)
+            emit(f"{who} 季的發掘期過了的卡", self.card(who))
+            t.discover_until_day = real[3]
+            emit(f"{who} 收起符", self.choose(who, "yiwen:seek:off"))
+            self.seek_of(who, "收起")
+        finally:
+            t.discover_chance, t.rewalk_chance, t.seek_per_player, t.discover_until_day, t.enabled = real
 
 
 # 改一個字（selftest）：重走的擲骰反過來，乙永遠撞不到那一則，season21 trail 那一段抓到
