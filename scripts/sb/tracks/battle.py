@@ -1860,7 +1860,7 @@ register_track("muster", MusterScenario, _BATTLE_MUTATION, "week7", full_same_as
 _PROGRESS_MUTATION = (("tianxia/features/battle/progress.py", "tianxia/engine.py"), ('name}論功：" + ', 'name}論功！" + '))
 register_track("progress", ProgressScenario, _PROGRESS_MUTATION, "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "guard", "guide", "heroines", "horses", "identity", "jianghu",
-                       "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tale", "tavern", "territory_acts", "titles", "travel",
-                       "unfold", "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "feast", "figure_acts", "guard", "guide", "horses", "identity", "jianghu", "legacy",
+                       "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tale", "tavern", "territory_acts", "titles", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

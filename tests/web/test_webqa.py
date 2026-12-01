@@ -1407,7 +1407,8 @@ def test_round_x_wears_a_title_through_the_public_route():
     from types import SimpleNamespace as NS
 
     stage = _load("stage_lib")
-    sword, axe, plain = NS(id="兵:2", original=True, secret="s1"), NS(id="兵:1", original=True, secret="s2"), NS(id="兵:3", original=False, secret=None)
+    sword, axe, plain = (NS(id="兵:2", name="青霜", original=True, secret="s1"), NS(id="兵:1", name="裂岳", original=True, secret="s2"),
+                         NS(id="兵:3", name="鐵刀", original=False, secret=None))  # 第 285 批：判斷改問 titles 的 divine_owner，它讀名字
     p = NS(weapon=axe, armor=None, rack=[sword, plain], held_gear=[])
     assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2"], "戴著的、不是原品的不算"
     text = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
@@ -1467,3 +1468,76 @@ def test_a_scheme_flip_not_drawn_is_only_listed_in_info(compare, tmp_path):
     assert out["real"] == [] and out["tool"] == [], "不因此紅"
     assert out["info"]["scheme flip not drawn"] == ["B 001_scene 375-light"]
     assert "scheme flip not drawn" not in compare.compare(a, _walk_1280(tmp_path / "c"), HOSTS)["info"]
+
+
+def test_stage_mate_asks_the_real_recruits_checks(monkeypatch):
+    # 第 285 批：mate 叫真的招募用的那兩個檢查，不自己抄條件。recruit_problem（陣營照 side_in、名下滿了；roster.on 開著才問，同 roster.recruit）
+    # 擋了就換下一位，名下滿了每一位都擋＝None、不寫；historical_closed（五項屬性的季歷史武將不同行）只記一行、不擋（擋了 xk_person 那幾景全沒了）
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    owners, asked = {}, []
+    season = NS(tag="這一季")
+
+    def problem(state, content, world, cid):
+        asked.append((cid, state.world))
+        if sum(1 for v in owners.values() if v == state.player.name) >= content.config.cap:
+            return "名下滿了"
+        return "陣營不合" if content.characters[cid].side_now not in (None, state.player.faction) else None
+
+    def try_recruit(cid, who, cap=None):
+        if cid in owners:
+            return False
+        owners[cid] = who
+        return True
+
+    roster = NS(_capped=lambda content: {"cap": content.config.cap}, owned_by=lambda world, cid: owners.get(cid),
+                _seed_starting_skills=lambda world, cid, ch: None, on=lambda content: content.config.on, recruit_problem=problem,
+                historical_closed=lambda state, content, cid: state.world is season and content.config.closed)
+    team = NS(add_to_team=lambda state, cid: state.player.team.append(cid) or [])
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: {"tianxia.roster": roster, "tianxia.team": team}[n]))
+    figures = {"guanyu": NS(recruitable=True, side=None, side_now="guan"), "zhangjiao": NS(recruitable=True, side="guan", side_now="huang"),
+               "hermit": NS(recruitable=True, side=None, side_now=None)}
+    st = NS(player=NS(name="沈浪", faction="huang", team=[]), world="存檔上的")
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    world = NS(try_recruit=try_recruit, get_season=lambda: season)
+    content = NS(characters=figures, config=NS(cap=1, on=True, closed=True))
+    why = []
+    assert stage.mate(chars, content, world, "沈浪", why=why) == "zhangjiao", "關羽此刻歸官軍（side_in）擋掉；張角存檔寫官軍、此刻歸黃巾，照真的檢查收"
+    assert why == ["refused guanyu", "closed zhangjiao"] and st.player.team == ["zhangjiao"] and saved == [st]
+    assert asked == [("guanyu", season), ("zhangjiao", season)] and st.world == "存檔上的", "檢查讀這一季，問完放回原狀"
+    why.clear()
+    assert stage.mate(chars, content, world, "沈浪", why=why) is None, "名下滿了：每一位都擋"
+    assert why == ["refused guanyu", "refused zhangjiao", "refused hermit"] and saved == [st] and owners == {"zhangjiao": "沈浪"}, "不寫"
+    # roster.on 關著（同 roster.recruit 不問 recruit_problem）：照舊比存檔的陣營
+    owners.clear()
+    asked.clear()
+    assert stage.mate(chars, NS(characters=figures, config=NS(cap=3, on=False, closed=False)), world, "沈浪") == "guanyu"
+    assert asked == []
+    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
+    assert "stage.mate(chars, content, world, '沈浪', why=w)" in text and 'c.log("mate", "none")' in text and "c.report.facts.mate_closed = true" in text
+
+
+def test_stage_divine_originals_leaves_out_what_divine_owner_does(monkeypatch):
+    # 第 285 批：哪幾件算，問 titles 的 divine_owner（原品、有秘方、名字沒有「無名」），一件一件當成身上唯一的那一件問，不自己抄條件
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    named, unnamed, plain, worn = (NS(id="兵:2", name="青霜", original=True, secret="s"), NS(id="兵:4", name="無名劍", original=True, secret="s"),
+                                   NS(id="兵:3", name="鐵刀", original=False, secret=None), NS(id="兵:1", name="裂岳", original=True, secret="s"))
+    p = NS(weapon=worn, armor=None, rack=[named, unnamed, plain], held_gear=[])
+    asked = []
+
+    def owner(state):
+        asked.append((state.player.weapon.id, state.player.armor))
+        w = state.player.weapon
+        return w.original and bool(w.secret) and "無名" not in w.name
+
+    fs = NS(owned_gear=lambda pl: [pl.weapon, *pl.rack])
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: {"tianxia.forge_secrets": fs, "tianxia.features.titles.rules": NS(divine_owner=owner)}[n]))
+    assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2"], "無名的排掉；戴著的不問"
+    assert asked == [("兵:2", None), ("兵:4", None), ("兵:3", None)]
+    # 沒有 titles 包的舊程式：照第 281 批的判斷
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: fs if n == "tianxia.forge_secrets" else (_ for _ in ()).throw(ImportError(n))))
+    assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2", "兵:4"]

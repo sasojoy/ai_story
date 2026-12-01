@@ -259,7 +259,7 @@ register_track("reckon", ReckonScenario, (("tianxia/engine.py", "tianxia/feature
                                           ("fresh.player.gift_day, fresh.player.gifts_today = old.player.gift_day, old.player.gifts_today",
                                            "fresh.player.gift_day, fresh.player.gifts_today = old.player.gift_day, 0")), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "identity",
-                       "jieyi", "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal",
-                       "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles",
-                       "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "identity", "jieyi",
+                       "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "seclusion",
+                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel",
+                       "unfold", "yiwen", "zhuan", "zongmen"))

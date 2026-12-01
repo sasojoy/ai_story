@@ -31,6 +31,23 @@ class FakeJudge:
         return model(advantage=6, a_wins=JUDGE_A, b_wins=JUDGE_B)
 
 
+class SwingJudge(FakeJudge):
+    """第 284 批：照問的先後依序回 advs 裡的優勢（超界的 99、-99 由 judge.ask 夾成 ±ADV_MAX 才存）；copy.copy 的複本共用同一張清單。"""
+
+    def __init__(self, advs) -> None:
+        super().__init__()
+        self.advs = list(advs)
+
+    def chat_structured(self, messages, model, **kw):
+        self.asked.append(messages[-1]["content"])
+        return model(advantage=self.advs[(len(self.asked) - 1) % len(self.advs)], a_wins=JUDGE_A, b_wins=JUDGE_B)
+
+
+PROMPT_A = "身後現出神龍盤旋而下一掌拍落"  # 畫坊下單的兩句（原創，各含一樣要畫的巨物）
+PROMPT_B = "腳下湧出麒麟踏雲撞向對手"
+ART_A, ART_B = "挽燈回風掌", "鳴劍歸雲手"  # 直接穿的兩門武功（原創名字）
+
+
 def _sha(value) -> str:
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
@@ -55,10 +72,24 @@ class TourneyScenario(Clocked):
     換季：收季、開下一季，上一季那一份留在上一季（跟季走）；新的一季第一次同步就新開一份、只寫上一季論劍榜第一的金印（crowned、crown，週數空的；有金印另多一則傳聞，main.lunjian.crown 讀它），PlayerState.lunjian 還沒用的照帶、朱印清掉（跟帳號走）。
     假人：一位假人直接拜進第一門（zongmen.rules.join，假人沒有帳號、不走 API；同 oath 直接建檔），印 bots.idle、打分數、整季機器人的挑法、輪到自己一步。
     輸出裡分不出誰是假人（名字是原創的，跟真人同一種寫法）。
-    test 設定：測試內容沒有門派，拜不了門、報不了名，main 沒有 lunjian 鍵、戰策一律回 PLAN_SHUT（只比得到關著與報不了的樣子）。
+    第 284 批（#343 門派論劍第二批）接在後半最後三段：
+    aftermath（換季之後）：論劍壁 wall.wall 現算的每一段與 GET /lunjian/wall（鳴劍子登入 200、新的沒登入 client 401、記憶體裡關掉開關 404）；
+    凌煙閣（tourney 收了第一季、論劍榜第一是白馬寺）main.lingyan、登入與沒登入 GET /lingyan、hall.hall 的卷，「天下第一門」那一格（門派、上台的三位）由這一軌守。
+    giftweek（第二季）：新開挽燈郎、攜舟客兩個帳號，各拜第一、第二門、報名；每一週讀壁（打之前、打完之後）、撥到抽籤與開打，
+    假判讀 SwingJudge 三場依序回 99、-99、6（judge.ask 夾成 ±10 才存，calls 印出來）；和局沒有匣、再打下一週（最多兩週，season21、week7 第一週和局、第二週白馬寺勝）；
+    勝的那一位照選單開匣。禮匣照種子（rules.roll：名號＋開過幾個，不是擲骰），兩個原創名字第一次開匣是絕招動畫（moves 1），所以 moves 是玩出來的、不寫狀態。
+    studio（畫坊，looks）：開出免費一次的那一位 POST /api/looks/move 帶 free——還沒有自己的武功（先練一門……）→ 直接穿一門全服登記的武功（寫狀態，
+    理由：自創、合成要心得與意境、三段式取名，craft、arts 兩軌守；畫坊只問現在練的是不是全服登記的）→ 下單（價錢 0、論劍的免費一次、免費次數 1→0、錢包不動）→
+    再下一張（有單在做：OPEN_ORDER，輪不到數免費次數）→ 撤回（免費次數還回來、帳本多一筆）→ 記憶體裡關掉論劍開關再帶 free 下單（照收：畫坊與 vouchers_left 不看論劍開關）、撤回 →
+    鳴劍子（沒開過絕招動畫）穿一門、硬帶 free（NO_FREE）；最後全部撤回。不連外：環境不設 TIANXIA_LOOK_GEN（不畫圖、等管理者上傳），沒帶 draft 時路由在鎖外問的
+    client 是 harness 的 DeadClient（丟連線錯誤，落回關鍵字導演）。
+    test 設定：測試內容沒有門派，拜不了門、報不了名，main 沒有 lunjian 鍵、戰策一律回 PLAN_SHUT（只比得到關著與報不了的樣子）；論劍壁是空的、
+    凌煙閣關著（404），giftweek 印「沒有門派」、studio 沒有開出免費一次的人。
     這一軌走不到的：背景執行緒 lunjian-judge 本身（Feature.threads 只在 server.main 開；這裡同步叫它那一輪 judge_round）、殼的佇列忙（QUEUE 是 None）、
     模型回的字有數字或太長（judge.clean，包的 test_lunjian_plans.py 守）；單數門派對江湖試劍客、上一週同一對換對手（兩門每週都是同一對）；
-    禮匣開出元寶（商城開著的季照引擎，商城關著換成素材，開出什麼照種子）；江湖頁「論劍」那一層的畫面（web/lunjian.js，網頁走查 v 回合守）。"""
+    禮匣開出元寶（商城開著的季照引擎，商城關著換成素材，開出什麼照種子）；江湖頁「論劍」那一層的畫面（web/lunjian.js，網頁走查 v 回合守）；
+    rules.swing_of 自己那一道夾（judge.ask 與 rule_call 都先夾過才存，經公開路由收到的永遠在 ±10 內；超界的由 judge.ask 那一道守）；
+    畫坊的產圖、管理者上傳上架（/api/do/moves_upload 會寫圖檔）、上架之後免費次數用完的那一種 NO_FREE、試劍客贏了不上壁。"""
 
     A1, A2, LATE = "鳴劍子", "守拙生", "晚到郎"
     B1, B2 = "折梅客", "聽松翁"
@@ -66,8 +97,9 @@ class TourneyScenario(Clocked):
     BOT = "擂甲"
     PLAYERS = {A1: None, A2: None, B1: None, B2: None, LONER: None, LATE: None}
     NEWBIE = "台下客"
+    GIFTED = ("挽燈郎", "攜舟客")  # 第 284 批 giftweek 才開的帳號（不加進 PLAYERS：會改 setup、舊段全變）
     PHASES_FIRST = ["setup", "seat", "closed", "open", "half"]
-    PHASES_SECOND = ["resume", "draw", "plans", "judge", "pay", "week2", "season", "machines"]
+    PHASES_SECOND = ["resume", "draw", "plans", "judge", "pay", "week2", "season", "machines", "aftermath", "giftweek", "studio"]
 
     def tune(self) -> None:
         cfg = self.c.config
@@ -307,11 +339,215 @@ class TourneyScenario(Clocked):
         self.bot_turn(self.BOT, "lunjian:")
         self.book("假人之後")
 
+    # ── 第 284 批：論劍壁、凌煙閣「天下第一門」、禮匣的免費絕招動畫與畫坊（#343）──
+
+    def wall(self, tag: str) -> None:
+        """讀論劍壁：wall.wall 現算的每一段（季、每一格、卷頭的金印）；鳴劍子 GET /lunjian/wall 與一個新的沒登入 client（狀態、長度、整頁 sha256）。"""
+        import dataclasses
+
+        from tianxia.features.lunjian import actions, wall
+
+        emit(f"論劍壁 {tag}：wall.wall", [dataclasses.asdict(b) for b in wall.wall(self.world, self.c, actions.GUEST_SECT)])
+        for who, client in (("登入", self.clients[self.A1]), ("沒登入", None)):
+            self.begin()
+            r = (client or self.TestClient(self.server.app)).get("/lunjian/wall")
+            emit(f"論劍壁 {tag}：{who} GET /lunjian/wall", {"status": r.status_code, "len": len(r.text),
+                                                           "sha": hashlib.sha256(r.text.encode("utf-8")).hexdigest()})
+
+    def aftermath(self) -> None:
+        """換季之後：論劍壁三種讀法（登入、沒登入、開關關著），凌煙閣第 1 卷「天下第一門」那一格（tourney 收了第一季、論劍榜第一是有的）。"""
+        import dataclasses
+
+        from tianxia.features.lingyan import hall
+
+        self.wall("換季之後")
+        self.c.config.lunjian.enabled = False
+        try:
+            self.begin()
+            r = self.clients[self.A1].get("/lunjian/wall")
+            emit("論劍壁 開關關著：登入 GET /lunjian/wall", [r.status_code, r.text[:200]])
+        finally:
+            self.c.config.lunjian.enabled = True
+        emit("凌煙閣開關", self.c.config.lingyan.enabled)
+        main = self.main(self.A1)
+        emit("凌煙閣：main.lingyan", main.get("lingyan") if isinstance(main, dict) else None)
+        for who, client in (("登入", self.clients[self.A1]), ("沒登入", None)):
+            self.begin()
+            r = (client or self.TestClient(self.server.app)).get("/lingyan")
+            emit(f"凌煙閣：{who} GET /lingyan", {"status": r.status_code, "len": len(r.text), "sha": hashlib.sha256(r.text.encode("utf-8")).hexdigest(),
+                                                "天下第一門": "天下第一門" in r.text})
+        scrolls, live = hall.hall(self.world, self.c)
+        emit("凌煙閣：卷", {"live": live, "scrolls": [dataclasses.asdict(s) for s in scrolls]})
+        emit("凌煙閣：天下第一門那一格", [[s.number, c.name, [[h.label, h.deed] for h in c.honors if h.kind == hall.LUNJIAN]] for s in scrolls for c in s.cells
+                                     if any(h.kind == hall.LUNJIAN for h in c.honors)])
+
+    def newcomer(self, who: str) -> None:
+        """第二季才來的人：開帳號、建角色、略過教學、選掉待選的事件（同 base.setup 那幾行）；後半的 login_all 只重登已有的，新段開的不受影響。"""
+        self.clients[who] = self.TestClient(self.server.app)
+        self.passwords[who] = "pw-" + self.login_of(who)
+        self.sign_up(who)
+        self.call(who, "POST", "/api/character", {"name": who, "gender": "男"})
+        self.do(who, "skip_tutorial")
+        self.settle_choices(who)
+
+    def edit_state(self, name: str, fn) -> None:
+        with self.world.action_lock():
+            state = self.chars.load(name)
+            fn(state)
+            self.chars.save(state)
+
+    def moves_of(self, who: str) -> int:
+        main = self.main(who)
+        lj = main.get("lunjian") if isinstance(main, dict) else None
+        return int(lj.get("moves") or 0) if isinstance(lj, dict) else 0
+
+    def gift_week(self, n: int) -> None:
+        """第二季的一週：挽燈郎、攜舟客報名 → 讀壁（還沒打）→ 撥到抽籤、開打 → 假判讀（三場依序 99、-99、6）判 → 兩位同步拿賞、照選單開匣 → 讀壁。"""
+        week = self.week_no()
+        for who in self.GIFTED:
+            self.press(who, "lunjian:sign")
+        self.wall(f"第二季第 {n} 趟還沒打")
+        self.to_time(self.when("draw", week), f"第二季第 {n} 趟抽籤", self.LONER, exact=True)
+        self.to_time(self.when("fight", week), f"第二季第 {n} 趟開打的時刻", self.LONER, exact=True)
+        from tianxia.features.lunjian import routes
+
+        client, wrote = SwingJudge((99, -99, 6)), []
+        for _ in range(4):
+            got = routes.judge_round(self.server, client)
+            wrote.append(got)
+            if not got:
+                break
+        lw = self.world.get_season().lunjian
+        w = next((x for x in (lw.weeks if lw is not None else []) if x.week == week), None)
+        emit(f"第二季第 {n} 趟判讀", {"寫了": wrote, "問了幾次": len(client.asked),
+                                     "calls": [[[c.seat, c.adv, c.model] for c in m.calls] for m in (w.matches if w is not None else [])]})
+        for who in self.GIFTED:
+            main = self.look(who, f"第二季第 {n} 趟開打之後")
+            self.latest(who, main, "同步")
+            self.bag(who, f"第二季第 {n} 趟拿了賞")
+        for who in self.GIFTED:
+            ids = self.ids(self.main(who))
+            for oid in ("lunjian:open_top", "lunjian:open"):
+                if oid in ids:
+                    self.press(who, oid)
+            self.bag(who, f"第二季第 {n} 趟開了匣")
+            emit(f"{who} 第二季第 {n} 趟：main.lunjian.moves", self.moves_of(who))
+        self.book(f"第二季第 {n} 趟打完")
+        self.wall(f"第二季第 {n} 趟打完")
+
+    def giftweek(self) -> None:
+        """第二季：新來的兩位各拜一門、報名，打一週（和局、開不出絕招動畫就再打一週，最多兩週）。禮匣照種子（rules.roll：名號＋開過幾個），
+        兩個原創名字第一次開匣普通、頂匣都是絕招動畫（計畫第二節照預設表算過），所以不寫 moves、照玩出來的印。"""
+        sects = self.sects()
+        for who in self.GIFTED:
+            self.newcomer(who)
+        if not sects:
+            emit("第二季：沒有門派，拜不了門", None)
+            return
+        for sid, who in zip(sects, self.GIFTED):
+            self.place(who, self.c.sects[sid].location)
+            self.press(who, f"zongmen:join:{sid}")
+        emit("第二季新來的兩位的門派", {who: self.chars.load(who).player.sect for who in self.GIFTED})
+        for n in (1, 2):
+            if n > 1:
+                from tianxia import calendar
+
+                self.to_time(calendar.week_start(self.week_no() + 1, self.c, self.world.get_season()), "第二季下一週", self.LONER)
+            self.gift_week(n)
+            if any(self.moves_of(who) > 0 for who in self.GIFTED):
+                return
+        emit("第二季兩週都沒開出絕招動畫", None)
+
+    def studio_view(self, who: str, tag: str) -> None:
+        """畫坊那一側：GET /api/looks 的 moves.free、main.lunjian.moves、錢包餘額與帳本筆數、每一張絕招單（價錢、是不是論劍的免費一次、狀態、退了沒）。"""
+        from tianxia.characters import name_key
+        from tianxia.core import lunjian_base
+        from tianxia.wallet import Wallet
+
+        _, data = self.call(who, "GET", "/api/looks")
+        looks = data.get("moves") if isinstance(data, dict) else None
+        w, key = Wallet(self.world.db), name_key(who)
+        emit(f"畫坊 {tag}：{who}", {
+            "looks.moves.free": looks.get("free") if isinstance(looks, dict) else looks,
+            "main.lunjian.moves": self.moves_of(who),
+            "balance": w.balance(key), "ledger": len(w.ledger(key)),
+            "orders": [[b.price, bool((b.data or {}).get(lunjian_base.VOUCHER)), (b.data or {}).get("status"), b.refunded is None]
+                       for b in w.purchases(key) if "scene" in (b.data or {})],
+        })
+
+    def open_orders(self, who: str) -> list[int]:
+        from tianxia.characters import name_key
+        from tianxia.features.looks import moves, orders
+        from tianxia.wallet import Wallet
+
+        return [m.pid for m in moves.mine(Wallet(self.world.db), name_key(who)) if m.status in orders.CAN_WITHDRAW]
+
+    def order(self, who: str, prompt: str, ref: str, tag: str) -> None:
+        status, data = self.call(who, "POST", "/api/looks/move", {"prompt": prompt, "ref": ref, "free": True})
+        emit(f"畫坊 {tag}：{who} 帶 free 下單 {status}", data.get("message") if isinstance(data, dict) else data)
+
+    def withdraw_all(self, who: str, tag: str) -> None:
+        for pid in self.open_orders(who):
+            status, data = self.call(who, "POST", "/api/looks/withdraw", {"id": pid, "kind": "move"})
+            emit(f"畫坊 {tag}：{who} 撤回 {status}", data.get("message") if isinstance(data, dict) else data)
+
+    def wear(self, who: str, name: str) -> None:
+        """直接穿一門全服登記的武功（同 aftermath.thick 與 tests/core/test_engine.py 的 _wear_trait_art；理由：自創、合成要心得、意境與三段式取名，
+        這一軌走不到，craft、arts 兩軌守；畫坊只問「現在練的是不是全服登記的」）。"""
+        from tianxia import arts as arts_mod
+        from tianxia.martial_arts import Insight, generate_from_name
+
+        iid = f"悟:{name}"
+        art = generate_from_name(name, "武學", name, attribute="實").model_copy(
+            update={"origin": "fused", "affinity": ["實"], "slot_adjust": max(0, 1 - arts_mod.slot_count(self.c, "下品"))})
+        emit(f"{who} 登記 {name}", self.world.claim_skill_name(art))
+
+        def fn(state) -> None:
+            p = state.player
+            p.own_insights[iid] = Insight(id=iid, name=name[:2], attribute="實")
+            p.insight_strength[iid] = 1
+            p.insights = [*p.insights, iid]
+            p.art_slots[art.id] = [iid]
+            p.member.wugong_id = art.id
+            p.art_quality[art.id] = "下品"
+        self.edit_state(who, fn)
+
+    def studio(self) -> None:
+        """畫坊（looks）用論劍禮匣開出的免費一次：沒有自己的武功（NO_ART）→ 穿一門 → 帶 free 下單（免費次數少一、錢包不扣）→ 再下一張（有單在做：OPEN_ORDER，
+        輪不到數免費次數）→ 撤回（還回來）→ 論劍開關關著再帶 free 下一張（照實印）→ 撤回；鳴劍子（沒開過絕招動畫）穿一門、硬帶 free（NO_FREE）。
+        不連外：環境沒設 TIANXIA_LOOK_GEN（不畫圖、等管理者上傳），沒帶 draft 時路由在鎖外問的 client 是 harness 的 DeadClient（丟連線錯誤，落回關鍵字導演）。"""
+        who = next((x for x in self.GIFTED if x in self.clients and self.moves_of(x) > 0), None)
+        emit("畫坊：開出免費一次的那一位", who)
+        if who is None:
+            return
+        self.studio_view(who, "穿武功之前")
+        self.order(who, PROMPT_A, "sb284-free-0001", "沒有自己的武功")
+        self.wear(who, ART_A)
+        self.studio_view(who, "穿了武功")
+        self.order(who, PROMPT_A, "sb284-free-0002", "第一張")
+        self.studio_view(who, "第一張之後")
+        self.order(who, PROMPT_B, "sb284-free-0003", "有單在做")
+        self.withdraw_all(who, "撤回第一張")
+        self.studio_view(who, "撤回之後")
+        self.c.config.lunjian.enabled = False
+        try:
+            self.order(who, PROMPT_B, "sb284-free-0004", "論劍關著")
+            self.studio_view(who, "論劍關著")
+            self.withdraw_all(who, "論劍關著")
+        finally:
+            self.c.config.lunjian.enabled = True
+        self.wear(self.A1, ART_B)
+        self.studio_view(self.A1, "沒有免費次數")
+        self.order(self.A1, PROMPT_B, "sb284-free-0005", "沒有免費次數")
+        for x in (who, self.A1):
+            self.withdraw_all(x, "收尾")
+            self.studio_view(x, "收尾")
+
 
 # 改一個字（selftest）：戰策的字數上限多放一個字（> n 改 > n + 1），31 個字的戰策被收下，season21 plans 那一段鳴劍子第一句抓到
 register_track("tourney", TourneyScenario, (("tianxia/features/lunjian/actions.py",), ("    if len(plan) > n:", "    if len(plan) > n + 1:")), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "heroines", "hire", "horses", "legacy",
+                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "legacy", "lingyan",
                        "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
                        "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
                        "zongmen"))

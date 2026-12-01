@@ -10,12 +10,17 @@
       照 covers.json 改寫 scripts/sb/base.py 與 scripts/sb/tracks/*.py 每一處 register_track 的 covers=（有就取代、沒有就加；CRLF 照原樣）。
   python scripts/sb/covers_measure.py verify [<根>] --out <資料夾> --mutate <檔> <舊> <新> --covers <包> [--profiles season21] [--jobs 4]
       反向驗：<根> 的 HEAD 用 git archive 解一份當 base（解過就重用），抄一份改那一句當 head，跑 same_behavior compare 全軌（--no-bots、
-      base 那一側開 --cache，第二對起不重跑）；印 --covers 挑到的軌紅了幾軌、沒挑到的軌紅了哪幾軌。沒挑到的有紅、或挑到的一軌都沒紅，結束碼 1。
+      base 那一側開 --cache，第二對起不重跑）；印 --covers 挑到的軌紅了幾軌、沒挑到的軌紅了哪幾軌。
+      結束碼（第 283 批拆開，以前一律 1）：0 好；3 挑到的一軌都沒紅（最重）；4 挑到的有紅、沒挑到的也紅；5 有軌沒結果；
+      同時成立取最重 3＞4＞5；1、2 是工具自己壞（那一句不是剛好一處、參數錯）。--bots 同一套，沒有 5。
 第 112 批：measure 不帶 --tracks 時連 harness.BOT_SEATS 每個座位、它登記的每種設定一起量（same_behavior bots，從 runner 被叫的那一刻開始記），
 寫 <out>/<設定>/bots_<座位>.json；--seats a,b 只量座位（軌的那一份要先量好）。analyze 的座位 covers＝扣掉同一設定**軌**的共同組之後碰到的包
 （座位不參與算共同組），寫進 covers.json 的 bots:<座位>；write 連 register_bots 的 covers= 一起改（--seats-only 只改座位）；
 verify --bots 改一句之後每個座位 base／head 各跑一次，harness.pick_seats 挑到的要紅、沒挑到的不准紅。
 量完記得刪 <out> 底下的 *.txt 與 tmp/（一軌輸出約 1 MB）。
+第 283 批：measure --lines 另外對 features/ 底下的函式記走到的行（json 多 "lines"，一軌約大一半，慢約 1%；不帶時一個位元組不變）；
+analyze <資料夾> --blind 走另一條路（不寫 covers.json）：共同組裡的包函式，至少一軌走到、ALWAYS 一軌都沒走到的行，分 a（走到的軌全挑得到）、
+b（有的挑得到有的挑不到）、c（一條都挑不到），寫 blind.json、blind.md。限制：走不到一定看不出，走到了不一定看得出——ALWAYS 走到卻看不出的行量不到，只能靠 verify 抽。
 """
 from __future__ import annotations
 
@@ -99,9 +104,73 @@ def always_gaps(by_profile: dict[str, dict[str, dict]], threshold: float, always
     return gaps
 
 
+BLIND_RANK = {"a": 0, "b": 1, "c": 2}  # 第 283 批：函式、包的類別取最壞（c > b > a）
+
+
+def blind_lines(by_profile: dict[str, dict[str, dict]], threshold: float, always, pick, seats_by_profile: dict[str, dict[str, dict]] | None = None) -> list[dict]:
+    """第 283 批：共同組裡的包函式，「至少一軌走到、ALWAYS 軌一軌都沒走到」的行（要 measure --lines 量的 json）。
+    pick(包) → 那一包 --changed 挑到的軌（analyze --blind 傳 harness.pick_tracks([包])）。每一行：走到的軌 T、挑到的 P；
+    a＝T 全在 P 裡、c＝T 跟 P 沒有交集（改了那一行 --changed 的閘門可能整個看不到）、b＝其他。
+    回的列照設定、走到的軌數（少的前）、包、檔、行排；seats 只供參考（座位不算共同組、不進分類）。
+    限制：這是上界的反面——走不到一定看不出，走到了不一定看得出；ALWAYS 走到了卻看不出的行（例：第 280 批的 _gift 第 117 行）量不到。"""
+    out = []
+    picks: dict[str, set[str]] = {}
+    for profile, rows in sorted(by_profile.items()):
+        if any("lines" not in r for r in rows.values()):
+            raise SystemExit(f"{profile}：這個夾沒有 --lines 的量測（{sorted(t for t, r in rows.items() if 'lines' not in r)[:5]}…），先 measure --lines")
+        seats = (seats_by_profile or {}).get(profile, {})
+        for f in sorted(common_set(rows, threshold)):
+            pkg = package_of(f)
+            if not pkg:
+                continue
+            hit_always = set().union(*(set(rows[t]["lines"].get(f, ())) for t in always if t in rows))
+            walked: dict[int, list[str]] = {}
+            for t, r in sorted(rows.items()):
+                for line in r["lines"].get(f, ()):
+                    if line not in hit_always:
+                        walked.setdefault(line, []).append(t)
+            if not walked:
+                continue
+            picked = picks.setdefault(pkg, set(pick(pkg)))
+            file, fn = f.split(":", 1)
+            for line, tracks in walked.items():
+                inside = [t for t in tracks if t in picked]
+                cls = "a" if len(inside) == len(tracks) else "c" if not inside else "b"
+                out.append({"profile": profile, "pkg": pkg, "file": file, "fn": fn, "line": line, "tracks": tracks, "picked_in": inside, "cls": cls,
+                            "seats": sorted(s for s, r in seats.items() if line in r.get("lines", {}).get(f, ()))})
+    out.sort(key=lambda r: (r["profile"], len(r["tracks"]), r["pkg"], r["file"], r["line"], r["fn"]))
+    return out
+
+
+def blind_summary(rows: list[dict]) -> dict[str, dict[str, tuple[int, int, int]]]:
+    """設定 → 類別 → （包數、函式數、行數）。行照自己的類別數；函式取它的行裡最壞的、包取它的函式裡最壞的（一個只數一次）。"""
+    fn_cls: dict[tuple, str] = {}
+    for r in rows:
+        k = (r["profile"], r["pkg"], r["file"], r["fn"])
+        if BLIND_RANK[r["cls"]] >= BLIND_RANK.get(fn_cls.get(k, "a"), 0):
+            fn_cls[k] = r["cls"]
+    pkg_cls: dict[tuple, str] = {}
+    for (profile, pkg, *_), c in fn_cls.items():
+        if BLIND_RANK[c] >= BLIND_RANK.get(pkg_cls.get((profile, pkg), "a"), 0):
+            pkg_cls[(profile, pkg)] = c
+    out: dict[str, dict[str, list[int]]] = {}
+    for profile in sorted({r["profile"] for r in rows}):
+        out[profile] = {c: [sum(1 for (p, _), v in pkg_cls.items() if p == profile and v == c),
+                            sum(1 for k, v in fn_cls.items() if k[0] == profile and v == c),
+                            sum(1 for r in rows if r["profile"] == profile and r["cls"] == c)] for c in "abc"}
+    return {p: {c: tuple(v) for c, v in d.items()} for p, d in out.items()}
+
+
 # ── measure ──
-def _child(out_json: Path, argv: list[str]) -> None:
-    """子行程：same_behavior.main(["run", …])，結束時（run 最後走 os._exit）寫函式集。"""
+def _child_args(args: list[str]) -> tuple[bool, list[str]]:
+    """第 283 批：`_child <out.json> [--lines] <argv…>` 的第三格；回（記不記行、交給 same_behavior 的 argv）。"""
+    return (True, args[1:]) if args[:1] == ["--lines"] else (False, args)
+
+
+def _child(out_json: Path, argv: list[str], lines: bool = False) -> None:
+    """子行程：same_behavior.main(["run", …])，結束時（run 最後走 os._exit）寫函式集。
+    lines（第 283 批，measure --lines）：features/ 底下（不含 tests/）被記到的函式另開 local LINE，每一行第一次走到時記下行號
+    （回 DISABLE，同一處只觸發一次）；json 多 "lines": {函式鍵: [行…]}。不帶時寫出的 json 與這一批之前逐位元組一樣。"""
     t0 = time.perf_counter()
     sys.path.insert(0, str(SCRIPTS))
     import same_behavior  # noqa: E402
@@ -117,15 +186,27 @@ def _child(out_json: Path, argv: list[str]) -> None:
     tool = mon.PROFILER_ID
     mon.use_tool_id(tool, "covers")
 
+    keys: dict = {}  # 第 283 批：開了 LINE 的 code object → 函式鍵
+    hits: dict[str, set[int]] = {}
+
     def on_start(code, offset):
         f = code.co_filename.lower()
         if on[0] and f.startswith(prefix):
             rel = f[len(prefix):].replace(os.sep, "/")
             if "/tests/" not in rel and not rel.startswith("tests/"):
                 fns.add(f"{rel}:{code.co_qualname}:{code.co_firstlineno}")
+                if lines and rel.startswith("features/"):
+                    keys[code] = f"{rel}:{code.co_qualname}:{code.co_firstlineno}"
+                    mon.set_local_events(tool, code, mon.events.LINE)
+        return mon.DISABLE
+
+    def on_line(code, line):
+        hits.setdefault(keys[code], set()).add(line)
         return mon.DISABLE
 
     mon.register_callback(tool, mon.events.PY_START, on_start)
+    if lines:
+        mon.register_callback(tool, mon.events.LINE, on_line)
 
     def audit(event, args):
         if on[0] and event == "open" and args and isinstance(args[0], (str, os.PathLike)):
@@ -173,7 +254,10 @@ def _child(out_json: Path, argv: list[str]) -> None:
     real_exit = os._exit
 
     def dump_exit(code):
-        out_json.write_text(json.dumps({"fns": sorted(fns), "web": sorted(webs), "secs": round(time.perf_counter() - t0, 2)}, ensure_ascii=False), encoding="utf-8")
+        data = {"fns": sorted(fns), "web": sorted(webs), "secs": round(time.perf_counter() - t0, 2)}
+        if lines:
+            data["lines"] = {k: sorted(v) for k, v in sorted(hits.items())}
+        out_json.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         real_exit(code)
 
     os._exit = dump_exit
@@ -204,9 +288,9 @@ def _seat_profiles(only: str) -> dict[str, tuple[str, ...]]:
     return {s: harness.BOT_SEATS[s][0] for s in want}
 
 
-def measure(root: Path, out: Path, profiles: list[str], jobs: int, only: str = "", seats_only: str | None = None) -> int:
+def measure(root: Path, out: Path, profiles: list[str], jobs: int, only: str = "", seats_only: str | None = None, lines: bool = False) -> int:
     """only（--tracks）給了只量那幾軌、不量座位（照舊）；seats_only（--seats）給了只量那幾個座位（同一設定軌的那一份要已經量好，共同組靠它）；
-    兩個都沒給：全部的軌加上全部的座位（第 112 批）。"""
+    兩個都沒給：全部的軌加上全部的座位（第 112 批）。lines（--lines，第 283 批）只傳給子行程，印的不變。"""
     tracks = [] if seats_only is not None and not only else _track_names(only)
     seats = _seat_profiles(seats_only or "") if (seats_only is not None or not only) else {}
     tmp = out / "tmp"
@@ -228,7 +312,7 @@ def measure(root: Path, out: Path, profiles: list[str], jobs: int, only: str = "
             argv = (["bots", str(root), profile, str(folder / f"{stem}.txt"), "--tmp", str(tmp / f"{profile}_{stem}"), "--seats", name] if kind == "seat" else
                     ["run", str(root), profile, str(folder / f"{stem}.txt"), "--tmp", str(tmp), "--track", name, "--db", str(tmp / f"{profile}_{name}.db")])
             with (folder / f"{stem}.log").open("w", encoding="utf-8") as fh:
-                code = subprocess.run([sys.executable, str(Path(__file__).resolve()), "_child", str(folder / f"{stem}.json"), *argv],
+                code = subprocess.run([sys.executable, str(Path(__file__).resolve()), "_child", str(folder / f"{stem}.json"), *(["--lines"] if lines else []), *argv],
                                       env=env, stdout=fh, stderr=subprocess.STDOUT).returncode
             return stem, code
 
@@ -299,6 +383,58 @@ def analyze(folder: Path, root: Path, threshold: float) -> int:
 
 
 # ── write ──
+BLIND_NAMES = {"a": "a 走到的軌全挑得到", "b": "b 有的挑得到有的挑不到", "c": "c 走到的軌一條都挑不到"}
+
+
+def analyze_blind(folder: Path, threshold: float, b_per_pkg: int = 5) -> int:
+    """第 283 批 analyze --blind：另一條路，不寫 covers.json、不印分佈表。印 a／b／c 三類的數、c 全列、b 逐包前幾個函式；
+    寫 <資料夾>/blind.json（全部的列）與 blind.md（印的那一份）。只報告，結束碼 0。"""
+    sys.path.insert(0, str(SCRIPTS))
+    from sb import harness  # noqa: E402
+
+    if not harness.TRACK_NAMES:
+        harness.load_tracks()
+    by_profile = _load(folder)
+    rows = blind_lines(by_profile, threshold, harness.ALWAYS_TRACKS, lambda p: harness.pick_tracks([p]), _load(folder, seats=True))
+    summary = blind_summary(rows)
+    text = [f"# 共同組的盲行（門檻 {threshold:.0%}，ALWAYS {','.join(harness.ALWAYS_TRACKS)}）", "",
+            "共同組裡的包函式，至少一軌走到、ALWAYS 一軌都沒走到的行。走到不等於看得出：這是上界的反面，ALWAYS 走到了卻看不出的行量不到。", "",
+            "| 設定 | 類 | 包 | 函式 | 行 |", "|---|---|---|---|---|"]
+    for profile in by_profile:
+        for c in "abc":
+            n = summary.get(profile, {}).get(c, (0, 0, 0))
+            text.append(f"| {profile} | {BLIND_NAMES[c]} | {n[0]} | {n[1]} | {n[2]} |")
+
+    def group(cls: str):
+        got: dict[tuple, list[dict]] = {}
+        for r in rows:
+            if r["cls"] == cls:
+                got.setdefault((r["profile"], r["pkg"], r["file"], r["fn"]), []).append(r)
+        return got
+
+    def fmt(rs: list[dict]) -> str:
+        return "；".join(f"{r['line']}（{','.join(r['tracks'])}" + (f"｜挑到 {','.join(r['picked_in'])}" if r["picked_in"] and r["cls"] == "b" else "")
+                        + (f"｜座位 {','.join(r['seats'])}" if r["seats"] else "") + "）" for r in sorted(rs, key=lambda r: r["line"]))
+
+    text += ["", "## c：走到的軌一條都挑不到（全列）", ""]
+    text += [f"- {p} {pkg} `{file}` `{fn}`：{fmt(rs)}" for (p, pkg, file, fn), rs in sorted(group("c").items())] or ["（無）"]
+    text += ["", f"## b：有的挑得到有的挑不到（逐包前 {b_per_pkg} 個函式）", ""]
+    shown: Counter = Counter()
+    for (p, pkg, file, fn), rs in sorted(group("b").items()):
+        shown[(p, pkg)] += 1
+        if shown[(p, pkg)] <= b_per_pkg:
+            text.append(f"- {p} {pkg} `{file}` `{fn}`：{fmt(rs)}")
+    more = {k: n - b_per_pkg for k, n in shown.items() if n > b_per_pkg}
+    if more:
+        text.append("- 沒列的：" + "、".join(f"{p} {pkg} {n} 個" for (p, pkg), n in sorted(more.items())))
+    if not shown:
+        text.append("（無）")
+    print("\n".join(text))
+    (folder / "blind.md").write_text("\n".join(text) + "\n", encoding="utf-8")
+    (folder / "blind.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 def _literal(packages: list[str], indent: int) -> str:
     chunks = [", ".join(f'"{p}"' for p in packages[i:i + 10]) for i in range(0, len(packages), 10)]
     return "covers=(" + (",\n" + " " * (indent + 8)).join(chunks) + ("," if len(packages) == 1 else "") + ")"
@@ -373,6 +509,22 @@ def _unpack(root: Path, dest: Path) -> None:
 
 LINE = re.compile(r"^(\S+)\s+(\S+)\s+整段 .*｜head \S+ (一樣|不一樣)")
 
+# 第 283 批：verify 的結束碼（同時成立取最重：3 > 4 > 5）。1、2 留給工具自己壞（那一句不是剛好一處、參數錯）。
+EXIT_OK, EXIT_NONE_RED, EXIT_STRAY, EXIT_MISSING = 0, 3, 4, 5
+EXIT_TABLE = ("結束碼：0 挑到的有紅、沒挑到的都沒紅、每軌都有結果；3 挑到的一軌都沒紅（改了沒人看出，最重）；"
+              "4 挑到的有紅、沒挑到的也紅（covers 不是超集，閘門擋得住）；5 有軌沒結果（--bots 沒有 5）；同時成立取最重 3＞4＞5；1、2 是工具自己壞。")
+
+
+def verdict(picked_red, stray, missing=()) -> tuple[int, str]:
+    """verify 與 verify --bots 共用的判法（座位版不傳 missing）。回（結束碼、印在那一行後面的字）。"""
+    if not picked_red:
+        return EXIT_NONE_RED, "判：挑到的一軌都沒紅（改了沒人看出）"
+    if stray:
+        return EXIT_STRAY, "判：挑到的有紅、沒挑到的也紅（不是超集，閘門擋得住）"
+    if missing:
+        return EXIT_MISSING, "判：有軌沒結果"
+    return EXIT_OK, "判：好"
+
 
 def verify(root: Path, out: Path, mutate: tuple[str, str, str], package: str, profiles: list[str], jobs: int) -> int:
     sys.path.insert(0, str(SCRIPTS))
@@ -406,11 +558,12 @@ def verify(root: Path, out: Path, mutate: tuple[str, str, str], package: str, pr
     missing = sorted(set(harness.TRACK_NAMES) - seen)
     picked_red = [t for t in picked if t in red]
     stray = [t for t in red if t not in picked]
+    code, said = verdict(picked_red, stray, missing)
     print(f"改 {rel}「{old}」→「{new}」，--covers {package} 挑到 {len(picked)} 軌（{','.join(picked)}）：紅 {len(picked_red)} 軌 {picked_red}；"
-          f"沒挑到的紅 {stray or '無'}；{time.time() - started:.0f} 秒" + (f"；沒有結果的軌 {missing}" if missing else ""), flush=True)
+          f"沒挑到的紅 {stray or '無'}；{time.time() - started:.0f} 秒" + (f"；沒有結果的軌 {missing}" if missing else "") + f"；{said}", flush=True)
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.rmtree(head, ignore_errors=True)
-    return 1 if stray or not picked_red or missing else 0
+    return code
 
 
 def verify_bots(root: Path, out: Path, mutate: tuple[str, str, str], package: str, jobs: int) -> int:
@@ -458,19 +611,21 @@ def verify_bots(root: Path, out: Path, mutate: tuple[str, str, str], package: st
     picked = harness.pick_seats([package], [])
     picked_red = [s for s in picked if s in red]
     stray = [s for s in red if s not in picked]
+    code, said = verdict(picked_red, stray)
     (out / "verify_bots.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"改 {rel}「{old}」→「{new}」，--bot-covers {package} 挑到座位 {','.join(picked)}：紅 {picked_red}；沒挑到的紅 {stray or '無'}；"
-          f"{time.time() - started:.0f} 秒", flush=True)
+          f"{time.time() - started:.0f} 秒；{said}", flush=True)
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.rmtree(head, ignore_errors=True)
-    return 1 if stray or not picked_red else 0
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args and args[0] == "_child":
-        _child(Path(args[1]), args[2:])
+        lines, rest = _child_args(args[2:])
+        _child(Path(args[1]), rest, lines)
         return 0
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -482,14 +637,16 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--jobs", type=int, default=4)
     m.add_argument("--tracks", default="")
     m.add_argument("--seats", default=None, help="第 112 批：只量這幾個假人座位（逗號隔開；同一設定軌的那一份要已經量好）")
+    m.add_argument("--lines", action="store_true", help="第 283 批：features/ 底下的函式另記走到的行（analyze --blind 要）")
     n = sub.add_parser("analyze")
     n.add_argument("folder")
     n.add_argument("--root", default=str(REPO))
     n.add_argument("--threshold", type=float, default=THRESHOLD)
+    n.add_argument("--blind", action="store_true", help="第 283 批：只列共同組裡 ALWAYS 沒走到的行（要 measure --lines 的量測；不寫 covers.json）")
     w = sub.add_parser("write")
     w.add_argument("folder")
     w.add_argument("--seats-only", action="store_true", help="第 112 批：只改 register_bots 的 covers=，各軌不動")
-    v = sub.add_parser("verify")
+    v = sub.add_parser("verify", help="改一句、跑全軌比對，看挑到的有沒有紅", epilog=EXIT_TABLE)
     v.add_argument("root", nargs="?", default=str(REPO))
     v.add_argument("--out", required=True)
     v.add_argument("--mutate", nargs=3, required=True, metavar=("檔", "舊", "新"))
@@ -499,8 +656,10 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--bots", action="store_true", help="第 112 批：只驗假人座位（每個座位它登記的設定，bots base／head 逐位元組比；--profiles 不看）")
     a = ap.parse_args(args)
     if a.cmd == "measure":
-        return measure(Path(a.root).resolve(), Path(a.out).resolve(), [p for p in a.profiles.split(",") if p], a.jobs, a.tracks, a.seats)
+        return measure(Path(a.root).resolve(), Path(a.out).resolve(), [p for p in a.profiles.split(",") if p], a.jobs, a.tracks, a.seats, a.lines)
     if a.cmd == "analyze":
+        if a.blind:
+            return analyze_blind(Path(a.folder).resolve(), a.threshold)
         return analyze(Path(a.folder).resolve(), Path(a.root).resolve(), a.threshold)
     if a.cmd == "write":
         return write(Path(a.folder).resolve(), a.seats_only)

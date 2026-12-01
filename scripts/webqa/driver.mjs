@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { freeze, landed, sameWindow, FLIPPED, IMG_LOADS_WATCH, IMG_LOADS_READ, needsFlush,SHOT_VIEWS, STYLE_VIEWS, STABLE_SIG, WALK_STYLE_DUMP, LAYOUT, VOLATILE, CANVASES, DOM_TEXT, CSS_RULES, SCROLLER } from "./snippets.mjs";
+import { freeze, landed, sameWindow, FLIPPED, IMG_LOADS_WATCH, IMG_LOADS_READ, needsFlush, SHOT_VIEWS, STYLE_VIEWS, STABLE_SIG, WALK_STYLE_DUMP, LAYOUT, VOLATILE, CANVASES, DOM_TEXT, CSS_RULES, SCROLLER } from "./snippets.mjs";
 
 const [label, PAGE, API, OUT, CHROME_PORT] = process.argv.slice(2);
 const ROUND = process.env.QA_ROUND || "c";
@@ -231,6 +231,8 @@ async function picturesIn(id, view) {
 // at this dpr and wait for two frames drawn (FLIPPED), then mark the page; the caller sets the window back and waits for it to settle as
 // before. A condition, not a fixed wait; both sides run this one driver. facts.schemeFlip [window, ms, pictures loaded] is only to be
 // seen; not drawn (-1) is said and listed in compare info "scheme flip not drawn", it decides nothing.
+// Where it is asked (batch 285): shootWindow asks needsFlush on every window that is the same as the one before (sameWindow), on a
+// light scene or a dark one, at any dpr, not only a light scene's first window; it flips only when needsFlush says so.
 async function schemeFlush(id, v, d, facts) {
   const [loads, flushed] = await ev(IMG_LOADS_READ).catch(() => [null, 0]);
   if (!needsFlush(loads, flushed)) return;
@@ -246,11 +248,13 @@ async function schemeFlush(id, v, d, facts) {
 // card-bg-4 was taken, the card's background changed with nothing to say so). The dump comes after every picture of the window, so no
 // picture changes; RELAYOUT runs before it as on every dump.
 async function shootWindow(id, v, d, light, facts) {
-  // A light scene's first window is the one the scene before left behind: setting it again repaints nothing, and what is on screen is whatever
-  // the clicks redrew piece by piece. The battle card's countdown is rewritten every second over a filtered, half-clear picture, and a piece
-  // redrawn alone comes out one level off a whole-page paint, either way at random (batch 254, c round bt_watch_*, main dadian_left).
-  // Flip the dpr once first, so every picture follows a whole-page paint, like the dpr 2 scenes always did. Wait for two frames drawn at the
-  // flipped dpr, not a fixed time: with the machine busy 50 ms could pass with no frame, and the flip back then repainted nothing (1 in 6).
+  // A window the same as the one the scene before left behind (sameWindow; a light scene's first window is the usual case): setting it again
+  // repaints nothing, and what is on screen is whatever the clicks redrew piece by piece. The battle card's countdown is rewritten every
+  // second over a filtered, half-clear picture, and a piece redrawn alone comes out one level off a whole-page paint, either way at random
+  // (batch 254, c round bt_watch_*, main dadian_left). Batch 254 flipped the dpr once first, taking it for a whole-page paint. Batch 282
+  // found it is not always one: flipped back to the same dpr, the browser may keep the drawing it had, the bad one too (main wb_tie), so
+  // schemeFlush after it flips the colour scheme as well when a picture came in late. Wait for two frames drawn at the flipped dpr, not a
+  // fixed time: with the machine busy 50 ms could pass with no frame, and the flip back then repainted nothing (1 in 6).
   if (sameWindow(lastView, v, d)) { await setView(v, d === 1 ? 2 : 1); if ((await ev(FLIPPED(d === 1 ? 2 : 1))) < 0) log(id, v[0], "dpr flip not drawn (no new dpr in 1s or no frames in 1.5s)"); await schemeFlush(id, v, d, facts); }
   await setView(v, d);
   if (!(await stable(v[1]))) facts.unstable = true;

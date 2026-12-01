@@ -695,8 +695,13 @@ out = 1`);
       await c.step(ACT("xk-guard-back"), "xk_guard_back", { light: true });
       // batch 278: 沈浪 has a 親衛 but no mate, so the grid of faces was empty: one figure is taken into his 門下 (stage.mate writes it,
       // the public recruit rolls a chance) and let go through the public route after pr_release_no, so what follows has no mate again
-      const mateId = await c.py("out = stage.mate(chars, content, world, '沈浪')");
+      // batch 285: stage.mate asks the real recruit's checks; what it met is said (why), and a figure taken while closed (no historical
+      // figure walks with anyone in a 五項屬性 season) is a scene no player reaches there: facts.mate_closed, for the PM
+      const [mateId, mateWhy] = (await c.py("w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]")) || [null, []];
       c.report.facts.mate = mateId;
+      for (const w of mateWhy || []) c.log("mate", w);
+      if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;
+      if (!mateId) c.log("mate", "none");
       await c.api("p1", "/api/main");
       await prac("mates");
       await c.step('.xk-mt[data-act="person"]', "xk_person", { who: "p1" });

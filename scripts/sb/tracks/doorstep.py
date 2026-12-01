@@ -115,4 +115,4 @@ class DoorstepScenario(Scenario):
 register_track("doorstep", DoorstepScenario, (("tianxia/core/terms_base.py",), ("    return GATE_NEED if must else None", "    return None")),
                "season21", covers=("admin", "bounties", "bout", "companions", "craft", "cultivation", "explore", "faction", "gear", "guard",
                                    "guide", "mail", "mall", "map", "military", "seclusion", "sortie", "support", "tavern", "terms",
-                                   "travel", "zhuan"))
+                                   "travel", "yiwen", "zhuan"))
