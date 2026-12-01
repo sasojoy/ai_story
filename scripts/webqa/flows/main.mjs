@@ -697,6 +697,9 @@ out = 1`);
       // the public recruit rolls a chance) and let go through the public route after pr_release_no, so what follows has no mate again
       // batch 285: stage.mate asks the real recruit's checks; what it met is said (why), and a figure taken while closed (no historical
       // figure walks with anyone in a 五項屬性 season) is a scene no player reaches there: facts.mate_closed, for the PM
+      // batch 288: said, not obeyed, is the PM's call (wave AV landed): season21 and week7 take no historical figure, and the 親衛 part a
+      // player does see there has its five scenes (xk_guard, xk_guard_all, xk_guard_back, ex_guard_adopt, ex_guard_on); xk_person to
+      // pr_release_no are pages of the old-rule seasons the program still ships, so they stay shot
       const [mateId, mateWhy] = (await c.py("w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]")) || [null, []];
       c.report.facts.mate = mateId;
       for (const w of mateWhy || []) c.log("mate", w);
