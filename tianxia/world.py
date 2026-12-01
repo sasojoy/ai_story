@@ -461,6 +461,12 @@ def _close_marks(state: GameState, content: Content) -> None:
     marks.close_season(state, content)
 
 
+def _season_names(w: WorldState, content: Content) -> str:
+    from . import chapters  # noqa: PLC0415  共用規則層；延後 import 照舊
+
+    return chapters.season_names(w, content)
+
+
 def season_end_time(season: WorldState, content: Content) -> float:
     """這一季在世界時鐘上何時收：第一季照排定的季末（schedule["finale"]，管理者可改，計畫 T10；舊季沒排就是季長），
     其他照季長（沒蓋章的舊季 14 天）。"""
@@ -479,7 +485,7 @@ def _finale(state: GameState, content: Content, ending: Ending, early: bool) -> 
         return ""
     head = event.early_preface if early and event.early_preface else event.preface
     after = "".join(line for fid, line in event.out_lines.items() if figures.is_out(state, fid))
-    text = head + ending.text + after
+    text = head + ending.text + after + _season_names(w, content)  # 季末史書點名（關著是空的）
     w.timeline[event.id] = TimelineResult(key=ending.id, time=w.time, text=text)
     add_rumor(state, text, content=content, layer="world")
     if event.ending_chronicle:

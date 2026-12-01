@@ -103,3 +103,27 @@ def test_a_word_that_counts_lends_weight_to_the_next_beat_on_his_line(game):
     assert world_now.lend(s, c, "bocai") == [] and book == {"guan": c.config.figure_life.world_now_weight}  # 對面的人：不替對面加
     s.player.faction = None
     assert world_now.lend(s, c, "huangfusong") == []  # 散人不算
+
+
+def test_before_a_beat_a_figure_on_your_side_writes_to_call_you(game):
+    from tianxia.features.companions import letters
+
+    s, c = game.state, game.content
+    cfg = c.config.figure_life
+    s.player.affinities["huangfusong"] = 100
+    cfg.world_now_call_days = 999.0
+    assert letters._call_letter(s, c) is None  # 關著：沒有這封信
+    cfg.world_now = True
+    letter = letters._call_letter(s, c)
+    assert letter is not None and letter.kind == "求援" and letter.mood == letters.CALL and letter.task is None
+    assert c.figures[next(f for f, fig in c.figures.items() if fig.character == letter.sender)].faction == "guan"
+    event = next(e for e in c.timetable if e.id == letter.about)
+    assert event.title not in letter.text  # 標題多半就是史書上的結果
+    s.player.letters.append(letter)
+    again = letters._call_letter(s, c)
+    assert again is None or again.about != letter.about  # 同一件大事只來一封
+    note = letters.request(s, c)
+    assert note is not None and note.mood == letters.CALL  # 鎖外照他的口氣重寫
+    cfg.world_now_call_days = 0.0
+    s.player.letters.clear()
+    assert letters._call_letter(s, c) is None

@@ -3204,6 +3204,12 @@ class FigureLifeTuning(_Strict):
     # 交談時為眼前的大事出力（world_now.lend）：勸他的話記成心意的那一輪，替你這一軍在他那條線的下一件大事上加多少章回份量
     # （做完一回章回是 1；一人一天一位人物一筆）。0 是不加
     world_now_weight: float = Field(default=0.25, ge=0)
+    # 大事前人物來信點將（letters._call_letter）：他那條線的下一件大事在幾個遊戲日之內才寫信。0 是不寫
+    world_now_call_days: float = Field(default=3.0, ge=0)
+    # 大事點名（chapters.credit_line、season_names；Joy 2026-12-01 提案丙）：大事的公告後面點名替贏的那一方出力最多的幾位，
+    # 季末公告點名這一季出力最多的幾位。預設關：關著不記帳、公告一個字都不變
+    beat_names: bool = False
+    beat_names_top: int = Field(default=3, ge=1)
     # 情誼照表動：打退他的盟友、打退他的仇敵、替他的陣營在決戰立功、截殺他陣營的人（一件事一位人物只算一次）
     ally_beaten: int = -5
     foe_beaten: int = 3

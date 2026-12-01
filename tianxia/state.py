@@ -2291,6 +2291,8 @@ class WorldState(BaseModel):
     # 空的時候不寫進 JSON（_drop_empty_marks_fired）
     chapter_weights: dict[str, dict[str, float]] = Field(default_factory=dict, json_schema_extra=QUIET)
     chapter_done: dict[str, int] = Field(default_factory=dict, json_schema_extra=QUIET)
+    # 大事點名（chapters.credit；Config.figure_life.beat_names）：大事 id → 「陣營|名號」→ 替那一件出的份量。公告與季末史書點名用；換季整個重來
+    beat_credit: dict[str, dict[str, float]] = Field(default_factory=dict, json_schema_extra=QUIET)
     schedule: dict[str, float] = Field(default_factory=dict)  # 決戰 id 與 "finale" → 世界秒；開季時填預設、管理者可改
     mandate: bool = False  # 天命之季（玉璽碎片設計 8.1；換季時由 seal.stamp_mandate 蓋，季的規則看它）
     mandate_result: str | None = None  # 天命之爭得天命的那一軍；"" 是天命未定；None 是還沒定（季末看它，world.evaluate_ending）

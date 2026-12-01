@@ -67,6 +67,7 @@ def lend(state: GameState, content: Content, cid: str) -> list[str]:
         return []
     book = w.chapter_weights.setdefault(nxt.id, {})
     book[side] = book.get(side, 0.0) + amount
+    chapters.credit(w, content, nxt.id, side, p.name, amount)  # 大事點名（beat_names 開著才記）
     return [LENT.format(name=content.figures[fid].name, where=_region(content, front) or "眼前")]
 
 

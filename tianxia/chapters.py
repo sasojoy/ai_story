@@ -125,6 +125,7 @@ def after(state: GameState, content: Content) -> list[str]:
         if side is not None:
             book = w.chapter_weights.setdefault(spec.beat, {})
             book[side] = book.get(side, 0.0) + weight(line, progress)
+            credit(w, content, spec.beat, side, p.name, weight(line, progress))
         w.chapter_done[line.id] = w.chapter_done.get(line.id, 0) + 1
         points = content.config.jianfa.chapter_contribution
         wins.credit(p, content, w, calendar.point(w.time, content, w).week, points, side=side)
@@ -158,6 +159,48 @@ def _beat_task(state: GameState, content: Content, world: WorldStateStore, progr
 
 
 story_base.TASKS[TASK] = _beat_task
+
+
+# ── 點名 ──────────────────────────────────────────────────
+
+CREDIT = "此役{side}奔走最力者：{names}。"  # 待 joy 潤：大事公告後面那一句
+SEASON = "這一季為天下奔走最力者：{names}。"  # 待 joy 潤：季末公告後面那一句
+_SEP = "|"
+
+
+def credit(w: WorldState, content: Content, beat: str, side: str, name: str, amount: float) -> None:
+    """替 beat 這一件出了力記一筆名字（做成一回、交談出力都叫）。開關 figure_life.beat_names 關著不記。"""
+    if not content.config.figure_life.beat_names or amount <= 0:
+        return
+    book = w.beat_credit.setdefault(beat, {})
+    key = f"{side}{_SEP}{name}"
+    book[key] = book.get(key, 0.0) + amount
+
+
+def _top(content: Content, book: dict[str, float]) -> str:
+    """份量最多的幾位，頓號隔開；同分照記帳先後。"""
+    rows = sorted(book.items(), key=lambda kv: -kv[1])[:content.config.figure_life.beat_names_top]
+    return "、".join(name for name, _ in rows)
+
+
+def credit_line(w: WorldState, content: Content, event_id: str, winner: str | None) -> str:
+    """大事公告後面點名的那一句：贏的那一方出力最多的幾位。關著、沒有贏家、那一方沒人出力是空的。"""
+    if not content.config.figure_life.beat_names or winner is None:
+        return ""
+    book = {k.split(_SEP, 1)[1]: v for k, v in w.beat_credit.get(event_id, {}).items() if k.split(_SEP, 1)[0] == winner}
+    return CREDIT.format(side=_side_name(content, winner), names=_top(content, book)) if book else ""
+
+
+def season_names(w: WorldState, content: Content) -> str:
+    """季末史書點名的那一句：這一季各件大事合計出力最多的幾位（不分陣營）。關著、沒人是空的。"""
+    if not content.config.figure_life.beat_names:
+        return ""
+    total: dict[str, float] = {}
+    for book in w.beat_credit.values():
+        for key, v in book.items():
+            name = key.split(_SEP, 1)[1]
+            total[name] = total.get(name, 0.0) + v
+    return SEASON.format(names=_top(content, total)) if total else ""
 
 
 # ── 改歷史 ────────────────────────────────────────────────

@@ -253,3 +253,25 @@ def test_each_side_plays_all_five_chapters_through_a_season(side, pick):
         game.sync(real)
     done = {k for k, v in game.state.player.storylines.items() if k.startswith("ch_") and v.marks.get(chapters.DONE)}
     assert len(done) == 5, sorted(game.state.player.storylines)
+
+
+def test_beat_names_credit_those_who_worked_for_the_winning_side_and_the_season():
+    game = _game()
+    s, c = game.state, game.content
+    _do_g1(game)
+    assert s.world.beat_credit == {} and chapters.season_names(s.world, c) == ""  # 關著：不記帳、一個字都沒有
+    c.config.figure_life.beat_names = True
+    beat = "bocai_routs_zhujun"
+    event = next(e for e in c.timetable if e.id == beat)
+    other = "huang" if event.roll_side == "guan" else "guan"
+    for name, n in (("甲", 1.0), ("乙", 3.0), ("丙", 2.0), ("丁", 0.5)):
+        chapters.credit(s.world, c, beat, event.roll_side, name, n)
+    chapters.credit(s.world, c, beat, other, "戊", 9.0)
+    line = chapters.credit_line(s.world, c, beat, event.roll_side)
+    assert "乙、丙、甲" in line and "丁" not in line and "戊" not in line  # 只點贏的那一方、最多三位、照份量排
+    assert chapters.credit_line(s.world, c, beat, None) == ""
+    import random
+
+    said = timetable.resolve(s, c, event, random.Random(0), key="成")
+    assert line in s.world.timeline[beat].text and line in said[0]
+    assert "戊、乙、丙" in chapters.season_names(s.world, c)
