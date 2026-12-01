@@ -87,7 +87,7 @@ def test_leaving_locks_that_sect_for_the_season_but_not_the_others():
     g = _game(c)
     g.choose("zongmen:join:baima")
     msgs = g.choose("zongmen:leave:baima")
-    assert g.state.player.sect is None and msgs == ["你叛出了白馬寺。"]
+    assert g.state.player.sect is None and msgs[0] == "你叛出了白馬寺。"  # traitor_on 開著時後面多一句叛徒
     assert "zongmen:join:baima" not in _ids(g)
     g.state.player.location = "deep_mountain"
     assert "zongmen:join:songyang" in _ids(g)
