@@ -10,7 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FILE = HERE / "content" / "junyi.json"  # 包自己讀（同 difang：Content 不加欄位）
 SIDES = ("guan", "huang")
-SPEAK, BACK, NONE = "策", "附", "無"  # JunyiSeat.said 的第三格：自己獻策、附議同僚、無異議
+SPEAK, BACK, NONE, FORM = "策", "附", "無", "陣"  # JunyiSeat.said 的第三格：自己獻策、附議同僚、無異議、在桌上擺陣
 HOUR = 3600.0
 
 
@@ -64,3 +64,39 @@ def adopted(said: dict[str, list], road: str, n: int, seed: str) -> list[str]:
     rows = [(k, float(v[1])) for k, v in said.items() if v and v[0] == road and v[2] != NONE]
     rows.sort(key=lambda r: (-r[1], _order(seed, r[0])))
     return [k for k, _ in rows[: max(0, int(n))]]
+
+
+# ── 桌上擺陣（Joy 2026-12-01「能不能做個會議桌 然後排兵布陣」「先只算主張」）──
+
+
+def parse_form(table: dict, text: str) -> dict[str, str] | None:
+    """「兵符=位置,兵符=位置」→ {兵符: 位置}。兵符、位置都要是這張桌上的，各只能用一次，至少擺一枚；不合是 None。"""
+    tokens = {t["id"] for t in table.get("tokens", [])}
+    spots = {s["id"] for s in table.get("spots", [])}
+    out: dict[str, str] = {}
+    for part in str(text or "").split(","):
+        tok, sep, spot = part.partition("=")
+        if not sep or tok not in tokens or spot not in spots or tok in out or spot in out.values():
+            return None
+        out[tok] = spot
+    return out or None
+
+
+def form_text(placed: dict[str, str]) -> str:
+    return ",".join(f"{k}={v}" for k, v in sorted(placed.items()))
+
+
+def form_road(table: dict, placed: dict[str, str], roads: list[str]) -> str:
+    """這一陣是哪一路的打法：兵符落在哪一路的位置上最多；一樣多看主力（anchor）落在哪，主力沒擺或不在裡面照內容的先後。
+    擺的陣只算主張（跟說一句一樣歸到三路之一），不改那一仗怎麼打。"""
+    spot_road = {s["id"]: s["road"] for s in table.get("spots", [])}
+    count = {r: 0 for r in roads}
+    for spot in placed.values():
+        if spot_road.get(spot) in count:
+            count[spot_road[spot]] += 1
+    best = max(count.values(), default=0)
+    if best <= 0:
+        return ""
+    top = [r for r in roads if count[r] == best]
+    anchor = spot_road.get(placed.get(table.get("anchor", ""), ""))
+    return anchor if anchor in top else top[0]

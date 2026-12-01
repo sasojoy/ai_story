@@ -32,6 +32,9 @@ class SpeakRequest:
     keys: dict  # 路 → 關鍵字（模型叫不動時照它歸）
     speaker: str
     text: str
+    form: str = ""  # 一併擺上桌的陣（「兵符=位置,…」）；空的＝只說了一句
+    fixed: str = ""  # 那一陣歸到的路（引擎算的；有陣時路照它，模型只評說服力、回一句）
+    form_words: str = ""  # 那一陣念出來（給模型看的：「死士在上風草邊、…」）
 
 
 @dataclass(frozen=True)
@@ -68,7 +71,8 @@ def messages(req: SpeakRequest) -> list[dict[str, str]]:
         {"role": "system", "content": SYSTEM.format(host=req.host, desc=req.host_desc, venue=req.venue)},
         {"role": "user", "content": (
             f"你問大家的話：「{req.ask}」\n\n眼前的幾條路：\n{roads}\n\n"
-            f"部下{req.speaker}起身說：「{req.text}」\n\n"
+            f"部下{req.speaker}起身說：「{req.text}」\n"
+            + (f"他同時在桌上的輿圖擺了陣：{req.form_words}。\n" if req.form_words else "") + "\n"
             f"road：他在勸你走哪一條，只能填上面的 id；都不是填 {NONE}。\n"
             f"score：整數 0 到 {SCORE_MAX}。0 是空話或無關，1 是只表態沒有理由，2 是有理有據，3 是切中你眼下的處境、說到你心裡。\n"
             f"reply：{req.host}回他的一句話，{REPLY_MAX} 字以內。"

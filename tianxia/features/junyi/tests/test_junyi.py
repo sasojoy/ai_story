@@ -279,3 +279,81 @@ def test_a_road_with_no_persuasion_weighs_like_backing(game):
     req = _request(game, "我看還是打吧")
     actions.apply_speak(game, req, judge.Judged("chuqi", 0, "此言有決心，卻無章法。"))
     assert game.state.world.junyi.seats["changshe|guan"].tally == {"chuqi": game.content.config.junyi.weight_back}
+
+
+# ── 會議桌：在桌上擺陣（Joy 2026-12-01「能不能做個會議桌 然後排兵布陣」「先只算主張」）──
+
+TABLE = {"anchor": "zhong", "tokens": [{"id": "qi"}, {"id": "zhong"}, {"id": "liang"}],
+         "spots": [{"id": "wind", "road": "chuqi"}, {"id": "rear", "road": "chuqi"}, {"id": "wall", "road": "jianshou"},
+                   {"id": "camp", "road": "jianshou"}, {"id": "town", "road": "anmin"}]}
+ROADS3 = ["chuqi", "jianshou", "anmin"]
+
+
+def test_a_formation_parses_only_what_is_on_the_table():
+    assert rules.parse_form(TABLE, "qi=wind,zhong=wall") == {"qi": "wind", "zhong": "wall"}
+    assert rules.form_text({"zhong": "wall", "qi": "wind"}) == "qi=wind,zhong=wall"
+    for bad in ("", "qi", "qi=nowhere", "horse=wind", "qi=wind,qi=rear", "qi=wind,zhong=wind", "qi=wind,"):
+        assert rules.parse_form(TABLE, bad) is None, bad
+
+
+def test_a_formation_is_the_road_most_tallies_stand_on_and_the_main_body_breaks_ties():
+    assert rules.form_road(TABLE, {"qi": "wind", "zhong": "rear", "liang": "wall"}, ROADS3) == "chuqi"
+    assert rules.form_road(TABLE, {"qi": "wind", "zhong": "wall"}, ROADS3) == "jianshou"  # 一比一：看主力（中軍）在哪
+    assert rules.form_road(TABLE, {"qi": "wind", "liang": "town"}, ROADS3) == "chuqi"  # 主力沒擺：照內容的先後
+    assert rules.form_road(TABLE, {"qi": "wind", "zhong": "wall", "liang": "town"}, ROADS3) == "jianshou"
+    assert rules.form_road(TABLE, {}, ROADS3) == ""
+
+
+def test_laying_a_formation_counts_as_a_proposal_and_is_shown_back(game):
+    _into_window(game)
+    game.choose("junyi:go")
+    card = actions.status(game)["junyi"]["card"]
+    assert [t["id"] for t in card["table"]["tokens"]] == ["qi", "zhong", "liang"] and set(card["table"]["forms"]) == set(ROADS3)
+    assert actions.form(game, "qi=wind,zhong=nowhere") == [actions.FORM_BAD]
+    lines = actions.form(game, "qi=wind,zhong=rear,liang=wall")
+    assert "死士在上風草邊" in lines[0] and "兵有奇變" in lines[1]
+    seat = game.state.world.junyi.seats["changshe|guan"]
+    assert seat.tally == {"chuqi": game.content.config.junyi.weight_form}
+    assert seat.said["沈浪"][2] == rules.FORM and seat.said["沈浪"][4] == "liang=wall,qi=wind,zhong=rear"
+    mine = actions.status(game)["junyi"]["card"]["mine"]
+    assert mine["name"] == "出奇" and mine["form"] == {"qi": "wind", "zhong": "rear", "liang": "wall"}
+    assert actions.form(game, "qi=wind") == [actions.GONE] and _ids(game) == []  # 一場會只能獻一次策
+
+
+def test_a_formation_with_a_sentence_takes_the_road_from_the_table_and_the_bonus_from_the_model(game):
+    _into_window(game)
+    game.choose("junyi:go")
+    assert actions.speak_request(game, "風大可縱火", "qi=nowhere") == [actions.FORM_BAD]
+    req = actions.speak_request(game, "賊營結在草裡，今夜風大", "qi=wind,zhong=rear")
+    assert req.fixed == "chuqi" and "死士在上風草邊" in judge.messages(req)[1]["content"]
+    # 模型把那一句歸到別路：路照陣，說服力不算
+    actions.apply_speak(game, req, judge.Judged("jianshou", 3, "持重之見。"))
+    t = game.content.config.junyi
+    assert game.state.world.junyi.seats["changshe|guan"].tally == {"chuqi": t.weight_form}
+
+
+def test_a_formation_with_a_sentence_gets_the_clamped_bonus_and_survives_a_dead_model(world, content, game):
+    _into_window(game)
+    game.choose("junyi:go")
+    req = actions.speak_request(game, "賊營結在草裡，今夜風大", "qi=wind,zhong=rear")
+    lines = actions.apply_speak(game, req, judge.Judged("chuqi", 2, "此陣可行，容我再思。"))
+    t = content.config.junyi
+    assert lines[1] == "皇甫嵩：「此陣可行，容我再思。」"
+    assert game.state.world.junyi.seats["changshe|guan"].tally == {"chuqi": t.weight_form + t.speak_bonus_max * 2 / 3}
+    other = _new(world, content, "王憐花", "guan")
+    _into_window(other)
+    other.choose("junyi:go")
+    req = actions.speak_request(other, "末將以為當守", "zhong=camp")
+    lines = actions.apply_speak(other, req, None)  # 模型叫不動：陣照記，回內容檔那一句
+    assert "持重" in lines[1] and other.state.world.junyi.seats["changshe|guan"].tally["jianshou"] == t.weight_form
+
+
+def test_the_speak_route_takes_a_formation_alone_without_the_model(game):
+    from tianxia.features.junyi import routes
+
+    _into_window(game)
+    game.choose("junyi:go")
+    game.client = None
+    lines = routes.junyi_speak(_Shell(), game, {"text": "  ", "form": "zhong=camp,qi=wall"})
+    assert "中軍在營前壕壘" in "".join(lines)
+    assert game.state.world.junyi.seats["changshe|guan"].tally == {"jianshou": game.content.config.junyi.weight_form}

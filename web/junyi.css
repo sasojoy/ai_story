@@ -63,3 +63,103 @@
 @media (prefers-color-scheme: dark) {
   .jy-host img { filter: brightness(.85); }
 }
+
+/* ── 會議桌（Joy 2026-12-01「能不能做個會議桌 然後排兵布陣」「這個畫面我要很精緻」）──
+   一景：帳頂的垂幔與燈、主公在上首、同僚分坐兩側、你在末座，中間一張木桌攤著卷軸輿圖。桌子、輿圖、兵符是器物，顏色是自己的（淺色深色只調明暗）；其餘照 style.css 的色票。 */
+.jy-tent { --jy-wood: #6a482c; --jy-wood-2: #4d321d; --jy-wood-3: #8a623c; --jy-mat: #d9c9a6; --jy-mat-2: #cdbb94; --jy-drape: #3a2f26; --jy-drape-2: #2a211a; --jy-glow: rgba(255, 214, 140, .55);
+  position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; row-gap: 8px; column-gap: 6px; padding: 34px 8px 12px; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(120% 60% at 50% 0, var(--jy-glow), transparent 62%), repeating-linear-gradient(90deg, transparent 0 11px, rgba(90, 64, 30, .07) 11px 12px), repeating-linear-gradient(0deg, transparent 0 11px, rgba(90, 64, 30, .07) 11px 12px), linear-gradient(var(--jy-mat), var(--jy-mat-2));
+  border: 1px solid var(--line); box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, .25); }
+@media (prefers-color-scheme: dark) { .jy-tent { --jy-wood: #523723; --jy-wood-2: #382416; --jy-wood-3: #6c4c30; --jy-mat: #3a3126; --jy-mat-2: #2c251c; --jy-drape: #1a1511; --jy-drape-2: #100d0a; --jy-glow: rgba(255, 190, 110, .22); box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, .05); } }
+/* 帳頂：一排垂幔，中間吊一盞燈 */
+.jy-canopy { position: absolute; inset: 0 0 auto; height: 30px; background: linear-gradient(var(--jy-drape-2), var(--jy-drape-2)) 0 0 / 100% 9px no-repeat, radial-gradient(circle at 50% 0, var(--jy-drape) 0 19px, transparent 20px) 50% 8px / 40px 22px repeat-x; filter: drop-shadow(0 2px 2px rgba(30, 18, 8, .35)); }
+.jy-canopy::after { content: ""; position: absolute; left: 50%; top: 4px; width: 14px; height: 18px; margin-left: -7px; border-radius: 4px 4px 6px 6px; background: linear-gradient(#f6d48a, #d99a3a); box-shadow: 0 0 14px 6px rgba(255, 200, 110, .55), inset 0 0 0 1.5px #7a4a16; }
+@media (prefers-reduced-motion: no-preference) { .jy-canopy::after { animation: jy-lamp 3.6s ease-in-out infinite; } }
+@keyframes jy-lamp { 50% { box-shadow: 0 0 18px 8px rgba(255, 200, 110, .4), inset 0 0 0 1.5px #7a4a16; } }
+
+/* 座位 */
+.jy-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 48px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.jy-face { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, var(--card), var(--card-2)); border: 1.5px solid var(--ink); box-shadow: 0 2px 0 rgba(40, 25, 10, .25), inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--line); transition: transform .15s ease, box-shadow .15s ease; }
+.jy-face > b { font: 700 19px/1 var(--kai); color: var(--ink); }
+.jy-seat > small { padding: 1px 6px; border-radius: 3px; background: var(--ink); color: var(--paper); font: 700 11px/1.5 var(--kai); letter-spacing: .08em; white-space: nowrap; }
+.jy-seat.on .jy-face { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 4px 0 rgba(40, 25, 10, .22), 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent), inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--accent); }
+.jy-seat.on > small { background: var(--accent); color: var(--accent-ink); }
+.jy-seat:focus-visible .jy-face { outline: 2px solid var(--gold); outline-offset: 2px; }
+.jy-seat.host { grid-column: 1 / -1; justify-self: center; }
+.jy-seat.host .jy-face { width: 64px; height: 64px; border-radius: 10px; border-width: 2px; overflow: hidden; box-shadow: 0 3px 0 rgba(40, 25, 10, .3), 0 0 0 3px var(--paper), 0 0 0 4px var(--gold); }
+.jy-seat.host .jy-face img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.jy-seat.host.on .jy-face { box-shadow: 0 5px 0 rgba(40, 25, 10, .25), 0 0 0 3px var(--paper), 0 0 0 5px var(--accent); }
+.jy-seat.host > small { font-size: 13px; padding: 1px 10px; letter-spacing: .2em; }
+.jy-near { grid-column: 1 / -1; display: flex; align-items: flex-end; justify-content: center; gap: 14px; padding-top: 8px; }
+.jy-seat.me .jy-face { border-color: var(--gold); box-shadow: 0 2px 0 rgba(40, 25, 10, .25), inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--gold); }
+.jy-seat.me .jy-face > b { color: var(--gold); }
+.jy-seat.me > small { background: none; color: var(--ink-2); font-weight: 400; }
+.jy-side { display: flex; flex-direction: column; align-items: center; justify-content: space-around; gap: 28px; align-self: stretch; padding: 18px 0; }
+
+/* 桌子：木框（木紋）、上下兩根卷軸、中間輿圖 */
+.jy-table { position: relative; padding: 14px 9px; border-radius: 8px;
+  background: repeating-linear-gradient(92deg, rgba(0, 0, 0, .10) 0 1px, transparent 1px 7px, rgba(255, 255, 255, .05) 7px 8px, transparent 8px 19px), linear-gradient(180deg, var(--jy-wood-3), var(--jy-wood) 18%, var(--jy-wood) 82%, var(--jy-wood-2));
+  box-shadow: 0 6px 14px rgba(40, 25, 10, .35), 0 1px 0 rgba(255, 255, 255, .18) inset, 0 0 0 1.5px var(--jy-wood-2); }
+.jy-scroll { position: relative; aspect-ratio: 5 / 6; border-radius: 2px; box-shadow: 0 1px 3px rgba(30, 18, 8, .5); }
+.jy-map { display: block; width: 100%; height: 100%; border-radius: 2px; }
+.jy-rod { position: absolute; left: 4px; right: 4px; height: 9px; border-radius: 5px; z-index: 1; background: linear-gradient(#5a3b22, #2e1c10 55%, #4a2f1b); box-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.jy-rod.top { top: 9px; } .jy-rod.low { bottom: 9px; }
+.jy-rod::before, .jy-rod::after { content: ""; position: absolute; top: -1px; width: 7px; height: 11px; border-radius: 3px; background: linear-gradient(#f0cf7c, #a8772a); box-shadow: 0 0 0 .5px #5a3b16; }
+.jy-rod::before { left: -2px; } .jy-rod::after { right: -2px; }
+.jy-plate { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 2; padding: 1px 10px; border-radius: 3px; background: var(--paper); border: 1px solid var(--ink); color: var(--ink); font: 700 12px/1.6 var(--kai); letter-spacing: .12em; white-space: nowrap; box-shadow: 0 1px 2px rgba(30, 18, 8, .3); }
+.jy-table-stamp { position: absolute; right: 4%; top: 60%; width: 44px; height: 44px; font-size: 14px; z-index: 3; background: rgba(246, 233, 200, .82); border-color: #a8322a; color: #a8322a; box-shadow: 0 0 0 1px rgba(246, 233, 200, .6); }
+
+/* 位置：墨圈與小字；手上有兵符時亮金圈 */
+.jy-spot { position: absolute; z-index: 2; transform: translate(-50%, -50%); display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.jy-spot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 1.5px dashed rgba(47, 38, 27, .75); background: rgba(246, 233, 200, .38); }
+.jy-spot > i { position: absolute; left: 50%; top: 100%; z-index: 2; transform: translate(-50%, -9px); padding: 0 4px; border-radius: 3px; background: rgba(246, 233, 200, .86); color: #2f261b; font: 700 11px/1.45 var(--kai); font-style: normal; letter-spacing: .06em; white-space: nowrap; pointer-events: none; }
+.jy-spot.has > i { transform: translate(-50%, -1px); }
+.jy-spot.has::before { border-style: solid; border-color: rgba(47, 38, 27, .35); background: rgba(47, 38, 27, .12); }
+.jy-spot.can:not(.has)::before { border: 2px solid #d9a02c; background: rgba(255, 236, 170, .6); box-shadow: 0 0 0 4px rgba(217, 160, 44, .25); }
+@media (prefers-reduced-motion: no-preference) { .jy-spot.can:not(.has)::before { animation: jy-ring 1.5s ease-in-out infinite; } }
+@keyframes jy-ring { 50% { box-shadow: 0 0 0 8px rgba(217, 160, 44, .08); } }
+.jy-spot:focus-visible::before { outline: 2px solid #d9a02c; outline-offset: 2px; }
+
+/* 兵符：漆木方符，金字。奇＝朱、中＝墨、糧＝赭 */
+.jy-tok { position: relative; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; background: linear-gradient(160deg, #3d352d, #14110e); box-shadow: 0 3px 0 #0b0907, 0 5px 6px rgba(20, 12, 5, .45), inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1.5px rgba(240, 207, 124, .55); }
+.jy-tok > b { font: 700 17px/1 var(--kai); color: #f3dc9e; text-shadow: 0 1px 0 rgba(0, 0, 0, .55); }
+.jy-tok-qi { background: linear-gradient(160deg, #b8392e, #7a1c16); box-shadow: 0 3px 0 #4d100c, 0 5px 6px rgba(20, 12, 5, .45), inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1.5px rgba(240, 207, 124, .6); }
+.jy-tok-liang { background: linear-gradient(160deg, #a37c2a, #6a4c12); box-shadow: 0 3px 0 #3f2c08, 0 5px 6px rgba(20, 12, 5, .45), inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1.5px rgba(240, 207, 124, .6); }
+.jy-tok.ghost { width: 28px; height: 28px; opacity: .92; filter: saturate(.8); }
+.jy-tok.ghost > b { font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) { .jy-spot.has .jy-tok { animation: jy-drop .22s ease-out; } }
+@keyframes jy-drop { from { transform: translateY(-9px) scale(1.12); } }
+/* 黃巾那一邊擺的是石子：圓的、石色 */
+.jy-tent[data-side="bocai"] .jy-tok, .jy-box[data-side="bocai"] .jy-tok { border-radius: 50%; background: radial-gradient(circle at 34% 28%, #8d877c, #4a463f 70%); box-shadow: 0 3px 0 #2a2722, 0 5px 6px rgba(20, 12, 5, .45), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.jy-tent[data-side="bocai"] .jy-tok-qi, .jy-box[data-side="bocai"] .jy-tok-qi { background: radial-gradient(circle at 34% 28%, #d9b24a, #8a6a1c 70%); }
+.jy-tent[data-side="bocai"] .jy-tok-liang, .jy-box[data-side="bocai"] .jy-tok-liang { background: radial-gradient(circle at 34% 28%, #cfc6b2, #8c8573 70%); }
+.jy-tent[data-side="bocai"] .jy-tok-liang > b, .jy-box[data-side="bocai"] .jy-tok-liang > b { color: #2f261b; text-shadow: none; }
+
+/* 桌下：那個人的話 */
+.jy-say { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--ink); box-shadow: var(--shadow); }
+.jy-say-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.jy-say b { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font: 700 17px/1.3 var(--kai); letter-spacing: .06em; color: var(--ink); }
+.jy-say b > em { font: 400 12px var(--sans); font-style: normal; color: var(--ink-2); }
+.jy-say b > i { padding: 1px 6px; border: 1.5px solid var(--accent); border-radius: 4px; color: var(--accent); font: 700 12px/1.3 var(--kai); font-style: normal; letter-spacing: .1em; }
+.jy-say p { font: 400 15px/1.75 var(--kai); color: var(--ink); }
+.jy-say.host { flex-direction: column; align-items: stretch; gap: 4px; background: var(--ink); border-color: var(--ink); }
+.jy-say.host b, .jy-say.host p { color: var(--paper); }
+.jy-say.host p { font-weight: 700; font-size: 16px; }
+
+/* 你的兵符匣 */
+.jy-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--gold); box-shadow: var(--shadow); }
+.jy-box > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jy-box h4 { margin: 0; font: 700 15px var(--kai); letter-spacing: .08em; color: var(--ink); }
+.jy-clear { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink-2); font: 400 14px var(--kai); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* 你面前的兵符：一只漆盤，三枚排開 */
+.jy-picks { display: flex; gap: 4px; padding: 5px 6px 3px; border-radius: 10px; background: linear-gradient(180deg, var(--jy-wood-2), var(--jy-wood)); box-shadow: 0 3px 6px rgba(40, 25, 10, .3), inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(240, 207, 124, .35); }
+.jy-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; min-height: 60px; padding: 6px 4px 3px; border-radius: 8px; border: 0; background: none; color: #f3e6c8; cursor: pointer; transition: transform .15s ease, background .15s ease; -webkit-tap-highlight-color: transparent; }
+.jy-pick > span:not(.jy-tok) { font: 700 12px/1.2 var(--kai); letter-spacing: .1em; }
+.jy-pick.on { transform: translateY(-5px); background: rgba(255, 226, 150, .16); box-shadow: inset 0 0 0 1.5px #e3b54a; }
+.jy-pick.used .jy-tok { opacity: .35; }
+.jy-pick.used > span:not(.jy-tok) { opacity: .6; }
+.jy-pick:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.jy-read { font: 400 15px/1.7 var(--kai); color: var(--ink); }
+.jy-read-road { padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; font: 400 15px/1.7 var(--kai); color: var(--ink); }
+.jy-read-road strong { margin: 0 4px; padding: 0 6px; border: 1.5px solid var(--accent); border-radius: 4px; color: var(--accent); font-weight: 700; letter-spacing: .12em; }
+.jy-box > small { font: 400 13px/1.6 var(--sans); color: var(--ink-2); }

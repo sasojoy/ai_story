@@ -86,6 +86,95 @@
               "賑",
               "安撫"
             ]
+          },
+          "table": {
+            "title": "長社形勢",
+            "hand": "你面前擺著三枚兵符。",
+            "anchor": "zhong",
+            "tokens": [
+              {
+                "id": "qi",
+                "name": "死士",
+                "glyph": "奇"
+              },
+              {
+                "id": "zhong",
+                "name": "中軍",
+                "glyph": "中"
+              },
+              {
+                "id": "liang",
+                "name": "輜重",
+                "glyph": "糧"
+              }
+            ],
+            "spots": [
+              {
+                "id": "wind",
+                "name": "上風草邊",
+                "short": "上風",
+                "road": "chuqi",
+                "x": 80,
+                "y": 25
+              },
+              {
+                "id": "rear",
+                "name": "賊營側後",
+                "short": "賊後",
+                "road": "chuqi",
+                "x": 20,
+                "y": 12
+              },
+              {
+                "id": "wall",
+                "name": "長社城頭",
+                "short": "城頭",
+                "road": "jianshou",
+                "x": 50,
+                "y": 45
+              },
+              {
+                "id": "camp",
+                "name": "營前壕壘",
+                "short": "壕壘",
+                "road": "jianshou",
+                "x": 18,
+                "y": 60
+              },
+              {
+                "id": "town",
+                "name": "城南鄉里",
+                "short": "鄉里",
+                "road": "anmin",
+                "x": 74,
+                "y": 88
+              },
+              {
+                "id": "ford",
+                "name": "潁水渡口",
+                "short": "渡口",
+                "road": "anmin",
+                "x": 34,
+                "y": 80
+              }
+            ],
+            "forms": {
+              "chuqi": {
+                "qi": "wind",
+                "zhong": "rear",
+                "liang": "wall"
+              },
+              "jianshou": {
+                "zhong": "camp",
+                "qi": "wall",
+                "liang": "town"
+              },
+              "anmin": {
+                "liang": "town",
+                "zhong": "ford",
+                "qi": "wall"
+              }
+            }
           }
         },
         "huang": {
@@ -168,6 +257,95 @@
               "約束",
               "人心"
             ]
+          },
+          "table": {
+            "title": "長社形勢",
+            "hand": "你面前擺著三顆石子。",
+            "anchor": "zhong",
+            "tokens": [
+              {
+                "id": "qi",
+                "name": "敢死",
+                "glyph": "先"
+              },
+              {
+                "id": "zhong",
+                "name": "大隊",
+                "glyph": "眾"
+              },
+              {
+                "id": "liang",
+                "name": "老弱",
+                "glyph": "營"
+              }
+            ],
+            "spots": [
+              {
+                "id": "gate",
+                "name": "長社城下",
+                "short": "城下",
+                "road": "mengong",
+                "x": 50,
+                "y": 38
+              },
+              {
+                "id": "east",
+                "name": "城東缺口",
+                "short": "城東",
+                "road": "mengong",
+                "x": 80,
+                "y": 54
+              },
+              {
+                "id": "ridge",
+                "name": "草外高地",
+                "short": "高地",
+                "road": "jieying",
+                "x": 17,
+                "y": 38
+              },
+              {
+                "id": "post",
+                "name": "風口哨卡",
+                "short": "風口",
+                "road": "jieying",
+                "x": 84,
+                "y": 14
+              },
+              {
+                "id": "town",
+                "name": "城南鄉里",
+                "short": "鄉里",
+                "road": "fuzhong",
+                "x": 74,
+                "y": 88
+              },
+              {
+                "id": "ting",
+                "name": "渡口鄉亭",
+                "short": "鄉亭",
+                "road": "fuzhong",
+                "x": 34,
+                "y": 80
+              }
+            ],
+            "forms": {
+              "mengong": {
+                "qi": "gate",
+                "zhong": "east",
+                "liang": "ridge"
+              },
+              "jieying": {
+                "zhong": "ridge",
+                "qi": "post",
+                "liang": "town"
+              },
+              "fuzhong": {
+                "liang": "town",
+                "zhong": "ting",
+                "qi": "ridge"
+              }
+            }
           }
         }
       }

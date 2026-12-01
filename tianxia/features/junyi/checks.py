@@ -43,6 +43,22 @@ def check_content(content, need) -> None:
             need(set(sd.get("replies", {})) == set(roads) | {""}, f"{w}：replies 要每一路各一句、加一句無異議（空鍵）")
             need(set(sd.get("decide", {})) == set(roads), f"{w}：decide 要每一路各一句")
             need(set(sd.get("keys", {})) <= set(roads), f"{w}：keys 的鍵要是他的心意")
+            table = sd.get("table")
+            if table:  # 會議桌（有才驗）：兵符、位置、每一路的陣
+                toks = [t.get("id") for t in table.get("tokens", [])]
+                spots = [x.get("id") for x in table.get("spots", [])]
+                need(len(toks) == len(set(toks)) and bool(toks), f"{w}.table.tokens：空的或 id 重複")
+                need(len(spots) == len(set(spots)) and len(spots) >= len(toks), f"{w}.table.spots：id 重複，或位置比兵符少")
+                need(table.get("anchor") in toks, f"{w}.table.anchor 要是一枚兵符")
+                need(all(x.get("road") in roads for x in table.get("spots", [])), f"{w}.table.spots 的 road 要是他的心意")
+                need(all(any(x.get("road") == r for x in table.get("spots", [])) for r in roads), f"{w}.table.spots：每一路至少一個位置")
+                need(all(0 <= float(x.get("x", -1)) <= 100 and 0 <= float(x.get("y", -1)) <= 100 for x in table.get("spots", [])), f"{w}.table.spots 的 x、y 要在 0～100")
+                need(set(table.get("forms", {})) == set(roads), f"{w}.table.forms 要每一路各一陣")
+                for r, f in table.get("forms", {}).items():
+                    need(rules.parse_form(table, rules.form_text(f)) == f and rules.form_road(table, f, roads) == r, f"{w}.table.forms.{r}：這一陣要擺得成、而且歸到這一路")
+                for name, text in [("title", table.get("title", "")), ("hand", table.get("hand", ""))] + [(f"tokens.{t.get('id')}.{k}", t.get(k, "")) for t in table.get("tokens", []) for k in ("name", "glyph")] + [(f"spots.{x.get('id')}.{k}", x.get(k, "")) for x in table.get("spots", []) for k in ("name", "short")]:
+                    need(bool(text), f"{w}.table.{name}：空的")
+                    need(not NUMBER_IN_TEXT.search(text), f"{w}.table.{name}：寫了阿拉伯數字")
             for name, text in _texts(sd):
                 need(bool(text), f"{w}.{name}：空的")
                 need(not NUMBER_IN_TEXT.search(text), f"{w}.{name}：寫了阿拉伯數字")

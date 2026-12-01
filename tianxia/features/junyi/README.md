@@ -5,5 +5,6 @@
 - 導覽：`docs/guide/大勢人物與賽季.md` 的「軍議」那一節
 - 設計稿：凸顯大勢與人物細稿 https://claude.ai/artifact/Qs1Vb5FJgPUJsAejosYTur（Joy 2026-12-01「可以 這是其中一種」）
 - 欄位：`WorldState.junyi`（`JunyiWorld`，標 QUIET、跟季走）；沒有玩家欄位。玩家自己寫的那一句不存。
-- 還沒做：自己獻策的路由與模型歸路（`actions.speak` 已經備好）、畫面（`main.junyi` 已經給了）、會後待辦、座次、其他大事的會。
+- 會議桌與擺陣（Joy 2026-12-01「能不能做個會議桌 然後排兵布陣」「這個畫面我要很精緻」「先只算主張」）：內容檔每一邊的 `table`（兵符 `tokens`、位置 `spots`〔各屬一路，`x`、`y` 是輿圖上的百分比〕、主力 `anchor`、每一路的陣 `forms`）。玩家點兵符再點桌上的位置，送 `/api/do/junyi_speak` 的 `form`（「兵符=位置,…」）；歸到哪一路由 `rules.form_road` 照位置算（兵符落在哪一路最多，一樣多看主力），份量 `weight_form`；另外多說一句的，路照陣、模型只評說服力與回話。擺的陣只算主張，不改那一仗怎麼打。陣存在 `JunyiSeat.said` 那一列的第五格。畫面 `web/junyi.js` 的 `jyTableSheet`（圍桌、輿圖 `jyMapSvg`、兵符），此刻點了誰、手上哪一枚記在瀏覽器的 `S.jy`。沒有 `table` 的會照舊畫成一列一列。
+- 還沒做：擺的陣影響那一仗、會後待辦、座次、其他大事的會、主公換人、散人旁聽。
 - 相關的 slow：沒有。

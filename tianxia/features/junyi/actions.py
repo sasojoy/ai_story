@@ -36,6 +36,9 @@ SKIPPED = "你託人回了話：今夜去不了。"  # 待 joy 潤
 BACKED = "你起身說：「{who}說得是。」"  # 待 joy 潤
 SPOKE = "你起身，把想好的話說了。"  # 待 joy 潤（自己獻策；那一句不存）
 GONE = "會已經散了。"  # 待 joy 潤
+FORMED = "你起身，在桌上擺了一陣：{tokens}。"  # 待 joy 潤（在桌上擺陣）
+FORM_LINE = "{token}在{spot}"  # 待 joy 潤
+FORM_BAD = "這一陣擺不成。"  # 待 joy 潤（送來的陣不合這張桌）
 ONCE = "這一場你已經開過口了。"  # 待 joy 潤
 EMPTY = "你張了張口，一時沒想好要說什麼。"  # 待 joy 潤（獻策是空的）
 FOREIGN = "帳裡沒人聽得懂這種話。用平常的話說。"  # 待 joy 潤（獻策裡有英文字母或數字：擋掉叫模型改規則的那一類）
@@ -250,9 +253,10 @@ def scene_lines(ctx, sd: dict) -> list[str]:
     return lines + [SAYS.format(who=c["name"], line=c["line"]) for c in sd["colleagues"]]
 
 
-def _say(ctx, seat: JunyiSeat, sid: str, weight: float, how: str, reply: str = "") -> None:
+def _say(ctx, seat: JunyiSeat, sid: str, weight: float, how: str, reply: str = "", form: str = "") -> None:
     key = _key(ctx)
-    seat.said[key] = [sid, float(weight), how] + ([reply] if reply else [])  # 第四格：模型替主公回這個人的那一句（只給他自己看）
+    # 第四格：模型替主公回這個人的那一句（只給他自己看；沒有是空字串）。第五格：他在桌上擺的陣（「兵符=位置,…」；擺了才有）
+    seat.said[key] = [sid, float(weight), how] + ([reply, form] if form else [reply] if reply else [])
     seat.names[key] = ctx.state.player.name
     if sid:
         seat.tally[sid] = float(seat.tally.get(sid, 0.0)) + float(weight)
@@ -268,6 +272,37 @@ def can_speak(ctx) -> tuple[dict, dict, JunyiSeat] | None:
     if seat is None or key not in seat.inside or key in seat.said:
         return None
     return m, sd, seat
+
+
+def _table(sd: dict) -> dict:
+    return sd.get("table") or {}
+
+
+def _form_words(sd: dict, placed: dict[str, str]) -> str:
+    table = _table(sd)
+    tok = {t["id"]: t["name"] for t in table.get("tokens", [])}
+    spot = {s["id"]: s["name"] for s in table.get("spots", [])}
+    return NAMES_SEP.join(FORM_LINE.format(token=tok[t["id"]], spot=spot[placed[t["id"]]]) for t in table.get("tokens", []) if t["id"] in placed)
+
+
+def form(ctx, text: str, bonus: float = 0.0, reply: str = "") -> list[str]:
+    """在桌上擺一陣（/api/do/junyi_speak 的 form：「兵符=位置,…」）：陣歸到哪一路由引擎照位置算，份量是 weight_form；
+    另外多說了一句、模型評了說服力的再加（bonus，引擎夾過）。擺的陣只算主張。"""
+    settle(ctx)
+    cur = can_speak(ctx)
+    if cur is None:
+        return [GONE]
+    m, sd, seat = cur
+    placed = rules.parse_form(_table(sd), text)
+    sid = rules.form_road(_table(sd), placed, [d.id for d in _roads(ctx, sd)]) if placed else ""
+    if not sid:
+        return [FORM_BAD]
+    t = _t(ctx)
+    weight = t.weight_bot if ctx.state.player.bot is not None else float(t.weight_form) + rules.clamp_bonus(t, bonus)
+    said = HOST_SAYS.format(host=_host_name(ctx, sd), reply=reply) if reply else ""
+    _say(ctx, seat, sid, weight, rules.FORM, said, rules.form_text(placed))
+    ctx._save_season()
+    return [FORMED.format(tokens=_form_words(sd, placed)), said or sd["replies"][sid]]
 
 
 def speak(ctx, sid: str, bonus: float, reply: str = "") -> list[str]:
@@ -291,12 +326,17 @@ def speak(ctx, sid: str, bonus: float, reply: str = "") -> list[str]:
     return lines
 
 
-def speak_request(ctx, text: str) -> judge.SpeakRequest | list[str]:
-    """獻策的 A 段（鎖內、只讀）：能開口、有寫字、過字表與字數才開單；不行回一句話。"""
+def speak_request(ctx, text: str, form_arg: str = "") -> judge.SpeakRequest | list[str]:
+    """獻策的 A 段（鎖內、只讀）：能開口、有寫字、過字表與字數才開單；不行回一句話。
+    form_arg：一併擺上桌的陣（有的話路由陣定，模型只評說服力、回一句）。"""
     cur = can_speak(ctx)
     if cur is None:
         return [GONE]
     m, sd, _ = cur
+    placed = rules.parse_form(_table(sd), form_arg) if form_arg else None
+    fixed = rules.form_road(_table(sd), placed, [d.id for d in _roads(ctx, sd)]) if placed else ""
+    if form_arg and not fixed:
+        return [FORM_BAD]
     text = " ".join(str(text or "").split())
     if not text:
         return [EMPTY]
@@ -310,7 +350,8 @@ def speak_request(ctx, text: str) -> judge.SpeakRequest | list[str]:
     return judge.SpeakRequest(
         meeting=m["id"], side=side_of(ctx) or "", host=fig.name, host_desc=(getattr(ch, "situation", "") or getattr(ch, "desc", "") or "")[:80],
         venue=sd["venue"], ask=sd["ask"], roads=tuple((d.id, d.name, d.hint) for d in _roads(ctx, sd)),
-        keys=dict(sd.get("keys", {})), speaker=ctx.state.player.name, text=text)
+        keys=dict(sd.get("keys", {})), speaker=ctx.state.player.name, text=text,
+        form=rules.form_text(placed) if placed else "", fixed=fixed, form_words=_form_words(sd, placed) if placed else "")
 
 
 def apply_speak(ctx, req: judge.SpeakRequest, judged: judge.Judged | None) -> list[str]:
@@ -319,10 +360,13 @@ def apply_speak(ctx, req: judge.SpeakRequest, judged: judge.Judged | None) -> li
     cur = can_speak(ctx)
     if cur is None or cur[0]["id"] != req.meeting or side_of(ctx) != req.side:
         return [GONE]
+    t = _t(ctx)
+    if req.form:  # 擺了陣：路照陣（引擎算的），模型只給說服力與回話；模型叫不動就只算陣
+        score = judged.score if judged is not None and judged.road == req.fixed else 0
+        return form(ctx, req.form, float(t.speak_bonus_max) * score / judge.SCORE_MAX, judged.reply if judged is not None else "")
     judged = judged or judge.by_keys(req)
     if judged is None:
         return [UNHEARD.format(host=req.host)]
-    t = _t(ctx)
     bonus = float(t.speak_bonus_max) * judged.score / judge.SCORE_MAX
     return speak(ctx, judged.road, bonus, judged.reply)
 
@@ -382,14 +426,17 @@ def status(ctx) -> dict:
         "closes": ctx.stamp(times[1]) if times else "",
         "inside": inside, "away": seat is not None and key in seat.away,
         "roads": [{"id": d.id, "name": d.name, "hint": d.hint} for d in _roads(ctx, sd)],
-        "mine": {"road": said[0], "name": _road_name(ctx, sd, said[0]) if said[0] else "", "how": said[2]} if said else None,
+        "mine": {"road": said[0], "name": _road_name(ctx, sd, said[0]) if said[0] else "", "how": said[2],
+                 "form": rules.parse_form(_table(sd), said[4]) if len(said) > 4 else None} if said else None,
     }
+    if (inside or phase == "decided") and _table(sd):
+        card["table"] = _table(sd)
     if inside:
         card["outside"] = sd["outside"]
         card["ask"] = sd["ask"]
-        card["colleagues"] = [{"name": c["name"], "role": c["role"], "line": c["line"], "road": c.get("stance", "")} for c in sd["colleagues"]]
+        card["colleagues"] = [{"id": c["id"], "name": c["name"], "role": c["role"], "line": c["line"], "road": c.get("stance", "")} for c in sd["colleagues"]]
         if said:
-            card["reply"] = said[3] if len(said) > 3 else sd["replies"][said[0]]
+            card["reply"] = (said[3] if len(said) > 3 else "") or sd["replies"][said[0]]
     if phase == "decided" and seat is not None and seat.decided:
         card["record"] = {"road": seat.decided, "name": _road_name(ctx, sd, seat.decided), "lines": record_lines(ctx, m, sd, seat)}
     return {"junyi": {"card": card}}
