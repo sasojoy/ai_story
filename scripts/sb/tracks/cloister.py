@@ -536,4 +536,8 @@ class CloisterScenario(Clocked):
 # 改一個字（selftest）：上繳多記一兩進公庫，season21 hall 那一段第一筆上繳的公庫數抓到
 register_track("cloister", CloisterScenario, (("tianxia/features/zongmen/life.py",), ("        life.hall.silver += amount", "        life.hall.silver += amount + 1")),
                "season21",
-               covers=("bounties", "companions", "explore", "faction", "jieyi", "peers", "socialize", "titles", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
+                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "jianghu", "jieyi",
+                       "legacy", "looks", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
+                       "zongmen"))

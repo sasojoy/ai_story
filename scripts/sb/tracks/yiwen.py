@@ -968,6 +968,7 @@ class YiwenScenario(PeersScenario):
 register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), ("if old and r_walk < t.rewalk_chance:", "if old and r_walk > t.rewalk_chance:")),
                "season21",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
-                       "figure_acts", "gear", "guard", "guide", "hire", "horses", "jianghu", "legacy", "looks", "lunjian",
-                       "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "identity", "jianghu", "legacy",
+                       "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

@@ -102,5 +102,5 @@ register_track("drape", DrapeScenario, (("web/checkin.css", "web/style.css"), ("
                covers=("battle", "bounties", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore", "figure_acts",
                        "guard", "guide", "identity", "intro", "jianghu", "jianwen", "jieyi", "legacy", "lingyan", "looks",
                        "lunjian", "mail", "mall", "map", "military", "news", "notify", "peers", "seal", "smithy",
-                       "sortie", "story", "support", "tavern", "terms", "territory_acts", "tiepu", "titles", "unfold", "wanbao",
-                       "xiake", "yiwen", "zhuan", "zongmen"))
+                       "sortie", "story", "support", "tavern", "terms", "territory_acts", "tiepu", "titles", "topup", "unfold",
+                       "wanbao", "xiake", "yiwen", "zhuan", "zongmen"))
