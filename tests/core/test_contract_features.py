@@ -400,6 +400,7 @@ def test_the_core_and_the_packages_fill_every_world_slot_exactly_once():
     owners = {(hook.at, hook.slot): f.name for f in FEATURES for hook in f.world()}
     assert len(owners) == sum(len(f.world()) for f in FEATURES)  # 同一格不會有兩包
     assert owners == {("step", "feast"): "feast", ("step", "yuedan"): "figure_acts", ("close", "arena"): "bout",
+                      ("step", "yiwen"): "yiwen",  # 異聞四第 285 批（企劃者 2026-11-21「五處都可以」）
                       ("muster", "generals"): "battle", ("next", "inscriptions"): "explore",
                       ("muster", "works"): "stamina_plays",  # 全部拆包第 39 批
                       ("life", "feast"): "feast",  # core_world2（全部拆包第 40 批）

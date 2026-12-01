@@ -483,7 +483,7 @@
           if (seek && !!seek.on !== want) await choose(el, want ? "yiwen:seek:on" : "yiwen:seek:off"); break; }
     } // yiwenClick
   } // yiwenClick
-  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-seek", "yw-report", "yw-rep-more"]);
+  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-report", "yw-rep-more", "yw-seek"]);
   // 自己說的那一格送出
   async function yiwenForm(form, data) {
       if (form.id === "yw-say-form") {
