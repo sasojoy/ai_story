@@ -28,7 +28,7 @@ from tianxia.ollama_client import OllamaClient
 from tianxia.state import GameState, TalkMemo
 from tianxia.world_state import WorldStateStore
 
-from . import parley, stances
+from . import parley, stances, world_now
 
 logger = logging.getLogger(__name__)
 
@@ -262,11 +262,12 @@ def build_system_prompt(
         f"你是文字角色扮演遊戲的敘事引擎，正在扮演{heroines.role(content, companion_id)}「{character.name}」，"
         f"跟玩家進行一段交友對話。\n"
         f"【{character.name}的出身】{character.background}\n"
-        f"【{character.name}此時的處境】{character.situation}\n"
+        f"【{character.name}此時的處境】{world_now.bio(state, content, companion_id) or character.situation}\n"  # 開著而且這一位分了段：照時刻表走到哪說（治未卜先知）
         f"【{character.name}的性格】{character.personality}{drift_str}\n"
         f"{_habit(character, state, content, world, companion_id, affinity)}"
         f"{_secret_line(character, state, content, world, companion_id)}"
         f"{figure_life.prompt_lines(state, content, companion_id)}"
+        f"{world_now.prompt_lines(state, content, companion_id)}"  # 人物知道天下事（Joy 2026-12-01）：剛過去與要來的大事、他那條線、玩家那一回；關著是空的
         f"{parley.prompt_lines(state, content, companion_id)}"  # NPC 智能 2.1：守約紀錄（答應幾件、做到幾件、食言、聽說的）
         f"{stances.prompt_lines(state, content, companion_id)}"  # 人物心意（減法季批 6）：他在拿的主意與要模型多填的 stance；關著是空的
         f"{persona.prompt_lines(state, content, companion_id)}"  # 人物性子（features/persona）：他如今的性子與要模型多填的 persona；關著是空的
@@ -467,7 +468,10 @@ def _apply_turn(
     if delta:
         msgs.append(f"（情誼 {'+' if delta >= 0 else ''}{delta}）")  # 玩家看到的一律叫「情誼」（explain-1）；程式裡照舊叫 affinity／好感度
     if hear and content is not None and not idle:
-        msgs += stances.hear(state, content, companion_id, getattr(turn, "stance", None))
+        heard = stances.hear(state, content, companion_id, getattr(turn, "stance", None))
+        msgs += heard
+        if heard:  # 交談時為眼前的大事出力（world_now 開著才有）
+            msgs += world_now.lend(state, content, companion_id)
         msgs += persona.hear(state, content, companion_id, getattr(turn, "persona", None), before)  # 份量照這一句之前的情誼
     return msgs
 

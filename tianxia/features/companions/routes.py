@@ -176,7 +176,8 @@ def prepare_dialogue(shell, game, option_id: str, text: str | None = None) -> co
             return cancelled  # 等鎖、排隊把整份預算用完了：不叫模型，這一輪取消（跟模型叫不動一樣）
         return companion_agent.prepare_turn(client, request)
 
-    return shell.model_call(game, generate, fallback=cancelled, left=total - (shell._monotonic() - started), busy=shell.BUSY_DIALOGUE)
+    return shell.model_call(game, generate, fallback=cancelled, left=total - (shell._monotonic() - started), busy=shell.BUSY_DIALOGUE,
+                            first=True)
 
 
 def say(shell, game, text: str, option: str) -> list[str] | None:

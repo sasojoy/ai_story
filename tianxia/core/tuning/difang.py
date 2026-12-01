@@ -9,6 +9,8 @@ class DifangTuning(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = False  # 總開關（預設關；week7、season21 也還沒開）。不蓋開季章：季中打開，下一次有人同步就開這一週的
+    # 跟著戰線走（Joy 2026-12-01 提案丁）：這一週的那一件先挑時刻表下一件大事那條戰線上的大區，沒有才照原本輪。預設關
+    follow_front: bool = False
     # 三幕各要多少：照上一件（全服一件）出過力的人數 × per_head，不低於 need_min（設計稿「目標量照活動的人數定，有下限」）
     need_min: list[int] = Field(default_factory=lambda: [20, 20, 20])
     per_head: list[float] = Field(default_factory=lambda: [3.0, 3.0, 2.0])

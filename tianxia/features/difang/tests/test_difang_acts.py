@@ -242,3 +242,18 @@ def test_each_act_lists_who_pitched_in_me_first_and_caps_the_row():
     assert act1["who"][1] == "俠客7" and len(act1["who"]) == actions.WHO_MAX and act1["more"] == 9 - actions.WHO_MAX
     assert all(not isinstance(x, int) for x in act1["who"])  # 只給名號，不給份數
     assert actions.card(game, affair_here(game))["acts"][1]["who"] == []
+
+
+def test_follow_front_opens_the_affair_where_the_next_beat_is():
+    from tianxia import timetable
+
+    game = season21_game(follow_front=True)
+    w = game.state.world
+    front = next(e.front for e in timetable.events(w, game.content) if e.id not in w.timeline and e.front)
+    lead = [r.id for r in game.content.map.regions if r.front == front]
+    assert lead
+    actions.on_sync(game)
+    assert game.state.world.difang.affairs[0].region in lead
+    order = [r.id for r in game.content.map.regions]
+    game.content.config.difang.follow_front = False
+    assert actions._front_first(game, order, 1) == order  # 關著：原樣

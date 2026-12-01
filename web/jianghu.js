@@ -214,7 +214,8 @@
     const slim = typeof codexSlim === "function" && codexSlim(m);
     const w = m.week_card;
     // 換週那一刻、這一回的大事在集結或開打：兩軍態勢自己變成眼下的一件，排最前（PM 2026-11-25；平常只在清單裡）
-    if (w && slim && typeof codexWeekShow === "function" && codexWeekShow(m)) {
+    const ds = jhDashiOn(m); // 大勢那一條開著：本週、章回這一步釘在那一條上，不排進眼下
+    if (!ds && w && slim && typeof codexWeekShow === "function" && codexWeekShow(m)) {
       const live = !!(w.chapter && w.chapter.live);
       // 看過一次（按「看看」或「知道了」）就收起來，之後只在兩軍態勢那一行（Joy 2026-11-29「知道了也是一直存在」）；集結、開打換了一步才再出來
       const key = `w:${w.when}:${live ? w.chapter.live : "week"}`;
@@ -251,6 +252,7 @@
     // 地方大事（web/difang.js）、門派論劍（web/lunjian.js）：主鈕拉起它那一層；此刻做不了的（今天赴完了、等開打）排進在等的
     if (typeof difangEyeItem === "function") { const df = difangEyeItem(m); if (df) (df.wait ? wait : on).push(df); }
     if (typeof lunjianEyeItem === "function") { const lj = lunjianEyeItem(m); if (lj) (lj.wait ? wait : on).push(lj); }
+    if (typeof junyiEyeItem === "function") { const jy = junyiEyeItem(m); if (jy) (jy.wait ? wait : on).push(jy); } // 軍議（web/junyi.js）
     if (p.daily) { // 月卡今天的份：主鈕直接領
       const today = m.mall && m.mall.daily;
       on.push({ key: "daily", seal: "月卡", title: JH_DAILY, sub: today && typeof dailyWhat === "function" ? dailyWhat(today) : "", btn: "領取", attrs: 'data-act="mall-claim"' });
@@ -260,8 +262,9 @@
     if (!joined && m.sides_card) on.push({ key: "sides", seal: "投靠", title: JH_SIDES, sub: JH_SIDES_SUB, btn: JH_LOOK, attrs: 'data-act="jh-sheet" data-sheet="sides"' });
     const got = typeof tkItems === "function" ? tkItems(m, p.parts) : null;
     if (got) {
-      for (const it of got.on) on.push(jhFromTrack(m, it));
-      for (const it of got.wait) wait.push(jhFromTrack(m, it));
+      const chKey = ds && w && w.chapter ? `q:${w.chapter.line}` : "";
+      for (const it of got.on) if (it.key !== chKey) on.push(jhFromTrack(m, it));
+      for (const it of got.wait) if (it.key !== chKey) wait.push(jhFromTrack(m, it));
     } else {
       for (const d of p.parts || []) if (d.html) (d.now ? on : wait).push({ key: `d:${d.key}`, seal: d.name, title: d.line || d.name, sub: "", btn: JH_GO.duty, attrs: 'data-act="duty-open"', wait: !d.now });
     }
@@ -272,10 +275,58 @@
       const sh = m.legacy && m.legacy.shihai;
       if (sh && sh.offers && sh.offers.length) on.push({ key: "h:shihai", seal: "識海", title: "上一季的神品意境還沒挑", sub: "", btn: JH_LOOK, attrs: 'data-act="legacy-view" data-v="shihai"' }); // 待 joy 潤
     }
+    if (ds) on.sort((a, b) => jhEyeRank(a) - jhEyeRank(b)); // 大勢那一條開著：大勢與人物的事排前面（Array.sort 是穩定的，同一級照原本的先後）
     if (guideFar) on.push(guideFar);
     return { on, wait };
   }
 
+  // ── 大勢那一條（Joy 2026-12-01「凸顯大勢」）：大圖底下固定一條，收不掉。下一件大事與時刻、兩軍態勢一句話、章回這一步（去做／去輿圖）。
+  // 資料都是 week_card 原本就有的；伺服器只送 main.jianghu.dashi 這個記號（Config.jianghu.dashi）
+  const JH_DS_SEAL = "大勢"; // 待 joy 潤
+  const JH_DS_NEXT = "下一步："; // 待 joy 潤（同章回卡）
+  const JH_DS_NO = "第{no}回"; // 同章回卡
+  const JH_DS_DO = "去做", JH_DS_MAP = "去輿圖", JH_DS_JOIN = "看三方"; // 待 joy 潤
+  const JH_DS_LIVE = { muster: "集結中", active: "開打了" }; // 同章回卡
+  const JH_DS_FREE = "還沒投靠哪一方，大事與你無干"; // 待 joy 潤
+  const JH_DS_OPEN = "看這一季在打什麼"; // 待 joy 潤（給讀螢幕的）
+  const jhDashiOn = (m) => !!(m && m.jianghu && m.jianghu.dashi && m.week_card);
+  function jhDashiHtml(m) {
+    if (!jhDashiOn(m)) return "";
+    const w = m.week_card, c = w.chapter || null;
+    const [nTitle, ...nAt] = String(w.next || "").split("・");
+    // 那一行寫全天下的下一件大事；這一回等的那一件已經在集結、開打就寫它。做完幾人、推了多少留在「這一季在打什麼」那一層與江湖錄
+    const live = c && JH_DS_LIVE[c.live];
+    const beat = live ? c.beat : nTitle || (c && c.beat) || w.theme || w.when;
+    const when = live || (nTitle ? nAt.join("・") : (c && c.at) || "");
+    const tug = jhTugWords(m);
+    const side = c ? ` side-${esc(c.side)}` : "";
+    const joined = !m.sides_card || !!m.sides_card.joined;
+    let body = "";
+    if (c) {
+      const t = c.target;
+      const far = !c.waiting && t && !c.here && !String(c.hint).includes(t.name) ? `（${t.name}${t.minutes ? `・${t.minutes | 0} 分` : ""}）` : "";
+      const go = c.waiting || c.scene ? "" : c.here ? `<button class="btn jh-ds-go" data-act="choose" data-id="story:${esc(c.line)}">${JH_DS_DO}</button>`
+        : t && typeof shown === "function" && shown("tab:map") ? `<button class="btn jh-ds-go" data-act="tab" data-tab="map"${typeof gotoAttrs === "function" ? gotoAttrs(t.location) : ""}>${JH_DS_MAP}</button>` : "";
+      body = `<div class="jh-ds-ch"><span class="jh-row-t"><b>${esc(JH_DS_NO.replace("{no}", c.no))}　${esc(c.title)}</b><small>${c.waiting || c.scene ? "" : JH_DS_NEXT}${esc(c.hint)}${esc(far)}</small></span>${go}</div>`;
+    } else if (!joined && m.sides_card) {
+      body = `<div class="jh-ds-ch"><span class="jh-row-t"><small>${JH_DS_FREE}</small></span><button class="btn jh-ds-go" data-act="jh-sheet" data-sheet="sides">${JH_DS_JOIN}</button></div>`;
+    }
+    return `<section class="jh-dashi${side}" aria-label="${JH_DS_SEAL}">
+        <button class="jh-ds-hd" data-act="cx-tk-why" aria-label="${JH_DS_OPEN}">${jhSealHtml(JH_DS_SEAL)}<span class="jh-row-t"><b>${esc(beat)}</b><small>${esc([when, tug].filter(Boolean).join("　"))}</small></span><i aria-hidden="true">›</i></button>
+        ${body}
+      </section>`;
+  }
+
+  // 大勢那一條開著時眼下的先後（Joy 2026-12-01「凸顯主要核心」第三步）：老石與說書人、別人遞來的邀約（半小時就作廢）照舊最前；
+  // 接著是人物的信與投靠、軍令、手上的線（奇事、主線）；地方大事、論劍、懸賞、月卡、名聲、屬性點這些排後面
+  function jhEyeRank(it) {
+    const k = String(it.key || "");
+    if (it.guide || k.startsWith("c:")) return 0;
+    if (k.startsWith("l:") || k === "sides") return 1;
+    if (k === "d:orders") return 2;
+    if (k.startsWith("q:")) return 3;
+    return 4;
+  }
   // 眼下已經有的（邀請的答應、婉拒）、收進人物卡的（護衛、犒軍、挑戰：aid 那幾顆）不再排進此地可為（施工單第 6 條「aid:* 不再散在此地可為」）
   function jhNotInEye(m, extras) {
     const ids = new Set((m.calls || []).flatMap((c) => (c.options || []).map((o) => o.id)));
@@ -381,7 +432,7 @@
   // 選項只認前綴（伺服器沒有「這一顆是哪一類」的欄位）；兩類都不是的（義聚、探望……）排在軍務清單的「此地還能」。
   const JH_PLACE = /^(act:(bounties|smith|tavern|arena|heal|market|dadian|feast|donate|silver_donate)$|feast:join:|learn:|sect:)/;
   const JH_DUTY = /^(act:duty$|act:convoy$|act:works|fs:|ambush:|opp:|plan:(help|block):|battle:|defect:|works:|seal:)/;
-  const JH_SKIP = /^(aid:guard:|aid:rally:|act:challenge:|jieyi:(?:yes|no):|hire:|invite:|faction:|act:call$|call:|act:socialize$|difang:|lunjian:)/; // 人物卡、眼下、投靠卡、地方大事、門派論劍那一層已經有的
+  const JH_SKIP = /^(aid:guard:|aid:rally:|act:challenge:|jieyi:(?:yes|no):|hire:|invite:|faction:|act:call$|call:|act:socialize$|difang:|lunjian:|junyi:)/; // 人物卡、眼下、投靠卡、地方大事、門派論劍那一層已經有的
   const JH_SIGN_GROUP = [[/^learn:/, "學藝"], [/^feast:join:/, "赴宴"], [/^sect:/, "拜師"]]; // 待 joy 潤：同類一塊牌子
   const JH_PLACES_HEAD = "這裡的去處"; // 待 joy 潤
   const JH_NO_SHOP = "荒郊野外，沒有店家。"; // 待 joy 潤
@@ -782,6 +833,11 @@
       if (!html) { S.jhSheet = null; return ""; }
       return wrap(m.lunjian.title, html);
     }
+    if (which === "junyi") { // 軍議那一層（web/junyi.js）
+      const html = typeof junyiSheetHtml === "function" ? junyiSheetHtml(m) : "";
+      if (!html) { S.jhSheet = null; return ""; }
+      return wrap(m.junyi.card.title, html);
+    }
     if (which === "sides") {
       const html = typeof sidesFirstHtml === "function" ? sidesFirstHtml(m) : "";
       if (!html) { S.jhSheet = null; return ""; }
@@ -1059,5 +1115,5 @@
     if (S.fig && !S.figLog && typeof figPickHtml === "function") base = base.replace(figPickHtml(m), () => jhFigHtml(m));
     if (S.hereAll && typeof hereAllHtml === "function") base = base.replace(hereAllHtml(m, p.extras || []), () => hereAllHtml(m, extras));
     const layers = `${base}${jhSheetHtml(m, p)}${typeof codexWhyHtml === "function" ? codexWhyHtml(m) : ""}`;
-    return `<div class="jh-page${sheetOpen ? " sheet-on" : ""}${eyeH && jhBpMuster(m) ? " jh-tight" : ""}">${p.ckPop || ""}${hero}${jhProseHtml(m, jhBpMuster(m) ? "" : jhNoSealTwice(p.inner, seal), jhNoRenown(jhNowLine(m)), !!eyeH)}${p.resultCard}${jhMusterStrip(m)}${eyeH}${m.party && typeof socialHtml === "function" ? socialHtml({ ...m, calls: [] }) : ""}${p.jieyi}${p.links}${p.free}${jhActsWrap(jhStamWhy(m, jhActs(p.menu, m, kinds)))}${p.sealCard}${p.senseNotes}${jhPeopleHtml(m)}${jhStamWhy(m, jhSignsHtml(m, kinds))}${p.skip}${layers}</div>`;
+    return `<div class="jh-page${sheetOpen ? " sheet-on" : ""}${eyeH && jhBpMuster(m) ? " jh-tight" : ""}">${p.ckPop || ""}${hero}${jhProseHtml(m, jhBpMuster(m) ? "" : jhNoSealTwice(p.inner, seal), jhNoRenown(jhNowLine(m)), !!eyeH)}${p.resultCard}${jhMusterStrip(m)}${jhBpMuster(m) ? "" : jhDashiHtml(m)}${eyeH}${m.party && typeof socialHtml === "function" ? socialHtml({ ...m, calls: [] }) : ""}${p.jieyi}${p.links}${p.free}${jhActsWrap(jhStamWhy(m, jhActs(p.menu, m, kinds)))}${p.sealCard}${p.senseNotes}${jhPeopleHtml(m)}${jhStamWhy(m, jhSignsHtml(m, kinds))}${p.skip}${layers}</div>`;
   }

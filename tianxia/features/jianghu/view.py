@@ -16,6 +16,8 @@ from tianxia.core import features as features_core  # 核心：選單接管的�
 
 def status(ctx) -> dict:
     out: dict = {"on": True}
+    if ctx.content.config.jianghu.dashi:  # 大勢那一條：資料都在 week_card，這裡只送記號
+        out["dashi"] = True
     kind = event_kind(ctx)
     if kind:
         out["event"] = kind

@@ -8,3 +8,4 @@ class JianghuTuning(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = False
+    dashi: bool = False  # 大勢那一條（Joy 2026-12-01）：江湖頁大圖底下固定一條，下一件大事、兩軍態勢、章回這一步；本週與章回不再排進眼下。只換畫法

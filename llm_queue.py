@@ -37,7 +37,7 @@ class QueueTimeout(Busy):
 
 @dataclass(order=True)
 class _Ticket:
-    rank: tuple[int, int]  # （真人 0／假人 1, 掛號順序）
+    rank: tuple[int, int, int]  # （真人 0／假人 1, 核心的先 0／其餘 1, 掛號順序）
     owner: str = field(compare=False)
     bot: bool = field(compare=False)
 
@@ -54,8 +54,9 @@ class LlmQueue:
         self._active: list[_Ticket] = []
         self._seq = itertools.count()
 
-    def run(self, owner: str, job: Callable[[], T], *, fallback: T, bot: bool = False, wait: float = 30.0) -> T:
-        """排隊、輪到了執行 job() 並回傳它的結果。假人滿了（bot_cap）回傳 fallback、不執行 job。
+    def run(self, owner: str, job: Callable[[], T], *, fallback: T, bot: bool = False, wait: float = 30.0,
+            first: bool = False) -> T:
+        """排隊、輪到了執行 job() 並回傳它的結果。first：同是真人（或同是假人）裡排到前面（人物交談、軍議發言；Joy 2026-12-01 提案丁）。假人滿了（bot_cap）回傳 fallback、不執行 job。
         以下兩種情況不給退路、不執行 job，呼叫端要拒絕這一件、不能給結果：同一個人已經有一件在排或在跑——丟 Busy、不排；
         排超過 wait 秒還沒輪到——位置讓出來、丟 QueueTimeout（Busy 的一種，PM 2026-10-06：跟重複的那一件一樣處理）。
         job 丟出的例外照樣往外丟，位置一定會讓出來。"""
@@ -65,7 +66,7 @@ class LlmQueue:
                 raise Busy("同一個人已經有一件在排或在跑")
             if bot and sum(t.bot for t in mine) >= self.bot_cap:
                 return fallback
-            ticket = _Ticket((BOT if bot else HUMAN, next(self._seq)), owner, bot)
+            ticket = _Ticket((BOT if bot else HUMAN, 0 if first else 1, next(self._seq)), owner, bot)
             self._waiting.append(ticket)
             try:
                 deadline = self._clock() + wait

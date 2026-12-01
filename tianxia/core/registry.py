@@ -101,6 +101,7 @@ from ..features import tiepu  # 鐵匠鋪重排
 from ..features import wanbao  # 萬寶閣重排
 from ..features import lunjian  # 門派論劍
 from ..features import topup  # 儲值
+from ..features import junyi  # 軍議
 # ── import（new_feature.py 接在這一行前面）──
 
 FEATURES: list[Feature] = [
@@ -200,6 +201,7 @@ FEATURES: list[Feature] = [
     wanbao.FEATURE,
     lunjian.FEATURE,
     topup.FEATURE,
+    junyi.FEATURE,
     # ── 清單（new_feature.py 接在這一行前面）──
 ]
 

@@ -126,3 +126,20 @@ def test_the_sub_switch_turns_the_opening_off_on_its_own(on):
     on.config.jianfa.opening = False
     g = _new(on, prologue=True)
     assert prologue.active(g.state, on) and g.state.pending_event == on.tutorial.start_event
+
+
+def test_with_world_now_on_the_first_letter_points_at_the_coming_beat(on):
+    g = _new(on, name="乙一", prologue=True)
+    assert opening.beat_where(g.state, on) == ""  # 關著：信一個字都不多
+    g.choose("choice:0")
+    plain = opening.letter_of(g.state, on)
+    assert plain.about == "" and "大戰在即" not in plain.text
+    on.config.figure_life.world_now = True
+    h = _new(on, name="乙二", prologue=True)
+    where = opening.beat_where(h.state, on)
+    assert where and where in {t.name for t in on.scenario.trends}
+    h.choose("choice:0")
+    letter = opening.letter_of(h.state, on)
+    assert letter.about == where and letter.text == plain.text.replace("乙一", "乙二") + opening.BEAT_LINE.format(where=where)
+    note = letters.request(h.state, on)
+    assert note is not None and note.about == where  # 鎖外重寫時帶著那一帶

@@ -30,6 +30,7 @@ from .core.tuning.tiepu import TiepuTuning  # 鐵匠鋪重排
 from .core.tuning.wanbao import WanbaoTuning  # 萬寶閣重排
 from .core.tuning.lunjian import LunjianTuning  # 門派論劍
 from .core.tuning.topup import TopupTuning  # 儲值
+from .core.tuning.junyi import JunyiTuning  # 軍議
 # ── tuning import（new_feature.py 接在這一行前面）──
 
 STATS = ("str", "agi", "con", "wis", "lore", "silver", "good", "evil", "fame", "xinde")
@@ -3198,6 +3199,18 @@ class FigureLifeTuning(_Strict):
     # 風聞：一位人物對一個人最多記幾條（舊的先丟）、對話提示最多帶幾條
     hearsay_keep: int = Field(default=5, ge=1)
     hearsay_prompt: int = Field(default=3, ge=0)
+    # 人物知道天下事（Joy 2026-12-01；features/companions/world_now.py）：對話提示多一段【天下此刻】（剛過去與要來的大事、他那條線偏向誰、
+    # 玩家手上那一回）。預設關：關著送出去的提示一個字都不變；打開前先在主機用真模型量一輪
+    world_now: bool = False
+    # 交談時為眼前的大事出力（world_now.lend）：勸他的話記成心意的那一輪，替你這一軍在他那條線的下一件大事上加多少章回份量
+    # （做完一回章回是 1；一人一天一位人物一筆）。0 是不加
+    world_now_weight: float = Field(default=0.25, ge=0)
+    # 大事前人物來信點將（letters._call_letter）：他那條線的下一件大事在幾個遊戲日之內才寫信。0 是不寫
+    world_now_call_days: float = Field(default=3.0, ge=0)
+    # 大事點名（chapters.credit_line、season_names；Joy 2026-12-01 提案丙）：大事的公告後面點名替贏的那一方出力最多的幾位，
+    # 季末公告點名這一季出力最多的幾位。預設關：關著不記帳、公告一個字都不變
+    beat_names: bool = False
+    beat_names_top: int = Field(default=3, ge=1)
     # 情誼照表動：打退他的盟友、打退他的仇敵、替他的陣營在決戰立功、截殺他陣營的人（一件事一位人物只算一次）
     ally_beaten: int = -5
     foe_beaten: int = 3
@@ -4458,6 +4471,8 @@ class Config(_Strict):
     # 排隊等掉的時間算在上面四份總預算裡，而且排隊最久只等「那一件預算還剩的秒數」（server.model_call）。上限 120 秒：請求在
     # trycloudflare 約 100 秒就被切斷；太大的數字還會讓 Condition.wait 丟 OverflowError（threading.TIMEOUT_MAX）
     llm_queue_slots: int = Field(default=0, ge=0)
+    # 核心的先（Joy 2026-12-01 提案丁）：人物交談、軍議發言在同是真人的裡面排到前面（server.model_call 的 first）。預設關：照掛號順序
+    llm_queue_core_first: bool = False
     llm_queue_bot_cap: int = Field(default=1, ge=0)
     llm_queue_wait_seconds: float = Field(default=20, ge=0, le=120)
     # 2026-10-03 實測（gemma4:26b）：有思考模式的模型要關掉思考，不然每輪多等好幾秒；None 表示不送這個欄位
@@ -4506,6 +4521,7 @@ class Config(_Strict):
     wanbao: WanbaoTuning = Field(default_factory=WanbaoTuning)  # 萬寶閣重排（tianxia/core/tuning/wanbao.py）
     lunjian: LunjianTuning = Field(default_factory=LunjianTuning)  # 門派論劍（tianxia/core/tuning/lunjian.py）
     topup: TopupTuning = Field(default_factory=TopupTuning)  # 儲值（tianxia/core/tuning/topup.py）
+    junyi: JunyiTuning = Field(default_factory=JunyiTuning)  # 軍議（tianxia/core/tuning/junyi.py）
     # ── tuning 欄位（new_feature.py 接在這一行前面：新包的子模型在 tianxia/core/tuning/<包>.py）──
 
     @field_validator("world_tick_seconds")
