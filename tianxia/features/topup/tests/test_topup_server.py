@@ -178,6 +178,26 @@ def test_the_order_number_can_come_from_custom_parameters():
     assert _hook(note).status_code == 204 and _coins()["paid"] == 600
 
 
+def _order_paid(no: str, amt="150.00", mode="sandbox") -> dict:
+    """2025-01-22 以後開的專案只收這一種：付款資料包在 billing 底下、玩家在 user.external_id。"""
+    return {"notification_type": "order_paid", "order": {"id": 9, "mode": mode, "currency": "TWD", "amount": amt, "status": "paid"},
+            "user": {"external_id": _user(no)}, "items": [],
+            "billing": {"notification_type": "payment", "transaction": {"id": 555, "external_id": no},
+                        "custom_parameters": {"order_no": no}, "purchase": {"total": {"currency": "TWD", "amount": 150}}}}
+
+
+def test_the_new_style_order_paid_credits_too(monkeypatch):
+    client = _player()
+    no = _order(client)["order_no"]
+    assert _hook(_order_paid(no, amt="30.00")).json()["error"]["code"] == "INCORRECT_AMOUNT"
+    assert _hook(_order_paid(no)).status_code == 204 and _coins()["paid"] == 600
+    assert client.get(f"/api/topup/order/{no}").json()["state"] == "paid"
+    monkeypatch.setattr(server.CONTENT.config.topup, "sandbox", False)
+    live = _order(client)["order_no"]
+    assert _hook(_order_paid(live)).status_code == 400  # order.mode sandbox：測試付款不入正式的單
+    assert _hook(_order_paid(live, mode="default")).status_code == 204 and _coins()["paid"] == 1200
+
+
 def test_the_bonus_goes_with_it():
     client = _player()
     no = _order(client, "p750")["order_no"]

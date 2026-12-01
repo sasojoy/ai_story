@@ -30,7 +30,7 @@ class XsollaError(Exception):
 def token_body(keys: dict, *, sandbox: bool, order_no: str, user_id: str, amt: int, return_url: str, language: str = "zh-TW") -> dict:
     """換 token 的 body：固定金額（新台幣 amt 元）、我們的單號當 external_id，另外塞進 custom_parameters 當備用。"""
     body = {
-        "user": {"id": {"value": str(user_id)}},
+        "user": {"id": {"value": str(user_id)}, "country": {"value": "TW", "allow_modify": True}},  # 伺服器換 token 要帶國家或 IP（文件）
         "settings": {"project_id": int(keys["project_id"]), "external_id": order_no, "currency": "TWD", "language": language,
                      "return_url": return_url, "redirect_policy": {"redirect_conditions": "any", "delay": 0}},
         "purchase": {"checkout": {"amount": int(amt), "currency": "TWD"}},

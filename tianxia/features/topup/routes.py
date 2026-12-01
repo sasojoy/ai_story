@@ -72,30 +72,56 @@ def _bad(code: str, message: str) -> JSONResponse:
     return JSONResponse(xsolla.error(code, message), status_code=400)
 
 
+def _d(x) -> dict:
+    return x if isinstance(x, dict) else {}
+
+
+def _parts(note: dict) -> tuple[dict, dict, dict, dict]:
+    """(transaction, purchase, custom_parameters, order)：舊式的 payment 放在最上層；2025-01-22 以後開的專案只有 order_paid，
+    付款資料包在 billing 底下、訂單在 order。兩種都認。"""
+    bill = _d(note.get("billing"))
+    tx = _d(note.get("transaction")) or _d(bill.get("transaction"))
+    purchase = _d(note.get("purchase")) or _d(bill.get("purchase"))
+    custom = _d(note.get("custom_parameters")) or _d(bill.get("custom_parameters"))
+    return tx, purchase, custom, _d(note.get("order"))
+
+
 def _order_no(note: dict) -> str:
-    tx = note.get("transaction") if isinstance(note.get("transaction"), dict) else {}
-    custom = note.get("custom_parameters") if isinstance(note.get("custom_parameters"), dict) else {}
+    tx, _purchase, custom, _order = _parts(note)
     return str(tx.get("external_id") or custom.get("order_no") or "")[:40]
 
 
+def _user_of(note: dict):
+    """玩家編號：payment、user_validation 在 user.id；order_paid、order_canceled 在 user.external_id。"""
+    user = _d(note.get("user")) or _d(_d(note.get("billing")).get("user"))
+    return user.get("external_id") or user.get("id")
+
+
 def _amount_ok(note: dict, order: dict) -> bool:
-    """purchase.checkout 寫了金額就要等於這張單的新台幣金額（簽章已經驗過；這一道擋自己這邊的設定錯）。沒寫就不擋。"""
-    purchase = note.get("purchase") if isinstance(note.get("purchase"), dict) else {}
-    checkout = purchase.get("checkout") if isinstance(purchase.get("checkout"), dict) else None
-    if not checkout:
+    """寫了新台幣金額就要等於這張單的金額（簽章已經驗過；這一道擋自己這邊的設定錯）：先看 purchase.checkout，再看 order 的 amount、currency。
+    都沒寫、或幣別不是新台幣（Xsolla 換算過的）就不擋，log 一行。"""
+    _tx, purchase, _custom, xorder = _parts(note)
+    checkout = _d(purchase.get("checkout"))
+    got = checkout if checkout.get("amount") is not None else xorder
+    if got.get("amount") is None or str(got.get("currency") or "TWD").upper() != "TWD":
+        _log.info("topup: no TWD amount to check on %s", order["order_no"])
         return True
     try:
-        amount = float(checkout.get("amount"))
+        amount = float(got.get("amount"))
     except (TypeError, ValueError):
         return False
-    return str(checkout.get("currency") or "TWD").upper() == "TWD" and abs(amount - int(order["amt"])) < 0.005
+    return abs(amount - int(order["amt"])) < 0.005
+
+
+def _test_payment(note: dict) -> bool:
+    tx, _purchase, _custom, xorder = _parts(note)
+    return bool(tx.get("dry_run")) or str(xorder.get("mode") or "") == "sandbox"
 
 
 def settle(shell, note: dict, at: float) -> tuple[int, dict | None]:
     """一則簽章已經驗過的 webhook → (HTTP 狀態碼, 錯誤 body 或 None)。入帳只經 rules.credit。"""
     kind = str(note.get("notification_type") or "")
-    user = note.get("user") if isinstance(note.get("user"), dict) else {}
-    aid = _account_of(user.get("id"))
+    aid = _account_of(_user_of(note))
     if kind == "user_validation":
         if aid is None or rules.owner_of(shell.open_database(), aid) is None:
             return 400, xsolla.error("INVALID_USER", "Invalid user")
@@ -110,7 +136,7 @@ def settle(shell, note: dict, at: float) -> tuple[int, dict | None]:
     if aid is not None and aid != order["account_id"]:
         _log.warning("topup: webhook %s for %s names another user", kind, order["order_no"])
         return 400, xsolla.error("INVALID_USER", "Invalid user")
-    tx = note.get("transaction") if isinstance(note.get("transaction"), dict) else {}
+    tx = _parts(note)[0]
     trade_no = str(tx.get("id") or "") or None
     if kind in ("refund", "order_canceled"):
         if order["state"] == PAID:
@@ -122,7 +148,7 @@ def settle(shell, note: dict, at: float) -> tuple[int, dict | None]:
     if not _amount_ok(note, order):
         _log.warning("topup: amount mismatch on %s: %r", order["order_no"], note.get("purchase"))
         return 400, xsolla.error("INCORRECT_AMOUNT", "Amount mismatch")
-    if tx.get("dry_run") and not order["sandbox"]:
+    if _test_payment(note) and not order["sandbox"]:
         _log.warning("topup: test payment for a live order %s", order["order_no"])
         return 400, xsolla.error("INVALID_PARAMETER", "Test payment for a live order")
     if order["state"] == REFUNDED:
