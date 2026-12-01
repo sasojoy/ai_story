@@ -62,7 +62,7 @@ def _game(world, content, name, side):
     while any(o.id.startswith("growth:") for o in g.options()):
         g.choose("growth:balanced")
     at = timetable.when(g.state, content, timetable.find(content, "changshe_fire"))
-    g.sync(at - 10 * 3600.0)
+    g.sync(at - 5 * 3600.0)
     g.state.pending_event = None
     g.choose("junyi:go")
     return g

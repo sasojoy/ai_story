@@ -41,7 +41,7 @@ def _beat(g):
 
 
 def _into_window(g):
-    g.sync(_beat(g) - 10 * 3600.0)
+    g.sync(_beat(g) - 5 * 3600.0)  # 七天的季潁川那一件早八個時辰：過了它才輪到長社這一場
     g.state.pending_event = None
 
 
@@ -371,3 +371,33 @@ def test_the_record_says_what_to_do_after_and_being_named_moves_your_seat_up(gam
     todo = rules.meetings()[0]["sides"]["guan"]["after"]["jianshou"]
     assert actions.AFTER.format(todo=todo) in card["record"]["lines"]
     assert actions.rank(game, "guan") == 1 and card["rank"] == 1 and actions.rank(game, "huang") == 0  # 被點了名：下一場往前坐
+
+
+def _at(g, beat, hours=10.0):
+    g.sync(timetable.when(g.state, g.content, timetable.find(g.content, beat)) - hours * 3600.0)
+    g.state.pending_event = None
+
+
+def test_the_earlier_and_later_beats_hold_their_own_meetings(world, content, game):
+    _at(game, "bocai_routs_zhujun")
+    card = actions.status(game)["junyi"]["card"]
+    assert card["id"] == "yingchuan" and card["host_id"] == "huangfusong" and card["venue"] == "行軍帳"
+    game.choose("junyi:go")
+    card = actions.status(game)["junyi"]["card"]
+    assert card["table"]["map"] == "yingchuan" and len(card["colleagues"]) == 4
+    game.choose("junyi:back:chuqi")
+    _at(game, "bocai_routs_zhujun", 1.0)
+    assert game.state.world.junyi.seats["yingchuan|guan"].decided == "chuqi"
+    _into_window(game)  # 長社那一場：上一場被點了名，這一場往前坐
+    card = actions.status(game)["junyi"]["card"]
+    assert card["id"] == "changshe" and card["rank"] == 1
+    from tianxia.state import TimelineResult
+
+    _at(game, "luzhi_siege")
+    game.state.world.timeline.setdefault("changshe_fire", TimelineResult(key="guan:大勝", time=game.state.world.time))  # 長社那一仗打完了才輪下一場
+    card = actions.status(game)["junyi"]["card"]
+    assert card["id"] == "guangzong" and card["host_id"] == "luzhi"
+    other = _new(world, content, "金無望", "huang")
+    _at(other, "luzhi_siege")
+    other.state.world.timeline.setdefault("changshe_fire", TimelineResult(key="guan:大勝", time=other.state.world.time))
+    assert actions.status(other) == {}  # 廣宗那一場只有官軍開會

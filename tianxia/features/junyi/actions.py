@@ -126,12 +126,14 @@ def mine(ctx) -> tuple[dict, dict, str, str] | None:
     if side is None:
         return None
     now = ctx.state.world.time
+    found = None  # 兩場的帳期疊在一起時（7 天的季大事排得密）：先開大事先到的那一場，那件大事過了才輪下一場
     for m in rules.meetings():
         sd, times = m["sides"].get(side), _times(ctx, m)
         if sd is None or times is None or now < times[0] or not _host_ok(ctx, sd):
             continue
-        return m, sd, side, ("open" if now < times[1] else "decided")
-    return None
+        if found is None or times[2] < found[0]:
+            found = (times[2], m, sd, "open" if now < times[1] else "decided")
+    return (found[1], found[2], side, found[3]) if found else None
 
 
 # ── 散會：誰先同步誰定 ──
