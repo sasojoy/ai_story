@@ -91,7 +91,7 @@
   const YW_BK_TITLE = "異聞錄"; // 待 joy 潤
   const YW_BK_SUB = "這一季 {n} 則・定論 {m} 則"; // 待 joy 潤
   const YW_BK_SUB_NONE = "這一季的怪事都記在這裡"; // 待 joy 潤
-  const YW_BK_EMPTY = "這一季還沒有人撞見怪事。"; // 待 joy 潤
+  const YW_BK_EMPTY = "這一季還沒有人撞見怪事。四處探索，也許你就是第一個。"; // 待 joy 潤
   const YW_BK_PAST_EMPTY = "那一季沒有留下異聞。"; // 待 joy 潤
   const YW_BK_SEASON = "第 {n} 季"; // 待 joy 潤
   const YW_BK_NOW = "這一季"; // 待 joy 潤
@@ -101,9 +101,24 @@
   const YW_BK_REREAD = "重讀這一幕"; // 待 joy 潤
   const YW_BK_FOLD = "收起來"; // 待 joy 潤
   const YW_BK_MINE_NOTE = "朱色的是你走過的路，點一步可以重讀那一幕；別人的路只看得到做法。"; // 待 joy 潤
-  const YW_BK_PAST_NOTE = "往季只留定論與路，不留正文。"; // 待 joy 潤
+  const YW_BK_PAST_NOTE = "只留定論與全圖"; // 待 joy 潤
+  const YW_BK_PAST_TALE = "往季只留定論與路，不留正文。"; // 待 joy 潤
   const YW_BK_LOADING = "翻書中⋯"; // 待 joy 潤
   const YW_BK_NEW = "新定論"; // 待 joy 潤（自己走過的那一則定論了、還沒點開看過）
+  const YW_BK_NOW_HEAD = "本季異聞"; // 待 joy 潤
+  const YW_BK_COUNT = "{n} 則現世・一季三十則"; // 待 joy 潤
+  const YW_BK_CAP = "一季三十則"; // 待 joy 潤
+  const YW_BK_SAID = "—— {who} 說的"; // 待 joy 潤（卡頂朱批的落款）
+  const YW_BK_WALKED = "你走過"; // 待 joy 潤
+  const YW_BK_OPEN = "未竟"; // 待 joy 潤（還沒有人走完）
+  const YW_BK_DAYS = "還有{n}天定論"; // 待 joy 潤
+  const YW_BK_TODAY = "今天之內定論"; // 待 joy 潤
+  const YW_BK_NOBODY_DONE = "還沒有人走完・{when}"; // 待 joy 潤
+  const YW_BK_UNSETTLED = "季末還沒定論"; // 待 joy 潤
+  const YW_BK_MAP = "看全圖"; // 待 joy 潤
+  const YW_BK_PAST = "往季"; // 待 joy 潤
+  const YW_BK_PAST_LINE = "{n} 則現世・{m} 則有定論"; // 待 joy 潤
+  const YW_BK_BACK_NOW = "‹ 回本季"; // 待 joy 潤
 
   function ywFill(text, slots) { // 一次換完：放進去的字不會再被當成空格換一次（玩家寫的 {who} 原樣留著）
     return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in slots ? String(slots[k]) : m));
@@ -475,28 +490,36 @@
     return `<button class="jw-hall yw-hall" data-act="yw-book"><img src="/static/img/events/night.webp" alt=""><span class="plq">${YW_BK_TITLE}</span><span class="bd"><small>${esc(ywBookSub(m))}</small></span>${dotHtml(ywBookDot())}</button>`;
   }
 
+  // 一則一張卡（照企劃者挑的甲版「朱批當頭」）：最上面發掘者那一句朱批、地點類型的小圓章、標題與地點、狀態小印（定論／眾說／未竟／你走過）、
+  // 開場一句；定論了整段定論框攤在卡上；最底下「走過 N 人・還有幾天定論」與「看全圖」
   function ywBookCard(t) {
     const fresh = ywFresh(Number(t.tid));
-    if (t.removed) return `<div class="yw-cd yw-bk-card off"><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div><p class="yw-grey">${esc(t.removed_line || "")}</p></div>`;
-    const state = t.verdict ? `<span class="yw-bk-st done">${YW_VERDICT}</span>` : `<span class="yw-bk-st">${YW_PENDING}</span>`;
-    const line = t.verdict || t.none || t.pending || "";
-    return `<button class="yw-cd yw-bk-card" data-act="yw-book-tale" data-tid="${Number(t.tid) || 0}">
-      <div class="ti"><b>${esc(t.title)}${fresh ? `<em class="yw-bk-new">${YW_BK_NEW}</em>` : ""}</b><small>${esc(t.place_name)}・${esc(t.kind_word || "")}・${ywFill(YW_BK_WALKERS, { n: Number(t.walkers) || 0 })}</small></div>
+    if (t.removed) return `<div class="yw-cd yw-bk-card off"><div class="yw-bk-hd"><span class="yw-bk-kind" aria-hidden="true">${esc(t.kind_word || "")}</span><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div></div><p class="yw-grey">${esc(t.removed_line || "")}</p></div>`;
+    const seal = t.verdict ? `<span class="yw-bk-st done">${YW_VERDICT}</span>` : t.mine ? `<span class="yw-bk-st">${YW_BK_WALKED}</span>`
+      : !t.complete ? `<span class="yw-bk-st">${YW_BK_OPEN}</span>` : `<span class="yw-bk-st">${YW_PENDING}</span>`;
+    const zp = t.zhupi ? `<p class="yw-bk-zp"><b>${esc(t.zhupi.words)}</b><small>${ywFill(YW_BK_SAID, { who: esc(t.zhupi.who) })}</small></p>` : "";
+    const days = t.verdict ? "" : t.unsettled ? YW_BK_UNSETTLED : !t.complete ? ywFill(YW_BK_NOBODY_DONE, { when: ywBookWhen(t) }) : ywBookWhen(t);
+    const foot = [Number(t.walkers) ? ywFill(YW_BK_WALKERS, { n: Number(t.walkers) || 0 }) : "", days].filter(Boolean).join("・");
+    return `<div class="yw-cd yw-bk-card${t.verdict ? " done" : ""}">${zp}
+      <div class="yw-bk-hd"><span class="yw-bk-kind" aria-hidden="true">${esc(t.kind_word || "")}</span><div class="ti"><b>${esc(t.title)}${fresh ? `<em class="yw-bk-new">${YW_BK_NEW}</em>` : ""}</b><small>${esc(t.place_name)}</small></div>${seal}</div>
       <p class="yw-hook">${esc(t.hook)}</p>
-      ${t.zhupi ? `<p class="yw-bk-zp">${ywFill(YW_ZP_THEIRS, {})}「<b>${esc(t.zhupi.words)}</b>」<small>${esc(t.zhupi.who)}</small></p>` : ""}
-      ${line ? `<div class="yw-bk-line">${state}<span>${esc(line)}</span></div>` : ""}</button>`;
+      ${t.verdict ? ywVerdict({ frame: t.verdict, omen: t.omen }) : ""}
+      <div class="yw-bk-foot"><small>${esc(foot)}</small><button class="btn ghost small" data-act="yw-book-tale" data-tid="${Number(t.tid) || 0}">${YW_BK_MAP}</button></div></div>`;
+  }
+  function ywBookWhen(t) { // 還有幾天定論（伺服器給 days_left；不到一天寫今天之內）
+    const d = Number(t.days_left);
+    return d >= 1 ? ywFill(YW_BK_DAYS, { n: d }) : YW_BK_TODAY;
   }
 
   function ywBookList(bk) {
     const d = bk.data;
     if (!d) return `<p class="yw-grey">${YW_BK_LOADING}</p>`;
-    const seasons = [...(d.past || []), ...(d.current ? [d.season] : [])];
-    const tabs = seasons.length > 1 || !d.current ? `<div class="seg yw-bk-seg" role="tablist">${[...(d.past || []), "now"].map((x) => {
-      const on = x === "now" ? d.current : x === d.season && !d.current;
-      return `<button role="tab" aria-selected="${on}" class="${on ? "on" : ""}" data-act="yw-book-season" data-season="${x === "now" ? "" : Number(x)}">${x === "now" ? YW_BK_NOW : ywFill(YW_BK_SEASON, { n: Number(x) })}</button>`;
-    }).join("")}</div>` : "";
-    const cards = (d.tales || []).map(ywBookCard).join("");
-    return `${tabs}${cards || `<p class="yw-grey">${d.current ? YW_BK_EMPTY : YW_BK_PAST_EMPTY}</p>`}`;
+    const tales = [...(d.tales || [])].sort((a, b) => (a.verdict ? 1 : 0) - (b.verdict ? 1 : 0) || (Number(b.tid) || 0) - (Number(a.tid) || 0)); // 新撞見的在前、定論了的在後
+    const head = d.current ? `<div class="yw-sec">${YW_BK_NOW_HEAD}<small>${tales.length ? ywFill(YW_BK_COUNT, { n: tales.length }) : YW_BK_CAP}</small></div>`
+      : `<div class="yw-sec">${ywFill(YW_BK_SEASON, { n: Number(d.season) || 0 })}<small><button class="linkish" data-act="yw-book-season" data-season="">${YW_BK_BACK_NOW}</button></small></div>`;
+    const empty = `<div class="yw-bk-empty">${d.current ? YW_BK_EMPTY : YW_BK_PAST_EMPTY}</div>`;
+    const past = d.current && (d.past_brief || []).length ? `<div class="yw-sec">${YW_BK_PAST}<small>${YW_BK_PAST_NOTE}</small></div>${(d.past_brief || []).map((x) => `<button class="yw-cd yw-bk-past" data-act="yw-book-season" data-season="${Number(x.season) || 0}"><div class="ti"><b>${ywFill(YW_BK_SEASON, { n: Number(x.season) || 0 })}</b><small>${ywFill(YW_BK_PAST_LINE, { n: Number(x.tales) || 0, m: Number(x.settled) || 0 })}</small></div>${x.frame ? `<p class="yw-bk-past-v"><span class="yw-bk-st done">${YW_VERDICT}</span>${esc(x.frame)}</p>` : ""}</button>`).join("")}` : "";
+    return `${head}${tales.length ? tales.map(ywBookCard).join("") : empty}${past}`;
   }
 
   function ywBookTale(t) {
@@ -518,7 +541,7 @@
         <div class="yw-path-hd"><div class="x"><b>${esc(p.label)}</b><small>${ywFill(p.first ? YW_MAP_FIRST : YW_MAP_OPENED, { who: esc(p.by) })}</small></div><div class="fp">${Number(p.walkers) || 0}<small>${YW_FOOT}</small></div></div>
         <div class="yw-chain">${steps}</div></div>`;
     }).join("");
-    const note = S.ywBook.data && !S.ywBook.data.current ? YW_BK_PAST_NOTE : own ? YW_BK_MINE_NOTE : "";
+    const note = S.ywBook.data && !S.ywBook.data.current ? YW_BK_PAST_TALE : own ? YW_BK_MINE_NOTE : "";
     return `${ywVerdict(v)}<div class="yw-cd yw-map-open"><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div><p class="yw-hook">${esc(t.hook)}</p></div>
       ${note ? `<p class="yw-grey">${note}</p>` : ""}
       <div class="yw-sec">${ywFill(YW_MAP_PATHS, { n: paths.length })}<small>${YW_MAP_SORT}</small></div>${rows || `<p class="yw-grey">${YW_MAP_NONE}</p>`}`;
@@ -531,13 +554,13 @@
     if (!bk || !bk.open) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement("div"); box.id = "yw-bk"; box.className = "yw-wrap"; document.body.appendChild(box); }
     const inTale = bk.tid != null;
-    const top = inTale ? `<button class="btn ghost yw-map-back" data-act="yw-book-back">${YW_BK_BACK}</button><small>${esc(bk.tale ? bk.tale.title || "" : "")}</small>`
+    const top = inTale ? `<button class="btn ghost yw-map-back" data-act="yw-book-back">${YW_BK_BACK}</button><small>${esc(bk.one ? bk.one.title || "" : "")}</small>`
       : `<button class="btn ghost yw-map-back" data-act="yw-book-close">${YW_BK_CLOSE}</button><small>${YW_BK_TITLE}</small>`;
-    box.innerHTML = `<div class="yw-card yw-bk" role="dialog" aria-label="${YW_BK_TITLE}"><div class="yw-top">${top}</div><div class="yw-scr">${inTale ? ywBookTale(bk.tale) : ywBookList(bk)}</div></div>`;
+    box.innerHTML = `<div class="yw-card yw-bk" role="dialog" aria-label="${YW_BK_TITLE}"><div class="yw-top">${top}</div><div class="yw-scr">${inTale ? ywBookTale(bk.one) : ywBookList(bk)}</div></div>`;
   }
 
   async function ywBookLoad(season) {
-    S.ywBook = { open: true, season, data: null, tid: null, tale: null, read: {} };
+    S.ywBook = { open: true, season, data: null, tid: null, one: null, read: {} };
     ywBookSync();
     let d = null;
     try { d = await api("/api/yiwen/book" + (season ? `?season=${Number(season)}` : "")); } catch (e) { d = null; }
@@ -549,13 +572,13 @@
 
   async function ywBookOpenTale(tid) {
     if (!S.ywBook) return;
-    S.ywBook.tid = tid; S.ywBook.tale = null; S.ywBook.read = {};
+    S.ywBook.tid = tid; S.ywBook.one = null; S.ywBook.read = {};
     ywBookSync();
     let t = null;
     try { t = await api(`/api/yiwen/tale/${Number(tid)}`); } catch (e) { t = null; }
     if (!S.ywBook || S.ywBook.tid !== tid) return;
     if (!t) { S.ywBook.tid = null; ywBookSync(); return; }
-    S.ywBook.tale = t;
+    S.ywBook.one = t;
     if (t.verdict_frame) ywSaw(tid);
     ywBookSync();
     if (typeof paintDots === "function") paintDots();
@@ -624,7 +647,7 @@
         case "yw-book": await ywBookLoad(null); break;
         case "yw-book-season": await ywBookLoad(el.dataset.season ? Number(el.dataset.season) : null); break;
         case "yw-book-tale": await ywBookOpenTale(Number(el.dataset.tid) || 0); break;
-        case "yw-book-back": if (S.ywBook) { S.ywBook.tid = null; S.ywBook.tale = null; } ywBookSync(); break;
+        case "yw-book-back": if (S.ywBook) { S.ywBook.tid = null; S.ywBook.one = null; } ywBookSync(); break;
         case "yw-book-close": S.ywBook = null; ywBookSync(); if (typeof render === "function") render(); break; // 紅點：江湖史那一塊重畫
         case "yw-book-read": if (S.ywBook) { const n = Number(el.dataset.node) || 0; S.ywBook.read = { ...(S.ywBook.read || {}), [n]: !(S.ywBook.read || {})[n] }; } ywBookSync(); break;
         case "yw-seek": { const want = el.dataset.on === "1"; const seek = S.main && S.main.yiwen ? S.main.yiwen.seek : null;

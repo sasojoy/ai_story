@@ -1110,6 +1110,8 @@ def book(ctx, season: int | None = None) -> dict | None:
     if store is None:
         return out
     yw = ctx.state.world.yiwen
+    walked = {int(w["tale"]) for w in store.walks_of(_key(ctx), season)}
+    out["past_brief"] = [_past_brief(ctx, store, x) for x in sorted(out["past"], reverse=True)]
     for row in store.tales(season):
         tid = int(row["id"])
         o = rules.openings().get(row["opening"], {})
@@ -1129,11 +1131,20 @@ def book(ctx, season: int | None = None) -> dict | None:
             first = next((n for n in nodes if n["id"] == ids[0]), None)
             if first is not None:
                 zhupi = {"who": first["by_shown"], "words": _words(ctx, store, first)}
-        card_out.update({"hook": o.get("hook", ""), "zhupi": zhupi, "walkers": sum(store.footprints(tid).values()),
+        card_out.update({"hook": o.get("hook", ""), "zhupi": zhupi, "walkers": sum(store.footprints(tid).values()), "mine": tid in walked,
+                         "complete": leaf is not None,
                          "verdict": view["frame"], "none": view["none"], "omen": view["omen"], "pending": view["pending"],
                          "days_left": view.get("days_left"), "unsettled": view["unsettled"]})
         out["tales"].append(card_out)
     return out
+
+
+def _past_brief(ctx, store, season: int) -> dict:
+    """往季那一列（第 286 批，照畫面甲版）：幾則現世、幾則有定論、第一則定論的框（沒有就空）。"""
+    rows = [r for r in store.tales(season) if r["status"] != rules.REMOVED]
+    done = [r for r in rows if r["status"] == rules.SETTLED and r["verdict_node"] is not None]
+    frame = _verdict_view(ctx, store, done[0], season, None)["frame"] if done else None
+    return {"season": season, "tales": len(rows), "settled": len(done), "frame": frame}
 
 
 def tale_view(ctx, tid: int) -> dict | None:

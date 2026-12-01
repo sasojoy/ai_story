@@ -381,23 +381,29 @@ def test_book_entry_only_when_yiwen_runs_and_dot_for_fresh_verdict():
 
 
 def test_book_card_pending_verdict_removed_and_escapes():
-    pend = run(f"return H.ywBookCard({_js(_tale_card())});")
-    assert "眾說" in pend and "再過兩天" in pend and 'data-act="yw-book-tale" data-tid="3"' in pend and "4 人走過" in pend
-    done = run(f"return H.ywBookCard({_js(_tale_card(verdict='潁川郊野的人都說⋯', pending=None))});")
-    assert "定論" in done and "潁川郊野的人都說" in done and "yw-bk-st done" in done
+    pend = run(f"return H.ywBookCard({_js(_tale_card(complete=True, mine=False))});")
+    assert "眾說" in pend and "還有2天定論" in pend and 'data-act="yw-book-tale" data-tid="3"' in pend and "4 人走過" in pend
+    assert "一隻會背兵法的鵝" in pend and "—— 陸三刀 說的" in pend and "yw-verdict" not in pend
+    assert "未竟" in run(f"return H.ywBookCard({_js(_tale_card(complete=False))});")
+    assert "你走過" in run(f"return H.ywBookCard({_js(_tale_card(complete=True, mine=True))});")
+    done = run(f"return H.ywBookCard({_js(_tale_card(verdict='潁川郊野的人都說⋯', pending=None, complete=True))});")
+    assert "yw-verdict" in done and "潁川郊野的人都說" in done and "還有" not in done
     gone = run(f"return H.ywBookCard({_js(_tale_card(removed=True, removed_line='此則已撤。'))});")
     assert "此則已撤。" in gone and "yw-book-tale" not in gone and "前面濃霧" not in gone
     bad = run(f"return H.ywBookCard({_js(_tale_card(zhupi={'who': BAD, 'words': BAD}, title=BAD))});")
     assert "<img" not in bad and "&lt;img" in bad
 
 
-def test_book_list_empty_and_past_seasons():
-    now = run(f"return H.ywBookList({_js({'data': {'season': 2, 'current': True, 'tales': [], 'past': []}})});")
-    assert "這一季還沒有人撞見怪事。" in now and "yw-bk-seg" not in now
-    many = run(f"return H.ywBookList({_js({'data': {'season': 3, 'current': True, 'tales': [_tale_card()], 'past': [1, 2]}})});")
-    assert 'data-act="yw-book-season" data-season="1"' in many and "第 2 季" in many and "這一季" in many and "霧裡的身影" in many
-    past = run(f"return H.ywBookList({_js({'data': {'season': 1, 'current': False, 'tales': [], 'past': [1]}})});")
-    assert "那一季沒有留下異聞。" in past
+def test_book_list_empty_order_and_past_seasons():
+    now = run(f"return H.ywBookList({_js({'data': {'season': 2, 'current': True, 'tales': [], 'past': [], 'past_brief': []}})});")
+    assert "這一季還沒有人撞見怪事。四處探索" in now and "往季" not in now
+    tales = [_tale_card(tid=1, title="甲則", verdict="定了", pending=None), _tale_card(tid=2, title="乙則")]
+    brief = [{"season": 1, "tales": 26, "settled": 19, "frame": "破祠壁上的泥臉⋯"}]
+    many = run(f"return H.ywBookList({_js({'data': {'season': 2, 'current': True, 'tales': tales, 'past': [1], 'past_brief': brief}})});")
+    assert many.index("乙則") < many.index("甲則")  # 定論了的排後面
+    assert "2 則現世" in many and 'data-act="yw-book-season" data-season="1"' in many and "26 則現世・19 則有定論" in many and "破祠壁上的泥臉" in many
+    past = run(f"return H.ywBookList({_js({'data': {'season': 1, 'current': False, 'tales': [], 'past': []}})});")
+    assert "那一季沒有留下異聞。" in past and "回本季" in past
 
 
 def test_book_tale_reread_only_my_steps():
