@@ -45,6 +45,13 @@ def test_token_body():
     assert body["settings"]["currency"] == "TWD" and body["settings"]["external_id"] == "T1"
 
 
+def test_language_is_two_lowercase_letters():
+    """Xsolla 的 schema 是 ^[a-z]{2}$；12/02 送 "zh-TW" 被回 422、付款頁開不了。繁體是 "tw"。"""
+    import re
+    lang = xsolla.token_body({"project_id": 6}, sandbox=True, order_no="T1", user_id="a3", amt=150, return_url="https://x/")["settings"]["language"]
+    assert re.fullmatch(r"[a-z]{2}", lang) and lang == "tw"
+
+
 def test_key_file(tmp_path):
     p = tmp_path / "payment.json"
     p.write_text(json.dumps({"xsolla": {"merchant_id": "12", "project_id": 34, "api_key": " k ", "webhook_secret": "w"}}), encoding="utf-8")
