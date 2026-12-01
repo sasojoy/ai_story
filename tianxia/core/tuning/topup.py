@@ -17,13 +17,14 @@ class TopupPack(BaseModel):
     bonus: int = Field(default=0, ge=0)
 
 
-# 面額：1 元＝4 元寶（月卡、一套形象都是 600 元寶＝150 元）；計畫書 https://claude.ai/artifact/5c5oFA2zpDb2Eji4fivGC4 的建議，Joy 還沒定
+# 面額：1 元＝4 元寶（月卡、一套形象都是 600 元寶＝150 元）；Joy 2026-12-02「方案一 最小面額90 最高的3000左右」
 DEFAULT_PACKS = [
-    TopupPack(id="p30", amt=30, coins=120),
+    TopupPack(id="p90", amt=90, coins=360),
     TopupPack(id="p150", amt=150, coins=600),
     TopupPack(id="p300", amt=300, coins=1200),
     TopupPack(id="p750", amt=750, coins=3000, bonus=150),
     TopupPack(id="p1500", amt=1500, coins=6000, bonus=450),
+    TopupPack(id="p3000", amt=3000, coins=12000, bonus=1200),
 ]
 
 
@@ -35,7 +36,7 @@ class TopupTuning(BaseModel):
     # 用 Xsolla 的測試環境（開單帶 mode "sandbox"、付款頁在 sandbox-secure.xsolla.com，刷測試卡不扣真錢）；正式收錢改 false。金鑰同一組
     sandbox: bool = True
     packs: list[TopupPack] = Field(default_factory=lambda: [p.model_copy() for p in DEFAULT_PACKS])
-    # 多送的那一份記哪一種：paid＝元寶（買得了形象）、gift＝送的那一種（五銖）。Joy 還沒定，先照「付了錢買到的都算元寶」
+    # 多送的那一份記哪一種：paid＝元寶（買得了形象）、gift＝送的那一種（五銖）。Joy 2026-12-02「算元寶」
     bonus_coin: str = Field(default="paid", pattern=r"^(paid|gift)$")
     # 一個帳號在 open_hours 小時內開了還沒付的單最多幾張；擋連點與亂開單（付款方式由 Xsolla 那邊的專案設定決定）
     open_orders_max: int = Field(default=5, ge=1)
