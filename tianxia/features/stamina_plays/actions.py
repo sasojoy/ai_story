@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from tianxia import roster
+from tianxia.core import zongmen_base  # 青旗寨一旗・哨卡（門派四門獨門玩法，Joy 2026-11-30）：設伏少花體力；小開關關著時是 0
 from tianxia.core.option import Option
 from tianxia.core.travel_base import TravelBlock  # 核心（動身被擋那一句的型別，core_seams）
 
@@ -25,9 +26,10 @@ def options(ctx: Game) -> list[Option]:
         to = c.locations[p.ambush.to].name
         opts.append(Option(id="ambush:lift", label=ambush_rules.LIFT_LABEL.format(to=to, until=ctx.stamp(p.ambush.until))))
     elif ambush_rules.on(c) and ambush_rules.has_prey(s, c) and not roster.raid_newbie(s, c):
+        cost = c.config.ambush.stamina - zongmen_base.ambush_cut(s, c, ctx.world)
         for to in ambush_rules.roads(s, c):
             label = ambush_rules.SET_LABEL.format(to=c.locations[to].name)
-            opts.append(ctx._cost_option(f"ambush:set:{to}", label, c.config.ambush.stamina))
+            opts.append(ctx._cost_option(f"ambush:set:{to}", label, cost))
     stock = works_rules.stock_spot(s, c)
     if stock is not None:
         name = c.scenario.faction_name(stock, stock)

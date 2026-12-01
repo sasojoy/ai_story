@@ -566,7 +566,7 @@ class Worldly(Feature):
 def test_the_world_order_is_the_table_in_the_plan():
     """順序就是行為：每一個位置的格照換成掛鉤之前的呼叫順序（計畫 1.4），一格不挪。改這張表先過 PM。"""
     assert features_core.WORLD_ORDER == {
-        "step": ("bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "plans", "yuedan"),
+        "step": ("bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "plans", "yuedan", "yiwen"),
         "week": ("seats", "orders", "bounties", "stances"),
         "day": ("orders", "bounties", "stances"),
         "start": ("bounties",),
@@ -610,7 +610,7 @@ def test_the_world_layer_calls_its_slots_in_the_table_order(monkeypatch):
 
     pkg = Worldly([WorldHook("step", "yuedan", note("pkg", "yuedan", None)), WorldHook("step", "feast", note("pkg", "feast", None))])
     monkeypatch.setattr(registry, "FEATURES", [pkg])
-    core = {slot: note("core", slot, [slot]) for slot in features_core.WORLD_ORDER["step"] if slot not in ("feast", "yuedan", "plans")}
+    core = {slot: note("core", slot, [slot]) for slot in features_core.WORLD_ORDER["step"] if slot not in ("feast", "yuedan", "plans", "yiwen")}
     got = features_core.world_run("step", core, "v", "c", "w", 1.0)
     assert [slot for _, slot, _ in calls] == ["bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "yuedan"]
     assert [owner for owner, _, _ in calls] == ["core"] * 5 + ["pkg", "pkg"] and all(args == ("v", "c", "w", 1.0) for _, _, args in calls)
@@ -928,6 +928,7 @@ def test_the_bus_order_is_the_table_in_the_plan():
         "explore": ("bounties", "guard"),
         "arrive": ("convoy", "bounties"),
         "raid_win": ("bounties", "zongmen"),
+        "spar_win": ("zongmen",),  # 四門獨門玩法：劍廬試劍（Joy 2026-11-30「四個都做！」）
         "aid": ("bounties",),  # 全部拆包第 45 批：人物託付開成事件（PM 點頭，只加這一列）
         "battle_end": ("seal",),
         "showdown_pay": ("horses",),  # 馬的來路：論功賜馬（同上）
@@ -1100,7 +1101,7 @@ def test_the_core_and_the_packages_take_every_event_slot_exactly_once():
         # 全部拆包第 45 批：懸賞榜包登記六格（原本 engine._BUS_CORE 那五格，加 aid），_BUS_CORE 每一列都空了
         "bounties": [("win", "bounties"), ("outing", "bounties"), ("explore", "bounties"), ("arrive", "bounties"), ("raid_win", "bounties"), ("aid", "bounties")],
         # 門派第三批：截殺打贏親傳撿殘頁（Joy 2026-11-08「不錯，按照設計稿動工」）
-        "zongmen": [("raid_win", "zongmen")],
+        "zongmen": [("raid_win", "zongmen"), ("spar_win", "zongmen")],
         # 馬的來路：奪馬、論功賜馬（Joy 2026-11-10 選擇卡選「奪馬+馴野馬+論功賜馬」）
         "horses": [("win", "horses"), ("showdown_pay", "horses")],
         # 親衛隊長：探索時撞見那個孩子（Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）

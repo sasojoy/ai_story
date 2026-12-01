@@ -3,6 +3,7 @@
 No imports at the top: this file has to load on old commits too (reproductions), so anything newer goes through getattr inside the function that wants it.
 """
 import importlib
+import types
 
 
 def _insight_fx():
@@ -131,6 +132,105 @@ def divine_recipe(chars, content, world, name):
     return None
 
 
+def unnamed_divine(chars, world, name):
+    """Batch 278: the divine originals this one forged and has not named yet (forge_secrets.unnamed_originals), as their ids. Read only:
+    the flow names them through the server's own route (/api/menxia/name_divine, keep=True, the 沿用譜名 button). [] when the commit has none."""
+    fs = importlib.import_module("tianxia.forge_secrets")
+    if not hasattr(fs, "unnamed_originals"):
+        return []
+    return sorted(fs.unnamed_originals(chars.load(name), world))
+
+
+def divine_originals(chars, world, name):
+    """Batch 281: the divine originals this one carries anywhere (forge_secrets.owned_gear: worn, rack, held) that are not worn yet, as
+    their ids. Read only: the flow puts one on through the server's own route (/api/menxia/wield), and the next sync the titles package
+    wears 神器之主 on its own. [] when the commit has none.
+    Batch 285: which pieces count is the titles package's own judgement (features/titles/rules.divine_owner: original, secret, no 無名
+    in the name), asked one piece at a time as if it were the only one worn; a commit without divine_owner keeps the batch 281 test."""
+    fs = importlib.import_module("tianxia.forge_secrets")
+    if not hasattr(fs, "owned_gear"):
+        return []
+    try:
+        owner = importlib.import_module("tianxia.features.titles.rules").divine_owner
+    except (ImportError, AttributeError):
+        owner = None
+    p = chars.load(name).player
+    worn = {id(x) for x in (p.weapon, p.armor) if x is not None}
+
+    def counts(item):
+        if owner is None:
+            return getattr(item, "original", False) and getattr(item, "secret", None)
+        one = types.SimpleNamespace(player=types.SimpleNamespace(weapon=item, armor=None))
+        return owner(one)
+
+    return sorted(item.id for item in fs.owned_gear(p) if id(item) not in worn and counts(item))
+
+
+def mate(chars, content, world, name, cid="guanyu", why=None):
+    """Batch 278: one historical figure taken into this one's 門下, so the 俠客頁's mates part has a face (xk_person, xk_teach, pr_release).
+    Written straight into the state, the way the companions tests stage one (world.try_recruit + team.append): the public act:recruit
+    rolls a chance on Game.rng, and the two sides' servers are not sure to roll the same. cid falls back to the first recruitable figure
+    whose side fits (or has none) when it is not in this content or someone has him. The flow lets him go through the public
+    /api/menxia/release. Returns the id, or None when nobody fits.
+    Batch 281: the rest the way the real recruit does it (roster.attempt_recruit, roster.recruit, features/hire): the cap the companions
+    switch sets (roster._capped), the starting arts and inner art from the content (roster._seed_starting_skills), into the party with
+    team.add_to_team. 門下 full (try_recruit refused and nobody owns him): None, nothing written. A commit or content without those
+    (no roster._capped, no config) keeps the batch 278 way.
+    Batch 285: the real way also asks the real recruit's own checks, never a copy of them. roster.recruit_problem (side by
+    ch.side_in(world), 門下 full; asked only while roster.on(content), as roster.recruit does; off, the side is compared as before):
+    refused, it goes on to the next figure; 門下 full refuses every one, so None and nothing written. roster.historical_closed (no historical figure walks with
+    anyone in a 五項屬性 season, season21) is asked and only said, not obeyed: obeyed, no figure is ever taken and the 門下 faces this
+    stage is for are gone; the scene is one a player cannot reach there (said to the PM, batch 285). why (a list, optional) gets one
+    line per reason met: "refused <id>" for each one recruit_problem turned down, "closed <id>" when the one taken is closed."""
+    roster = importlib.import_module("tianxia.roster")
+    team = importlib.import_module("tianxia.team")
+    real = (getattr(content, "config", None) is not None and all(hasattr(roster, n) for n in ("_capped", "_seed_starting_skills", "owned_by"))
+            and hasattr(team, "add_to_team"))
+    gated = real and all(hasattr(roster, n) for n in ("recruit_problem", "on")) and roster.on(content)
+    why = why if why is not None else []
+    st = chars.load(name)
+    p = st.player
+    side = getattr(p, "faction", None)
+    figures = content.characters
+    pool = [cid] if cid in figures else []
+    pool += [k for k, ch in figures.items() if k != cid]
+    for k in pool:
+        ch = figures[k]
+        if not getattr(ch, "recruitable", False):
+            continue
+        if not gated and getattr(ch, "side", None) not in (None, side):
+            continue
+        if not real:
+            if not world.try_recruit(k, p.name):
+                continue
+            if k not in p.team:
+                p.team.append(k)
+            chars.save(st)
+            return k
+        # the checks read the season off the state, as Game.sync puts it there (arms_fit); put back before anything else runs
+        saved = getattr(st, "world", None)
+        if hasattr(world, "get_season"):
+            st.world = world.get_season()
+        problem = roster.recruit_problem(st, content, world, k) if gated else None
+        closed = hasattr(roster, "historical_closed") and roster.historical_closed(st, content, k)
+        if hasattr(world, "get_season"):
+            st.world = saved
+        if problem is not None:  # side or 門下 full: the next one; full refuses every one, so the loop ends in None
+            why.append(f"refused {k}")
+            continue
+        if closed:
+            why.append(f"closed {k}")
+        if not world.try_recruit(k, p.name, **roster._capped(content)):
+            if roster.owned_by(world, k) is None:
+                return None  # nobody has him: this one's 門下 is full
+            continue
+        roster._seed_starting_skills(world, k, ch)
+        team.add_to_team(st, k)
+        chars.save(st)
+        return k
+    return None
+
+
 def persuade_errand(chars, content, name, figure, errand):
     """A persuade errand on the character, who then stands at its target (the way the errand tests give one). None if the errand is not in this content."""
     errands = importlib.import_module("tianxia.features.companions.errands")
@@ -253,3 +353,103 @@ def battle_brief(world):
     if b is None:
         return None
     return {"id": b.battle_id, "phase": b.phase, "round": b.round_number, "parts": list(b.participants), "opened": b.round.opened_real if b.round else None, "muster": b.muster_deadline_real}
+
+
+# Batch 275: 地方大事 (features/difang, on in week7 and season21, no stamp): the first sync of a week opens that week's one affair in one
+# region (actions.roll_week, seeded by the season and the week, so both sides open the same one). These put a walk account where it is.
+def _difang_now(world):
+    dw = getattr(world.get_season(), "difang", None)
+    return dw.affairs[-1] if dw is not None and dw.affairs else None
+
+
+def difang_here(chars, content, world, name):
+    """Put name at this week's affair's place; None when no affair is open (an old commit, or nobody synced this week yet)."""
+    try:
+        rules = importlib.import_module("tianxia.features.difang.rules")
+    except ImportError:
+        return None
+    a = _difang_now(world)
+    d = rules.affairs().get(a.affair) if a is not None else None
+    if d is None or d.get("place") not in content.locations:
+        return None
+    place(chars, name, d["place"])
+    return {"affair": a.affair, "region": a.region, "place": d["place"], "act": a.act, "status": a.status}
+
+
+def difang_away(chars, content, world, name):
+    """Put name in a place outside this week's affair's region (sees only how far it got)."""
+    a = _difang_now(world)
+    if a is None:
+        return None
+    atlas = importlib.import_module("tianxia.atlas")
+    for loc in sorted(content.locations):
+        r = atlas.region_of(content, loc)
+        if r is not None and r.id != a.region:
+            place(chars, name, loc)
+            return loc
+    return None
+
+
+def difang_fill(world):
+    """This week's affair on its third act, one share short: the next strike ends it and the reward can be claimed."""
+    def fn(season):
+        dw = getattr(season, "difang", None)
+        a = dw.affairs[-1] if dw is not None and dw.affairs else None
+        if a is None or len(a.need) < 3:
+            return
+        a.act, a.got = 3, max(0, int(a.need[2]) - 1)
+    world.mutate_season(fn)
+    a = _difang_now(world)
+    return None if a is None else {"act": a.act, "got": a.got, "need": list(a.need), "status": a.status}
+
+
+# Batch 275: 門派論劍 (features/lunjian, on in week7 and season21): only someone in a sect sees it. A walk account is new and in no sect.
+def sect(chars, content, name, sect_id=None):
+    """Join name to sect_id (default: the first open sect) the way zongmen rules.join does; None when the content has no open sect."""
+    ids = [s for s in sorted(getattr(content, "sects", {}) or {}) if content.sect_open(s)] if hasattr(content, "sect_open") else []
+    sid = sect_id or (ids[0] if ids else None)
+    if sid is None or sid not in ids:
+        return None
+    st = chars.load(name)
+    try:
+        importlib.import_module("tianxia.features.zongmen.rules").join(st.player, content, content.sects[sid])
+    except (ImportError, AttributeError):
+        st.player.sect = sid
+    chars.save(st)
+    return sid
+
+
+def lunjian_when(content, world):
+    """This week's 論劍 times in world seconds (draw: sign-up shuts and lots are drawn; fight), and the world time now."""
+    try:
+        rules = importlib.import_module("tianxia.features.lunjian.rules")
+    except ImportError:
+        return None
+    calendar = importlib.import_module("tianxia.calendar")
+    s = world.get_season()
+    week = int(calendar.point(s.time, content, s).week)
+    hour = float(calendar.cal_hour_seconds(content, s))
+    return {"now": float(s.time), "week": week, "draw": rules.draw_at(week, content, s), "fight": rules.fight_at(week, content, s), "hour": hour,
+            "wait": float(content.config.lunjian.judge_wait_hours) * hour}
+
+
+def open_sects(content):
+    """Batch 285: the open sects' ids, sorted (the list sect() picks its default from). Read only; [] when the content has none."""
+    return [s for s in sorted(getattr(content, "sects", {}) or {}) if content.sect_open(s)] if hasattr(content, "sect_open") else []
+
+
+def lunjian_next(content, world):
+    """Batch 285: the first week from now that the season still has whose sign-up is open (its draw later than now), with its times as
+    lunjian_when gives them. None when no such week is left (the fight would fall past the season's last week) or there is no 論劍.
+    Read only: the flow gets there with the admin's fast forward."""
+    t = lunjian_when(content, world)
+    if t is None:
+        return None
+    rules = importlib.import_module("tianxia.features.lunjian.rules")
+    calendar = importlib.import_module("tianxia.calendar")
+    s = world.get_season()
+    for week in range(t["week"], int(calendar.weeks(content, s)) + 1):
+        draw = rules.draw_at(week, content, s)
+        if draw > t["now"]:
+            return dict(t, week=week, draw=draw, fight=rules.fight_at(week, content, s))
+    return None

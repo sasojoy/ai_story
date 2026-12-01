@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from tianxia import gender, mounts
 from tianxia.core import identity_base  # 綁手機才能截殺（帳號與客服第 205 批）：灰鈕寫同一句
 from tianxia.core import jieyi_base  # 替兄出頭（結義第一批）：有仇可報時鈕名與確認句換掉
+from tianxia.core import zongmen_base  # 門派四門獨門玩法（Joy 2026-11-30「四個都做！」）：白馬寺多一顆「點化」、門規的提醒接在確認句後面
 
 from . import raid_actions, social
 
@@ -33,11 +34,17 @@ def buttons(game: Game, other: Game) -> list[social.CardButton]:
     flee = game.raid_flee_odds(other)
     if flee > 0:  # 他的馬比你快（裝備四欄 5.10）：人就在眼前，看得到他騎什麼；幾成跟 raid() 擲的同一個數
         confirm += mounts.RAID_FLEE_ASK.format(odds=mounts.odds_text(flee), him=gender.pronoun(other.state))
-    return [social.CardButton(action=KIND, label=label, note=f"體力 {cost}・勝算 {raid_actions.odds_word(game, other)}", confirm=confirm)]
+    note = f"體力 {cost}・勝算 {raid_actions.odds_word(game, other)}"
+    out = []
+    if zongmen_base.sparing(game.state, game.content):  # 白馬寺：打贏了不拿他的東西，記度化值
+        out.append(social.CardButton(action=KIND, label=zongmen_base.SPARE_LABEL, arg="spare", note=note,
+                                     confirm=zongmen_base.SPARE_CONFIRM.format(name=name)))
+    vow = zongmen_base.vow_warning(game.state, game.content, "raid")
+    return out + [social.CardButton(action=KIND, label=label, note=note, confirm=confirm + vow)]
 
 
 def run(game: Game, other: Game, params: dict) -> list[str]:
-    return raid_actions.raid(game, other)
+    return raid_actions.raid(game, other, spare=params.get("arg") == "spare")
 
 
 social.register(social.CardAction(id=KIND, buttons=buttons, run=run, order=60))

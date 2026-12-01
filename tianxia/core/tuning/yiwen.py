@@ -33,11 +33,11 @@ class YiwenTuning(BaseModel):
     retry: int = 1  # 【草】程式檢查沒過重問幾次
     fallback_max_per_path: int = 1  # 【草】一條路最多幾幕是替身，超過那一條不算數
     branch_cap: int = 5  # 【草】一則最多開幾條岔路（異聞三）
-    free_branches: int = 2  # 一則頭幾條岔路不用道具【定：頭兩條】（異聞三）
+    per_player_branches: int = 1  # 一個人在一則異聞上最多開幾條自己的路，不用道具【定：一條】（Joy 2026-11-30 拿掉問路香）
     verdict_hours: float = 72  # 發掘之後多久定論【定：三天】（異聞四）
     omen_min_steps: int = 5  # 【草】定論那條路至少幾個足跡才給兆頭（異聞四）
     omen_margin: int = 2  # 【草】兩軍足跡差幾個以上才給邊（異聞四）
-    omen_push: int = 3  # 【草】兆頭推那一條戰線幾點（異聞四）
+    omen_push: int = 3  # 【量過】兆頭推那一條戰線幾點（異聞四；scripts/measure_yiwen_omen.py 2026-12-01：一塊易手的 1/6～1/3、重算與易手都不蓋掉）
     unreadable_reports: int = 3  # 【草】「讀不通」至少幾個人按（異聞四）
     unreadable_share: float = 0.2  # 【草】而且至少佔看過的人幾成（異聞四）
     abuse_hide_reports: int = 3  # 【草】幾個人檢舉同一處先遮起來（異聞四）

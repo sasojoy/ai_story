@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sqlite3
 import warnings
 from pathlib import Path
@@ -220,3 +221,64 @@ def test_snapshot_copies_every_file_under_the_half_name(sb, tmp_path):
     assert copy.execute("SELECT v FROM t").fetchall() == [(7,)]
     copy.close()
     assert (tmp_path / "cmp_half_x_test-covers" / "a.txt").read_text(encoding="utf-8") == "a"
+
+
+def test_verdict_splits_the_verify_exit_codes(measure_tool):
+    """第 283 批：verify 的結束碼拆開（以前一律 1）：3 挑到的一軌都沒紅（最重）、4 沒挑到的也紅、5 有軌沒結果；同時成立取最重。"""
+    v = measure_tool.verdict
+    assert v(["battle"], [])[0] == 0
+    assert v([], [])[0] == 3
+    assert v([], ["afterglow"])[0] == 3, "挑到的一軌都沒紅，就算沒挑到的有紅也是 3"
+    assert v(["battle"], ["afterglow"])[0] == 4
+    assert v(["battle"], [], ["x"])[0] == 5
+    assert v(["battle"], ["afterglow"], ["x"])[0] == 4
+    assert v([], [], ["x"])[0] == 3
+    assert {v(["s"], [])[0], v([], [])[0], v(["s"], ["t"])[0]} == {0, 3, 4}, "座位版不傳 missing，沒有 5"
+    assert {1, 2}.isdisjoint({measure_tool.EXIT_NONE_RED, measure_tool.EXIT_STRAY, measure_tool.EXIT_MISSING}), "1、2 留給工具自己壞"
+    assert all(v(*a)[1].startswith("判：") for a in (([], []), (["b"], ["c"]), (["b"], [], ["m"]), (["b"], [])))
+
+
+def _lrow(lines: dict[str, list[int]]) -> dict:
+    return {"fns": list(lines), "web": [], "lines": lines}
+
+
+def test_blind_lines_sorts_the_lines_always_never_walks(measure_tool):
+    """第 283 批：共同組裡的包函式，ALWAYS 沒走到、別軌走到的行分 a／b／c；不在共同組、不在包裡的不列；軌數少的排前。"""
+    g, core, rare = "features/u/c.py:_gift:112", "core/x.py:g:1", "features/u/c.py:rare:200"
+    season = {"battle": _lrow({g: [113, 117], core: [2]}),
+              "sprout": _lrow({g: [113, 117, 120], core: [2]}),
+              "picked": _lrow({g: [113, 121, 122], core: [2]}),
+              "other": _lrow({g: [113, 122, 130], core: [2, 3], rare: [201]})}
+    pick = {"u": ["battle", "picked"]}.__getitem__
+    rows = measure_tool.blind_lines({"season21": season}, 0.75, ("battle",), pick)
+    got = [(r["line"], r["tracks"], r["picked_in"], r["cls"]) for r in rows]
+    assert got == [(120, ["sprout"], [], "c"), (121, ["picked"], ["picked"], "a"), (130, ["other"], [], "c"), (122, ["other", "picked"], ["picked"], "b")]
+    assert {(r["pkg"], r["file"], r["fn"]) for r in rows} == {("u", "features/u/c.py", "_gift:112")}, "rare 不在共同組、core 不在包裡"
+    assert measure_tool.blind_summary(rows) == {"season21": {"a": (0, 0, 1), "b": (0, 0, 1), "c": (1, 1, 2)}}, "函式與包取最壞"
+    with pytest.raises(SystemExit):
+        measure_tool.blind_lines({"season21": {"battle": _row(g)}}, 0.75, ("battle",), pick)
+
+
+def test_blind_seats_are_listed_but_not_classified(measure_tool):
+    g = "features/u/c.py:_gift:112"
+    season = {"battle": _lrow({g: [113]}), "sprout": _lrow({g: [113, 120]})}
+    rows = measure_tool.blind_lines({"season21": season}, 0.5, ("battle",), lambda p: ["battle"], {"season21": {"s1": _lrow({g: [120]}), "s2": _row(g)}})
+    assert [(r["line"], r["cls"], r["seats"]) for r in rows] == [(120, "c", ["s1"])]
+
+
+def test_child_lines_flag_is_only_the_third_cell(measure_tool):
+    """第 283 批：`_child <out.json> [--lines] <argv…>`；不帶時交給 same_behavior 的 argv 原樣（json 照舊只有 fns、web、secs）。"""
+    argv = ["run", "root", "season21", "o.txt", "--track", "sprout"]
+    assert measure_tool._child_args(argv) == (False, argv)
+    assert measure_tool._child_args(["--lines", *argv]) == (True, argv)
+
+
+def test_analyze_blind_does_not_write_covers(measure_tool, sb, tmp_path, capsys):
+    g = "features/u/c.py:_gift:112"
+    (tmp_path / "season21").mkdir()
+    for t, lines in {"battle": [113], "sprout": [113, 120]}.items():
+        (tmp_path / "season21" / f"{t}.json").write_text(json.dumps(_lrow({g: lines})), encoding="utf-8")
+    assert measure_tool.analyze_blind(tmp_path, 0.5) == 0
+    assert not (tmp_path / "covers.json").exists()
+    assert (tmp_path / "blind.json").exists() and (tmp_path / "blind.md").exists()
+    assert "`_gift:112`：120（sprout）" in capsys.readouterr().out

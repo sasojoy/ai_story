@@ -85,7 +85,7 @@
       if (m.guard) return mates.length ? `${m.guard.name}・同伴 ${mates.length}` : m.guard.name;
       return mates.length ? `出戰 ${fight}・共 ${mates.length}` : "還沒有同伴";
     }
-    if (k === "sect") return (m.zongmen && m.zongmen.sect) || "師門殘頁";
+    if (k === "sect") return (m.zongmen && m.zongmen.sect) || (m.zongmen && m.zongmen.bell ? "夜裡的鐘聲" : "師門殘頁");
     if (k === "attrs") return (s.stat_points | 0) > 0 ? `可配 ${s.stat_points | 0} 點` : `第 ${s.level | 0} 級`;
     if (k === "codex") return "奇遇與圖鑑";
     return "";
@@ -95,15 +95,17 @@
     return `<nav class="xk-pls${p.tabs.length === 1 ? " one" : p.tabs.length <= 2 || p.tabs.length === 4 ? " two" : ""}" aria-label="俠客">${cells}</nav>`;
   }
 
-  // 人像：所在地的圖滿版（在殼的狀態列底下；2026-11-29 起不再疊江湖頁那一條）、墨色人像、名號與小印、戰力
+  // 人像：所在地的圖滿版、狀態一行（江湖頁那一條；沒有就不畫，照舊用頂上的狀態列）、墨色人像、名號與小印、戰力
   function xkHero(m, p, mini) {
     const s = p.s, src = xkArt(m);
+    const st = typeof jhStatusHtml === "function" ? jhStatusHtml(m) : "";
     const art = src ? `<img class="xk-art" src="${esc(src)}" alt="" decoding="async">` : '<div class="xk-art none"></div>';
-    if (mini) return `<section class="xk-hero mini">${art}<button class="xk-dim" data-act="xk-close" aria-label="${XK_CLOSE}"></button></section>`;
+    if (mini) return `<section class="xk-hero mini${st ? " st" : ""}">${art}${st}<button class="xk-dim" data-act="xk-close" aria-label="${XK_CLOSE}"></button></section>`;
+    const tags = String(s.affiliation || "").split(/\s+/).filter(Boolean).map((t) => `<span class="xk-tag">${esc(t)}</span>`).join("");
     const might = typeof p.x.might === "number" ? `<div class="xk-pw">${XK_MIGHT}<b>${p.x.might | 0}</b></div>` : "";
-    return `<section class="xk-hero">${art}
+    return `<section class="xk-hero${st ? " st" : ""}">${art}${st}
       <img class="xk-fig" src="${esc(p.fig)}" alt="" draggable="false">
-      <div class="xk-who"><h1>${esc(s.name || "")}</h1>${might}${p.annals ? `<div class="xk-links">${p.annals}</div>` : ""}</div>
+      <div class="xk-who"><h1>${esc(s.name || "")}</h1>${tags ? `<div class="xk-tags">${tags}</div>` : ""}${might}${p.annals ? `<div class="xk-links">${p.annals}</div>` : ""}</div>
     </section>`;
   }
 

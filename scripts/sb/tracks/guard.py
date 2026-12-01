@@ -1,8 +1,31 @@
 """same_behavior 一軌一檔：guard（這一檔登記 guard）。"""
 from __future__ import annotations
 
-from sb.harness import ADMIN, emit, register_track
+from pathlib import Path
+
+from sb.harness import ADMIN, MODEL, emit, register_track
 from sb.tracks.peers import PeersScenario
+
+_GUARD_CLIENTS: dict[type, type] = {}
+SAY_OK = "我蹲下來，把手上的餅分他一半，陪他坐到天黑。"  # 第 280 批 say 段：自己寫的那一句（原創）
+SAY_JUDGED = {"relevant": True, "reaction": "他愣了一下，接過那半塊餅，小口小口地吃，吃完靠在你肩上睡著了，手裡還攥著一點餅屑。",
+              "memo": "你分了我半塊餅", "qing": 1, "tags": []}
+
+
+def _guard_client(base: type) -> type:
+    """自己寫的那一句的假模型（第 280 批；同 yiwen 一軌的 _yiwen_client）：MODEL["guard_say"] 開著、schema 是 _Judged 時回寫死的那一份；
+    沒開著或別的 schema 照 base（_setup_child 那一層：丟連線錯誤）——前面的段一個字都不變。"""
+    if base not in _GUARD_CLIENTS:
+        class GuardClient(base):
+            def chat_structured(self, messages, schema, *a, **k):
+                fake = MODEL.get("guard_say")
+                if fake is None or getattr(schema, "__name__", "") != "_Judged":
+                    return super().chat_structured(messages, schema, *a, **k)
+                return schema(**fake)
+
+        _GUARD_CLIENTS[base] = GuardClient
+    return _GUARD_CLIENTS[base]
+
 
 # ── guard（親衛隊長，Joy 2026-11-09 PR #212；開關 Config.guard.enabled，week7、season21 打開，測試內容關著）：親衛隊長第四批 ──────────────
 
@@ -14,14 +37,31 @@ class GuardScenario(PeersScenario):
     每天教他、帶不帶出門、改名；前半停在第二段（相熟）走到一半、眼前攤著一件還沒答的那一刻。
     後半第一件事無條件重新登入：答完那一件、三段走完、送去求學（銀兩不夠的那一處、夠的那一處）、學成回來的信、出師考驗、出師結算（叫不到模型換固定的）、跪誓投效；
     投效之後：名帖頭銜那一行（自己看與對手看玩家卡）、列傳（行狀）、狀態裡的專長與心性；收季、開下一季：照帶、心性起算、開季那一封、酒肆不再招（下一季才蓋章）。
-    這一軌走不到的：真的模型（生事件、自己寫的那一句、出師結算都是固定的那一份）；截殺與決戰裡他的那一句（要兩個人在野地、要開決戰；包的 test_guard_seen.py 守）；
+    say 段（第 280 批，後半最後一段，新的一季、已投效）：/api/do/guard_say 自己寫的那一句（鎖外三段式；假模型換在 OllamaClient.from_config 最外層，
+    只回 _Judged 那一種、其餘照舊丟連線錯誤，前面的段不變）：開關關著、對手沒有孩子（都回「沒有這件事」）、61 個字（字數不對，A 段就回、不叫模型）、
+    模型判跟這件事無關（沒聽懂，那一件還攤著）、判到了（你：「…」加他的反應）；每一下之後讀 main.guard 與存檔。
+    這一軌走不到的：真的模型（生事件、出師結算都是固定的那一份，自己寫的那一句是寫死的判讀）；B 段逾時與排隊 busy（server.model_call 的測試守）；截殺與決戰裡他的那一句（要兩個人在野地、要開決戰；包的 test_guard_seen.py 守）；
     假人養的那一位（假人照包的 bots.py 走，BotRunner 幾輪內走不到撞見）。"""
 
     LEAD, RIVAL = "沈霜序", "顧臨川"
     PLAYERS = {LEAD: None, RIVAL: None}
     NEWBIE = "遠客"
     PHASES_FIRST = ["setup", "seat", "closed", "meet", "grow", "half"]
-    PHASES_SECOND = ["resume", "finish", "study", "sworn", "seen", "season"]
+    PHASES_SECOND = ["resume", "finish", "study", "sworn", "seen", "season", "say"]
+
+    def __init__(self, root: Path, profile: str, db: Path):
+        super().__init__(root, profile, db)
+        from tianxia import ollama_client
+
+        inner = ollama_client.OllamaClient.from_config.__func__  # _setup_child 換好的那一層（不連網路）
+
+        def from_config(cls, cfg):  # 第 280 批：假的判讀換在最外層（Game.client 每個請求都經這裡重建；within_budget 的複本保留類別）
+            client = inner(cls, cfg)
+            if client is not None:
+                client.__class__ = _guard_client(type(client))
+            return client
+
+        ollama_client.OllamaClient.from_config = classmethod(from_config)
 
     def switch(self, on: bool) -> None:
         t = self.c.config.guard
@@ -163,10 +203,37 @@ class GuardScenario(PeersScenario):
         view = self.main(self.LEAD)
         emit("下一季的 hire:", sorted(i for i in self.ids(view) if i.startswith("hire:")) if isinstance(view, dict) else None)
 
+    def say(self) -> None:
+        """自己寫的那一句（第 280 批）：眼前沒有攤著的那一件就換一天、等固定事件；接著五下（見 docstring）。"""
+        b = self.chars.load(self.LEAD).player.guard
+        if b is not None and b.event is None:
+            self.next_day(self.LEAD)
+            self.main(self.LEAD)
+            self.main(self.LEAD)
+        b = self.chars.load(self.LEAD).player.guard
+        emit("say 段開頭：階段與眼前那一件", None if b is None else [b.stage, None if b.event is None else [b.event.kind, b.event.seq]])
+        self.switch(False)
+        try:
+            self.do(self.LEAD, "guard_say", {"text": SAY_OK})
+        finally:
+            self.switch(True)
+        self.do(self.RIVAL, "guard_say", {"text": SAY_OK})
+        self.do(self.LEAD, "guard_say", {"text": "我" * 61})
+        self.guard_of(self.LEAD, "字數不對之後")
+        try:
+            MODEL["guard_say"] = {**SAY_JUDGED, "relevant": False}
+            self.do(self.LEAD, "guard_say", {"text": "今天天氣真好"})
+            self.guard_of(self.LEAD, "沒聽懂之後")
+            MODEL["guard_say"] = dict(SAY_JUDGED)
+            self.do(self.LEAD, "guard_say", {"text": SAY_OK})
+            self.guard_of(self.LEAD, "評到了之後")
+        finally:
+            MODEL["guard_say"] = None
+
 
 # 改一個字（selftest）：投效之後名帖那一行的開關判斷反過來，開著的季寫不出那一行，season21 seen 那一段抓到
 register_track("guard", GuardScenario, (("tianxia/core/guard_base.py",), ('if b is not None and b.name else ""', 'if b is not None and not b.name else ""')), "season21",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "explore", "faction", "figure_acts",
-                       "gear", "guard", "guide", "heroines", "horses", "jieyi", "legacy", "mall", "military", "outlets",
-                       "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel",
-                       "zhuan", "zongmen"))
+                       "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy", "lunjian", "mall", "military",
+                       "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
+                       "travel", "unfold", "yiwen", "zhuan", "zongmen"))

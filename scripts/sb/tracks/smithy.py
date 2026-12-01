@@ -669,9 +669,9 @@ class SmithyScenario(Scenario):
 register_track("smithy", SmithyScenario, (("tianxia/features/smithy/smithing.py",),
                                           ('UNDONE = "退回一步。"', 'UNDONE = "退回一步！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "legacy", "looks", "mall",
+                       "faction", "figure_acts", "gear", "guard", "guide", "horses", "legacy", "looks", "lunjian", "mall",
                        "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays",
-                       "story", "tavern", "territory_acts", "travel", "zhuan", "zongmen"))
+                       "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
 
 
 # 鐵匠鋪那一軌改一個字的那一句（UNDONE，# smithy 那一段登記的）這一批跟著鐵匠鋪的常數搬進了 tianxia/core/smith_base.py：檔清單前面補上

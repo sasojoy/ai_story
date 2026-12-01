@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from tianxia.core.option import Option, Refused
 from tianxia.core.travel_base import TravelBlock  # 核心（動身被擋那一句的型別，core_seams）
 from tianxia.core import bounty_base  # 核心（榜的入口與收店：清失效參照那一格讀，core_seams）
+from tianxia.core import zongmen_base  # 青旗寨的門規「不通官府」（門派四門獨門玩法，Joy 2026-11-30）：揭官府那一邊的單先問、揭了當場罰；小開關關著時不變
 from tianxia.core import identity_base  # 綁手機才能掛通緝、揭與交玩家掛的單（帳號與客服第 205 批；核心，phone_gate 預設關）
 
 from . import rules
@@ -46,7 +47,7 @@ def options(ctx: Game) -> list[Option]:
             continue
         problem = identity_base.PHONE_NEEDED if b.poster and not identity_base.phone_ok(ctx, "bounty_post") else rules.take_problem(s, c, b, ctx.world)
         opts.append(Option(id=f"bounty:take:{b.id}", label=f"揭下 {line}" + (f"（{problem}）" if problem else ""),
-                           enabled=problem is None))
+                           enabled=problem is None, confirm=zongmen_base.take_warning(s, c, b)))
     if stuck:
         kept = {b.id: tail for b in stuck if (tail := rules.only_original(s, b))}  # 只有神器原品或本命兵器對得上的那幾張照實寫（FB-145）
         opts.append(Option(id="bounty:none", label=rules.stuck_label(c, stuck, kept), enabled=False))
@@ -69,7 +70,13 @@ def bounty(ctx: Game, arg: str) -> list[str]:
             ctx._shop_after(identity_base.PHONE_NEEDED, "take", shop_view.board_key)
             return [identity_base.PHONE_NEEDED]
         ctx._shop_after(rules.take_problem(s, c, b, ctx.world) if b is not None else rules.GONE, "take", shop_view.board_key)  # 1.4
-        return rules.take(s, c, rest, ctx.world)
+        msgs = rules.take(s, c, rest, ctx.world)
+        if b is not None and msgs and msgs[0].startswith("你揭下了") and zongmen_base.official(b):
+            vowed = zongmen_base.breach(ctx, "official", b.silver)  # 青旗寨：通官
+            if vowed:
+                ctx._write(zongmen_base.VOW_TITLE, vowed)
+                msgs += vowed
+        return msgs
     if verb == "drop":
         msgs = rules.drop(s, c, rest)
         ctx._shop_say("refused" if msgs == [rules.NOT_HELD] else "drop")

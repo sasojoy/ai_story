@@ -462,6 +462,6 @@ class CraftScenario(Scenario):
 register_track("craft", CraftScenario, (("tianxia/features/craft/create.py",),
                                         ('NO_REROLL = "手上沒有重悟帖：萬寶閣買得到。"', 'NO_REROLL = "手上沒有重悟帖：萬寶閣買得到！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jieyi", "legacy", "looks",
+                       "faction", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "legacy", "looks", "lunjian",
                        "mall", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "zhuan", "zongmen"))
+                       "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

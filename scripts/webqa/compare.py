@@ -256,6 +256,13 @@ def compare(a: str, b: str, origins, red_dir: str | None = None, red_budget: int
                 res.info["gutterOdd"].append(f"{side} {sid}")
             if f.get("moved"):
                 res.info["gutter moved"].append(f"{side} {sid} {','.join(f['moved'])}")
+            # batch 281: a window shot before its pictures were all in (driver picturesIn out of time). Only to be seen, it decides nothing.
+            if f.get("picsLate"):
+                res.info["pictures not in"].append(f"{side} {sid} " + "; ".join(f"{w} {ms}ms {n}" for w, ms, n in f["picsLate"]))
+            # batch 282: the driver's scheme flip (schemeFlush) found no two frames drawn. Only to be seen, it decides nothing.
+            late = [w for w, ms, _n in f.get("schemeFlip") or [] if ms < 0]
+            if late:
+                res.info["scheme flip not drawn"].append(f"{side} {sid} {','.join(late)}")
         # the toast's words: screenshots hide it and the DOM masks it. It goes by itself after 3.2 s, so it only counts when both sides still show it
         ta, tb = x.get("toast"), y.get("toast")
         if ta and tb:
@@ -360,7 +367,10 @@ def compare(a: str, b: str, origins, red_dir: str | None = None, red_budget: int
                 cls = None
                 if "size" not in d:
                     cls = noise.pixel_class(d["pixels"], d["levels"], view=view, sw_a=at_a.get("sw"), sw_b=at_b.get("sw"), only_share=d.get("only_share", False),
-                                            only_tale=d.get("only_tale", False), clean=clean, unstable=unstable)
+                                            only_tale=d.get("only_tale", False), clean=clean, unstable=unstable,
+                                            # batch 276, lcd-off-blend: the styles of this window were dumped on both sides and agree ("no style
+                                            # row" proves nothing; selftest card-bg-4). Batch 277: driver.mjs dumps 1280 on every scene, light ones too
+                                            clean_strict=dom_same and not props and view not in broken and view in x.get("sty", {}) and view in y.get("sty", {}))
                 if cls:
                     res.noise[cls] += 1
                     res.noise_rows.append({"file": f, "class": cls, "pixels": d["pixels"], "levels": d["levels"], "box": d["box"]})

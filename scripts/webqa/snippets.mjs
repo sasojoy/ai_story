@@ -35,6 +35,20 @@ export const FLIPPED = (dpr) => `new Promise((r) => { const t0 = performance.now
   const go = () => (devicePixelRatio === ${dpr} ? two() : performance.now() - t0 > 1000 ? r(-1) : requestAnimationFrame(go)); go(); })`;
 export const sameWindow = (prev, v, dpr) => !!prev && prev[1] === dpr && prev[0].length === v.length && prev[0].every((x, i) => x === v[i]);
 
+// Batch 282: a picture that came in after the page last drew everything anew. Main wb_tie at 375-light, about 1 side in 15: the shop cards'
+// lazy pictures were all in (complete, naturalWidth, currentSrc, two seconds before the shot), and still the band of card background and
+// shadow above and below each picture came out 1 level off, in fixed shapes, and the dpr flipped and back drew the same wrong picture
+// again (5 of 5). Flipping the colour scheme and back drew the right one every time. The driver only: every <img> load (capture, so the
+// load that does not bubble is seen) counts once in window.__qaImgLoads {n, t: performance.now()}. On the document, not the window: a
+// load event's path stops at the document (the first walk with it on window counted none). The driver marks window.__qaFlushed
+// (performance.now()) after a scheme flip; a navigation starts both again (a new page, a new clock). Nothing on the page reads them.
+// What it cannot see (batch 285): an <img> inside a shadow root (its load stops at the shadow root), CSS background pictures, SVG <image>,
+// a new Image() never put in the page, and anything inside an iframe. Those never count, so they never ask for a flip: the old behaviour.
+export const IMG_LOADS_WATCH = `(() => { window.__qaImgLoads = { n: 0, t: 0 }; document.addEventListener("load",(e) => { const t = e && e.target; if (t && t.tagName === "IMG") { window.__qaImgLoads.n++; window.__qaImgLoads.t = performance.now(); } }, true); })();`;
+export const IMG_LOADS_READ = `[window.__qaImgLoads || null, window.__qaFlushed || 0]`;
+// Did a picture come in after the last scheme flip (or, never flipped on this page, at all)? loads: window.__qaImgLoads or null.
+export const needsFlush = (loads, flushed) => !!loads && loads.n > 0 && loads.t > (flushed || 0);
+
 // every element under body plus ::before and ::after that exist: property text deduplicated by hash inside one scene.
 // The walk leaves #toast out: it drops its class 3.2 s after showing, on the wall clock, so it flips from side to side (wave D, 002_opening_event and 170_cr_pick2 at 640).
 // The replay keeps it: there both sides get the same snapshot, and that is where a change to the toast's own styles shows.

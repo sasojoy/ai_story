@@ -73,7 +73,7 @@ def _scan(state: dict, now: float, grace: float = 60.0) -> list:
 
 
 def _empty() -> dict:
-    return {"new": [], "reply": 0, "flag": 0, "file": 0}
+    return {"new": [], "reply": 0, "flag": 0, "file": 0, "posted": {}}
 
 
 def _kinds(events) -> list[tuple[str, int]]:
@@ -187,8 +187,12 @@ HOOK = "https://discord.invalid/api/webhooks/1/SECRET-hook-part"  # 測試自造
 
 
 class _Resp:
-    def __init__(self, code: int):
+    def __init__(self, code: int, mid: str | None = None):
         self.status_code = code
+        self.mid = mid
+
+    def json(self):
+        return {"id": self.mid} if self.mid else {}
 
 
 class _Poster:
@@ -198,14 +202,14 @@ class _Poster:
         self.script = list(script)
         self.calls: list[dict] = []
 
-    def __call__(self, url, files=None, timeout=None):
-        assert url == HOOK and timeout == 20
+    def __call__(self, url, params=None, files=None, timeout=None):
+        assert url == HOOK and timeout == 20 and params == {"wait": "true"}
         self.calls.append({"payload": json.loads(files["payload_json"][1]),
                            "files": [v[0] for k, v in files.items() if k.startswith("files[")]})
         step = self.script.pop(0) if self.script else 200
         if isinstance(step, type):
             raise step("boom " + url)
-        return _Resp(step)
+        return _Resp(step, str(900 + len(self.calls)))
 
 
 class _Stop(Exception):
@@ -353,3 +357,87 @@ def test_bridge_log_lines_are_machine_readable(tmp_path, monkeypatch, capsys):
     other = tmp_path / "nothing" / "tianxia.db"
     assert bridge.main(["--db", str(other), "--config", str(cfg), "--state", str(tmp_path / "s2.json"),
                         "--log", str(tmp_path / "b2.log"), "--once"], post_fn=poster) == 0
+
+
+# ── 2026-11-30：記下 Discord 訊息 id，單到期刪了、貼過也滿 --purge-days 天，就把那幾則刪掉 ──
+
+class _Deleter:
+    """假的 requests.delete：照順序回狀態碼（例外類別＝丟出來），用完了一律 204；記下刪成（2xx）的 id。"""
+
+    def __init__(self, *script):
+        self.script = list(script)
+        self.ids: list[str] = []
+
+    def __call__(self, url, timeout=None):
+        assert url.startswith(HOOK + "/messages/") and timeout == 20
+        step = self.script.pop(0) if self.script else 204
+        if isinstance(step, type):
+            raise step("boom " + url)
+        if 200 <= step < 300:
+            self.ids.append(url.rsplit("/", 1)[1])
+        return _Resp(step)
+
+
+def _drop(tid: int) -> None:
+    """support 包到期刪掉這張單：結掉、照 store.purge 刪（沒結的別張不動；號碼照 id_floor 不重用）。"""
+    from tianxia.features.support import store
+
+    sc = store.SupportStore(bridge.paths(database.default_path())[0])
+    sc.close(tid, 1.0)
+    assert tid in sc.purge(10.0 ** 12, 0)
+
+
+def test_bridge_records_message_ids_and_deletes_them_once_the_ticket_is_purged(tmp_path, capsys):
+    c = player()
+    t1 = _with_file(c)
+    t2 = _with_file(c, "另一張")
+    cfg = _cfg(tmp_path, discord_webhook=HOOK)
+    t0 = 2_000_000_000.0
+    poster, deleter = _Poster(), _Deleter()
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=poster, delete_fn=deleter, clock=lambda: t0) == 0
+    posted = _state(tmp_path)["posted"]
+    assert posted == {str(t1): {"at": t0, "ids": ["901"]}, str(t2): {"at": t0, "ids": ["902"]}}
+    assert c.post("/api/support/reply", json={"id": t1, "body": "還在嗎"}).status_code == 200
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=poster, delete_fn=deleter, clock=lambda: t0 + 60) == 0
+    assert _state(tmp_path)["posted"][str(t1)]["ids"] == ["901", "903"]  # 再回那一則記在同一張單、時間照第一次
+    _drop(t1)
+    year = 365 * 86400
+    # 不到一年：單不見了也不刪（旁檔換掉、還原舊備份時的保險）
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=poster, delete_fn=deleter, clock=lambda: t0 + year - 1) == 0
+    assert deleter.ids == [] and str(t1) in _state(tmp_path)["posted"]
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=poster, delete_fn=deleter, clock=lambda: t0 + year) == 0
+    assert deleter.ids == ["901", "903"]  # t2 還在旁檔裡：不碰
+    assert list(_state(tmp_path)["posted"]) == [str(t2)]
+    out = capsys.readouterr().out
+    assert f"PURGE {t1}" in out and HOOK not in out and "SECRET" not in out
+    assert all(not line.startswith("PURGE") for line in _log(tmp_path))  # 客服官不為這個醒
+
+
+def test_bridge_purge_retries_next_round_and_does_not_touch_an_empty_sidecar(tmp_path):
+    import requests
+
+    c = player()
+    t1 = _with_file(c)
+    cfg = _cfg(tmp_path, discord_webhook=HOOK)
+    t0 = 2_000_000_000.0
+    later = t0 + 400 * 86400
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=_Poster(), clock=lambda: t0) == 0
+    _drop(t1)  # 旁檔一張單都沒有了：當成換了新的空檔，一則都不刪
+    deleter = _Deleter()
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=_Poster(), delete_fn=deleter, clock=lambda: later) == 0
+    assert deleter.ids == [] and str(t1) in _state(tmp_path)["posted"]
+    _with_file(c, "新的一張")  # 旁檔有單了，t1 照樣不在：該刪
+    deleter = _Deleter(requests.Timeout, 503)
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=_Poster(), delete_fn=deleter, clock=lambda: later) == 0
+    assert str(t1) in _state(tmp_path)["posted"]  # 逾時：留著下一輪再刪，貼新單照舊成功
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=_Poster(), delete_fn=deleter, clock=lambda: later) == 0
+    assert str(t1) in _state(tmp_path)["posted"]  # 503 也一樣
+    assert bridge.main(_args(tmp_path, cfg, "--once"), post_fn=_Poster(), delete_fn=deleter, clock=lambda: later) == 0
+    assert deleter.ids == ["901"]
+    assert str(t1) not in _state(tmp_path)["posted"]
+
+
+def test_bridge_reads_an_old_state_file_without_posted(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({"new": [3], "reply": 4, "flag": 0, "file": 2}), encoding="utf-8")
+    assert bridge.load_state(path) == {"new": [3], "reply": 4, "flag": 0, "file": 2, "posted": {}}

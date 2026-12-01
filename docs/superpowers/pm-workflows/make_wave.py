@@ -2832,6 +2832,600 @@ WAVES["AS"] = dict(
 )
 WAVES["AP"]["extra_lenses"] += [AS_WALK_LENS, AS_FLAKE_LENS]  # 合併與閘門一次：finish 用 AP，built 是 AP、AQ、AR、AS 接起來
 
+# PM 2026-11-30：五批（272～276）收尾時 built 接成一條線（一次審淨改動），鏡頭也收成兩個：
+# 前三個 walk 鏡頭各自驗的景名後面的批又改過；第 276 批兩步都沒成、工具退回基準（只多幾行註），flake 鏡頭沒有東西可驗，留給第 277 批。
+AP_TIGHT_LENS = dict(key="tight", text=(
+    "**第 272～276 批合起來的淨改動：走查的證明力有沒有掉**（工具批五批，審合好的 head 對 base 的淨差；只該動 `scripts/webqa/`、`tests/web/test_webqa.py`、五份 `docs/superpowers/plans/…工具批-第27x批.md`）。"
+    "親自驗（解 base 與 head 各一份到你的暫存夾；**不跑走查、不跑 selftest**——閘門同時在走，機器忙會把偶發帶出來；模型網址 127.0.0.1:9，絕不連 11434）："
+    "①`git diff --stat`：只動上面那些。"
+    "②`noise.py`、`compare.py`、`fringe.py` 對 base 逐行：`AA_MAX_LEVELS` 12、`AA_MAX_PIXELS` 100、`GUTTER_PX` 沒變；有沒有新的雜訊類、新的遮罩 pattern、把有 DOM 或樣式差的歸成雜訊。"
+    "`driver.mjs` 對 base 逐行：第 273 批的 RELAYOUT 是讀樣式前重新排版——讀它，確認兩邊都做、不會蓋掉真的樣式差；有沒有只對某幾景做的事。"
+    "③`must_reach.txt` 對 base：**拿掉的每一行**列出來，逐行在五份計畫裡找理由，再對現行 `web/`：那一景在現行頁面真的沒有了，還是只是走不到（走不到卻拿掉＝blocker）。"
+    "`gate.py` 的 `NOT_ON_TABLE` 對 base：每一行加減跟現行程式對得上（`web/<檔>.js` 真的列在 `coverage.json` 才能拿掉；留著的那幾行的理由句有沒有過時）。自己跑一次 `coverage.py check`。"
+    "④flows、`common.mjs`、`driver.mjs` 裡有沒有固定睡幾秒當等待、照景名或檔名開的白名單、把點不到吞掉卻讓必到的景算到了的 `try/catch`；"
+    "`stepVia`、`openLetter`、`hero`／`XK`、`news`、`smith`、`SHOP_OUT`、`EYE` 這幾個輔助找不到目標時，是記成沒到還是靜靜跳過。"
+    "⑤`serve.py` 在記憶體裡關掉 unfold（uf 回合除外）：只改走查伺服器那一份設定、沒有寫檔、沒有順手關別的開關；`stage_lib.py` 新加的（`difang_here`、`difang_away`、`difang_fill`、`sect`、`lunjian_when`）只經公開的管理者動作或 `Game` 的公開方法擺局面，沒有直接改存檔裡會讓畫面跟真的玩出來不一樣的欄位（有就列出來，不一定是錯，PM 要知道）。"
+    "⑥`selftest.py` 與 `gate.py` 的突變表對 base：有沒有突變被拿掉或改鬆（只讀，不跑）。"
+    "⑦五份計畫與 `scripts/webqa/` 的註有沒有本機使用者資料夾的路徑；報告、summary 會印的字有沒有任何一處分得出誰是假人。用完**只刪你自己開的那一個夾**。"
+))
+AP_SEEN_LENS = dict(key="seen", text=(
+    "**新加的景是不是真的拍到新頁**（第 275 批替見聞頁、鐵匠鋪、萬寶閣的重排與地方大事、門派論劍加的景）。**不跑走查**：PM 已經用合好的 head 自己對自己走過 v、x、extra 三個回合並留下原圖，"
+    "在 `C:\\Ray\\aq_pm\\p3k\\out`（只讀，不准改、不准刪）：`report.txt`、`summary.json`，原圖在 `_work\\<回合>\\base\\shots\\` 與 `_work\\<回合>\\head\\shots\\`（旁邊的 `dom\\` 是那一景的 DOM）；"
+    "`_work\\copy_base`、`_work\\copy_head` 是走查伺服器用的程式複本，**不要開**（裡面的 `.local` 也不要碰）。那一趟的結果：exit 0、164 景、743 張兩邊全同。"
+    "①開圖看（Read 讀圖檔；375 淺、375 深、1280 各挑）：v 回合的 `v_df_*`（地方大事那一層：進度、出力、領賞）、`v_lj_*`（門派論劍：報名、抽籤後）、`xk_sect`（俠客頁師門那一面）；"
+    "x 回合的 `x_news_*`（見聞頁的牌拉起來的那一塊，不是只有牌）、`x_sm_*`（鐵匠鋪進門一頁與拉起的那一面）；extra 回合的 `ml_*`（萬寶閣的分類與貨卡、買與退）。"
+    "每一景：是不是那一頁、那一層真的攤開了，不是空白頁、舊頁、載入中、或上一景的殘影；景名跟畫面對不對得上。對不上的列景名、哪一窗、看到什麼。"
+    "②同一景兩邊（base、head 兩個夾，同一筆程式）隨手比五景：應該一模一樣；不一樣的列出來。"
+    "③圖上、`report.txt`、`summary.json` 有沒有任何一處分得出誰是假人（名單、榜單、對手卡多一個記號之類）。"
+    "④`report.txt` 的「not reached」那一段：v、x、extra 三回合裡沒到的步，對 `scripts/webqa/flows/` 看是「有就點」的試探還是該到沒到；該到沒到的列出來。"
+))
+WAVES["AP"]["extra_lenses"] = [AP_TIGHT_LENS, AP_SEEN_LENS]
+
+
+# ---- AT 波（2026-11-30）：第 277 批，場景圖上的字那一類偶發照 PM 選的（甲）收 ----
+AT_BASE = "5945a3bd679c61696a79b019abd726b441f57c3f"
+AT_COMMON = [
+    "- **只動** `scripts/webqa/`、`tests/web/test_webqa.py`、計畫檔。`tianxia/`、`web/`、`content/`、`server.py`、設定覆寫檔、`scripts/sb/`、`docs/superpowers/pm-workflows/` 一個字不動。遊戲那一側看到不對的寫進回報給 PM，不要改。",
+    "- **你接的是第 272～276 批**（都已經進 develop，基準 `" + AT_BASE[:9] + "`）。先讀 `gate.py` 檔頭、第 274 批計畫第三、七節（`docs/superpowers/plans/2026-11-26-工具批-第274批.md`：偶發的原因）與第 276 批計畫全文（`docs/superpowers/plans/2026-11-29-工具批-第276批.md`：四個旗標都不行、`--disable-lcd-text` 加 `lcd-off-blend` 做到哪、卡在哪）。",
+    "- **你的分支已經在 origin 上、就停在基準這一筆**（`dev/tools-walk-277`、`dev/tools-walk-278` 都是）。**同時有另一條線在跑**（第 277 批收偶發、第 278 批補走查的缺口，PM 最後合）：兩邊分檔——第 277 批動 `driver.mjs`、`noise.py`、`compare.py`、`gate.py`（report／summary 的欄與 `mutate()`）、`selftest.py`、`fringe.py`；第 278 批動 `flows/`、`stage_lib.py`、`serve.py`、`must_reach.txt`、`coverage.json`。`tests/web/test_webqa.py` 兩邊都只在檔尾加新測試、不改別人的。要動對方的檔就寫進 leftovers，不要動。PM 也可能在跑閘門：要跑完整的十回合走查或 selftest 之前先看有沒有別的 `gate.py` 在跑（`Get-CimInstance Win32_Process` 找 `gate.py`），有就等它完。"
+    "每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM、寫做到哪）。Joy 可能又合新的東西進 develop：**不要再合 develop**，照這個基準做完，PM 收。"
+    "分離啟動的長工作交回前要確定跑完了或整棵關掉了（`taskkill /PID <pid> /T /F`，再列一次行程確認），不要留在背景。暫存的大檔做完刪掉，只刪你自己開的夾。",
+]
+
+
+def b277():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第277批.md"
+    return batch(277, "工具批第 277 批：場景圖上的字那一類像素偶發照（甲）收——淺色的景 1280 也傾印樣式，1280 不用 LCD 字，`lcd-off-blend` 只收兩邊指紋全同、每色版不超過 3 級的差", "core_shared", "dev/tools-walk-277", plan, "8657～8664", AT_COMMON + [
+        "- **PM 的裁定（2026-11-30，接 11/29 那一條）**：第 276 批交回三條路，PM 選（甲）。理由：`--disable-lcd-text` 之後剩下的不定只有 2 級、3 px 高的一條，新類的條件（兩邊 DOM 與樣式指紋一樣、每色版 ≤3 級）本來就是 11/29 定的；缺的只是淺色的景 1280 那一窗沒有樣式指紋——補上指紋是把比對變嚴，不是放寬。"
+        "（乙）要碰 `web/`、而且第 274 批量過那個狀態在載入那一刻就定了；（丙）每五趟閘門紅一趟、每趟重走 40 分，不認。",
+        "- **做法**："
+        "①`git cherry-pick 4ab3347c4`（第 276 批做好又退掉的那一筆，在 `origin/dev/tools-walk-276` 的歷史裡；它之後的退回那一筆不要）。它動了 `driver.mjs`、`noise.py`、`compare.py`、`gate.py`（report 與 summary 的 blend 欄、`mutate()` 的 `card-bg-4`、`img-plus4`）、`selftest.py`（`--blend-only`）、`tests/web/test_webqa.py` 檔尾；跟第 275 批在 `gate.py`、`test_webqa.py` 可能撞，兩邊的行都留。"
+        "②`driver.mjs` 的 `dumpStyles` 條件（第 276 批記的：`if (v[0] === \"375-light\" || (!light && v[0] === \"1280\")) dumpStyles`）改成 **1280 那一窗每一景都傾印**（淺色的景也印）。"
+        "③`lcd-off-blend` 的條件照 `4ab3347c4` 收緊後的版本：只在 1280、兩邊那一窗都有樣式傾印（`view in x.sty and view in y.sty`）、`clean_strict`（DOM 一樣、沒有任何計算樣式差，used 值動了也不收）、同尺寸、每色版 ≤ `BLEND_MAX_LEVELS`（3，寫死）。②做了之後「兩邊都有傾印」在 1280 應該永遠成立——沒有傾印的照舊不收（不要拿掉這個條件）。"
+        "④淺色的景 1280 多了樣式列之後，**既有的判斷也跟著變嚴**（`pixel_class` 的 `clean`、`style_class`）：這是要的。但可能帶出第 273 批那種 used 值的假差（`zh_share`：讀樣式比排版早一步）——出現了先查是不是 RELAYOUT 沒蓋到的時機問題，在 driver 那一側把讀法擺穩（兩邊都做、不看景名）；**不准**為了它開新的遮罩或把樣式差歸成雜訊。擺不穩的列出來交 PM。",
+        "- **量**（都是 A 對 A；每一項把趟數、紅幾趟、紅在哪寫成表進計畫與回報）："
+        "(a) z 回合帶旗標 3 趟：REAL 0，`lcd-off-blend` 那一欄列出命中的景（預期就是管理頁分頁鈕底邊那一條，127～131 px、2 級）；"
+        "(b) 在負載下（同時另開一條別的回合）y 回合 `--only accounts,rich,y_duel,y_sortie` 6 趟、yw 6 趟、cs 4 趟：REAL 0；"
+        "(c) 完整十回合 `--jobs 4` 兩次：exit 0、REAL 0、必到全到；`summary.json` 的 `blend` 欄兩次都貼出來——**有超過 3 級的、或命中的景不是 (a) 那一類（例如大片的圖）的，停下來把證據交 PM，不調上限**；整趟幾分鐘（對照改之前約 41 分；每景多一次傾印，量出來多幾分）；"
+        "(d) 完整 `selftest.py --sha <head> --out <夾>` 一次（約 1.5～2 小時，分離啟動、輸出導檔，不跟任何走查同時）：每一種突變該紅的照紅，`card-bg-4`（樣式指紋不同 → 紅；現在 1280 淺色的景也有指紋，c 回合要跑整個回合才畫得到 `.card`）與 `img-plus4`（375 兩窗照 REAL 紅）都 ok，最後一行原樣貼；"
+        "(e) `tests/web/test_webqa.py` 綠（`4ab3347c4` 帶的那幾條加一條：1280 淺色的景有樣式傾印）；`scripts/test_for.py --base origin/develop` 挑的跑過。",
+        "- **不准的照舊**：aa 門檻（100 px、12 級）不動、`BLEND_MAX_LEVELS` 不調高、不開第二個新類、不把景名或檔名列成白名單、不把有 DOM 或樣式差的歸成雜訊、不用固定睡幾秒當修法、旗標兩邊都帶。做不到（(a)(b)(c) 有紅收不掉）：工具退回基準的行為（像第 276 批那樣只留註與計畫），把量到的交回來。",
+        "- **順手**（第 275 批留的，小的，做得到就做、做不到寫 leftovers）：main `wb_tie`（萬寶閣貨卡圖 `loading=lazy`，375-light 捲動那一窗 `__s1` 才進來，兩趟完整的 main 都紅過；第 275 批在 flow 那一側先捲到底等圖）——在 `driver.mjs` 拍捲動窗之前等那一窗裡的 `<img>` 都 `complete`（等條件、不是睡幾秒；兩邊都做），flow 那一側的權宜之計可以留著（flows 是第 278 批的檔，不要動）。",
+        "- **回報裡要有**：上面 (a)～(e) 的表；`report.txt` 第四行 `lcd-off-blend {...}` 原樣貼兩次完整走查的；1280 那一窗的圖因旗標整批變了是預期的（A 對 A 不受影響：兩邊同一份 driver）寫一句；手冊要補的句子（新類的定義、上限、為什麼淺色 1280 也要傾印）放 docs。時間上限 7 小時（完整十回合最多 3 次、完整 selftest 最多 1 次）；到了就把做好的推上去、交。",
+    ] + AK_ENV, custom=True)
+
+
+def b278():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第278批.md"
+    return batch(278, "工具批第 278 批：走查的缺口——等不到照樣拍的改成記沒到、論劍那兩景上面的改版介紹先收掉、神器譜與開爐擺得出局面再拍、同伴那一串走得到", "core_shared", "dev/tools-walk-278", plan, "8665～8672", AT_COMMON + [
+        "- **從哪來的**：AP 波收尾的兩個審查鏡頭（`tight`：五批的淨改動證明力有沒有掉；`seen`：看 PM 留的圖，新景是不是真的拍到新頁）沒有 blocker，留下下面幾條 should 與 nit；再加第 273、275 批的 leftovers。PM 走好留著圖的那一趟在 `C:\\Ray\\aq_pm\\p3k\\out`（v、x、extra 三回合；只讀，`_work\\copy_base`、`copy_head` 不要開）。",
+        "- **①等不到照樣拍的，改成記沒到**（證明力，最先做）：`flows/uf.mjs` 的 `until()` 逾時只往 report 推一行、`shootWhen` 不看回傳值照拍，條件從沒成立時 `uf_first`、`uf_map_seen`、`uf_attrs`、`uf_hero`、`uf_attrs_seen` 仍算到了；`common.mjs` 的 `news()`（`JW_READY` 20×150ms）與 `main.mjs` 的 `wbReady`（30×100ms）等不到也回 ok。"
+        "改成：等不到就不拍那一景（讓它落進 not reached，必到的景會讓閘門 exit 2）、report 寫明等的是什麼。上限照舊是輪詢（不是固定睡），兩邊都一樣。改完跑 uf、x、main 的相關段 A 對 A：必到全到（等得到）。`test_webqa.py` 檔尾加測試：假的等不到 → 那一景不在 scenes 裡。",
+        "- **②v 回合 `027_v_lj_open`、`028_v_lj_sign` 的 375 兩窗，上半截壓著「江湖新事／改版資訊」那一層**（約 260px；1280 沒有；base 與 head 一樣所以不紅，但論劍那一層被擠掉上半頁）：進論劍那一段之前把它照玩家的點法收掉（`v.mjs:76` 已經有一處 `.nx-invite [data-act=\"nx-later\"]`；看換帳號之後是不是又跳一次——每支手機一次是記在 localStorage `tianxia.introSeen`，換帳號不清）。改完開圖看 027～032 的 375 兩窗上半頁是論劍。其他回合換帳號之後有沒有同樣被壓到的景，掃一次 `p3k` 的圖（看 375 的圖頂上有沒有那一張），有就一起收、列出來。",
+        "- **③鐵匠鋪重排後沒拍到的**：`x_sm_dv2` 跟 `x_sm_divine` 是同一張圖（神器譜「收藏 0／21」全是未鑄，`[data-act=\"dv-cell\"]` missing；`x:x_sm_dv2` 在必到裡卻沒有點開任何一格）；開爐（`[data-act=\"shop-brew\"]`、`.shop-brew-go`）與開卷（`book-open`）每次都點不到（沒放素材、沒有鑄過）。"
+        "在 `stage_lib.py` 擺局面：給那個帳號打造要的素材與銀兩（看 smithy 包怎麼判開爐亮不亮）、讓神器譜有一格點得開（這一季江湖已見一件，或他自己有一件；先看 `tianxia/features/smithy/`、共用層 `divine.py` 的公開函式與現成的測試夾具，能經公開動作擺就經公開動作，不能才直接寫狀態並在計畫寫明）。走到之後 `x_sm_brew`、`x_sm_brew_go`、`x_sm_dv1`、`x_sm_dv2`、`x_sm_book` 進必到；擺不出來的那一景從必到拿掉並寫理由（`x_sm_dv2` 現在這樣留在必到是假的）。main 回合同名的 `sm_*` 那幾景一樣看一次。",
+        "- **④同伴那一串**（第 273、275 批都留著）：`xk_person`、`xk_teach`、`xk_teach_fold`、`xk_person_close`、`pr_release` 走不到——走查的帳號沒有同伴。`stage_lib.py` 加一個把人收進門下的 helper（看 companions、hire、guard 包現成的公開動作與測試夾具；7 天、21 天季蓋了親衛的章之後酒肆不再招，看哪一條路在 season21 還走得通），走到就進必到。走不通就寫清楚卡在哪。",
+        "- **⑤順手**：`v.mjs` import 裡沒用到的 `stepVia` 拿掉；`gate.py` 的 `NOT_ON_TABLE` 你這一批不用動。**不做的**：論劍抽籤後的戰策表單、人不在那一區的地方大事那一列、架上買東西的拆封層、萬寶閣的眼下卡——這四個是遊戲那一側要 Joy 確認的，PM 已經記下，不要為了走到去改遊戲或硬擺局面。`difang_fill`、`sect` 的退路、`uf_grow` 直接寫狀態的三處 PM 知道，維持。",
+        "- **⑥重建與驗**：都穩了之後一次完整的 `gate.py --base X --head X --out <夾> --jobs 4 --write-must-reach`（先看另一條線有沒有在跑完整的），`coverage.py build`、`coverage.py check` 過；`must_reach.txt` 前後 diff 貼進計畫（拿掉的每一景有理由）；`tests/web/test_webqa.py` 綠；`scripts/test_for.py --base origin/develop` 挑的跑過。y 的 `so_result`／`so_rounds` 1280 那一類紅了不算你的（第 277 批在收），記下來。"
+        "回報：每一條做到哪、每個回合 A 對 A 的結果、遊戲那一側看到不對的（給 PM）。時間上限 5 小時（完整十回合最多 2 次）；到了就把做好的推上去、交。",
+    ] + AK_ENV, custom=True)
+
+
+AT_FLAKE_LENS = dict(key="flake2", text=(
+    "**第 277 批：場景圖上的字那一類像素偶發照（甲）收**（工具批；PM 2026-11-29、11-30 的裁定寫在派工單與第 276、277 批計畫裡：1280 那一窗不用 LCD 字、兩邊都帶；只准一個新雜訊類 `lcd-off-blend`——只在 1280、兩邊那一窗都有樣式傾印、DOM 與計算樣式完全一樣、同尺寸、每色版不超過 3 級；淺色的景 1280 也傾印樣式）。"
+    "**這一批最要緊的是有沒有偷放寬**，親自驗（解一份 head 到暫存夾；模型網址 127.0.0.1:9，絕不連 11434；只用給你的埠；要跑走查先看有沒有別的 `gate.py` 在跑）："
+    "①`noise.py`、`compare.py`、`gate.py`、`driver.mjs` 對基準逐行：`AA_MAX_LEVELS` 12、`AA_MAX_PIXELS` 100 沒動；新類只有一個、上限寫死 3、五個條件一個不少；沒有景名或檔名白名單、沒有新的遮罩、沒有固定睡幾秒；旗標兩邊都帶；`dumpStyles` 在 1280 每一景都做。"
+    "②自己做圖餵 `noise.pixel_class`／`compare`（或看單元測試夠不夠）：3 級收、4 級 REAL、樣式指紋不同 REAL、used 值不同 REAL、沒有傾印 REAL、375 的窗不收。"
+    "③z 回合 A 對 A 一次、y 回合一次：REAL 0；`report.txt` 有獨立的 `lcd-off-blend` 那一行，命中的景最大幾 px 幾級，是不是都是窄條（大片的命中列出來）。"
+    "④`gate.py --mutate card-bg-4` 與 `img-plus4` 各走一次（照 `selftest.py --blend-only` 的回合）：都要紅；回報貼的完整 selftest 最後一行每一種是不是 ok。"
+    "**PM 把合好的那一筆自己對自己完整走了一次、圖都留著**（十回合，只讀，不准改、不准刪）：`C:\\Ray\\aq_pm\\p4\\out` 的 `report.txt`、`summary.json`，原圖在 `_work\\<回合>\\base\\shots\\` 與 `_work\\<回合>\\head\\shots\\`（旁邊的 `dom\\` 是那一景的 DOM 與樣式傾印）；能從這裡讀到的就不要自己走。"
+    "⑤計畫裡的趟數表跟你量到的對不對得上；報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+))
+
+AT_GAPS_LENS = dict(key="gaps", text=(
+    "**第 278 批：走查的缺口**（工具批，只該動 `scripts/webqa/` 的 flows、`stage_lib.py`、`must_reach.txt`、`coverage.json` 與測試、計畫）。**不跑完整走查**（閘門同時在走）；可以跑單一個小回合（uf 約 1 分、v 約 5 分；先看有沒有別的 `gate.py` 在跑，有就不跑、只讀）："
+    "①等不到的那幾處（`uf.mjs` 的 `until`／`shootWhen`、`common.mjs` 的 `news()`、`main.mjs` 的 `wbReady`）：逾時之後是不是真的不拍、記成沒到；自己把條件改成永遠不成立（在暫存複本）跑 uf 一次，必到沒到 → exit 2。"
+    "②`must_reach.txt` 對基準：拿掉的每一景的理由對現行 `web/`；新加的（`x_sm_brew` 等、`xk_person` 那一串）對 flows 看是真的點了才拍。"
+    "③`stage_lib.py` 新加的擺局面：哪些經公開動作、哪些直接寫狀態（列出來）；直接寫的有沒有寫出真的玩不出來的局面（例：神器譜上有一格但沒有對應的原品）。"
+    "④回報說收掉的「江湖新事」那一層：flows 裡是照玩家的點法收（點「之後再看」或關掉），不是直接改 localStorage 或刪節點。"
+    "**PM 把合好的那一筆自己對自己完整走了一次、圖都留著**（十回合，只讀，不准改、不准刪）：`C:\\Ray\\aq_pm\\p4\\out` 的 `report.txt`、`summary.json`，原圖在 `_work\\<回合>\\base\\shots\\` 與 `_work\\<回合>\\head\\shots\\`（旁邊的 `dom\\` 是那一景的 DOM 與樣式傾印）；能從這裡讀到的就不要自己走。"
+    "⑤報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+))
+
+WAVES["AT"] = dict(
+    round2=True,
+    extra_lenses=[AT_FLAKE_LENS, AT_GAPS_LENS],
+    lines=[dict(name="場景圖上的字（甲）", batches=[b277]), dict(name="走查的缺口", batches=[b278])],
+    merge_port=8673, fix_port=8674,
+)
+
+# ---- AU 波（2026-11-30）：Joy 11/25～11/29 上線的九包補比對軌（第 279、280 批）、走查的小事（第 281 批） ----
+AU_BASE = "3cf74e9bce52d43ea217ffd49141e3b2531e90ea"
+AU_COMMON = [
+    "- **這一波只動工具**：`scripts/sb/`（第 279、280 批）或 `scripts/webqa/` 與 `tests/web/test_webqa.py`（第 281 批）、計畫檔。`tianxia/`、`web/`、`content/`、`server.py`、設定覆寫檔、`docs/superpowers/pm-workflows/` 一個字不動——**那九包都是 Joy 的包，行為一個字不改**；看到不對的（規則怪、字錯、畫面缺）寫進回報的 report 給 PM，不要改、不要寫「要轉 Joy」。",
+    "- 基準 `" + AU_BASE[:9] + "`（develop，AT 波落地後）。Joy 可能又合新的東西進 develop：**不要再合 develop**，照這個基準做完，PM 收。每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM、寫做到哪）。",
+    "- **同時有另一條線在跑**（比對軌一條線兩批接著做；走查的小事一條線），分檔：比對軌那一條只動 `scripts/sb/`，走查那一條只動 `scripts/webqa/` 與 `tests/web/test_webqa.py` 檔尾。要動對方的檔就寫進 leftovers。"
+    "**PM 在背景跑一趟走查的完整 selftest（約兩小時，11/30 10:33 起）**：要跑重的東西（全軌 `covers_measure measure`、全軌 `compare`、任何一回合走查）之前先列行程（`Get-CimInstance Win32_Process` 找命令列裡有 `selftest.py`、`gate.py`、`covers_measure`、`same_behavior` 的），有別人的在跑就等它完再開；寫計畫、寫軌、單一軌的 `run` 不用等。"
+    "分離啟動的長工作交回前要確定跑完了或整棵關掉了（`taskkill /PID <pid> /T /F`，再列一次行程確認），不要留在背景。暫存的大檔做完刪掉，只刪你自己開的夾。",
+]
+AU_SB = [
+    "- **為什麼要做**：這九包（jianghu 新江湖頁、unfold 慢慢長出來、lingyan 凌煙閣、xiake 俠客頁重排、difang 地方大事、lunjian 門派論劍、jianwen 見聞頁重排、tiepu 鐵匠鋪重排、wanbao 萬寶閣重排）是 Joy 11/25～11/29 直接合進來的，`scripts/sb/tracks/` 沒有任何一軌的 `covers` 列到它們（第 275 批確認過沒有一軌碰得到 difang、lunjian）。"
+    "主機這邊之後改核心、共用層或這幾包時，閘門的比對對它們沒有證據。這一條線補軌：**軌只加檔**（手冊〈核心與存檔〉與第十五節「第二輪 D 波」；寫法照現成的軌，例：`scripts/sb/tracks/charter.py`〔條款：開關關著段、開著段、前半後半、旁檔的段落雜湊〕、`oath.py`、`letter.py`、`yiwen.py`〔鎖外三段式配假的 client〕、`guard.py`；基底在 `scripts/sb/base.py` 的 `Scenario`，登記在 `harness.register_track(name, scenario, mutation, profile, covers=…)`）。",
+    "- **每一軌要有的**：①班底的名字原創（不跟別的軌、內容檔、禁用名單撞；PM 11/04）；②走得到那一包真的給玩家的東西——選項（`Feature` 宣告的前綴與 verb）、路由（關著 404、開著的回應）、`/api/main` 多的鍵、存檔欄位（`PlayerState.<包>`、`WorldState.<包>` 的值寫進 emit）、旁檔（有的話寫段落雜湊）、換季那一刻跟季走的清掉與跟帳號走的留著；"
+    "③開關關著段與開著段都走（這九包在 week7、season21 是開著的、test 設定關著：照 `charter` 的寫法在記憶體裡先關再開，兩個行程〔前半、後半〕都要設）；④前半停在一個有意思的中間狀態（例：出過力還沒湊滿、報了名還沒抽籤），後半第一件事重新登入接著走——半舊半新那一趟才有東西比；"
+    "⑤`register_track` 的 mutation：改那一包裡一句真的規則（一個數字、一個條件），在指定的設定下這一軌要紅——**用 `same_behavior.py selftest --tracks <軌>` 真的跑過，最後一行貼進回報**；改畫法的包（只回 `main.<包> = {on}` 的）mutation 改 `status()` 回的那個值或讀的 web 檔，寫明這一軌證明得了什麼、證明不了什麼；"
+    "⑥檔頭的 docstring 照 `charter` 寫清楚：每一段做什麼、**這一軌走不到的**（列出來，誰守著）、假人那一段有沒有（那一包有 `bots.py` 或假人碰得到才要；輸出裡不能分得出誰是假人）。",
+    "- **模型**：這幾包裡叫模型的（lunjian 的判詞在背景執行緒 `lunjian-judge` 鎖外判、等不到照關鍵字判）一律用假的 client 回寫死的字（照 `yiwen` 軌 scribe 段的做法），不連任何模型網址；兩邊（base、head）拿到同一份字。背景執行緒的時機要擺到決定性（等它判完再往下走，或走「等不到照關鍵字判」那一支並寫明），不能靠睡幾秒。",
+    "- **時間**：引擎不讀電腦時鐘，軌的時間照 `harness.CLOCK0`、`STEP_SECONDS` 與 `Scenario` 現成的推時間做法；要跳到「這一週最後一天晚上 8 點」這種時刻用管理者的快轉（照現成的軌怎麼叫 `Game.admin_*`），不直接改 `WorldState` 的時間欄。直接寫狀態只在公開的動作擲骰、兩邊不保證同一個結果時才准，計畫寫明理由。",
+]
+
+
+def b279():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第279批.md"
+    return batch(279, "工具批第 279 批：地方大事、門派論劍兩包補比對軌（只加 `scripts/sb/tracks/` 的檔）", "core_shared", "dev/sb-joy-279", plan, "8675～8680", AU_COMMON + AU_SB + [
+        "- **這一批兩軌**（軌名自己取，照現成的軌用一個原創的詞，不跟 `tests/`、`scripts/sb/tracks/` 現有檔名撞）："
+        "①**difang（地方大事，Joy #309；導覽 `docs/guide/散人與玩家互動.md`「地方大事」、包的 README）**：全服每週一件、輪著換大區、三幕；人在那一區才出得上力、不在那一區只看得到進度；湊滿了出過力的人各挑一份四階素材（前幾名多一份）；進度在 `WorldState.difang`、跟季走。"
+        "軌要走到：人在那一區與不在那一區各一位（出力的選項有沒有、`/api/main` 與那一層讀到什麼）、三幕各推過一次、湊滿那一刻、挑素材（挑過不能再挑、沒出過力的挑不了）、換週輪到下一區、換季清掉；開關關著時選項與鍵都沒有。"
+        "②**lunjian（門派論劍，Joy #330；導覽同檔「門派論劍」、包的 README）**：拜了門的人報名（抄分身）、截止、抽籤配對、每門三人上台、戰策自己寫 30 字或挑老法子（路由 `/api/lunjian/plan`）、模型在鎖外判、引擎夾 ±10、等不到照關鍵字判、出戰報與賞（禮匣）；`PlayerState.lunjian` 跟帳號走、`WorldState.lunjian` 跟季走；單挑的回合在核心 `core/arena_bout.py`。"
+        "軌要走到：兩個門派各幾位報名（含沒拜門的人報不了、截止後報不了）、抽籤、寫戰策（超過字數、沒輪到的人、挑老法子）、判（假的 client 一次、等不到照關鍵字一次）、戰報與賞、領賞（禮匣開出什麼照引擎，兩邊一樣就好）、換季（跟帳號走的留著、跟季走的清掉）；開關關著時路由 404。",
+        "- **量**：兩軌各自 `same_behavior.py run`／`compare`（base＝head＝你的分支，三種設定；軌在 test 設定起不起得來照現成的軌怎麼處理）自己對自己全同；`selftest --tracks <兩軌>` 兩個 mutation 都紅；兩軌各跑多久（秒）寫進計畫。`covers` 先手寫這一軌主要走的包（例 `(\"difang\",)`），**全軌重量 covers 留給第 280 批一次做**（`covers_measure write` 會改寫每一個軌檔，兩批各量一次會白做）。"
+        "`scripts/test_for.py` 挑的（改 `scripts/sb/` 跑邊界那幾條）跑過。時間上限 6 小時；到了把做好的推上去、交，沒做完的那一軌寫 leftovers（第 280 批接）。",
+        "- **回報裡要有**：兩軌的名字、各走了哪些選項與路由（列出來）、走不到的（列出來）、mutation 改的是哪一句、selftest 與 compare 的最後一行原樣；在遊戲那一側看到的怪事（只記不改）。",
+    ] + AK_ENV, custom=True)
+
+
+def b280():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第280批.md"
+    return batch(280, "工具批第 280 批：慢慢長出來、凌煙閣與五個重排的頁補比對軌，`guard_say` 補一段，全軌重量 covers", "core_shared", "dev/sb-joy-280", plan, "8681～8686", AU_COMMON + AU_SB + [
+        "- **你接第 279 批**（同一條線，前一批的 head 是你的基準；它留下沒做完的軌在它的 leftovers，先接完）。",
+        "- **這一批的軌**："
+        "①**unfold（慢慢長出來，Joy 11/25、#318；導覽 `docs/guide/地圖與介面.md`「慢慢長出來」、包的 README）**：新角色還用不到的分頁與去處先不畫（`/api/main` 的 `unfold.hide`）、玩到才長出來並亮紅點、辦完第一件託付送 100 元寶（錢包的帳走到）；`PlayerState.unfold` 跟帳號走；#318 起舊角色也開一本（`old=True`：不藏分頁，只出沒碰過的小事卡與「帶著做一次」，`Config.unfold.old_chars`）。"
+        "軌要走到：新角色從全部藏著到長出幾樣（每長一樣 `hide` 少一項）、見面禮領一次（再領領不到）、一個開關打開之前就存在的舊角色（`old`）、換季之後那一本還在；開關關著時 `main.unfold` 沒有。"
+        "②**lingyan（凌煙閣，Joy #311、#313；導覽 `docs/guide/大勢人物與賽季.md`「凌煙閣」）**：`GET /lingyan` 沒登入也看得到、每次請求整包重算、沒有欄位；一季一卷，從擂台第一、論功第一、決戰首功、五榜第一、絕學首成、公開列傳的評曰現算。"
+        "軌要走到：空的一季、有幾樣紀錄之後的一卷（哪幾樣在一軌裡擺得出來由你量；擺不出來的列進走不到的）、換季之後多一卷而上一卷不變、沒登入讀與登入讀一樣、開關關著 404。現成的軌（`bout`、`battle`、`zhuan` 之類）怎麼擺出那些紀錄可以照抄做法，不 import 別的軌的私有東西就抄一小段。"
+        "③**五個只換畫法的包一軌**（jianghu、xiake、jianwen、tiepu、wanbao；各包 README：只有 `status()` 回 `main.<包>`，jianghu 的 `main.jianghu` 每次現算、內容比較多——眼下那張卡、在等的、四顆行動）：一軌走幾個有代表性的局面（閒著、有事件擋著、在路上、有戰報、散人與已投靠、在店裡〔鐵匠鋪、萬寶閣〕、俠客頁有同伴與沒有），每個局面把 `main.jianghu`、`main.xiake`、`main.jianwen`、`main.tiepu`、`main.wanbao` 整個寫進 emit；五個開關各自關掉時那個鍵沒有、別的鍵不變；讀這五包的 `web/<包>.js|css`（照 `drape`、`facade` 軌讀 web 檔的做法，covers 才量得到）。"
+        "④**`guard_say`**（親衛隊長自己寫的那一句，鎖外三段式 `/api/do/guard_say`；現成的 `scripts/sb/tracks/guard.py` 沒走到，交接第八節記著）：在 `guard.py` 軌加一段（假的 client 回寫死的判讀；被擋的一句、過的一句、沒有孩子時的拒絕），這是改現成的軌檔——准，但只加段、不改既有段的輸出（base 對 head 比這一軌時，新段是 head 才有的：照 `harness` 現成處理「head 多一段」的做法，查清楚 compare 會怎麼判，寫進計畫）。",
+        "- **全軌重量 covers**（這一批最後做，一次）：`python scripts/sb/covers_measure.py measure --out <夾>`（三設定全軌加座位，約 20 分；先看有沒有別人的重工作在跑）→ `analyze`（共同組裡的包函式都要有 `ALWAYS_TRACKS` 碰到，結束碼 1 就是破了：這九包在 season21、week7 是每一步都叫的掛鉤，多半落在共同組——照實寫量到什麼，破了先查是哪一包哪個函式，**不要為了過去改 `ALWAYS_TRACKS` 或門檻**，交 PM）→ `write`。"
+        "量完把分佈表（每包幾軌挑得到）貼進計畫：九包各自 `pick_tracks([包])` 挑到哪幾軌；對兩包做 `verify --mutate`（difang、unfold 各改一句規則：挑到的軌要紅、沒挑到的不准紅）。`write` 改到的軌檔只准是 `covers=` 那一格。",
+        "- **量**：新軌與 `guard` 軌自己對自己全同、`selftest --tracks <新軌,guard>` 各自的 mutation 都紅；最後跑一次全軌 `same_behavior.py compare`（base＝`" + AU_BASE[:9] + "`、head＝你的分支，season21 加 test；新軌在 base 那一側沒有——照 `TRACK_REQUIRES` 或現成的略過做法處理，略過的印得出來）舊軌全同，最後一行原樣貼。`scripts/test_for.py` 挑的跑過。時間上限 6 小時；到了把做好的推上去、交。",
+        "- **回報裡要有**：每一軌的名字、走了什麼、走不到什麼、mutation；covers 的分佈表與 `analyze` 的結束碼；`verify` 兩次的結果；全軌 compare 最後一行；在遊戲那一側看到的怪事（只記不改）；手冊或導覽要補的句子放 docs（哪一包現在哪一軌守著，寫進各包 README「另外要跑的」由文件輪做）。",
+    ] + AK_ENV, custom=True)
+
+
+def b281():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第281批.md"
+    return batch(281, "工具批第 281 批：走查的小事——等圖逾時收進報告、`wbReady` 補行為測試、同伴的局面擺得像真的、頭銜的畫法多一個回合碰得到", "core_shared", "dev/tools-walk-281", plan, "8687～8694", AU_COMMON + [
+        "- **從哪來的**：AT 波（第 277、278 批，`docs/superpowers/plans/2026-11-30-波次AT紀錄.md` 最後一節）審查的四條 nit 與兩批的 leftovers。先讀那一節、`scripts/webqa/gate.py` 檔頭、第 277、278 批計畫。PM 走好留著圖的那一趟在 `C:\\Ray\\aq_pm\\p4\\out`（十回合，只讀：`report.txt`、`summary.json`、`_work\\<回合>\\{base,head}\\shots\\` 與 `dom\\`）。",
+        "- **①等圖逾時收進報告**：`driver.mjs` 的 `picturesIn` 預算用完時只在主控台印一行 `pictures not in`，`gate.py` 沒收——不加 `--keep` 看不到哪一景沒等到圖就拍了。改成每一景記下來（哪一窗、等了多久、還有幾張沒進來），`gate.py` 收進 `summary.json` 的 info 與 `report.txt` 一行（照現成的 info 欄怎麼收）；**不改判定**（不因此紅也不因此收），只是看得到。`test_webqa.py` 檔尾加測試。",
+        "- **②`main.mjs` 的 `wbReady` 等不到那一支**現在只有對原文的字串測試：照第 278 批 `test_a_wait_that_never_comes_is_not_shot` 用假的 `c`（`ev` 永遠回 false）真的跑那一段，等不到 → 那一類不拍、steps 記一行。假的 `c` 缺什麼方法就補在測試那一側，不動 flows 的行為。",
+        "- **③`stage_lib.py` 的 `mate`**（第 278 批：`world.try_recruit` 加 `team.append` 直接寫，因為公開的招募要擲成功率）：(a) 帶上公開招募那條路的人數上限（找到真的那個數字是怎麼來的，照它傳；滿了就不寫、回報）；(b) 寫進來的同伴現在沒有內功與武學（圖上那兩格是灰的）——查真的招募（`features/hire` 或同伴那一包招進來那一支）會不會給起手武學與內功：會的話照那一支補上（叫同一個函式，不自己抄數字），不會就寫明「真的也是這樣」不動。改完重走 main 的 `xk_person`～`pr_release_no` 那一段 A 對 A、開圖看。",
+        "- **④`web/titles.js` 現在只有 main、extra 兩回合碰得到**（`scripts/webqa/coverage.json`；第 278 批收掉江湖新事那一層之後別的回合不再載到它）：在 v 或 x 回合擺一個戴著頭銜的局面（先找公開的路：titles 包的選項或路由戴上一個拿得到的頭銜；拿不到才直接寫 `titles_worn` 並寫明理由），讓名帖、玩家卡或榜單上的小印在那個回合拍得到一景，進必到；重建 `coverage.json`（`coverage.py build/check`，照第 278 批併 summary 的做法）。只擺一個回合就好，不要每一回合都擺。",
+        "- **⑤完整 selftest 逐種列 ok**（審查的 nit：計畫只貼了兩個對照與最後一行）：PM 在合好的 develop 上跑的那一趟在 `C:\\Ray\\aq_pm\\st1\\`（`selftest.txt`、`out\\selftest.json`；只讀；你開工時可能還沒跑完，跑完才有）。讀它：每一種突變一行（名字、該紅有沒有紅）列進你的計畫；有任何一種沒守住的，**先停下來把證據寫進回報交 PM**（那是另一批的事），不要順手改比對。這一批自己不跑完整 selftest；改了 `driver.mjs`、`gate.py` 之後跑 `selftest.py --blend-only` 一次與 `--walk-only --rounds c` 一次（先看有沒有別人的走查在跑）。",
+        "- **量**：main 與你擺頭銜的那一回合各 A 對 A 一次（REAL 0、必到全到）；`tests/web/test_webqa.py` 全綠；`scripts/test_for.py` 挑的跑過。不跑完整十回合（閘門會跑）。時間上限 4 小時。",
+        "- **不准的照舊**：aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）不動；不開新的雜訊類、白名單、遮罩；不用固定睡幾秒當修法；`must_reach.txt` 只加不減（要拿掉的寫理由交 PM）。",
+    ] + AK_ENV, custom=True)
+
+
+AU_TRACKS_LENS = dict(key="tracks", text=(
+    "**第 279、280 批：Joy 九包的比對軌是不是真的證明得了東西**（工具批，只該動 `scripts/sb/` 與計畫）。親自驗（解一份 head 到暫存夾；模型網址 127.0.0.1:9，絕不連 11434；只用給你的埠；要跑全軌的東西先看有沒有別的 `same_behavior`、`covers_measure`、`gate.py` 在跑，有就只跑單一軌）："
+    "①每一條新軌讀一遍：走到的選項、路由、欄位對那一包的 `__init__.py`（`Feature` 的宣告）、`routes.py`、README——**那一包給玩家的東西有哪些這一軌沒走到**（列出來；docstring 有沒有照實寫）；開關關著段與開著段是不是都走；前半停的地方是不是真的在中間。"
+    "②mutation 是不是改一句真的規則：自己另外挑一句不同的（每包一句，改數字或條件）跑 `same_behavior.py compare` 那一軌，看紅不紅——不紅的那一句屬於「走不到的」，列出來。"
+    "③有沒有直接寫狀態：哪幾處、理由成不成立（公開動作擲骰才准）；有沒有寫出玩不出來的局面。模型是不是都用假的 client、背景執行緒的時機是不是決定性的（同一軌自己對自己跑三次，三次全同）。"
+    "④`covers`：`git diff` 看 `covers_measure write` 改到的是不是只有 `covers=` 那一格；`ALWAYS_TRACKS`、門檻有沒有被動；九包各自 `pick_tracks` 挑到的軌數合不合理（只換畫法的五包如果挑到全部的軌，等於沒挑——照實報）。"
+    "⑤`guard.py` 軌加的那一段有沒有改到既有段的輸出（base 對 head 比這一軌：舊段全同）。報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+    "⑥**第 280 批交給 PM 的一件，請你判**：`covers_measure verify --mutate` 改 unfold `cards.py` 見面禮那一句（`if e.status == \"done\"` 改成 `!=`），`--covers unfold` 挑到 73 軌、紅了 4 軌（censer、companions、sprout、talk），"
+    "**沒挑到的 afterglow 也紅了**，結束碼 1。開發的說法：那個函式（`_gift`）每一步都叫、92 軌全碰到，落在共同組（≥90% 的軌碰到的函式，各軌 covers 都扣掉）；ALWAYS 六軌也碰到它，但沒有一軌辦完託付，看不出改了；"
+    "`analyze` 只查「共同組的包函式 ALWAYS 有沒有碰到」，不查看不看得出。對程式確認這個說法（`scripts/sb/covers_measure.py` 的 `common_set`、`track_covers`、`always_gaps`、`verify`，`scripts/sb/harness.py` 的 `pick_tracks`）。"
+    "PM 的看法（請反駁或補強）：(a) 這不是這一波帶進來的——第 109 批定「扣掉共同組、靠 ALWAYS 守」那天起就是「碰到」不是「看得出」，這一波只是第一次拿一句落在共同組的規則去驗；不擋合併。"
+    "(b) 實際的洞是：改到某一包落在共同組裡的函式、而那個改動只有沒挑到的軌看得出（挑到的軌與 ALWAYS 都看不出）時，`--changed` 的閘門會放過；這一次的例子挑到的軌有紅，所以閘門照樣擋得住，但不保證每次都是。"
+    "(c) PM 合好之後自己量了一次（`covers_measure measure`，合好的那一筆，三設定 92 軌；量測夾 `C:\\Ray\\aq_pm\\cov5`，只讀；逐包的表在 `C:\\Ray\\aq_pm\\cov5\\common_by_pkg.md`）：共同組在 season21 有 2765 個函式、其中 1393 個在包裡，"
+    "**60 個包每一包都有函式落在共同組**（guide 139、battle 113、companions 74……unfold 35、difang 36、lunjian 22、jianghu 8、xiake 4，只換畫法的三包與 lingyan 各 2），而且都落在各包的主檔（`__init__.py`、`actions.py`、`rules.py`）。"
+    "所以「改到有共同組函式的檔就退回全軌」等於每一包都退回全軌、不成立；PM 不走這條。"
+    "(d) PM 現在的看法：`verify` 的結束碼 1 驗的是「沒挑到的軌一軌都不紅」（covers 是不是超集），閘門真正要的是弱一點的那一條——「只要有任何一軌紅，挑到的軌（含 ALWAYS）裡至少有一軌紅」；unfold 這一次第二條是成立的。"
+    "真的洞是第二條不成立的時候（改到共同組的函式、只有沒挑到的軌看得出）。這有多常發生沒有人量過。PM 打算下一批**先量再說**：從共同組的包函式裡抽一批（每一步都叫的那幾包優先），各改一句規則跑全軌，數「挑到的全沒紅、沒挑到的有紅」有幾次；是 0 就把這條限制寫進手冊、`verify` 多印一行分清楚兩種；不是 0 才照量到的補（加 ALWAYS 軌或改挑法）。"
+    "請你做三件：第一，對程式與 `common_by_pkg.md` 確認 (c) 的數字與 (d) 兩條的分法對不對；第二，判「先量再說」夠不夠、抽樣該怎麼抽才不自欺（哪幾類函式最可能只有沒挑到的軌看得出：每一步都算但只在少數局面出字的，例 unfold 的 `_gift`、jianghu 的 `take`、difang 的 `card`）、有沒有更直接的辦法；"
+    "第三，這一條列成 nit、should 還是 blocker，理由寫明。**不要在這一波的修正輪改挑法或 `verify`**（那是下一批的事，要帶自己的測試）。"
+    "⑦第 280 批自己列的幾處直接寫狀態（pavilion：`renown.gain` 記名望善惡名、擂台 `wins` 加 1、貢獻擺成 80；easel：`world.try_recruit` 加 `team.append`；sprout：`errands.give` 開第一件信、舊角色站到山門口）：逐處判理由成不成立、"
+    "有沒有寫出玩不出來的局面（例：`wins` 是 1 而沒有對應的場次紀錄，凌煙閣讀到的跟真打一場的差在哪）；第 281 批已經把走查的 `stage_lib.mate` 改成照真的招募（`roster._capped`、`_seed_starting_skills`、`team.add_to_team`），easel 這一軌還是 `team.append`——兩邊不一樣要不要緊，照實報。"
+    "⑧**這幾條軌寫好之後 Joy 又合了一批**（#343 門派論劍第二批，11/30 16:57 進 develop，已經在你看的這一筆裡）：核心多 `tianxia/core/lunjian_base.py`（論劍榜 `standings`、季末第一 `champion`、免費絕招動畫還剩幾次 `vouchers_left`）、`LunjianWorld` 多 `crowned`、`crown` 兩格、新路由 `GET /lunjian/wall`（論劍壁）、凌煙閣多「天下第一門」一格（`lingyan/hall.py` 的 `_lunjian`）、畫坊 `order_move` 多 `free`（用掉禮匣開出的免費一次）。"
+    "PM 在合好的這一筆上驗過兩件（都不花 token）：`same_behavior.py selftest --tracks tourney,pavilion,easel,levee,sprout,guard` 三設定全部「跑兩次一樣、改一個字抓得到」（195 秒）；`covers_measure measure`＋`write` 重量一次（`C:\\Ray\\aq_pm\\cov6`，只讀），`write` 之後 `git diff` 是空的——各軌 covers 沒有因為 #343 過期（共同組 season21 2765 → 2772 個函式）。"
+    "請你列出 #343 帶來、**這幾條軌走不到的**（tourney 有沒有走到論劍榜、金印 `crown`、論劍壁那一頁；pavilion 有沒有走到「天下第一門」那一格；畫坊免費那一次有沒有任何一軌走到）——這是軌寫完之後才有的東西，**不算這一波的 blocker**，列成 nit 給 PM 排進下一個工具批；但如果 #343 讓哪一條軌的 docstring 變成寫錯（寫了「走到」其實現在走的是別的），那算 should。"
+))
+
+AU_WALK_LENS = dict(key="walk3", text=(
+    "**第 281 批：走查的小事**（工具批，只該動 `scripts/webqa/`、`tests/web/test_webqa.py` 檔尾與計畫）。**不跑完整走查**（閘門同時在走）；可以跑單一個小回合（先看有沒有別的 `gate.py` 在跑，有就不跑、只讀）。PM 在第 279～281 批合好的那一筆（`865797765`）上完整走過一次（`C:\\Ray\\aq_pm\\p5\\out`）：REAL 2，都在 main 的 `277_wb_tie` 375 淺色——走查自己的偶發，所以補了第 282 批（另一個鏡頭 `flake2` 看）。第 282 批回來之後 PM 把 develop（Joy 這期間合了 #343 門派論劍第二批）合進來，在**最後這一筆（`446b86c07`）**上再完整走了一次、十回合的圖都留著：`C:\\Ray\\aq_pm\\p6\\out`（`summary.json`、`report.txt`、各回合的圖；只讀、不要刪）——十回合 650 景 3876 張、45.9 分，REAL 0、必到全到、tool 0，info 裡沒有 unstable、沒有 scheme flip not drawn、沒有 pictures not in（gutterOdd 的筆數跟 p5 一樣：main 40、z 40、extra 16）。第 281 批自己的 `selftest --walk-only --rounds c` 碰到 4 小時上限只走完三趟（same1、same2、card-padding），`--blend-only` 兩種走完；PM 會在這一波的閘門之後、在合好的那一筆上重跑完整 selftest（不跟走查並排），這一點不用你列，"
+    "但請你讀 `driver.mjs`、`compare.py`、`gate.py` 這一批的差，判沒走到的那六種（css-last、img-battle、img-battle-spot、card-bg-4、樣式表加註解、卡死與 alert）有沒有哪一種的判定會被這一批的改動碰到。第 281 批還自己報了兩件：比對軌那條線的 compare 在跑時誤開過一次 blend 自測（一分鐘內關掉）、main 與 x 兩趟開跑前沒先列行程——只記，不用你追。"
+    "①`noise.py`、`compare.py` 對基準：判定一行沒動（aa 100 px、12 級，`BLEND_MAX_LEVELS` 3，沒有新類、白名單、遮罩、固定睡）；`gate.py` 新收的「等圖逾時」只進 info、不改 exit。"
+    "②`stage_lib.mate` 的上限與起手武學：對真的招募那一支，是叫同一個函式還是自己抄了數字；寫進來的同伴跟真的招進來的差在哪（列出來）。"
+    "③擺頭銜的那個局面：經公開的路還是直接寫；直接寫的理由成不成立、玩不玩得出來；新加的必到景是不是真的拍到小印（讀圖）。"
+    "④`must_reach.txt` 只加不減；`coverage.json` 的差對得上新走到的檔。"
+    "⑤報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+))
+
+WAVES["AU"] = dict(
+    round2=True,
+    extra_lenses=[AU_TRACKS_LENS, AU_WALK_LENS],
+    lines=[dict(name="Joy 九包的比對軌", batches=[b279, b280]), dict(name="走查的小事", batches=[b281])],
+    merge_port=8695, fix_port=8696,
+)
+
+
+# ---- AU 波補一批（2026-11-30 傍晚）：PM 在合好的那一筆上完整走查，萬寶閣貨卡圖 375 淺色差 1 級（第 282 批）；修好才送閘門 ----
+AU2_BASE = "865797765251175e58162016636a30265d693ec6"
+
+
+def b282():
+    plan = "docs/superpowers/plans/2026-11-30-工具批-第282批.md"
+    return batch(282, "工具批第 282 批：走查自己的偶發——萬寶閣貨卡圖在 375 淺色差 1 級（main 回合 `wb_tie`），找出原因、用條件修掉", "core_shared", "dev/tools-walk-282", plan, "8697～8704", [
+        "- **這一批只動工具**：`scripts/webqa/`、`tests/web/test_webqa.py`（加在檔尾）、計畫檔。`tianxia/`、`web/`、`content/`、`server.py`、設定覆寫檔、`scripts/sb/`、`docs/superpowers/pm-workflows/` 一個字不動（`web/wanbao.js` 的 `loading=\"lazy\"` 是遊戲那一側，不改）；看到遊戲那一側不對的寫進回報的 report 給 PM，不要改。",
+        "- 基準 `" + AU2_BASE[:9] + "`（`wave/AU`：develop 加上第 279～281 批合好的那一筆，還沒進 develop）。**不要再合 develop**。每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM、寫做到哪）。這一批沒有別的線同時在跑；重的東西照舊先列行程（`Get-CimInstance Win32_Process` 找命令列裡有 `selftest.py`、`gate.py`、`covers_measure`、`same_behavior` 的），有別人的在跑就等。分離啟動的長工作交回前要確定跑完了或整棵關掉了（`taskkill /PID <pid> /T /F`，再列一次行程確認）。暫存的大檔做完刪掉，只刪你自己開的夾。",
+        "- **看到了什麼**（PM 11/30 傍晚，`gate.py --base X --head X --jobs 4 --keep`，X＝基準那一筆，十回合 650 景）：REAL 2，都在 main 回合 `277_wb_tie`：`277_wb_tie__375-light.png` 1343 px、`277_wb_tie__375-light__s1.png` 2984 px，"
+        "**每一個差的像素都只差 1 級**（各有 1、2 個像素差 2 級），正負都有、三個色版都有；位置只在貨卡圖那一欄（x 27～139），第一張在 y 690～730（另有 14 px 在 y 580～590），`__s1` 在 y 440～480 與 580～620 兩條各約 40 px 高的橫帶（另有零星幾 px 在 330、430、720、730）。"
+        "fingerprint same（DOM、樣式兩邊一樣），那一景沒有「pictures not in」。其餘九回合 REAL 0。圖都留著（只讀、不要刪）：`C:\\\\Ray\\\\aq_pm\\\\p5\\\\out`（`report.txt`、`summary.json`、`red\\\\` 六張、`_work\\\\main\\\\{base,head}\\\\shots\\\\`、`dom\\\\`）。",
+        "- **哪一邊跑掉**：PM 拿上一趟留的圖（`C:\\\\Ray\\\\aq_pm\\\\p4\\\\out\\\\_work\\\\main\\\\{base,head}\\\\shots\\\\277_wb_tie__375-light.png`，AT 波合好那一筆，那一趟全綠）逐像素比過：p4 兩邊、p5 的 base 三張**一模一樣**，只有 p5 的 head 那一張不同——是其中一邊偶爾畫出另一種結果，不是兩邊各自漂。"
+        "第 277 批之後這一景連續五趟（第 277 批兩趟、p4、AT 閘門、第 281 批的 main）一點雜訊都沒有，這是第六趟。",
+        "- **已經知道的來歷**（先讀）：`scripts/webqa/flows/main.mjs` 的 `mall` 那一段與 `wbReady`（第 275 批的註：懶載入的貨卡圖晚進來的那一邊「畫出來差兩級」，所以先捲到底等圖再捲回來）；`driver.mjs` 的 `picturesIn`（第 277 批：拍之前等這一窗看得到的 `<img>` 都 `complete`）、`shootWindow` 開頭那一段（第 254 批：同一窗的淺色景先翻一次 dpr，讓每一張都跟在整頁重畫之後）、"
+        "檔頭 77～84 行（chrome 帶 `--disable-gpu`、`--disable-lcd-text`；第 276 批逐一試過 `--disable-checker-imaging`、`--disable-partial-raster`、`--force-color-profile=srgb` 對**另一個**偶發沒用）；第 277、278 批計畫與 `docs/guide/量表與教訓.md` 網頁比對那一段。"
+        "PM 的猜測（**只是猜，要你證實或推翻**）：`complete` 不等於已經解碼、已經照最後的樣子畫上去——圖在某一塊畫面磚（raster tile）第一次畫完之後才解碼好，那一塊重畫時走了另一條縮放／取樣的路，所以差的範圍是「圖那一欄 × 某一條橫帶」而且只差 1 級。",
+        "- **①先重現、量比率**：寫一個可重跑的做法（`gate.py --rounds main --only mall --base X --head X` 之類；`--only` 會關掉必到檢查，照實寫；一次一趟、用給你的埠），單獨跑與機器忙的時候各跑幾次，量 `wb_*` 這幾景多久紅一次、紅的時候是哪一景哪一窗、是不是同一種樣子。重現得出來就照這個做法當修好的證據；**跑了 40 趟（或 90 分鐘）還重現不出來就停**，照實寫「重現不出來」，改用留著的圖推原因（下一條）。",
+        "- **②找原因**：拿 p5 兩邊那幾張（與 p4 的）量出差的區域到底對到頁面上的什麼（哪幾張 `<img>`、是不是對齊某個固定高度的橫帶、跟捲動位置的關係；`dom\\\\` 裡有那一景的 DOM 與樣式）；在重現的環境裡看那幾張圖拍之前的狀態（`complete`、`naturalWidth`、`img.decode()` 回來了沒、`currentSrc`）。原因寫進計畫：證實了什麼、推翻了什麼、哪些還是猜。",
+        "- **③用條件修**（在 `driver.mjs` 的等圖那一段或 `main.mjs` 的 `wbReady`，看原因在哪一層；通用的原因就修在 driver，讓每一景都受益）：例如等這一窗看得到的圖 `decode()` 都回來、圖是在上一次整頁重畫之後才進來的就再整頁重畫一次（照 `shootWindow` 現成的翻 dpr、等兩個影格的寫法）——**照你量到的原因挑，不是照這兩個例子**。"
+        "修法要兩邊跑同一份 driver、是條件不是固定睡；等不到照第 277、281 批的做法記一行並收進 `picsLate` 那一類的 info，不改判定。`tests/web/test_webqa.py` 檔尾加測試（對新條件的行為，不只是對原文的字串）。",
+        "- **④證明**：重現得出來的——同一個做法、修之後跑到「修之前該紅 3 次」的趟數而一次都不紅（例：修之前 12 趟紅 2 次，修之後跑 18 趟全綠），把兩邊的趟數與紅的次數列成表；重現不出來的——修之後 `--only mall` 30 趟全綠，並寫明這只證明沒有變壞。"
+        "另外 main 回合完整 A 對 A 一次（REAL 0、必到全到；量整回合比修之前慢多少，p5 的 main 是 2755 秒），`selftest.py --blend-only` 一次，`tests/web/test_webqa.py` 全綠，`scripts/test_for.py` 挑的跑過。不跑完整十回合與完整 selftest（PM 合好之後跑）。時間上限 5 小時；到了還沒修好就停，把量到的交回。",
+        "- **不准的照舊**：aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）不動；不開新的雜訊類、白名單、遮罩（「只差 1 級就放過」是新的雜訊類，不准）；不用固定睡幾秒當修法；不把這一景從必到拿掉、不少拍那幾窗；chrome 的旗標要加的話，先像第 276 批那樣量過有沒有用、會不會改到別的景（加了就要 main 以外再走一個有圖的回合 A 對 A），寫進計畫。",
+    ] + AK_ENV, custom=True)
+
+
+WAVES["AU2"] = dict(
+    round2=True,
+    extra_lenses=[],
+    lines=[dict(name="萬寶閣貨卡圖的 1 級偶發", batches=[b282])],
+    merge_port=8705, fix_port=8706,
+)
+
+
+# AU 的閘門一次驗四批：finish 用 AU，built 是 AU（第 279～281 批）與 AU2（第 282 批）接起來（照 X／Y、AP／AQ 的做法）。
+AU2_FLAKE_LENS = dict(key="flake2", text=(
+    "**第 282 批：走查自己的偶發——萬寶閣貨卡圖在 375 淺色差 1 級**（工具批，只該動 `scripts/webqa/driver.mjs`、`snippets.mjs`、`compare.py`、`tests/web/test_webqa.py` 檔尾與計畫 `docs/superpowers/plans/2026-11-30-工具批-第282批.md`，**先讀計畫**）。**不跑完整走查**（閘門同時在走）；可以跑它計畫第一節那個小做法一兩趟（`--only accounts,rich,week1,mall`，一趟約 5 分鐘；先看有沒有別的 `gate.py` 在跑，有就只讀）。"
+    "留著的圖：修之前紅的那一趟 `C:\\Ray\\aq_pm\\p5\\out`、修之後最後這一筆的完整走查 `C:\\Ray\\aq_pm\\p6\\out`（都只讀、不要刪）。"
+    "①**原因證實到哪**：計畫第三節分了證實、推翻、還是猜。對它列的證據判每一條站不站得住（「圖早就到了」「翻 dpr 回來照樣是壞的那一張 5／5」「翻一次深淺色就好」）；「為什麼只有 wb_tie」「為什麼翻 dpr 回來沿用舊的」它照實寫還是猜——**修法建立在量到的第 3 條、不是建立在猜上**，這樣夠不夠，你判。"
+    "②**修法是不是條件**：`schemeFlush`（driver.mjs）只在 `needsFlush`（上一次翻深淺色之後有 `<img>` 載入）成立時翻；有沒有任何固定睡；兩邊是不是同一份 driver；等不到影格（-1）是不是只記 log 與 info「scheme flip not drawn」、不改判定與結束碼。`noise.py`、aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）、`must_reach.txt`、chrome 旗標一個字沒動。"
+    "③**翻深淺色有沒有副作用**：只套在 light 景的第一個視窗（`sameWindow` 那一支）。頁面上有沒有東西聽 `prefers-color-scheme` 的變化（`matchMedia` 的 listener、照深淺色換圖的 `<picture>`／`srcset`、canvas 重畫）——翻過去再翻回來會不會留下跟沒翻不一樣的狀態（讀 `web/` 找；找到的列出來，判兩邊都翻是不是就抵得掉）。"
+    "`IMG_LOADS_WATCH` 掛在 `document` 的 capture `load`：會不會漏（`<img>` 在 shadow DOM、CSS 背景圖、`<image>` in SVG、canvas 的 `drawImage` 來源）——萬寶閣那一類以外的景如果圖是 CSS 背景圖晚到，這個條件看不到，照實列成已知限制，不用修。fingerprint 讀不讀得到 `window.__qaImgLoads`、`__qaFlushed`（不該）。replay 那一側是不是一個字沒動。"
+    "④**證明夠不夠**：修之前 29 趟紅 4 趟（4／58 邊），修之後 21 趟全綠（0／42 邊，其中 10 趟佔 8 核）。照 4／58 的比率，42 邊全好的機率大約多少（自己算），這個證明強到什麼程度，寫一句。它第一版監聽掛在 `window`、一次都沒翻而那一趟照樣綠——它有沒有照實把那一趟從證據裡拿掉（計畫第五節的 21 趟是不是都是改掛 `document` 之後跑的）。"
+    "⑤**它自己列的沒做完的**，逐條判要不要排下一批：g3 那一趟出現一次 info `unstable: 020_wb_card`（修之前 29 趟沒有、修之後 31 次走查一次）——讀 `C:\\Ray\\aq_pm\\p6\\out\\summary.json` 的 `info`，跟 `C:\\Ray\\aq_pm\\p5\\out\\summary.json` 比 `unstable` 有沒有變多；`gate.py` 檔頭沒提新的 info 名稱；`IMG_LOADS_WATCH` 每一景都裝、只有 light 景第一個視窗讀；第 254 批 driver 那段註說「翻一次 dpr＝整頁重畫」現在知道不一定成立（註是程式檔，這一波的文件輪不改它——列成下一個工具批順手改的）。"
+    "⑥新加的兩條測試是不是對行為（node 裡真的跑條件、假 document 真的數 load），不只是對原文的字串。報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑（它的計畫第五節寫了暫存夾，用的是 `…\\scratchpad\\` 的省略寫法，確認沒有完整路徑）。用完**只刪你自己開的那一個夾**。"
+))
+WAVES["AU"]["extra_lenses"].append(AU2_FLAKE_LENS)
+
+
+# ---- AV 波（2026-12-01）：挑軌的洞先量（第 283 批）、#343 門派論劍第二批補比對軌與幾句改了不紅的（第 284 批）、補走查與第 282 批的尾巴（第 285 批） ----
+AV_BASE = "76dfa5fd5a617a13fb45b875aec63a24629bd1fc"
+AV_RECORD = "docs/superpowers/plans/2026-11-30-波次AU紀錄.md"
+AV_COMMON = [
+    "- **這一波只動工具**：`scripts/sb/` 與 `tests/core/test_same_behavior_covers.py`（第 283、284 批）或 `scripts/webqa/` 與 `tests/web/test_webqa.py` 檔尾（第 285 批）、計畫檔。`tianxia/`、`web/`、`content/`、`server.py`、設定覆寫檔、`docs/superpowers/pm-workflows/` 一個字不動——**Joy 的包行為一個字不改**；看到不對的（規則怪、字錯、畫面缺）寫進回報的 report 給 PM，不要改。",
+    "- 基準 `" + AV_BASE[:9] + "`（develop，AU 波落地後）。Joy 可能又合新的東西進 develop：**不要再合 develop**，照這個基準做完，PM 收。每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM、寫做到哪）。",
+    "- **先讀**：`" + AV_RECORD + "` 最後一節「PM 落地」（「留給下一個工具批的」那幾條就是這一波的單子）與上面審查的原文；手冊 `docs/superpowers/specs/2026-10-30-開發模式-design.md` 第十五節「AU 波」「AT 波」的 PM 認定；`docs/guide/量表與教訓.md`「第 279、280 批」「第 281、282 批」兩條。",
+    "- **同時有另一條線在跑**，分檔：比對軌那一條（第 283、284 批接著做）只動 `scripts/sb/` 與 `tests/core/test_same_behavior_covers.py`，走查那一條（第 285 批）只動 `scripts/webqa/` 與 `tests/web/test_webqa.py` 檔尾。要動對方的檔就寫進 leftovers。"
+    "**PM 在背景跑一趟走查的完整 selftest（12/01 00:50 起約兩小時，命令列裡有 `selftest.py`）**：要跑重的東西（全軌或多軌的 `covers_measure measure`、`verify`、全軌 `compare`、任何一回合走查）之前先列行程（`Get-CimInstance Win32_Process` 找命令列裡有 `selftest.py`、`gate.py`、`covers_measure`、`same_behavior` 的），有別人的在跑就等它完再開——等的時候先讀程式、寫計畫、寫程式與單元測試、跑單一軌的 `run`。"
+    "分離啟動的長工作交回前要確定跑完了或整棵關掉了（`taskkill /PID <pid> /T /F`，再列一次行程確認），不要留在背景。暫存的大檔做完刪掉，只刪你自己開的夾。",
+]
+
+
+def b283():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第283批.md"
+    return batch(283, "工具批第 283 批：挑軌的洞先量——共同組裡「有軌走到、固定必跑的軌都沒走到」的行列出來；`verify` 的結束碼拆成兩種", "core_shared", "dev/sb-cover-283", plan, "8707～8712", AV_COMMON + [
+        "- **洞是什麼**（手冊第十五節「AU 波」第 1 條；AU 紀錄審查 `tracks` 鏡頭第 ⑥ 件的原文）：`covers` 扣掉共同組（同一設定裡 ≥90% 的軌都碰到的函式），共同組靠 `ALWAYS_TRACKS` 守；`covers_measure.py analyze` 的 `always_gaps` 只查 ALWAYS「有沒有進過那個函式」，不查「看不看得出它改了」。"
+        "例：unfold `cards.py` 的 `_gift` 每一步都叫（92 軌全碰到、落在共同組），但只有辦完託付的軌走得到發見面禮那一支；改那一句，`--covers unfold` 挑到 73 軌紅 4 軌，沒挑到的 `afterglow` 也紅。真的漏要三件同時成立：改的是共同組函式、只有沒挑到的軌看得出、挑到的軌與 ALWAYS 都看不出。**沒有人量過這有多少。這一批量，不補。**",
+        "- **①量法加一層行級**（`scripts/sb/covers_measure.py`；現在用 `sys.monitoring` 的 `PY_START` 只記函式進入）：加一個獨立的模式（例 `measure --lines`，不帶時行為與輸出一個位元組不變——現成的 `measure`／`analyze`／`write` 結果不能因為這一批變）。只對「共同組裡、在 `tianxia/features/<包>/` 底下的函式」記行（或分支）級；先跑一次現成的 measure 拿共同組、第二趟只對那些 code object 開 `LINE` 事件——怎麼做由你量過決定，寫進計畫：慢多少、三設定 92 軌加座位跑完要多久。"
+        "PM 留著兩份量好的函式級結果可以直接讀（只讀、不要刪）：`C:\\Ray\\aq_pm\\cov6`（合了 #343 之後的那一筆，三設定 92 軌）與 `cov5\\common_by_pkg.md`（逐包幾個函式落在共同組：season21 2772 個函式、約 1400 個在包裡、60 個包都有）。",
+        "- **②新的分析**（例 `analyze --blind`，印表並寫檔）：對每一個設定，列出共同組的包函式裡「被至少一軌走到、但沒被任何一條 ALWAYS 軌走到的行」——逐包、逐檔、逐函式：哪幾行、哪幾軌走到（軌數少的排前面）、那幾軌在不在 `pick_tracks([那一包])` 挑到的裡面。"
+        "分三類數：(a) 走到那幾行的軌全都挑得到（`--changed` 會跑到、安全）；(b) 有的挑得到有的挑不到（這次 unfold 的例子）；(c) **走到的軌一條都挑不到**（改了那幾行，`--changed` 的閘門可能整個看不到——真的洞的候選）。每一類幾個包、幾個函式、幾行，(c) 全部列出來。"
+        "「走到那一行」不等於「看得出改了」，照實寫這個量法自己的限制（它量的是上界：走不到一定看不出；走到了不一定看得出）。",
+        "- **③拿幾句真的去驗**：從 (b)、(c) 各挑幾句（優先審查點名的：unfold `_gift`、difang `card`、jianghu `take` 與 `road_bar`、lunjian `on_sync` 發賞那一支；(c) 類有就一定要挑，總共 8～12 句，每包不超過兩句），各改一句規則跑 `verify --mutate`（全軌、三設定；一次約十幾分，先看有沒有別人的重工作在跑），列成表：改了哪一句、挑到幾軌、挑到的紅幾軌、沒挑到的紅哪幾軌、ALWAYS 六軌紅不紅。"
+        "數「挑到的全沒紅、沒挑到的有紅」（真的漏）幾次、「挑到的有紅、沒挑到的也紅」（挑軌不是超集但閘門擋得住）幾次。",
+        "- **④`verify` 的結束碼拆開**（`covers_measure.py` 的 `verify`，現在 `return 1 if stray or not picked_red or missing else 0`，分不出是哪一種）：拆成看得出來的不同結束碼——挑到的一軌都沒紅（改了卻沒人看出來：最重）、挑到的有紅但沒挑到的也紅（不是超集）、有軌沒跑完（missing）；印的那一行也分開寫。碼的數字你定（2 留給工具自己壞），寫進檔頭的說明與 `--help`；`verify_bots` 同樣的判法一起拆。`tests/core/test_same_behavior_covers.py` 加測試（對判法的行為：餵假的紅軌集合，看回哪一個碼），現有的 15 條不改斷言。找出誰在讀 `verify` 的結束碼（`git grep`；`wave_gate.py` 在 `docs/superpowers/pm-workflows/`、你不能動——它如果讀了就寫進 leftovers 交 PM）。",
+        "- **不准的**：`ALWAYS_TRACKS`、共同組的門檻（90%）、任何一軌的 `covers`、`harness.pick_tracks` 的挑法——**一個字不動**。量出來要怎麼補（加 ALWAYS 軌、改 `analyze`、把某幾個函式的包標成退回全軌）是 PM 看了數字才定的事：你在計畫最後寫「量到什麼、你會建議怎麼補、各自多跑多少軌」，不要做。",
+        "- **量與交**：不帶新旗標時 `measure --only <兩三軌>`、`analyze`、`write` 的輸出與這一批之前逐位元組一樣（`write` 之後 `git diff scripts/sb/tracks` 是空的）；`tests/core/test_same_behavior_covers.py` 全綠；`scripts/test_for.py` 挑的跑過。時間上限 6 小時；到了把量到的推上去、交，沒量完的寫 leftovers。回報裡要有：(a)(b)(c) 三類的數字、(c) 的清單、第③條的表、你建議的補法。",
+    ] + AK_ENV, custom=True)
+
+
+def b284():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第284批.md"
+    return batch(284, "工具批第 284 批：門派論劍第二批（#343）帶來的東西補進比對軌，新軌改了不紅的四句補上", "core_shared", "dev/sb-joy-284", plan, "8713～8718", AV_COMMON + [
+        "- **你接第 283 批**（同一條線，前一批的 head 是你的基準；它動的是 `covers_measure.py` 與測試，你動的是 `scripts/sb/tracks/` 的軌檔，最後重量 covers 時用它改過的工具、不帶它的新旗標）。",
+        "- **#343 帶來、現在沒有一軌走到的**（AU 紀錄審查 `tracks` 鏡頭第 ⑧ 件，逐條有證據；先讀 `tianxia/features/lunjian/README.md`、`routes.py`、`actions.py` 的 `_crown`／`_pay`，核心 `tianxia/core/lunjian_base.py`，`tianxia/features/lingyan/hall.py` 的 `_lunjian`，`tianxia/features/looks/routes.py` 與 `actions.order_move` 的 `free`）："
+        "①**論劍壁 `GET /lunjian/wall`**：`tourney` 軌加——登入讀（狀態、長度、整頁 sha256，照 `pavilion` 讀 `/lingyan` 的寫法）、沒登入 401、開關關著 404；有一週打完之前與之後各讀一次（壁上多一面）、換季之後再讀一次（季季累積還是跟季走，照程式實際的印）。"
+        "②**凌煙閣「天下第一門」那一格**（`hall._lunjian`，`ORDER` 裡的 `LUNJIAN`）：要有收了季的論劍榜第一才有。`tourney` 的換季那一段已經有金印（`crown`），在那裡打開 lingyan 讀 `main.lingyan`、`GET /lingyan` 與 `hall.hall` 的卷（那一格的名號、印），或在 `pavilion` 擺出論劍榜——哪一邊便宜做哪一邊，另一邊的 docstring 寫明誰守。"
+        "③**禮匣的免費絕招動畫**（`lunjian_base.vouchers_left`、`VOUCHER`；`main.lunjian` 的 `moves`，`tourney` 現在 85 次全是 0）與**畫坊 `order_move` 的 `free`**（`POST` 那一條路由的 `free: true`：只換獨門、不扣元寶、用掉一次）：查清楚 `moves` 怎麼才會大於 0（`_pay` 開禮匣那一支擲什麼、哪一種匣）——擲骰而且兩邊不保證同一個結果才准直接寫（手冊「AT 波」第 7 條：計畫寫明理由、寫的是玩得出來的值）；"
+        "有了免費的一次之後經公開路由下一張 `free` 的單（還剩幾次少一、錢包沒扣、再下一次沒有免費的回什麼），開關關著、沒有免費的硬帶 `free` 各一次。**畫坊那一側怎麼不連外**：先找現成哪一軌打過 `looks` 的路由（`git grep -n \"looks\" scripts/sb/tracks`），照它擋產圖的做法；絕不啟動本機產圖、不連任何網址；走不到產圖那一段就停在下單與扣次數，寫進走不到的。",
+        "- **新軌改了也不紅的四句**（審查 `tracks` 鏡頭單軌 mutation 量到的）：(1) lunjian `rules.py` 判讀的夾 `max(-ADV_MAX, min(ADV_MAX, …))`——假的判讀永遠回 6，補一場回超界的（99 與 -99 各一）；(2) unfold `rules.py` `hero:attrs` 的 `_level(state) >= 2`（前面 `stat_points > 0` 先成立了）——擺一位沒有未配點數而等級到了的；(3) lingyan `hall.py` `_boards` 的 `m[\"label\"] in seen` 去重——擺得出兩個榜同一個人同一行的局面就擺，擺不出寫明為什麼；(4) tiepu 的那個分支（`easel` 沒有那一段）——照 `levee`、`tourney` 現成的那一段做法加一位，輸出裡分不出是哪一種角色。"
+        "每補一句，用那一句當臨時的 mutation 跑單軌 `compare` 確認現在會紅（不用換掉 `register_track` 登記的那一句），結果列表。補不了的照實列進那一軌 docstring 的「走不到的」。",
+        "- **`easel` 的同伴照真的招募寫**（審查 nit：現在是 `world.try_recruit` 加 `team.append`，跟第 281 批改過的 `scripts/webqa/stage_lib.py` 的 `mate` 不一樣）：改成叫同一組函式（`roster._capped`、`world.try_recruit(**cap)`、`roster._seed_starting_skills`、`team.add_to_team`；不 import `scripts/webqa`，在軌裡照寫一小段）。`pavilion` 給擂台每一筆加 1 勝那一處（連勝是 0、真打不會出現）：改成寫出真打一場會有的值（`streak` 一起），或寫明為什麼不動。",
+        "- **每一條改過的軌**：docstring 的「走到」「走不到」照改完的實際寫（#343 之後 `tourney`、`pavilion` 的說法先對一遍現行程式）；`same_behavior.py selftest --base <解開的那一份程式的夾> --tmp <夾> --tracks <改過的軌>` 三設定都「跑兩次一樣、前半接後半一樣、改一個字抓得到」，最後一行原樣貼；改過的軌在 base 那一側的輸出與 head 的差只該是新加的段（舊段逐位元組一樣——照第 280 批 `guard` 加 `say` 段的驗法，寫進計畫）。"
+        "最後 `covers_measure measure`（全軌三設定）→ `analyze` 結束碼 0 → `write`，`git diff` 只准動到 `covers=` 那一格，哪幾軌變了列出來；再跑一次全軌 `compare`（base＝`" + AV_BASE[:9] + "` 解開的夾、head＝你的分支，season21 加 test）舊軌全同。`scripts/test_for.py` 挑的跑過。時間上限 6 小時。",
+        "- **回報裡要有**：#343 那三樣各自走到了什麼、還走不到什麼；四句的表；直接寫狀態的每一處與理由；selftest、compare 的最後一行；covers 變了哪幾軌；在遊戲那一側看到的怪事（只記不改）；各包 README「比對軌」那一段要改的句子放 docs（文件輪做）。",
+    ] + AK_ENV, custom=True)
+
+
+def b285():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第285批.md"
+    return batch(285, "工具批第 285 批：走查跟上門派論劍第二批（論劍榜、論劍壁、金印、凌煙閣那一格、畫坊免費那一次），收第 281、282 批的尾巴", "core_shared", "dev/tools-walk-285", plan, "8719～8726", AV_COMMON + [
+        "- **PM 留著圖的那一趟**（合了 #343 之後的完整走查，十回合 650 景，全綠；只讀、不要刪）：`C:\\Ray\\aq_pm\\p6\\out`（`report.txt`、`summary.json`、`_work\\<回合>\\{base,head}\\shots\\` 與 `dom\\`）。先看現在論劍與凌煙閣拍到什麼：`must_reach.txt` 的 `lj_open`、`lj_sign`、`lj_help`、`lj_drawn`、`lj_fought`、`lj_bout`、`lingyan_entry`、`lingyan_page`（在 `flows/main.mjs` 與 `flows/v.mjs`），開那幾張圖與 `dom\\`，對 `web/lunjian.js`、`lunjian.css`、`web/looks.js`、`web/jianwen.js`、`web/zongmen.js` 在 #343（`git log --oneline -3 -- web/lunjian.js`）改了的地方——**哪些新畫的東西已經在現成的景裡拍到了、哪些一景都沒有**，列成表寫進計畫（這是這一批的第一件事）。",
+        "- **①補景**（每一樣擺得出來就拍、進 `must_reach.txt`；擺法先找公開的路）：(a) 論劍台頁首與**論劍榜**（一季累計；打完一週之後有分數的樣子）；(b) **論劍壁** `/lunjian/wall` 那一頁（整頁是伺服器回的 HTML：有一面與空的各一景；照現成 `lingyan_page` 怎麼開另一頁、怎麼回來）；從論劍那一層與見聞頁進去的入口；(c) **金印「天下第一門」**（上一季論劍榜第一的門派，下一季全門戴：名帖、玩家卡、門下頁上那一顆）與**凌煙閣「天下第一門」那一格**——都要「收過一季」才有：先找哪一回合已經會換季（`flows/` 裡叫管理者收季、開下一季的），接在它後面；沒有任何一回合換季的話，量在哪一回合加一次換季要多少秒、會不會動到那一回合後面的景（動到就另開在回合最後），太貴（單回合多超過 3 分）就只做 (a)(b)(d)，(c) 寫 leftovers 交 PM 定，**不要為了它直接寫 `WorldState.lunjian`**；"
+        "(d) **畫坊的免費那一次**（禮匣開出免費絕招動畫之後，畫坊那一顆鈕與說明變的樣子、用掉之後變回去）：開禮匣擲骰、兩邊不保證同一個結果時才准經 `stage_lib.py` 直接寫（手冊「AT 波」第 7 條：計畫寫明理由、寫的是玩得出來的值、走完放回原狀），下單那一步經公開路由；畫坊產圖那一段絕不啟動、不連任何網址（照現成走畫坊的景怎麼擋）。"
+        "每加一景，A 對 A 那一回合（REAL 0、必到全到）；`coverage.json` 重建（`coverage.py build/check`），差對得上新走到的檔。",
+        "- **②第 282 批的尾巴**（審查 `flake2` 鏡頭的 nit）：`driver.mjs` `shootWindow` 那段第 254 批的註（「翻一次 dpr，每一張都跟在整頁重畫之後」——現在知道翻回同一個 dpr 可能沿用壞的那一份）照實改寫；`schemeFlush` 的註寫成實際的範圍（每一個同視窗都會問 `needsFlush`，不只 light 景第一窗）；第 20 行 import 補空格；`gate.py` 檔頭的 info 說明補上 `scheme flip not drawn`；`snippets.mjs` `IMG_LOADS_WATCH` 的註列出它看不到的圖（shadow DOM 裡的、CSS 背景圖、SVG `<image>`、沒掛進 DOM 的 `new Image()`、iframe 裡的）。**只改註與說明，判定與流程一行不動**（改完 `selftest.py --blend-only` 一次）。"
+        "另外數一件：你這一批跑的每一趟走查，`summary.json` 的 info 裡 `unstable` 出現幾次、哪一景（第 282 批 31 趟出現過一次 `020_wb_card`），列進計畫——只觀察，不處理。",
+        "- **③`stage_lib.py` 的兩處**（審查 `walk3` 鏡頭的 nit）：`mate` 略過了真招募前面的 `historical_closed` 與 `recruit_problem`（陣營、名下三位）——叫同一個檢查（有問題就不寫、回 None、steps 記一行），不自己抄條件；`divine_originals` 沒排掉名字裡有「無名」的（`tianxia/features/titles/rules.py` 的 `divine_owner` 會排）——用同一個判斷。兩處都加行為測試（`tests/web/test_webqa.py` 檔尾，照第 281 批 `mate` 那一條用假的模組）。改完 main 的 `xk_person`～`pr_release_no` 與 x 的 `x_peer_seal` 還拍得到（那兩回合 A 對 A）。",
+        "- **量**：你動到的回合各 A 對 A 一次（REAL 0、必到全到；先列行程，PM 的 selftest 與另一條線的重工作在跑就等）；`tests/web/test_webqa.py` 全綠；`scripts/test_for.py` 挑的跑過。不跑完整十回合與完整 selftest（PM 合好之後跑）。時間上限 6 小時；到了把做好的推上去、交，沒做完的寫 leftovers。",
+        "- **不准的照舊**：aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）不動；不開新的雜訊類、白名單、遮罩；不用固定睡幾秒當修法；`must_reach.txt` 只加不減；等不到就不拍、記一行（手冊「AT 波」第 5 條）。",
+    ] + AK_ENV, custom=True)
+
+
+AV_BLIND_LENS = dict(key="blind", text=(
+    "**第 283 批：挑軌的洞量得對不對**（工具批，只該動 `scripts/sb/covers_measure.py`、`tests/core/test_same_behavior_covers.py` 與計畫；**先讀計畫**與手冊第十五節「AU 波」第 1 條）。親自驗（解一份 head 到暫存夾；模型網址 127.0.0.1:9，絕不連 11434；只用給你的埠；要跑多軌的東西先列行程，有別的 `same_behavior`、`covers_measure`、`gate.py`、`selftest.py` 在跑就只跑單一軌或只讀）："
+    "①**不帶新旗標時一個位元組不變**：`measure --only <兩軌>`、`analyze`、`write` 在 base 與 head 各跑一次比輸出檔；`ALWAYS_TRACKS`、門檻、`pick_tracks`、任何一軌的 `covers` 有沒有被動（`git diff` 對基準）。"
+    "②**行級量法本身**：讀程式判它記的是什麼（行還是分支、哪些 code object、從哪裡開始記、子行程與執行緒〔`lunjian-judge` 這種背景執行緒〕記不記得到）；挑兩個你自己知道答案的函式手算對一次（例 unfold `_gift`：發見面禮那一支只有辦完託付的軌走到）。"
+    "③**(a)(b)(c) 三類的分法與數字**：對它寫出的檔抽 5 筆 (c) 與 5 筆 (b) 逐筆核對——那幾行真的沒有 ALWAYS 軌走到嗎、走到的軌真的不在 `pick_tracks([包])` 裡嗎。「走到不等於看得出」的限制它有沒有照實寫。"
+    "④**拿真的去驗的那張表**：每一句是不是真的規則（不是註、不是死碼）、紅的軌數對不對得上它貼的輸出；「真的漏」（挑到的全沒紅、沒挑到的有紅）它數到幾次——**你自己另外挑一句 (c) 類的跑一次 `verify --mutate`**（約十幾分；有別人的重工作在跑就改成只跑它說會紅的那幾軌加 ALWAYS 六軌的 `compare`），結果跟它的分類對不對。"
+    "⑤**結束碼**：新的幾個碼的判法對程式逐支看、對測試看（測試是不是對行為）；誰在讀 `verify` 的結束碼（`git grep`，含 `docs/superpowers/pm-workflows/`）——有人讀而它改了意思的，列 should。"
+    "⑥它最後建議的補法：每一種各多跑多少軌、漏掉什麼，你的看法（PM 要拿這個定下一步）。報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+    "⑦**PM 的補充（合併之後）**：PM 把兩條線與 develop 合成 `wave/AV`（Joy 這期間合了 #354 異聞三：yiwen 包與商城多一個只在異聞開著的季上架的商品），你看的是合好的這一筆（`7d075b714`）。PM 在這一筆上不花 token 重量了一次（`measure --lines` 三設定 92 軌加座位 25 分 → `analyze` 結束碼 0 → `analyze --blind` → `write`），夾在 `C:\\Ray\\aq_pm\\av1\\cov`（`covers.json`、`blind.json`、`blind.md` 與各軌的 json；**只讀、不要刪**），各步印的字在 `C:\\Ray\\aq_pm\\av1\\*.txt`。"
+    "`write` 只改到四軌的 `covers=`（counter、doorstep、zhuanframe、relay 各多一個 `yiwen`：#354 的東西），PM 已經提交在這一筆裡。**你抽核 (b)(c) 用這一夾**（它是合好那一筆的），不用自己重量三設定；開發那一份是 #354 之前、第 284 批加新段之前量的，數字在計畫裡。"
+    "合好之後的盲行跟計畫寫的差兩行：season21、week7 的 (c) 從 4 行變 6 行，多的是 heroines `actions.py` `status` 第 98 行與 support `accounts_view.py` `_who` 第 27 行，都只有 `easel` 走到（第 284 批替 easel 加的那一段帶進來的）；(a) 1324、(b) 31 行（season21）。請對程式確認這兩行是什麼、是不是規則（不是註、不是只在那一段才成立的分支），算不算新的洞。"
+    "**PM 對三種補法的傾向是第 1 種**（行級 covers：共同組裡一軌走到、ALWAYS 都沒走到的行，把那一包併進這一軌的 `covers`；ALWAYS 不動），請反駁或補強，並回答三件：第一，照第 1 種補完之後，計畫抽驗表裡「真的漏」的那 4 句（#0、#1、#2、#7）是不是每一句都會被挑到（拿 `blind.json` 與 `harness.pick_tracks` 推一次，不用真的跑）；"
+    "第二，#4、#5、#8「改了之後全軌都沒紅」是軌的洞、不是挑法的洞——這三句各是什麼規則、值不值得補軌（哪一軌補最省）；第三，往後每次重量 covers 都要帶 `--lines`（json 大一半、慢約 1%），`analyze`／`write` 要不要直接吃行級的結果，還是另外一步——哪一種比較不容易忘。"
+    "另外一件要你判：`docs/superpowers/pm-workflows/make_wave.py` 裡舊派工字寫到 `verify`「結束碼 1」的那幾處是已經派出去的歷史紀錄，PM 打算不改、只在手冊記新的碼表——有沒有哪一支程式或哪一份還在用的文件（`.claude/skills/`、`docs/guide/`、手冊）照舊碼教人判讀，有就列 should。"
+))
+
+AV_TRACKS_LENS = dict(key="tracks2", text=(
+    "**第 284 批：#343 的東西補進比對軌、四句不紅的補上**（工具批，只該動 `scripts/sb/tracks/` 與計畫；先讀計畫與 AU 紀錄審查 `tracks` 鏡頭第 ⑧ 件）。親自驗（同上的環境規矩）："
+    "①論劍壁、凌煙閣「天下第一門」那一格、免費絕招動畫與畫坊 `free`：每一樣對程式看軌真的走到了（輸出檔裡 grep 得到那一格、那一頁的 sha、`moves` 大於 0 與用掉之後）；各挑一句那一段的規則改掉跑單軌 `compare`，紅不紅。畫坊那一段有沒有任何可能啟動產圖或連外（讀它擋的做法）。"
+    "②四句：它的表逐句重跑一次臨時 mutation（單軌 `compare`），現在都紅嗎；補不了的理由成不成立。"
+    "③直接寫狀態的每一處：理由（公開動作擲骰、兩邊不保證同一個結果）成不成立、寫的值玩不玩得出來；`easel` 的同伴是不是真的叫了跟真招募同一組函式；`pavilion` 擂台那一處改成什麼。"
+    "④改過的軌：舊段的輸出對基準逐位元組一樣嗎（照它計畫寫的驗法自己做一次，至少兩軌）；自己對自己跑三次全同；`covers_measure write` 改到的只有 `covers=`；全軌 `compare` 的最後一行它貼的對不對得上。docstring 的「走到」有沒有寫了其實沒走到的（should）。"
+    "⑤報告與輸出有沒有任何一處分得出誰是假人；新加的名字是不是原創、有沒有跟別的軌或內容撞；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+    "⑥**PM 的補充（合併之後）**：PM 把兩條線與 develop 合成 `wave/AV`（Joy 這期間合了 #354 異聞三：yiwen 包與商城多一個只在異聞開著的季上架的商品），你看的是合好的這一筆（`7d075b714`）。PM 在這一筆上跑了 `same_behavior.py selftest --tracks tourney,sprout,pavilion,easel,yiwen,counter,relay`（三設定；字在 `C:\\Ray\\aq_pm\\sbAV\\sb.txt`，只讀）：七軌三設定 21 組全部「跑兩次一樣、前半＋後半一樣、切點不在請求中」，每軌各有一個設定驗「改一個字抓得到」，最後一行「全部一樣」（293 秒）。全軌重量 covers 也做過了（`C:\\Ray\\aq_pm\\av1`），所以第④點「`covers_measure write` 改到的只有 `covers=`」你只要對 `git diff` 看、不用重量。"
+    "開發在報告裡記了五件「遊戲那一側看到的怪事」，PM 要轉給 Joy 之前請你**對程式各確認一次是不是真的**（只確認、不修、不算這一波的 finding，寫在 report 裡）：(1) 論劍開關關著時，畫坊照樣用得了論劍開出來的免費一次（looks 的 `order_move` 與核心 `lunjian_base.vouchers_left` 都不看 `Config.lunjian.enabled`）；(2) 從來沒開出過免費絕招動畫的人硬帶 `free`，回的是「…已經用完了」那一句；(3) 撤回免費那一張時帳本多一筆 0 元寶的退款；"
+    "(4) 第二季剛開的新角色探索幾下就拿到 `title|wuxue`（「武冠群倫」）的稱號卡——查得出是哪一條規則給的嗎（titles 包的榜首判定在榜上只有一兩個人時是不是誰先動誰拿）；(5) test 設定裡發了切磋邀請、對方選單上沒有答應的鈕——是哪一道擋住（設定、窗口、還是軌的擺法）。"
+    "還有一件請你判：禮匣開出什麼是照名號的種子（`rules.roll`），開發挑了兩個「第一個匣一定開出絕招動畫」的名號（挽燈郎、攜舟客）去玩——這樣算不算公開的路（PM 認為算：名號是玩家自己取的，任何人取這個名號都開得出），以及這個做法脆不脆（哪一句規則改了這兩個名號就開不出、軌會怎麼紅——紅得明不明白）。"
+))
+
+AV_WALK_LENS = dict(key="walk4", text=(
+    "**第 285 批：走查跟上門派論劍第二批、收第 281、282 批的尾巴**（工具批，只該動 `scripts/webqa/`、`tests/web/test_webqa.py` 檔尾與計畫）。**不跑完整走查**（閘門同時在走）；可以跑單一個小回合（先列行程，有別的 `gate.py`、`selftest.py` 在跑就只讀）。PM 把兩條線與 develop 合成 `wave/AV`（Joy 這期間合了 #354 異聞三：yiwen 包與商城多一個只在異聞開著的季上架的商品），你看的是合好的這一筆（`7d075b714`）。PM 在這一筆上完整走了一次（十回合、自己對自己），圖都留著：`C:\\Ray\\aq_pm\\p7\\out`（`summary.json`、`report.txt`、各回合的圖；**只讀、不要刪**）——十回合全綠（結束碼 0、REAL 0、tool 0；雜訊 share 18、gutter 3、aa 18、lcd-off-blend 15；v 回合 38 景 344 秒、main 300 景 2742 秒、yw 20 景），46.5 分。這一批之前的那一次在 `C:\\Ray\\aq_pm\\p6\\out`（#343 之後、#354 之前；yw 回合的 `yw_trail`、`yw_close` 兩景跟 p7 不一樣是 #354 改的，不算這一批的）。"
+    "①新加的每一景**讀圖**：真的拍到它說的東西嗎（論劍榜有分數、論劍壁有一面、金印那一顆、凌煙閣那一格、畫坊免費那一次的鈕）；等不到的是不是不拍、記一行；`must_reach.txt` 只加不減；`coverage.json` 的差對得上。"
+    "②擺局面：經公開的路還是直接寫；直接寫的每一處理由成不成立、玩不玩得出來、走完有沒有放回原狀；有沒有為了金印直接寫 `WorldState.lunjian`（不准）；加了換季的那一回合，後面原本的景還在不在、圖跟 p6 比變了多少（變了的列出來，判是不是該變）。畫坊那一段有沒有任何可能啟動產圖或連外。"
+    "③第 282 批的尾巴：`driver.mjs`、`snippets.mjs`、`gate.py` 的差是不是**只有註與說明**（把註拿掉之後對基準逐行比）；`noise.py`、`compare.py` 的判定、aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）一行沒動。"
+    "④`stage_lib.mate` 的檢查是不是叫真招募同一個函式、`divine_originals` 是不是用 titles 包同一個判斷（不是抄條件）；新測試是不是對行為。它數的 `unstable` 幾次、哪幾景。"
+    "⑤報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+    "⑥**開發沒做到、交給 PM 定的四件，請你各給看法**（PM 要拿去定下一個工具批）：(a) 畫坊免費那一次這一批沒拍（上面第①點的「畫坊免費那一次的鈕」所以沒有，不算缺）：禮匣照名號的種子開，走查用的那幾個名號前幾個匣都開不出絕招動畫；第 284 批的比對軌是另開兩個「第一個匣就開得出」的名號去玩——走查能不能照做（多一個帳號、多打一場贏的論劍），會多幾景、多多久，下單那一步在鎖外問模型（走查的模型網址是 127.0.0.1:9）會不會卡；"
+    "(b) 論劍壁「有一面」拍不到：走查裡兩門實力相近、三場全僵持、和局不上壁（模型不通時照關鍵字判）。有沒有公開的路擺得出勝負（例：一門只派很弱的人、或戰策寫明顯被剋的），還是只能接受拍不到、由比對軌 tourney 守資料那一側；"
+    "(c) `stage_lib.mate` 現在叫 `recruit_problem` 照擋、`historical_closed` 只記一行不擋——因為 season21（蓋了五項屬性與親衛隊長的章）照現行規則一位歷史武將都招不到，照擋的話 main 的 `xk_person`～`pr_release_no` 整段拍不到。那幾景是玩家在 season21 玩不出來的局面：對程式確認這個說法（`roster.on`、`historical_closed`、hire 包在 `guard_on` 的季），然後判三個選項——照現在留著（那幾頁的程式還在出貨、week7 看不看得到？）、改拍親衛隊長那一格、或拿掉；"
+    "(d) 收季之後論劍榜的「第一」拍不到（休季的江湖頁沒有眼下那一排）——有沒有別的入口。另外開發一次越界（v 第三趟開跑時另一條線的重工作在跑，結果照樣 REAL 0）：那一趟的結果它有沒有從證據裡拿掉。"
+))
+
+WAVES["AV"] = dict(
+    round2=True,
+    extra_lenses=[AV_BLIND_LENS, AV_TRACKS_LENS, AV_WALK_LENS],
+    lines=[dict(name="挑軌的洞與 #343 的比對軌", batches=[b283, b284]), dict(name="走查跟上 #343", batches=[b285])],
+    merge_port=8727, fix_port=8728,
+)
+
+
+# ── AW 波（2026-12-01）：AV 量到的洞收進挑軌（行級 covers）、#354（異聞三）補進比對軌與走查 ──────────────
+AW_BASE = "761693f40b4974300f47de67f8945abf9efbfe86"
+AW_RECORD = "docs/superpowers/plans/2026-12-01-波次AV紀錄.md"
+AW_COMMON = [
+    "- **這一波只動工具**：`scripts/sb/` 與 `tests/core/test_same_behavior_covers.py`（第 286、287 批；第 286 批另外准在三個包的 `tests/` 各加一條新測試，見它的單子）或 `scripts/webqa/` 與 `tests/web/test_webqa.py` 檔尾（第 288 批）、計畫檔。`tianxia/` 底下包的程式、`web/`、`content/`、`server.py`、設定覆寫檔、`docs/superpowers/pm-workflows/` 一個字不動——**Joy 的包行為一個字不改**；看到不對的（規則怪、字錯、畫面缺）寫進回報的 report 給 PM，不要改。",
+    "- 基準 `" + AW_BASE[:9] + "`（develop，AV 波落地後；含 Joy 12/01 的 #352 客服橋與條款第三版、#353 女子拿掉隱線、#354 異聞三）。Joy 可能又合新的東西進 develop：**不要再合 develop**，照這個基準做完，PM 收。每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM、寫做到哪）。",
+    "- **先讀**：`" + AW_RECORD + "` 最後一節「PM 落地」（「留給下一個工具批的」那幾條就是這一波的單子）與上面審查的原文；手冊 `docs/superpowers/specs/2026-10-30-開發模式-design.md` 第十五節「AV 波」「AU 波」「AT 波」的 PM 認定；`docs/guide/量表與教訓.md`「第 283、284 批」「第 285 批」兩條。",
+    "- AV 紀錄「審查」那一節沒有標是誰寫的，照順序是五段：比對軌那一條線的審查、走查那一條線的審查、`blind` 鏡頭（挑軌的洞）、`tracks2` 鏡頭（#343 的軌）、`walk4` 鏡頭（走查的新景）。",
+    "- **同時有另一條線在跑**，分檔：比對軌那一條（第 286、287 批接著做）只動 `scripts/sb/` 與 `tests/core/test_same_behavior_covers.py`，走查那一條（第 288 批）只動 `scripts/webqa/` 與 `tests/web/test_webqa.py` 檔尾。要動對方的檔就寫進 leftovers。"
+    "要跑重的東西（全軌或多軌的 `covers_measure measure`、`verify`、全軌 `compare`、任何一回合走查）之前先列行程（`Get-CimInstance Win32_Process` 找命令列裡有 `selftest.py`、`gate.py`、`covers_measure`、`same_behavior`、`wave_gate` 的），有別人的在跑就等它完再開——等的時候先讀程式、寫計畫、寫程式與單元測試、跑單一軌的 `run`。"
+    "**AV 波的閘門就是這樣倒過一次**（比對跑到一半，暫存資料庫回「attempt to write a readonly database」；同一時間有別的重工作在跑、在刪暫存夾）：你自己的暫存夾名字帶批號，不刪別人的夾，不碰 `%TEMP%\\tianxia-wave-*`。"
+    "分離啟動的長工作交回前要確定跑完了或整棵關掉了（`taskkill /PID <pid> /T /F`，再列一次行程確認），不要留在背景。暫存的大檔做完刪掉，只刪你自己開的夾。",
+]
+
+
+def b286():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第286批.md"
+    return batch(286, "工具批第 286 批：行級 covers 收進挑軌——固定必跑的軌沒走到、只有少數軌走到的行，把那一包併進走到它的軌", "core_shared", "dev/sb-lines-286", plan, "8729～8734", AW_COMMON + [
+        "- **AV 波量到什麼**（第 283 批；計畫 `docs/superpowers/plans/2026-12-01-工具批-第283批.md` 第七～九節、AV 紀錄審查 `blind` 鏡頭的原文）：共同組（同一設定 ≥90% 的軌都碰到的函式）裡，有些行固定必跑的六軌（`ALWAYS_TRACKS`）一條都沒走到、只有少數軌走到，而那幾軌的 `covers` 沒有那一包——改那一行，`--changed` 挑到的軌可能全看不出。"
+        "合了 #353 之後 PM 量的那一次（`C:\\Ray\\aq_pm\\av2\\cov`，只讀、不要刪；`blind.md`、`blind.json`、`covers.json` 與各軌的 json）：season21 (a) 35 包 290 函式 1324 行、(b) 6 包 10 函式 31 行、(c) 5 包 5 函式 5 行。第 283 批抽 10 句改掉去驗，4 句真的漏（挑到的全沒紅、沒挑到的那一軌才紅）：craft `create.py` `allowed` 第 120 行、lunjian `actions.py` `status` 第 593 行（都只有 `redress` 看得出）、persona `actions.py` `on_sync` 第 18 行（`portrait`）、difang `_running` 第 74 行（(b) 類，`redress` 或 `portrait`）。",
+        "- **PM 定的補法是第 1 種**（三個鏡頭與 PM 都同意；`ALWAYS_TRACKS`、門檻 90%、`harness.pick_tracks` 的挑法**一個字不動**）：對每一個設定，共同組的包函式裡「至少一軌走到、ALWAYS 一軌都沒走到」而且屬於 (b) 或 (c) 的每一行——把那一包併進「走到那一行、`covers` 裡還沒有那一包」的每一軌的 `covers`（三設定取聯集，跟現在的 `covers` 同一個取法）。補完之後每一行都是 (a)。",
+        "- **①`measure` 預設就記行**：現在要帶 `--lines` 才記（慢約 1%、json 大一半）。改成預設記、`--no-lines` 才不記（`--lines` 留著當同義、不報錯）；`--no-lines` 時子行程寫的 json 與第 283 批之前逐位元組一樣（照第 283 批的驗法：base 的舊工具與新工具各跑同兩軌，去掉 `secs` 比）。",
+        "- **②`analyze` 直接吃行級**：每一個軌的 json 都有 `lines` 時，照上面的補法把包併進 `covers`，寫進 `covers.json`——**併補的條目要分得出來**（例：另一個鍵記「哪一軌、因為哪一包的哪一檔哪一行併進來」），印的表多一段：併了幾包進幾軌、每包多幾軌（第 283 批估 13 包各多 1～7 軌，照實量）、`pick_tracks([包])` 補之前與之後各幾軌。`write` 照舊只讀最後的 `covers`、不必認得行級。"
+        "**有任何一個 json 沒有 `lines` 就大聲失敗**（印哪幾軌沒有、怎麼重量；結束碼用一個跟「ALWAYS 不變量破了」分得出來的數字，寫進檔頭與 `--help`），不准安靜地少補；要照舊的函式級跑，明確帶一個旗標（例 `analyze --no-lines`），那時輸出與現在逐位元組一樣。"
+        "補完 `analyze` 自己再算一次盲行：(b)、(c) 必須是 0（固定點），不是就結束碼非 0、印出剩下哪幾行。`analyze --blind` 留著（它印的是補之前的原貌，報告用）。座位（`register_bots`）不參與，照舊。",
+        "- **③檔頭與 `blind.md` 的限制補上另一半**（審查的 nit）：現在寫了「走到不等於看得出」；再寫「沒有任何一軌走到的行不在這張表裡——那是軌的洞，不是挑法的洞」，舉合了 #353 之前的例子（heroines `status`、support `_who` 是第 284 批替 `easel` 加了一段才冒出來的）。",
+        "- **④驗**：(i) 在基準上重量一次（三設定全軌加座位，約 25 分；先列行程）→ 新的 `analyze` → `write`，`git diff` 只准動到 `covers=` 那一格，哪幾軌多了哪幾包列成表；(ii) 那 4 句真的漏的，各跑一次 `verify --mutate`（全軌三設定，一次十幾分；`verify` 的 base 是 CRLF，跨行的句子用 `\\r\\n`）：現在「挑到的有紅」（結束碼 0 或 4，不是 3），列表（改了哪一句、挑到幾軌、挑到的紅幾軌、沒挑到的紅哪幾軌）；"
+        "(iii) 另外兩句當對照各跑一次：一句 (a) 類的（挑 unfold `_gift` 第 120 行）照舊抓得到；一句 ALWAYS 走到卻看不出的（unfold `_gift` 第 117 行——這個補法補不到的那一種，照實記結果，不用修）。`tests/core/test_same_behavior_covers.py`：現有的不改斷言，新加的對行為（餵假的 `lines` 與 `covers`，看併了哪些、缺 `lines` 回哪個碼、固定點破了回哪個碼）。",
+        "- **⑤三條包的單元測試（只加測試，包的程式一個字不動）**——比對軌守不到、審查點名要由包的測試守的三句：(1) titles `tianxia/features/titles/actions.py` `mandate_names` 的 `e.season == number`（歷史裡有別季的天命時才分得出；造兩季的紀錄，一個純函式的測試）；(2) lunjian `rules.swing_of` 自己那一道夾（`judge.ask` 與 `rule_call` 都先夾過，公開路由走不到；直接給一個超界的 `LunjianCall`）；(3) lingyan `hall._boards` 同一張榜去重（`m[\"label\"] in seen`；直接餵兩行同一張榜）。"
+        "各放在那一包現成的測試檔尾（`tianxia/features/<包>/tests/`），每一條用臨時改句確認「改了會紅」（改完還原），結果列表。寫不出來（要動包的程式才測得到）就不寫、列 leftovers。",
+        "- **量與交**：`scripts/test_for.py` 挑的跑過；`tests/core/test_same_behavior_covers.py`、三個包的那三條全綠。時間上限 6 小時；到了把做好的推上去、交，沒做完的寫 leftovers。回報裡要有：併補的表（幾包進幾軌）、第④條 (ii)(iii) 的表、三條包測試各自的「改了會紅」、`measure`／`analyze` 的新旗標與結束碼（文件輪要照它改手冊與導覽的指令那幾句，放 docs）。",
+    ] + AK_ENV, custom=True)
+
+
+def b287():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第287批.md"
+    return batch(287, "工具批第 287 批：異聞三（#354）補進比對軌——自己開過的路牌、尋異符整條、多條岔路的全圖；`tourney` 開不出絕招動畫時說清楚", "core_shared", "dev/sb-yiwen-287", plan, "8735～8740", AW_COMMON + [
+        "- **你接第 286 批**（同一條線，前一批的 head 是你的基準；它動的是 `covers_measure.py`、測試與各軌的 `covers=`，你動的是 `scripts/sb/tracks/` 的軌碼。最後重量 covers 用它改過的工具）。",
+        "- **#354 是雲端做的異聞三**（Joy 12/01 合；計畫 `docs/superpowers/plans/2026-11-30-異聞-第284批.md`——它自己叫「第 284 批」，跟主機的工具批第 284 批不是同一件事，主機這邊一律叫它「#354」；先讀它、`tianxia/features/yiwen/README.md`、導覽 `docs/guide/大勢人物與賽季.md`「異聞」那一節「岔路與尋異符」、包的 `actions.py`、`rules.py`、`store.py`、`routes.py` 與 `tianxia/core/tuning/yiwen.py`）：一則最多開 `branch_cap`（5）條岔路、一人一則一條（`per_player_branches`）、不用道具；尋異符（商城商品 `yiwen_seek_1`，只在異聞開著的季上架）帶著就必定撞見、第一幕寫成才扣、重問不扣、放下不扣；全圖（一則的樹）。它替 `yiwen` 軌加了 `branches` 一段（第二季：乙、晚來的人各開一條，沈鐵衣在第二步開第三條，柳如眉被上限擋）。",
+        "- **現在還走不到的**（PM 收 #354 時另派人對過軌碼；先自己對一次現行的 `scripts/sb/tracks/yiwen.py` 與輸出，以你對到的為準）：①**「你開過了」那一種路牌狀態**（伺服器回的 `MINE`／自己已經開過一條之後，再走到沒人走過的那一顆是什麼狀態、按下去回什麼）；②**尋異符整條**：商城買（上架的條件：開關開著而且這一季蓋了章；關著買不到）、帶著一張去探索必定撞見、看開場放下不扣、寫成第一幕才扣一張、說書人第一次不合格重問那一次不扣、用完之後回到原本的機率、一季用得上幾張的上限（照程式實際的規則擺，不照這裡的說法）；"
+        "③**多條岔路走完之後的全圖**：一則開了幾條、每一條走完，讀全圖那一份（`/api/main` 裡的還是另一條路由，照程式）——樹的形狀、每條路的署名、還能開幾條、開滿之後的說法；改名之後署名跟著換（#354 的 `store.rename`，現在沒有測試也沒有軌守——擺得出來就擺一次易名）。",
+        "- **怎麼擺**：全部經公開路由與選單。元寶怎麼來照現成的軌（`git grep -n \"topup\\|grant\" scripts/sb/tracks | head`：管理者發放那一條公開的路）；說書人照第 269 批的假 client（`MODEL[\"yiwen\"]`、`SCRIBE_DRAFTS` 那種寫死的草稿：新段要的草稿自己寫，原創的字、合格與不合格各要哪幾份先在計畫裡列）；撞見的機率照 `branches` 段現成的做法在記憶體裡調（`discover_chance`、`rewalk_chance`，段尾放回）。"
+        "直接寫狀態只在手冊「AT 波」第 7 條准的情形（公開動作擲骰而兩邊不保證同一個結果），每一處在計畫寫理由。新段接在 `PHASES_SECOND` 最後，舊段一個字不動（照第 284 批的驗法：改前的軌對改後的軌逐行比，第一個不同的行是新段的第一行）。",
+        "- **每補一樣，挑那一段的一句規則當臨時 mutation 跑單軌 `compare` 確認會紅**（至少：扣符的時機、`per_player_branches` 的判斷、全圖裡「還能開幾條」的算法、上架的條件），列表；補不了的照實寫進軌 docstring 的「走不到的」。**軌的類別說明（docstring）整個對一次現行程式**：#354 之後還寫著舊說法的改掉（PM 收的時候記了一筆「類別說明沒跟上」）。",
+        "- **`tourney` 開不出絕招動畫時要說清楚**（AV 紀錄審查 `tracks2` 鏡頭）：第二季靠兩個名號（挽燈郎、攜舟客）第一個匣就開出絕招動畫；`LunjianTuning` 的匣表、`rules.open_box`、`roll` 的鹽或鍵哪一樣改了，這兩個名號可能開不出，現在只印一行「兩週都沒開出」、`studio` 段安靜地整段沒了——比對會紅，但看不出是匣的表變了，而且兩邊都改（例：Joy 改了匣表）的時候兩邊一起安靜地縮水、不紅。"
+        "改成：開不出時印一行寫明「這兩個名號開不出絕招動畫：匣表或種子變了，要重挑名號（怎麼挑見計畫）」並且讓這一軌失敗（丟例外，兩邊都倒＝紅得明白）；挑名號的那一小段算法留在軌檔的註或計畫裡，下一個人照著重挑。`sprout` 的 `climb` docstring「兩場 16 經驗剛好升到 2 級（再升要 20）」跟輸出對不上（第 1 場後 [1, 8, 0]、第 2 場後 [2, 6, 0]），照實改寫。",
+        "- **每一條改過的軌**：`same_behavior.py selftest --base <解開的那一份程式的夾> --tmp <夾> --tracks yiwen,tourney,sprout` 三設定都「跑兩次一樣、前半接後半一樣、改一個字抓得到」，最後一行原樣貼。最後用第 286 批的新工具 `measure`（全軌三設定，預設記行）→ `analyze` 結束碼 0（固定點成立）→ `write`，`git diff` 只准動到 `covers=`，哪幾軌變了列出來；再跑一次全軌 `compare`（base＝`" + AW_BASE[:9] + "` 解開的夾、head＝你的分支，season21 加 test）舊軌全同。`scripts/test_for.py` 挑的跑過。時間上限 6 小時。",
+        "- **回報裡要有**：三樣各自走到了什麼、還走不到什麼；mutation 的表；直接寫狀態的每一處與理由；selftest、compare 的最後一行；covers 變了哪幾軌；在遊戲那一側看到的怪事（只記不改；PM 收 #354 時已經記了九件，在交接第七節，重複的不用再寫）；`tianxia/features/yiwen/README.md`「比對軌」那一段要改的句子放 docs（文件輪做）。",
+    ] + AK_ENV, custom=True)
+
+
+def b288():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第288批.md"
+    return batch(288, "工具批第 288 批：走查跟上異聞三（#354）——全圖、尋異符那一條、「你開過了」的路牌；收第 285 批的小尾巴", "core_shared", "dev/tools-walk-288", plan, "8741～8748", AW_COMMON + [
+        "- **PM 留著圖的那幾趟**（只讀、不要刪）：`C:\\Ray\\aq_pm\\pv\\out\\_work\\v\\{base,head}\\shots\\`（合了 #353 之後的 v 回合 38 景）；完整十回合的結果只有 `summary.json`、`report.txt`（`C:\\Ray\\aq_pm\\p7\\out`：走查預設不留圖，要圖帶 `--keep`）。**你的第一件事**：帶 `--keep --rounds yw` 在基準上自己對自己走一次 yw 回合（約 3 分；先列行程），開圖與 `dom\\`，對 `web/yiwen.js`、`yiwen.css` 在 #354 改了的地方（`git log --oneline -5 -- web/yiwen.js`）——**哪些新畫的東西已經在現成的 20 景裡拍到、哪些一景都沒有**，列成表寫進計畫。",
+        "- **①補景**（`flows/yw.mjs`；每一樣擺得出來就拍、進 `must_reach.txt`；擺法先找公開的路）：(a) **全圖**——從哪裡進（每一幕的頁、收尾卡、江湖錄，照程式）、一則只有一條路時與開了岔路之後各一景、點其中一條進去重讀的那一頁、回來；(b) **「你開過了」的路牌**——自己在這一則開過一條之後，走到沒人走過的那一顆的樣子（鎖著、籤上寫的字）；整則開滿之後的樣子；"
+        "(c) **尋異符那一條**——江湖頁上那一條（帶著符時才有；PM 收 #354 時記了一筆：`ywSeekSync` 先找 `.yw-track`／`.cx-track` 當錨點，week7、season21 的江湖錄「進行中」開著時它會接在那一行後面、不是「探索」那一排上面，只有字串測試、沒人在真頁面看過——**這一景就是第一次在真頁面看它**，拍到之後在計畫寫它實際接在哪裡、375 寬擠不擠，只記不改）；商城裡那一格（只在異聞開著的季上架：yw 回合的伺服器開著異聞，看得到；別的回合看不到——各拍一景或在現成的商城景裡確認）；帶著符撞見的那一張卡與放下之後符還在。"
+        "符怎麼來：經商城買（元寶照現成走查的做法給：`git grep -n \"topup\\|coins\" scripts/webqa/stage_lib.py scripts/webqa/flows | head`），不直接寫 `PlayerState.yiwen`；真的要直接寫，照手冊「AT 波」第 7 條在計畫寫理由、寫玩得出來的值、走完放回。說書人照 yw 回合現成的做法（模型是不通的埠、存替身句、`serve.py` 的 hold）。",
+        "- **②`yw.mjs` 檔頭與第 10 行的註**對一次現行流程（PM 收 #354 時記的：那一行的說法 #354 之後不對了）；`serve.py` 裡 yw 回合的設定（`both rolls always hit`）對現行的 `tuning/yiwen.py`，多了的旗標（岔路上限、尋異符）要不要在這一回合調，寫進計畫。",
+        "- **③第 285 批的小尾巴**（AV 紀錄審查 `walk4` 鏡頭的 nit）：`stage_lib.mate` 暫換 `st.world` 的那一段包進 `try/finally`（檢查丟例外也放回）；`tests/web/test_webqa.py` `test_stage_mate_asks_the_real_recruits_checks` 最後那一行對 `main.mjs` 原文比字串的斷言，改成對行為（或拿掉那一行、留行為那幾條——拿掉的是你這一波前一批自己加的斷言，不算刪測試，寫進回報）。"
+        "`mate` 的 `historical_closed` 只記不擋**照現在留著**（PM 定：season21、week7 招不到歷史武將，玩家真的看得到的親衛隊長那一格已經有 `xk_guard`、`xk_guard_all`、`xk_guard_back`、`ex_guard_adopt`、`ex_guard_on` 五景；`xk_person`～`pr_release_no` 是舊規則的季才有的頁，程式還在出貨，留著拍）——不用動，只在 `main.mjs` 那一段的註補一句這個理由。",
+        "- **④不做的**（PM 定，AV 紀錄有理由）：畫坊免費那一次不進走查（比對軌 `tourney` 守）；論劍壁有一面不追（和局不上壁，`v_lj_wall` 照舊是軟的）；收季後論劍榜的「第一」不追（凌煙閣 `v_lingyan_first` 與下一季的 `v_lj_crown` 補了）。",
+        "- **量**：yw 回合 A 對 A 三次（REAL 0、必到全到、三次的景數一樣；先列行程，有別人的重工作就等）；動到 `stage_lib.py` 所以 main 回合 A 對 A 一次（約 46 分，排在最後、等空了才跑）；`coverage.json` 重建（`coverage.py build/check`），差對得上新走到的檔；`tests/web/test_webqa.py` 全綠；`scripts/test_for.py` 挑的跑過。不跑完整十回合與完整 selftest（PM 合好之後跑）。時間上限 6 小時；到了把做好的推上去、交，沒做完的寫 leftovers。",
+        "- **不准的照舊**：aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）不動；不開新的雜訊類、白名單、遮罩；不用固定睡幾秒當修法；`must_reach.txt` 只加不減；等不到就不拍、記一行（手冊「AT 波」第 5 條）。",
+    ] + AK_ENV, custom=True)
+
+
+AW_COVER_LENS = dict(key="lines", text=(
+    "**第 286 批：行級 covers 收進挑軌**（工具批，只該動 `scripts/sb/covers_measure.py`、各軌的 `covers=`、`tests/core/test_same_behavior_covers.py`、titles／lunjian／lingyan 三包 `tests/` 裡各一條新測試與計畫；**先讀計畫**、手冊第十五節「AV 波」、第 283 批的計畫第七～九節）。親自驗（解一份 head 到暫存夾；模型網址 127.0.0.1:9，絕不連 11434；只用給你的埠；要跑多軌的東西先列行程，有別的 `same_behavior`、`covers_measure`、`gate.py`、`selftest.py`、`wave_gate` 在跑就只跑單一軌或只讀）："
+    "①**不准動的沒動**：`ALWAYS_TRACKS`、門檻、`harness.pick_tracks`、`wave_gate.py`（`git diff` 對基準）；`--no-lines` 的 `measure` 與帶舊旗標的 `analyze` 輸出跟基準逐位元組一樣（各跑兩軌比）。"
+    "②**併補的算法**：讀程式判它併的是不是「(b)(c) 的行 × 走到那一行而 covers 沒有那一包的軌」、三設定怎麼合；拿 PM 的量測夾（PM 在補充裡給路徑）手算三行（一行 (c)、一行 (b)、一行 (a) 不該併）對它寫出的 `covers.json`。有沒有併過頭（把 (a) 的、把不在共同組的也併了）或併不夠。固定點：補完再算盲行 (b)(c) 是 0——它是真的重算還是寫死。"
+    "③**缺 `lines` 大聲失敗**：刪掉一個 json 的 `lines` 鍵跑 `analyze`，結束碼與印的字；碼表跟檔頭、`--help`、測試對得上；誰在讀 `analyze` 的結束碼（`git grep`，含 `docs/superpowers/pm-workflows/`）。"
+    "④**那 4 句**：它的表每一句現在「挑到的有紅」嗎——你自己挑其中一句再跑一次 `verify --mutate`（約十幾分；有別人的重工作就改成只跑會紅的那一軌加挑到的任兩軌的單軌 `compare`）；對照的兩句結果合不合理。每包多了幾軌、閘門 `--changed` 平均多跑多少（拿最近三波改到的包各推一次 `pick_tracks`，前後比）。"
+    "⑤**三條包的測試**：是不是只加測試、包的程式沒動（`git diff --stat` 對 `tianxia/features/*/` 扣掉 `tests/`）；每一條自己用臨時改句確認會紅；有沒有對原始碼字串斷言的（should）。"
+    "⑥報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+    "⑦**PM 的補充（合併之後）**：PM 把兩條線合在 develop `83913028b` 上成 `wave/AW`（Joy 12/01 下午合了 #349 門派四門獨門玩法、#358 在 week7／season21 打開元寶拆兩種與門派五個小開關；核心多 `core/zongmen_base.py`），你看的是合好的這一筆（`4ed3bc416`）。**閘門 PM 已經先跑完**，你要跑單軌的 `compare`、`verify --mutate` 可以跑（別的審查員可能同時在跑單軌：暫存只放你自己的夾，`%TEMP%\\tianxia-wave-*` 一個檔都不准碰）。"
+    "PM 在合好的這一筆上不花 token 重量了一次（`measure` 預設記行，三設定 92 軌加座位 25 分，沒有一軌量不到 → `analyze --blind`（write 之前）三設定 b、c 都是 0 → `analyze` 結束碼 0、併補仍是 13 包進 26 軌 34 筆 → `write` 只多改兩軌：`garnet`、`letter` 的 `covers=` 各多一個 `zongmen`，#349 帶來的），夾在 `C:\\Ray\\aq_pm\\aw1\\cov`（`covers.json`、`covers_lines.json`、`blind.json`、`blind.md` 與各軌的 json；**只讀、不要刪**），各步印的字在 `C:\\Ray\\aq_pm\\aw1\\*.txt`。**你第②點手算用這一夾**；開發那一份是 #349 之前量的（數字在計畫裡）。"
+    "另外三件請你判：(a) 開發自己說的一次越界——全軌量測在背景跑的時候它跑了三包的「改句會紅」檢查，titles、lingyan、lunjian 的原始碼各被改了十幾秒；它的理由（三句不改行號、單季的軌走不到差別、事後 covers 跟登記的一樣）成不成立，那一次量測該不該作廢（PM 之後在合好那一筆上重量過，所以登記的 covers 不靠它）；"
+    "(b) 補不到的那一種（unfold `cards.py` `_gift` 第 117 行：ALWAYS 走到卻看不出，`verify` 碼 4，沒挑到的 `afterglow` 也紅）——要量「看不看得出」有哪幾種做法（例：對共同組每個函式做一次便宜的突變、只跑 ALWAYS 六軌看紅不紅），各要多少時間、值不值得，還是認了寫進手冊；(c) #349 之後 `zongmen` 有 82 軌碰到（進了共同組），四門的新程式（`life.py`、`tomb.py`、`qingyi.py`）有沒有任何一軌走到——拿 PM 那一夾各軌 json 的 `lines` 查這三個檔被走到的行數，列出來（PM 要拿這個定下一個工具批）。"
+))
+
+AW_YIWEN_LENS = dict(key="yiwen3", text=(
+    "**第 287 批：異聞三（#354）補進比對軌、`tourney` 開不出時說清楚**（工具批，只該動 `scripts/sb/tracks/` 與計畫；先讀計畫、`tianxia/features/yiwen/README.md` 與 #354 的計畫 `docs/superpowers/plans/2026-11-30-異聞-第284批.md`）。親自驗（同上的環境規矩）："
+    "①三樣（自己開過的路牌狀態、尋異符整條、多條岔路的全圖）：每一樣對程式看軌真的走到了（輸出檔裡 grep 得到那個狀態、扣符前後的張數、全圖那一份）；各挑一句那一段的規則改掉跑單軌 `compare`，紅不紅——至少自己另挑兩句它表裡沒有的（例：重問那一次扣不扣、放下扣不扣、開滿之後的判斷）。"
+    "②擺法：經公開路由還是直接寫；直接寫的每一處理由成不成立、寫的值玩不玩得出來；假說書人的新草稿是不是原創的字、合格與不合格照它說的那樣被判（對 `writer` 的檢查）；記憶體裡調的數字段尾有沒有放回（try/finally）。"
+    "③舊段：改前的軌對改後的軌逐行比（至少 season21 與 test），第一個不同的行是不是新段的第一行；自己對自己跑三次全同；`covers_measure write` 改到的只有 `covers=`；docstring 的「走到」有沒有寫了其實沒走到的（should）、類別說明還有沒有 #354 之前的舊說法。"
+    "④`tourney`：把匣表改一格讓那兩個名號開不出（臨時改），軌是不是印了那一行並且失敗——兩邊都改的時候（base、head 都套同一個改動）比對是不是紅；計畫裡重挑名號的做法照著做一次挑得出來嗎。`sprout` 那一句 docstring 對輸出。"
+    "⑤開發在報告裡記的「遊戲那一側看到的怪事」，PM 要轉給 Joy 之前請你對程式各確認一次是不是真的（只確認、不修、不算這一波的 finding；跟交接第七節已經記的九件重複的標出來）。報告與輸出有沒有任何一處分得出誰是假人；新加的名字是不是原創、有沒有跟別的軌或內容撞；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+    "⑥**PM 的補充（合併之後）**：PM 把兩條線合在 develop `83913028b` 上成 `wave/AW`（Joy 12/01 下午合了 #349 門派四門獨門玩法、#358 在 week7／season21 打開元寶拆兩種與門派五個小開關），你看的是合好的這一筆（`4ed3bc416`）。**閘門 PM 已經先跑完**，你要跑單軌可以跑（暫存只放你自己的夾，`%TEMP%\\tianxia-wave-*` 一個檔都不准碰）。"
+    "PM 在這一筆上跑了 `same_behavior.py selftest --tracks yiwen,tourney,sprout,charter,abacus,garnet,letter`（三設定 21 組；字在 `C:\\Ray\\aq_pm\\sbAW\\sb.txt`，只讀）：全部一樣（跑兩次一樣、前半接後半一樣、改一個字抓得到）。`yiwen` 軌 season21 單跑一次的輸出在 `C:\\Ray\\aq_pm\\trAW\\yiwen-season21.txt`（1210 行、275 步，只讀）：**元寶拆兩種打開之後**，管理者補發的是五銖，尋異符用五銖買（訊息「五銖 -200（還剩 元寶 0、五銖 800）」），買了兩張之後 `seek` 是 `{have 2, on false, left 3}`、餘額 600，跟開發在 #358 之前讀到的一樣。"
+    "請你多判兩件：(a) 軌的 docstring、計畫與 emit 的標籤裡寫「元寶」的地方，在元寶拆兩種之後還對不對（例：寫「餘額」印的是哪一種、兩種加起來還是只印一種）——只列、不算這一波的 blocker；(b) 元寶拆兩種之後，尋異符這種兩種都收的商品「先扣五銖」這一條，`yiwen` 軌守不守得到（把先扣的順序反過來，這一軌紅不紅；不紅的話哪一軌會紅）。"
+))
+
+AW_WALK_LENS = dict(key="walk5", text=(
+    "**第 288 批：走查跟上異聞三（#354）、收第 285 批的小尾巴**（工具批，只該動 `scripts/webqa/`、`tests/web/test_webqa.py` 檔尾與計畫）。**不跑完整走查**（閘門同時在走）；可以帶 `--keep --rounds yw` 自己走一次 yw 回合讀圖（約 3 分；先列行程，有別的 `gate.py`、`selftest.py`、`wave_gate` 在跑就等或只讀 PM 在補充裡給的那一夾）。"
+    "①新加的每一景**讀圖**（淺色、深色、1280 各看）：真的拍到它說的東西嗎（全圖一條路與多條路、點進去重讀、「你開過了」的路牌、開滿、尋異符那一條、商城那一格、帶著符撞見）；等不到的是不是不拍、記一行；`must_reach.txt` 只加不減；`coverage.json` 的差對得上。尋異符那一條實際接在頁面的哪裡、375 寬擠不擠——照圖寫（這是第一次有人在真頁面看它，PM 要拿去給 Joy）。"
+    "②擺局面：符是經商城買的還是直接寫；直接寫的每一處理由成不成立、玩不玩得出來、走完有沒有放回；yw 回合原本的 20 景還在不在、圖跟基準比變了多少（變了的列出來，判是不是該變）；`serve.py` 改了什麼、會不會影響別的回合（它說的「只有這一回合開」對程式）。"
+    "③小尾巴：`stage_lib.mate` 的 `try/finally` 對不對（丟例外時 `st.world` 放回、例外照舊往外丟）；拿掉或改寫的那一條斷言之後，那一條測試還測得到真行為嗎；`main.mjs` 的差是不是只有註；`noise.py`、`compare.py` 的判定、aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）一行沒動。"
+    "④它量的：yw 三次的景數與必到、main 一次；有沒有在別人的重工作旁邊跑的（有就看它有沒有從證據裡標出來）。"
+    "⑤報告與輸出有沒有任何一處分得出誰是假人；計畫檔有沒有本機使用者資料夾的路徑。用完**只刪你自己開的那一個夾**。"
+    "⑥**PM 的補充（合併之後）**：PM 把兩條線合在 develop `83913028b` 上成 `wave/AW`（Joy 12/01 下午合了 #349 門派四門獨門玩法、#358 在 week7／season21 打開元寶拆兩種與門派五個小開關），你看的是合好的這一筆（`4ed3bc416`）。**閘門 PM 已經先跑完**（上面寫「閘門同時在走」那一句不算數了），完整走查的結果在閘門的夾裡；你要自己帶 `--keep --rounds yw` 走一次可以走。"
+    "PM 在這一筆上走了一次 yw 回合（自己對自己，圖留著）：`C:\\Ray\\aq_pm\\pyw\\out`（`summary.json`、`report.txt`；圖在 `_work\\yw\\head\\shots\\`，**只讀、不要刪**）——31 景 130 張、REAL 0、必到全到、317 秒。PM 自己看過新加 11 景的 375 淺色或深色各一張，都拍到它說的東西。"
+    "**請你對程式各確認一次是不是真的**（只確認、不修、不算這一波的 finding，寫在 summary 裡；PM 要拿去問企劃者要不要轉 Joy）：(1) 撞見異聞的那一趟不會收尾：之後不管放下還是走完，那一趟都停在 choosing，每次重新整理那張卡（`#outing-pop`，沒有「收起」）都蓋在江湖頁上、尋異符那一條被蓋住（`031_yw_seek_kept`）；是程式真的這樣，還是走查的擺法造成的；(2) `031_yw_seek_kept` 那張卡最上面是一塊空的米色框（沒有圖）——是那一趟本來就沒有圖、圖還沒載到、還是壞了；(3) 嵩山腳在江湖頁的印章寫「小險」、那一趟的卡寫「危險 ★」；嵩山腳的大圖是軍營加河那一張；(4) 自己開的那條路還沒走完時，路牌上自己那一條寫「0 足跡・某某走過」（`024_yw_mine`、`026_yw_full`）；(5) 商城裡尋異符那一格的圖是一張寫著「名」的紅帖（`027_yw_mall_seek`），跟易名帖有沒有共用一張、是不是佔位圖。"
+    "另外一件要你判：#349 之後門下頁（`web/zongmen.js`、`zongmen.css`）變了很多、#358 之後商城多了五銖——現有的走查哪幾景拍到這兩處的新樣子（讀 PM 那一夾與閘門的夾裡的圖，不用重走），哪些新畫面一景都沒有；列出來給下一個工具批。"
+))
+
+WAVES["AW"] = dict(
+    round2=True,
+    extra_lenses=[AW_COVER_LENS, AW_YIWEN_LENS, AW_WALK_LENS],
+    lines=[dict(name="行級 covers 與 #354 的比對軌", batches=[b286, b287]), dict(name="走查跟上 #354", batches=[b288])],
+    merge_port=8749, fix_port=8750,
+)
+
+
+AW2_BASE = "a82b97cf406c0954fd7dd8f068d92f875d742870"
+AW2_COMMON = [
+    "- **這一波只動工具**：`scripts/sb/`、`scripts/webqa/`、`tests/web/test_webqa.py` 檔尾、`tests/core/test_same_behavior_covers.py`（需要才動）、計畫檔。`tianxia/` 底下的程式、`web/`、`content/`、`server.py`、設定覆寫檔、`docs/superpowers/pm-workflows/` 一個字不動——**Joy 的包行為一個字不改**；看到不對的（規則怪、字錯、畫面缺）寫進回報的 report 給 PM，不要改。",
+    "- 基準 `" + AW2_BASE[:9] + "`（`wave/AW`：AW 波三批〔第 286～288 批〕加 develop `20ebba6fe`）。**Joy 2026-12-01 一天合了很多，都已經在基準裡、也都上線了**：下午 #349（門派四門獨門玩法：白馬寺度化、青旗寨聚義廳、嵩陽劍廬劍塚、潁川書院清議、門規與叛門；拿掉南華觀與鄉里結社、綠林山寨改名青旗寨；核心多 `core/zongmen_base.py`）、#358（week7、season21 打開元寶拆兩種 `mall.two_coins` 與門派五個小開關）；"
+    "晚上 #355（異聞四：定論與兆頭、逾時收回、讀不通與檢舉、管理者處理、異聞錄與全圖的路由、三十句正式開場）、#362（week7、season21 打開異聞 `yiwen.enabled`；要開季蓋章 `WorldState.yiwen_on` 才生效）、#363（條款 `2026-12-v4`）。**不要再合 develop**，照這個基準做完，PM 收。每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM、寫做到哪）。",
+    "- **為什麼有這一波**：AW 波的閘門（12/01 20:42～22:35，base `83913028b`、head `4ed3bc416`；結果在 `C:\\Ray\\專案\\天下大勢\\.local\\wave_gate\\4ed3bc41\\`，`result.json`、`web.txt`、`compare.txt`，**只讀**）整套、比對、走查的圖都綠，只紅一項：走查必到的景沒到 8 個（`extra:ml_claim`、`ml_withdraw_ask`、`ml_withdrawn`、`ml_sell_form`、`ml_listed`、`ml_market_ask`、`ml_market_bought`、`ml_look_wear`）——#358 之後走查發的是五銖，買不了只收元寶的東西。"
+    "PM 另外派了兩輪唯讀審查對 Joy 這五筆（結果只在 PM 手上，要點已經抄在各批的單子裡）：主機這邊的工具有四處沒跟上——比對軌買月卡與形象的段落是空走、走查的商城段到不了、#355 的新路由與管理者動作沒有軌也沒有景、四門玩法沒有任何一軌按過。這一波五批把它們補上。",
+    "- **五批同時在跑，分檔**：第 289 批（比對軌・元寶拆兩種）只動 `scripts/sb/tracks/abacus.py`、`censer.py` 與盤點到的其他買東西的軌；第 290 批（比對軌・異聞四）只動 `scripts/sb/tracks/yiwen.py` 與 `scripts/sb/base.py`；第 291、292 批（走查，同一條線先後做）只動 `scripts/webqa/` 與 `tests/web/test_webqa.py` 檔尾；第 293 批（比對軌・門派四門）只加一個新的軌檔。要動別批的檔就寫進 leftovers，不要動。",
+    "- **這一波誰都不跑 `covers_measure`（measure／analyze／write／verify）**：四條線合起來之後 PM 不花額度量一次。新開的軌（第 293 批）登記時 `covers=` 先照你讀程式判斷會碰到的包寫，PM 量完用 `write` 改正；改舊軌的不動 `covers=`。也不跑全軌的 `compare`、不跑完整十回合走查、不跑完整的走查 `selftest.py`（PM 合好之後跑閘門）。",
+    "- **要跑重的東西**（多軌的 `selftest`、任何一回合走查）之前先列行程（`Get-CimInstance Win32_Process` 找命令列裡有 `selftest.py`、`gate.py`、`covers_measure`、`same_behavior`、`wave_gate` 的）：別批同時在跑是正常的，**同一時間機器上最多兩件重工作**，已經有兩件就等（等的時候讀程式、寫計畫、寫軌碼、跑單一軌的 `run`）。你自己的暫存夾名字帶批號，不刪別人的夾，不碰 `%TEMP%\\tianxia-wave-*`。"
+    "分離啟動的長工作交回前要確定跑完了或整棵關掉了（`taskkill /PID <pid> /T /F`，再列一次行程確認），不要留在背景。暫存的大檔做完刪掉，只刪你自己開的夾。",
+    "- **環境**：模型網址 127.0.0.1:9，絕不連 11434；只用給你的埠；臨時腳本設 `TIANXIA_DB` 到你自己的暫存夾；單軌 `run` 要 `PYTHONHASHSEED=0`；不讀、不寫任何 `.local/` 檔（上面點名的閘門結果夾只讀除外）；輸出、軌的 docstring 與計畫裡不寫本機使用者資料夾的路徑、不寫任何一處分得出誰是假人的字（軌檔照現成的寫法稱呼座位）。新取的名號要原創、不跟別的軌或內容撞（`git grep` 過）。時間上限 4 小時；到了把做好的推上去、交，沒做完的寫 leftovers。",
+    "- **回報裡都要有**：改了哪些檔；每一段走到了什麼、還走不到什麼；mutation 的表（改了哪一句、哪一軌紅在哪一段）；`selftest` 或走查 A 對 A 的最後一行原樣貼；在遊戲那一側看到的怪事（只記不改）；要 PM 在文件輪改的句子（導覽、包的 README「比對軌」那一段）放 docs。",
+]
+
+
+def b289():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第289批.md"
+    return batch(289, "工具批第 289 批：比對軌跟上元寶拆兩種（Joy #358）——買月卡、買形象的段落不再空走，`abacus` 守新規矩", "core_shared", "dev/sb-coins-289", plan, "8751～8754", AW2_COMMON + [
+        "- **發生了什麼**：`mall.two_coins` 開著時，`mall.json` 裡 `coin: \"paid\"` 的商品（月卡 `card_30`、官方形象 `look_*`、自建形象 `look_order`、市集 `look_market`、招式 `move_basic`／`move_order`；照檔數一次）只收元寶（儲值得來的；`core/services.paid_only`），其餘商品兩種都收、先扣五銖；管理者補發 `mall_reissue` 不帶 `coin` 就是送的那一種（五銖；`mall/actions.admin_reissue(..., coin=\"gift\")`，路由 `mall/routes.py` 的 `_coin`）；封測發放也是五銖。規矩在 `docs/guide/商城.md`「元寶與五銖」與 `tianxia/features/mall/tests/test_mall_two_coins.py`，**先讀**。"
+        "審查對程式讀出來的（還沒實跑確認——**你的第一件事就是實跑確認**）：`abacus`（守商城每一條路的那一軌）用 `self.reissue(...)`（`mall_reissue` 沒帶 `coin`）發錢再買 `look_moying`（`abacus.py` 約 145 行）、`card_30`（約 164 行）：season21、week7 現在買不成，後面領月卡、退款、扣回那幾段是空走；`censer` 的「買了月卡」「扣了月卡一點」那一段（`censer.py` 約 158 行，`fund()`）同樣。兩邊一樣所以不紅，是空的。",
+        "- **①盤點（寫進計畫，不超過 80 行）**：每一軌裡買東西的每一處（`git grep -n \"mall/buy\\|mall_reissue\\|look_order\\|order_move\\|market\\|card_30\" scripts/sb`）：買的是哪一樣、是不是只收元寶的、season21／week7／test 三種設定下現在各回什麼（**實跑那一軌的 `run`、讀輸出**；test 設定 `two_coins` 關著）。列成表：哪幾處現在買不成、後面連帶空走的是哪幾段。別漏了不經商城頁的（畫坊 `looks` 的下單與市集；論劍禮匣開出的免費絕招動畫不花錢——照程式確認）。",
+        "- **②改軌**：`abacus`、`censer`（與盤點到的其他軌）照新規矩走——要買只收元寶的東西，先用管理者補發**元寶**（`mall_reissue` 帶 `coin`，值照 `mall/routes.py` 的 `_coin` 認的寫；這是公開的管理者工具，不是直接寫狀態）。`abacus` 要守的新東西各走一格：用五銖買只收元寶的（被擋，印出那一句與 `/api/mall` 那一格的 `can` 與原因）、補了元寶之後買成、兩種都收的商品先扣五銖（五銖不夠時怎麼扣，照程式擺一格）、月卡當場回的與每天領的是哪一種、退月卡時先從哪一種扣回（`docs/guide/商城.md` 寫的那幾句各對一格）、管理者頁（`/api/admin/mall` 或程式現在的路由）兩種餘額與帳本的 `coin` 欄。"
+        "**三種設定都要走得通**：test 設定 `two_coins` 關著，帶 `coin` 的補發照程式會怎樣就印怎樣，不要為了它分岔（真的要分岔就讀 `/api/mall` 回的東西決定、不讀設定）。舊段的步數與順序能不動就不動；改了的在計畫寫「第一個不同的行是哪一行、為什麼」。",
+        "- **③驗**：每一條改過的軌 `same_behavior.py selftest --base <解開的那一份程式的夾> --tmp <夾> --tracks <軌>` 三設定都「跑兩次一樣、前半接後半一樣、改一個字抓得到」，最後一行原樣貼。mutation（單軌、season21，改一句、`run` 兩次逐行比）至少四句：`paid_only` 那一道判斷、先扣五銖的順序、退月卡先從哪一種扣回、補發的 `coin` 預設值——要紅，列表。",
+        "- **不做的**：走查那一半（第 291 批）；門派四門（第 293 批）；`mall/howto.py` 那一句「撥 N 元寶」對不上（補發的是五銖；Joy 的包，列進 report）。",
+    ] + AK_ENV, custom=True)
+
+
+def b290():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第290批.md"
+    return batch(290, "工具批第 290 批：異聞四（Joy #355）補進 `yiwen` 軌——管理者的五個動作、檢舉的各種組合、往季、關著的 404；別的軌不再有機會撞見異聞", "core_shared", "dev/sb-yiwen-290", plan, "8755～8758", AW2_COMMON + [
+        "- **先讀**：#355 的兩份計畫（`docs/superpowers/plans/` 底下檔名含「異聞-第285批」「異聞-第286批」；它自己叫第 285、286 批，跟主機的工具批不是同一件事，主機這邊一律叫它「#355」）、`tianxia/features/yiwen/README.md`、導覽 `docs/guide/大勢人物與賽季.md`「異聞」那一節、包的 `actions.py`（`report`、`admin_*`、`world_step`、`_settle`、`_credit`、`book`、`tale_view`、`on_sync`）、`routes.py`、`store.py`、`tianxia/core/tuning/yiwen.py`；現行的 `scripts/sb/tracks/yiwen.py`（docstring 與每一段）。",
+        "- **現況**：`yiwen` 軌後半是 branches、reports、mine、tree、seek、verdict（PM 併 #355 時兩邊都留：reports 在 tree 段的易名之前、verdict 會快轉時間所以排最後；season21 單跑 289 步每一段都有東西——你先自己跑一次三設定的 `selftest` 當起點，紅了先修到綠再加東西）。#355 自己加的 reports、verdict 兩段走到：`GET /api/yiwen/book`（這一季）、`GET /api/yiwen/tale/<tid>`、`POST /api/yiwen/report` 的 scene／unreadable（一人）與 scene／abuse（三人到門檻先遮、同一人第二次不算、沒看過的人 404）、管理者 `yiwen_keep` 與 `/api/admin` 的 `yiwen` 鍵、快轉過定論。",
+        "- **還走不到的（照這張表補；擺得出來就走一格、印出結果，擺不出來寫進 docstring「走不到的」與計畫）**：(a) `closed` 段（異聞關著的那一季）加打三條新路由與五個管理者動作，期待 404（程式回什麼就印什麼）；(b) 檢舉：target=words（自己說寫成的那一幕與第一步）、不合法的 target／kind、kind=unreadable 配 target=words、**讀不通到門檻**（`unreadable_reports` 與 `unreadable_share`：照程式湊夠人，看那一幕變成梗概）、整則撤下之後與別季的幕檢舉回什麼；"
+        "(c) 管理者其餘四個動作各一格，印之後的卡、全圖、異聞錄：下架一幕（`yiwen_remove_scene`）、抹掉原話（`yiwen_remove_words`）、撤下整則（`yiwen_remove_tale`：旁邊正走著的人下一次同步看到什麼）、禁寫與解禁（`yiwen_mute`，days=0 解禁；禁寫之後那個人的卡上「自己說」那一格的狀態、按現成的做法開新路還行不行）、`keep` 對 words；不是管理者的人打這些動作回什麼；"
+        "(d) verdict 段多印：那一條戰線的推力前後（兆頭 `omen_push`；軌上只有幾個足跡多半是沒有兆頭的那一支——照程式湊得出兩軍足跡差就湊一則有兆頭的，湊不出寫進走不到）、發掘者的名望與江湖紀錄（`_credit`）、撞見了一幕都沒寫的人過了 `pending_hours` 名額放回與他下一次同步看到的那一句；(e) 往季：`/api/yiwen/book?season=<上一季>` 與往季那一則的 `tale`（軌的前半在第一季、後半在第二季，上一季有則）；定論之後還能不能重走、走完之後卡上的定論框（只印，不判對錯）。",
+        "- **怎麼擺**：全部經公開路由、選單與管理者動作（`self.do(ADMIN, ...)`）。新段接在現有的段之間或之後都可以，但 **verdict 之前的每一段步數不動**（改前的軌對改後的軌逐行比，第一個不同的行是新段的第一行或 verdict 段裡你加印的那一行）；會快轉時間、會撤則的排在最後。記憶體裡調的數字段尾放回（try/finally）。直接寫狀態只在手冊「AT 波」第 7 條准的情形，每一處在計畫寫理由。新加的假說書人草稿原創。",
+        "- **別的軌不再有機會撞見異聞**（PM 定）：異聞在 season21、week7 開著之後，別的軌與座位每一次探索有 `discover_chance`（0.0002）的機會撞見、之後選單被撞見卡接管、後面的步驟安靜地落空，兩邊一樣所以不紅。在 `scripts/sb/base.py` 開世界的共同處把 `yiwen.discover_chance`、`rewalk_chance` 在記憶體壓成 0（兩邊都套；設定沒有 `yiwen` 這一格的舊 base 要走得過），`yiwen` 軌自己要的機率自己設（它現在每一段都自己設再放回的話就只要確認放回的值是 0 也對；`seek` 段「回到原本的機率」那幾格對一次）。"
+        "做之前先量一件事寫進計畫：現在（壓成 0 之前）三設定全軌有沒有哪一軌真的撞見過（不用全跑：寫一個小腳本照 `rules.roll` 的算法與各軌的帳號鍵算，或在 `_discover` 命中時記一行跑幾條探索多的軌；算不出來就照實寫沒量）。壓成 0 之後 `yiwen` 以外挑三條探索多的軌（例 `roam` 類、`sortie`、`progress`）跑 `selftest` 確認照舊。",
+        "- **驗**：`yiwen` 三設定 `selftest` 全同、改一個字抓得到；mutation（單軌 season21）至少六句各紅在你加的那一段：讀不通的門檻、abuse 先遮的門檻、`admin_remove_words` 換掉原話的那一句、禁寫擋「自己說」的那一道、撤整則之後 `on_sync` 清卡、往季異聞錄的季別過濾——列表。`tests/core/test_same_behavior_covers.py` 與 `scripts/test_for.py` 挑的跑過。",
+        "- **只記不改、放進 report 的**（唯讀審查已經確認屬實的幾條，你在軌上看到同樣的現象就標「同審查」不用再查）：定論句會拼出「那那面旗」（13 個開場的 `thing_word` 自己帶「那」）；被遮的原話在重放那一句回話與路牌的 label 裡原樣露出；讀不通到門檻之後管理者沒有還原的路；禁寫的期限用季鐘、跨季不清；異聞錄把別人還在寫的則也列出來、點進去 404；管理頁禁寫的確認字寫「開新路都灰掉」但程式只擋自己說。",
+    ] + AK_ENV, custom=True)
+
+
+def b291():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第291批.md"
+    return batch(291, "工具批第 291 批：走查跟上元寶拆兩種（Joy #358）——商城那八個必到的景拍回來、只收元寶的灰格一景；別的回合不再有機會撞見異聞", "core_shared", "dev/walk-coins-291", plan, "8763～8768", AW2_COMMON + [
+        "- **發生了什麼**（規矩同第 289 批那一段：`docs/guide/商城.md`「元寶與五銖」、`tianxia/features/mall/tests/test_mall_two_coins.py`，先讀）：走查 `scripts/webqa/stage_lib.py` 的 `give_ingots` 記的是送的那一種（五銖），extra 回合 `flows/extra.mjs` `mall_buy` 那一段的自建形象下單（`look_order`，只收元寶）回 `pid None`，後面整串到不了；月卡那一格是灰的。閘門的 `web.txt` 列了沒到的 8 景；`must_reach.txt` 約 587～600 行是那一段的必到名單。",
+        "- **第一件事**：帶 `--keep --rounds extra` 在基準上自己對自己走一次 extra 回合（約 13 分；先列行程），開圖與 `dom\\`：`ml_` 開頭的每一景現在拍到的是什麼（哪幾景還在、但拍到的是買不成的樣子——例月卡灰格、餘額是五銖），列成表寫進計畫。別的回合裡買東西的每一處也盤一次（`git grep -n \"give_ingots\\|look_order\\|mall-pick\\|market-buy\\|card_30\" scripts/webqa`）：main 的商城與萬寶閣、v 的畫坊、yw 的尋異符（兩種都收、照舊用五銖買得成）、其他；受影響的列出來。",
+        "- **①`stage_lib` 補發元寶的幫手**（或 `give_ingots` 多一個參數）：帳要跟管理者補發元寶那條公開的路（`mall_reissue` 帶 `coin`）寫出來的一樣——讀 `mall/actions.admin_reissue` 怎麼記，照它；能直接打管理者那條路由就打（走查有管理者帳號的回合），不能才直接記帳（照手冊「AT 波」第 7 條在計畫寫理由：玩得出來的值）。`tests/web/test_webqa.py` 檔尾補一條對行為的測試（發了元寶之後 `/api/mall` 那一格買得起、發五銖的買不起）。",
+        "- **②extra 回合 `mall_buy` 那一段**：需要元寶的地方發元寶，讓那幾個必到景照舊拍到真的東西（月卡買成、領今天的份、自建形象下單與撤回、上架、對方買走、穿上）。**另加兩景**（進 `must_reach.txt`，名字沿用 `ml_` 前綴）：只有五銖的人看到的只收元寶那一格（灰的、寫了原因）；兩種餘額都有的人的商城頂上（元寶與五銖兩個數字）。別的回合照盤點的結果：受影響的修、不受影響的不動。",
+        "- **③別的回合不再有機會撞見異聞**（PM 定）：異聞在 season21、week7 開著之後，yw 以外的回合每一次探索有 0.0002 的機會撞見，之後那一趟的卡蓋住江湖頁、後面的點擊落空，兩邊一樣所以不紅。`serve.py` 在 **不是 yw 的回合** 把 `yiwen.discover_chance`、`rewalk_chance` 在記憶體設成 0（設定沒有 `yiwen` 這一格的舊 base 要走得過：照 yw 段現成的 `getattr` 守法）；yw 段那幾行的註（「異聞在每個設定都關著，別的回合不會撞見」）照現況改寫，`enabled = True` 那一項先留著（base 可能還是 #362 以前的）。",
+        "- **量**：extra 回合 A 對 A 三次（必到全到、REAL 0、三次景數一樣）；動到 `stage_lib.py` 與 `serve.py` 所以 main 回合 A 對 A 一次（約 46 分，排在最後、等空了才跑）；其他有改到 flow 的回合各一次。`coverage.py build/check`，差對得上。`tests/web/test_webqa.py` 全綠；`scripts/test_for.py` 挑的跑過。",
+        "- **不准的照舊**：aa 門檻（100 px、12 級）、`BLEND_MAX_LEVELS`（3）不動；不開新的雜訊類、白名單、遮罩；不用固定睡幾秒當修法；`must_reach.txt` 只加不減；等不到就不拍、記一行（手冊「AT 波」第 5 條）。**不做的**：異聞四的新景（第 292 批接著你做）；門派四門的景（之後的工具批）。",
+    ] + AK_ENV, custom=True)
+
+
+def b292():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第292批.md"
+    return batch(292, "工具批第 292 批：走查跟上異聞四（Joy #355）——異聞錄、全圖重讀、定論框與小印、讀不通與檢舉、被遮的一幕、管理頁「異聞檢舉」", "core_shared", "dev/walk-yiwen-292", plan, "8769～8774", AW2_COMMON + [
+        "- **你接第 291 批**（同一條線，前一批的 head 是你的基準；它動的是 `stage_lib.py`、`flows/extra.mjs`、`serve.py` 非 yw 回合那兩行、`must_reach.txt` 的商城段、`coverage.json`）。**先讀**：#355 的兩份計畫（`docs/superpowers/plans/` 底下檔名含「異聞-第285批」「異聞-第286批」；主機這邊一律叫它「#355」）、`web/yiwen.js`、`web/yiwen.css` 在 #355 改了的地方（`git log --oneline -8 -- web/yiwen.js`）、`web/admin.js` 的「異聞檢舉」、`web/jianwen.js` 與 `web/app.js` 的異聞錄入口、第 288 批的計畫（yw 回合現在怎麼擺）。",
+        "- **第一件事**：帶 `--keep --rounds yw` 在你的基準上自己對自己走一次 yw 回合（約 5 分；先列行程），開圖與 `dom\\`：現成 31 景裡哪幾景的畫面被 #355 改了（每一幕多了「讀不通」鈕與點點、收尾卡多了定論框、兩張全圖的署名與定論），列成表寫進計畫——只列，不用修（兩邊一起變）。",
+        "- **①補景**（`flows/yw.mjs`；每一樣擺得出來就拍、進 `must_reach.txt` 的 yw 段；擺法先找公開的路：`c.api(帳號, 路徑, body)` 打公開路由與管理者動作、畫面上點）：(1) 異聞錄整頁——從見聞頁那一塊匾進去一景、從「江湖史」最上面的入口進去一景；(2) 異聞錄裡點一則看全圖、展開其中一幕重讀；(3) 管理者快轉過定論的時刻（`fast_forward`，照 `tuning/yiwen.py` 的 `verdict_hours`）之後：狀態小印（定論／眾說／未竟／你走過，照程式有哪幾種擺得出幾種拍幾種）、卡上的定論框、入口的紅點與點掉之後；"
+        "(4) 一幕上的「讀不通」與檢舉——點點打開、各按一次之前與之後；(5) 被遮的一幕——yw 回合現成的幾個帳號裡三個人檢舉同一幕（門檻照程式），那一幕在別人眼裡的樣子；(6) 管理頁的「異聞檢舉」清單（照 c 回合進管理頁的做法），按「看過沒事」之後那一幕回來；有餘力再拍下架一幕、撤整則之後異聞錄只留標題的樣子；(7) 撞見了一幕都沒寫、過了 `pending_hours` 被收回的人看到的那一句。"
+        "往季一列（要換季）擺不出來就不拍、記一行；有兆頭的定論句（要兩軍足跡差）擺不出來就只拍沒有兆頭的那一種。會快轉時間、會撤則的景排在回合最後，別讓前面 31 景的局面變了（前 31 景的景名、順序、張數不動：A 對 A 之外，拿第 291 批的 head 當 base、你的當 head 走一次 yw，前 31 景 REAL 0）。",
+        "- **②讀圖**：新加的每一景淺色、深色、1280 各看一張，真的拍到它說的東西才進必到；在計畫寫每一景拍到什麼。看到畫面上不對的（字疊在一起、被遮的原話從別處露出來、空框、375 寬擠）寫進 report，不改。唯讀審查已經確認的兩條你會在圖上看到，標「同審查」：定論句拼出「那那…」；被遮的原話在路牌的字與重放那一句裡露出來。",
+        "- **量**：yw 回合 A 對 A 三次（必到全到、REAL 0、三次景數一樣）；`coverage.py build/check`，差對得上新走到的檔；`tests/web/test_webqa.py` 全綠；`scripts/test_for.py` 挑的跑過。沒動 `stage_lib.py` 就不用再走 main（動了就 A 對 A 一次，排最後）。**不准的照舊**（aa 門檻、`BLEND_MAX_LEVELS`、不開新雜訊類、不固定睡、`must_reach.txt` 只加不減、等不到就不拍記一行）。",
+    ] + AK_ENV, custom=True)
+
+
+def b293():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第293批.md"
+    return batch(293, "工具批第 293 批：新開一條比對軌守門派四門獨門玩法（Joy #349）——度化、聚義廳、劍塚、清議、叛門與門規", "core_shared", "dev/sb-sects-293", plan, "8775～8778", AW2_COMMON + [
+        "- **先讀**：`tianxia/features/zongmen/README.md`、導覽 `docs/guide/散人與玩家互動.md`「門派」那一節（「四門獨門玩法」）、包的 `life.py`、`tomb.py`、`qingyi.py`、`actions.py`、`routes.py`、`rules.py`、`bots.py`、核心 `tianxia/core/zongmen_base.py`、`tianxia/core/tuning/zongmen.py`；現成拜入門派的軌怎麼擺（`scripts/sb/tracks/allegiance.py` 的門派兩格、`tourney.py` 的 seat、`charter.py`）；新軌怎麼開（最近開的軌檔與 `scripts/sb/base.py`、手冊第十五節 G 系列寫軌的規矩、`docs/guide/量表與教訓.md` 比對軌那一段）。",
+        "- **現況**（唯讀審查對 `scripts/sb` 全找過）：四門的公開動作沒有任何一軌按過，只有拜入白馬寺與青旗寨、每一軌同步時順帶跑到的 `life.sync`。#358 之後 week7、season21 五個小開關都開著（`baima_on`、`lulin_on`、`songyang_on`、`academy_on`、`traitor_on`）；test 設定沒有門派，那一種設定這一軌照樣要走得過（兩邊一樣、多半是空的，照實寫進 docstring）。",
+        "- **開一條新軌**（只加一個檔 `scripts/sb/tracks/<名>.py`；軌名照現成的取法取一個原創的英文字，先 `git grep` 沒撞；`selftest` 用的「改一個字」挑一句這一軌一定走到的規則）。四門各擺一兩個真人帳號到門所在地，全部經公開路由、選單與卡上的鈕；優先序（擺得出來的先做，時間不夠的寫 leftovers）："
+        "(1) **青旗寨**：上繳（`zongmen_give`：0、負數、超過身上、剛好）、分贓、上供、攻寨、交錢下山（`zongmen:leavepay`）、硬闖下山（`zongmen:leave`）掛叛徒、原門派的人截殺叛徒（清理門戶：不受同一對冷卻的那一道、多拿的那一份）；(2) **白馬寺**：寺裡的人截殺時按「點化」（`arg: spare`）到度化滿、強行入寺、受戒期間能做什麼、還俗（`zongmen:return`／`zongmen:stay`）；寺裡的人不點化直接拿東西的那一格（破戒）；"
+        "(3) **嵩陽劍廬**：葬劍（`zongmen:bury`；季末前後的條件照程式擺）、問劍一天一次（`zongmen:ask:`）、試劍帖（`zongmen:ticket`）、切磋打贏撿殘頁（事件 `spar_win`）、婉拒切磋掛的那一筆；(4) **潁川書院**：玩家卡上的品評（`qingyi`）、附議滿了上榜（`zongmen_second`／`zongmen:second:`）、來辯（`zongmen:debate:`）、聯名上書（`zongmen:petition`）；(5) 門派給的四階素材挑一樣（`zongmen_claim`：合法與不合法的 id）、欠的賞在對方同步時領；(6) 門規的罰各觸發一次（`zongmen_base.VOWS`：照表有哪幾條擺幾條），印名帖或玩家卡上的小印；(7) 舊存檔：一個還掛著已經拿掉的門（`nanhua`）的人同步之後回散人——這一格只能直接寫存檔才擺得出來，照手冊「AT 波」第 7 條在計畫寫理由；"
+        "(8) 一個小開關關著時那一門的路由與選項（在記憶體關一個、段尾放回：回 404 或選項不見，照程式印）。座位（`register_bots`）要不要加一段讓座位站在四門所在地、印它們按了什麼（`zongmen/bots.py` 的 `LIFE_SCORES`、`peers/bots.py` 的 spare）——擺得出來就加，輸出照現成座位段的寫法，**任何一處都不能分得出誰是座位**。",
+        "- **怎麼擺的規矩**：擲骰的結果兩邊保證一樣才直接用（同一份程式同一顆種子）；要湊局面（度化到滿、公庫有錢、季末前後）優先用公開動作重複做、管理者快轉、記憶體裡調門檻（try/finally 放回），直接寫狀態每一處在計畫寫理由。前半／後半（`PHASES_FIRST`／`PHASES_SECOND`）照現成的軌分，跨季留的東西（劍塚、欠的賞）擺在換季前後各印一次最好。",
+        "- **驗**：三設定 `selftest`（跑兩次一樣、前半接後半一樣、改一個字抓得到），最後一行原樣貼；mutation（單軌 season21）每一門至少兩句、門規與叛門各一句，各紅在哪一段列表；`tests/core/test_same_behavior_covers.py` 跑過（軌的數目寫死在哪一條測試裡就照實改那個數字，寫進回報）；`scripts/test_for.py` 挑的跑過。`covers=` 先照你讀程式的判斷寫，PM 合好之後量。",
+        "- **只記不改、放進 report 的**（唯讀審查已經確認屬實、你在軌上看到同樣的現象就標「同審查」）：清議的 `verdict_until` 用上一季的世界秒、記號可能掛到新的一季快結束；清理門戶每贏一次給一份四階、沒有上限、不受冷卻與護身；設伏拿東西不算破戒；分贓的門檻是「有上繳過」；上供固定 800 兩給每個度化的人一顆丹；`zongmen/actions.py` `raid_win` 在有戰報草稿時度化與清理門戶的句子不出來（效果照樣發生）；書院截殺的罰那一句沒進訊息；`debate` 沒看 `academy_on`；`LEAVE_RUN_CONFIRM` 在 `traitor_on` 關著時仍說會掛叛徒。",
+    ] + AK_ENV, custom=True)
+
+
+WAVES["AW2"] = dict(
+    round2=True,
+    extra_lenses=[],
+    lines=[
+        dict(name="比對軌・元寶拆兩種", batches=[b289]),
+        dict(name="比對軌・異聞四", batches=[b290]),
+        dict(name="走查・元寶拆兩種與異聞四", batches=[b291, b292]),
+        dict(name="比對軌・門派四門", batches=[b293]),
+    ],
+    merge_port=8761, fix_port=8762,
+)
+
 
 def leftovers_for(path):
     """上一波每一批回報的 leftovers，有寫到批號的歸給那一批（一句可以歸給好幾批）。"""
@@ -2863,6 +3457,7 @@ def main():
     ap.add_argument("--merged-head", default="", help="合併已經做完（下一波已從這一筆開工）：收尾不再合")
     ap.add_argument("--stop-after-merge", action="store_true", help="只合併就回來，閘門之後另外叫（企劃者 11/07：波與波疊著跑）")
     ap.add_argument("--docs-alongside", action="store_true", help="文件輪只動文件，跟閘門同時跑")
+    ap.add_argument("--gate-result", default="", help="PM 先自己跑完的閘門 result.json：收尾不再跑閘門，審查在閘門之後才開（AV 波第 3 條）")
     ap.add_argument("--opus", action="store_true", help="每一批都用 Opus（沒有逐批審查時比較保險）")
     ap.add_argument("--leftovers", default="", help="上一波開發回來的 built（JSON 檔）：寫到某一批的 leftovers 接進那一批的派工")
     a = ap.parse_args()
@@ -2897,7 +3492,10 @@ def main():
             args["stop_after_merge"] = True
         if a.docs_alongside:
             args["docs_alongside"] = True
-        name = f"wave-{a.wave}-merge.js" if a.stop_after_merge else f"wave-{a.wave}-finish.js"
+        if a.gate_result:
+            gate_text = Path(a.gate_result).read_text(encoding="utf-8")
+            args["gate_done"] = {"green": bool(json.loads(gate_text).get("green")), "result": gate_text}
+        name =f"wave-{a.wave}-merge.js" if a.stop_after_merge else f"wave-{a.wave}-finish.js"
     else:
         args["stop_after_build"] = True
         args["lines"] = [dict(name=l["name"], base=a.base, batches=[f() for f in l["batches"]]) for l in w["lines"]]

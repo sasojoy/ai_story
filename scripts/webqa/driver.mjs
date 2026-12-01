@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { freeze, landed, sameWindow, FLIPPED, SHOT_VIEWS, STYLE_VIEWS, STABLE_SIG, WALK_STYLE_DUMP, LAYOUT, VOLATILE, CANVASES, DOM_TEXT, CSS_RULES, SCROLLER } from "./snippets.mjs";
+import { freeze, landed, sameWindow, FLIPPED, IMG_LOADS_WATCH, IMG_LOADS_READ, needsFlush, SHOT_VIEWS, STYLE_VIEWS, STABLE_SIG, WALK_STYLE_DUMP, LAYOUT, VOLATILE, CANVASES, DOM_TEXT, CSS_RULES, SCROLLER } from "./snippets.mjs";
 
 const [label, PAGE, API, OUT, CHROME_PORT] = process.argv.slice(2);
 const ROUND = process.env.QA_ROUND || "c";
@@ -74,7 +74,14 @@ async function py(code) {
 }
 
 // ---- chrome / CDP ----
-const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
+// Batch 276: --disable-lcd-text. At 1280 (dpr 1) the compositor chose LCD text on one side and grayscale on the other at random, fixed
+// when the page first draws a scene picture (y 016/017 so_result/so_rounds, yw 002, cs 001, c 051/052; batches 272-274). With every
+// text grayscale that choice is gone. Tried first, one at a time, the y round under load: --disable-checker-imaging 3 walks red 1,
+// --disable-partial-raster 2 red 1, --force-color-profile=srgb 4 red 1 (the same scenes, the same pixels), --disable-threaded-compositing
+// leaves Page.captureScreenshot unanswered. The flag's own rounding (the z round's admin tab pills, 127-131 px, 2 levels) is
+// noise.py lcd-off-blend: at most 3 levels a channel, DOM and styles the same. Both sides of a walk run this one driver, so both have it.
+// Batch 277 brings it back (reverts 7600d20f3) with 1280 styles dumped on every scene (shootWindow), so "styles the same" is shown there.
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--disable-lcd-text", "about:blank"], { stdio: "ignore" });
 let ws, seq = 0, sceneNow = "(start)";
 const pending = new Map();
 const report = { label, round: ROUND, facts: {}, console: [], exceptions: [], http: [], failed: [], statics: {}, scenes: {}, steps: [], apiCalls: [], pyErrors: [] };
@@ -169,7 +176,15 @@ async function grab(file) {
   hashes[file] = sha(buf);
   writeFileSync(join(SHOTS, file), buf);
 }
+// Batch 273: Chrome can answer getComputedStyle's margin-left/right: auto with a stale used value. main:zh_share/zh_send at 1280 (and
+// any scene with a layer open: body.layer-open is position: fixed): the shell sat at 312.5 px by getBoundingClientRect on both sides while
+// getComputedStyle said 0px, the margin of an earlier 375 layout, on about four scenes in ten at random, and a forced layout did not
+// change it. Measured on --only accounts,rich,seasonend, three walks each: 0px on 16 of the 36 zh_ windows before, on none of 78 windows after. Lay html and body out
+// once a hair narrower (padding-right 0.5px) and once again as they are, so every box under them is laid out anew, then read. Nothing is
+// changed for what is read: both style attributes are put back as they were, before the dump.
+const RELAYOUT = `(() => { const els = [document.documentElement, document.body].filter(Boolean); const had = els.map((e) => e.getAttribute("style")); for (const e of els) e.style.paddingRight = "0.5px"; void document.documentElement.offsetWidth; els.forEach((e, k) => { if (had[k] === null) e.removeAttribute("style"); else e.setAttribute("style", had[k]); }); void document.documentElement.offsetWidth; return 1; })()`;
 async function dumpStyles(id, view, facts) {
+  await ev(RELAYOUT);
   const d = await ev(WALK_STYLE_DUMP);
   facts.sty[view] = sha(d.els.map((r) => r.join(" ")).join("\n"));
   writeFileSync(join(STY, `${id}__${view}.json.gz`), gzipSync(JSON.stringify(d)));
@@ -187,14 +202,60 @@ async function taleReady() {
     taleBudget -= 200;
   }
 }
-// One window of a scene: its pictures (the first, then the scrolled ones) and, at 375-light and the main 1280, its styles. Returns the layout read before the first picture.
+// Batch 277: a picture the page loads late (loading="lazy": main wb_tie, the shop cards' pictures at 375-light __s1 come in only when
+// scrolled to) was in on one side and not yet on the other. Before each picture of a window, wait until no <img> inside the window is
+// still loading (complete false), checked every 50 ms, at most 3 s a picture and a budget for the walk, like taleReady. A condition, not a
+// fixed wait; both sides run this one driver. Out of time: shoot anyway and say so.
+// Batch 281: out of time is also kept on the scene, facts.picsLate [window, ms waited, pictures still out] (the scene shoot() is on, sceneFacts),
+// so compare.py lists it in info "pictures not in" and gate.py in summary.json and report.txt. Only to be seen: it decides nothing.
+let picBudget = 60000;
+let sceneFacts = null;
+const PICS_OUT = `(() => { const h = innerHeight, w = innerWidth; let n = 0; for (const im of document.images) { if (im.complete) continue; const r = im.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < h && r.right > 0 && r.left < w) n++; } return n; })()`;
+async function picturesIn(id, view) {
+  const t0 = Date.now();
+  for (;;) {
+    const n = await ev(PICS_OUT).catch(() => 0);
+    if (!n) return;
+    if (picBudget <= 0 || Date.now() - t0 >= 3000) {
+      log(id, view, "pictures not in", String(n));
+      if (sceneFacts) sceneFacts.picsLate = (sceneFacts.picsLate || []).concat([[view, Date.now() - t0, n]]);
+      return;
+    }
+    await sleep(50);
+    picBudget -= 50;
+  }
+}
+// Batch 282: the dpr flipped and back does not always draw the page anew. Main wb_tie at 375-light, 4 sides in 58 before: a lazy picture
+// that came in after the page last drew everything left the card background and shadow around it 1 level off, and the dpr flip drew that
+// same picture again. When a picture came in after the last scheme flip on this page (needsFlush, snippets.mjs), flip the colour scheme
+// at this dpr and wait for two frames drawn (FLIPPED), then mark the page; the caller sets the window back and waits for it to settle as
+// before. A condition, not a fixed wait; both sides run this one driver. facts.schemeFlip [window, ms, pictures loaded] is only to be
+// seen; not drawn (-1) is said and listed in compare info "scheme flip not drawn", it decides nothing.
+// Where it is asked (batch 285): shootWindow asks needsFlush on every window that is the same as the one before (sameWindow), on a
+// light scene or a dark one, at any dpr, not only a light scene's first window; it flips only when needsFlush says so.
+async function schemeFlush(id, v, d, facts) {
+  const [loads, flushed] = await ev(IMG_LOADS_READ).catch(() => [null, 0]);
+  if (!needsFlush(loads, flushed)) return;
+  await setView([...v.slice(0, 4), v[4] === "dark" ? "light" : "dark"], d);
+  const ms = await ev(FLIPPED(d));
+  await ev(`window.__qaFlushed = performance.now(); 0`);
+  facts.schemeFlip = (facts.schemeFlip || []).concat([[v[0], ms, loads.n]]);
+  if (ms < 0) log(id, v[0], "scheme flip not drawn (no frames in 1.5s)");
+}
+// One window of a scene: its pictures (the first, then the scrolled ones) and, at 375-light and 1280, its styles. Returns the layout read before the first picture.
+// Batch 277: 1280 dumps its styles on every scene, the light ones too. lcd-off-blend (noise.py) takes a 1280 picture's difference only
+// when both sides' styles at that window are shown the same; a light scene with no dump at 1280 could never show it (batch 276: selftest
+// card-bg-4 was taken, the card's background changed with nothing to say so). The dump comes after every picture of the window, so no
+// picture changes; RELAYOUT runs before it as on every dump.
 async function shootWindow(id, v, d, light, facts) {
-  // A light scene's first window is the one the scene before left behind: setting it again repaints nothing, and what is on screen is whatever
-  // the clicks redrew piece by piece. The battle card's countdown is rewritten every second over a filtered, half-clear picture, and a piece
-  // redrawn alone comes out one level off a whole-page paint, either way at random (batch 254, c round bt_watch_*, main dadian_left).
-  // Flip the dpr once first, so every picture follows a whole-page paint, like the dpr 2 scenes always did. Wait for two frames drawn at the
-  // flipped dpr, not a fixed time: with the machine busy 50 ms could pass with no frame, and the flip back then repainted nothing (1 in 6).
-  if (sameWindow(lastView, v, d)) { await setView(v, d === 1 ? 2 : 1); if ((await ev(FLIPPED(d === 1 ? 2 : 1))) < 0) log(id, v[0], "dpr flip not drawn (no new dpr in 1s or no frames in 1.5s)"); }
+  // A window the same as the one the scene before left behind (sameWindow; a light scene's first window is the usual case): setting it again
+  // repaints nothing, and what is on screen is whatever the clicks redrew piece by piece. The battle card's countdown is rewritten every
+  // second over a filtered, half-clear picture, and a piece redrawn alone comes out one level off a whole-page paint, either way at random
+  // (batch 254, c round bt_watch_*, main dadian_left). Batch 254 flipped the dpr once first, taking it for a whole-page paint. Batch 282
+  // found it is not always one: flipped back to the same dpr, the browser may keep the drawing it had, the bad one too (main wb_tie), so
+  // schemeFlush after it flips the colour scheme as well when a picture came in late. Wait for two frames drawn at the flipped dpr, not a
+  // fixed time: with the machine busy 50 ms could pass with no frame, and the flip back then repainted nothing (1 in 6).
+  if (sameWindow(lastView, v, d)) { await setView(v, d === 1 ? 2 : 1); if ((await ev(FLIPPED(d === 1 ? 2 : 1))) < 0) log(id, v[0], "dpr flip not drawn (no new dpr in 1s or no frames in 1.5s)"); await schemeFlush(id, v, d, facts); }
   await setView(v, d);
   if (!(await stable(v[1]))) facts.unstable = true;
   if (v[1] === 1280) await fixGutter(v, d, facts);
@@ -202,6 +263,7 @@ async function shootWindow(id, v, d, light, facts) {
   const sc = await ev(SCROLLER);
   const maxScreens = v[1] > 1000 ? (light ? 2 : 3) : (light ? 3 : 6);
   if (sc) await ev(`window.__sc.scrollTop = 0; 0`); else await ev(`window.scrollTo(0, 0); 0`);
+  await picturesIn(id, v[0]);
   await sleep(60);
   let f = `${id}__${v[0]}.png`;
   await grab(f); facts.shots.push(f); await volatileOn(f, facts, d);
@@ -209,6 +271,7 @@ async function shootWindow(id, v, d, light, facts) {
     const step = Math.max(200, sc.ch - 90);
     for (let y = step, n = 1; y < sc.sh - sc.ch + step && n < maxScreens; y += step, n++) {
       await ev(`window.__sc.scrollTop = ${Math.min(y, sc.sh - sc.ch)}; 0`);
+      await picturesIn(id, v[0]);
       await sleep(70);
       f = `${id}__${v[0]}__s${n}.png`;
       await grab(f); facts.shots.push(f); await volatileOn(f, facts, d);
@@ -217,7 +280,7 @@ async function shootWindow(id, v, d, light, facts) {
     // scrolling back folds and unfolds things (the kiln): same wait again before reading what the browser worked out
     if (facts.shots.length && facts.shots[facts.shots.length - 1].includes("__s") && !(await stable(v[1]))) facts.unstable = true;
   }
-  if (v[0] === "375-light" || (!light && v[0] === "1280")) await dumpStyles(id, v[0], facts);
+  if (v[0] === "375-light" || v[0] === "1280") await dumpStyles(id, v[0], facts);
   return first;
 }
 // A light scene's 375-light window, shot again on the same side with no reload, twice: once after a whole-page paint (the dpr flipped and
@@ -274,6 +337,7 @@ async function shoot(name, { light = false, toast = false, who = null } = {}) {
   const toastText = await ev(`(() => { const t = document.querySelector("#toast"); return t && t.classList.contains("show") ? t.innerText : ""; })()`);
   if (!toast) await ev(`(() => { let s = document.getElementById("__qa_notoast"); if (!s) { s = document.createElement("style"); s.id = "__qa_notoast"; s.textContent = "#toast{visibility:hidden!important}"; document.head.appendChild(s); } })()`);
   const facts = { toast: toastText, layout: {}, shots: [], sty: {}, vol: {}, unstable: false };
+  sceneFacts = facts;
   const dpr = light ? 1 : 2;
   for (const v of QUICK ? [] : VIEWS) {
     const d = v[1] > 1000 ? 1 : dpr;
@@ -498,6 +562,7 @@ try {
   await cdp("Profiler.startPreciseCoverage", { callCount: false, detailed: false });
   await cdp("Fetch.enable", { patterns: [{ urlPattern: "*fonts.googleapis.com*" }, { urlPattern: "*fonts.gstatic.com*" }] });
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: freeze({ mask: !process.env.QA_NO_MASK }) });
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: IMG_LOADS_WATCH }); // batch 282: what schemeFlush asks
   await setView(VIEWS[0], 1);
   if (process.env.QA_RESUME) {
     for (const [w, l] of ACCOUNTS) await api(w, "/api/login", { login: l, password: PW });

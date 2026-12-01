@@ -19,6 +19,7 @@ from tianxia.core import bounty_base
 from tianxia.core import guard_base  # 親衛隊長（殺手，第三批 Joy 2026-11-09「好」）：截殺時本人的威力 ×(1+Config.guard.perks)；第四批起也寫他在一旁的那一句（raid_lines）
 from tianxia.core import identity_base  # 綁手機才能截殺（帳號與客服第 205 批；核心，phone_gate 預設關）
 from tianxia.core import jieyi_base  # 結義第一批（Joy 2026-11-09）：義不相殘、替兄出頭；開關 Config.jieyi.enabled 關著時一個字不變
+from tianxia.core import zongmen_base  # 門派四門獨門玩法（Joy 2026-11-30「四個都做！」）：點化、門規、暗樁、清理門戶；小開關關著時一個字不變
 from tianxia.characters import name_key
 from tianxia.core import annal_base as annals
 from tianxia.core import presence
@@ -49,6 +50,8 @@ def is_shown(ctx, other: Game) -> bool:
         return False
     if jieyi_base.feud_against(ctx.content, ctx.world, ctx.state.player.name, them, ctx.now) is not None:  # 替兄出頭：不看陣營
         return True
+    if zongmen_base.purge(ctx.content, ctx.state, other.state):  # 清理門戶：原門派的人截殺叛徒，不看陣營
+        return True
     if mine is not None and theirs is not None and mine != theirs:
         return True
     return bounty_base.hunting(ctx.state, ctx.content, other.state.player.name)
@@ -76,13 +79,14 @@ def refusal(ctx, other: Game) -> str | None:
     w = s.world
     key = ctx._raid_key(s.player.name, them)
     last = w.raids.get(key)
-    if last is not None and w.time - last < cfg.pair_cooldown_seconds:
+    purging = zongmen_base.purge(c, s, other.state)  # 清理門戶：不受冷卻與護身
+    if last is not None and w.time - last < cfg.pair_cooldown_seconds and not purging:
         if w.clashes.get(key) == last:  # 那一筆是混戰寫的（翻地與爭搶）：照實寫交過手，不寫截殺過（FB-607）
             return RAID_AFTER_CLASH.format(them=them)
         return f"你不久前才截殺過{them}，過一陣子再說。"
     hit = w.raided.get(name_key(them))
     avenging = jieyi_base.feud_against(c, ctx.world, s.player.name, them, ctx.now) is not None  # 替兄出頭不看他剛被截過的護身
-    if hit is not None and w.time - hit < cfg.shield_seconds and not avenging:
+    if hit is not None and w.time - hit < cfg.shield_seconds and not avenging and not purging:
         if w.clashed.get(name_key(them)) == hit:
             return RAID_SHIELD_CLASH.format(them=them)
         return f"{them}剛被人截殺過，元氣未復，這時下手太不講江湖道義。"
@@ -109,7 +113,7 @@ def targets(ctx) -> list[tuple[str, str]]:
     return out
 
 
-def raid(ctx, other: Game) -> list[str]:
+def raid(ctx, other: Game, spare: bool = False) -> list[str]:
     """截殺 other：重驗、付體力、記冷卻，用本人的威力照單次判定打一場（從發起的人看）。輸的一方失一點銀兩（贏的拿走一部分）
     與一點氣血（不變成內傷）；他身上的防具照減損少扣、也只有他磨（裝備四欄 4.4、4.5）；贏的一方記一點本季貢獻；平手誰都不失什麼。
     雙方各一份戰報與一則江湖紀錄。被截殺的人騎的馬比較快時，開打之前先擲策馬脫身（raid_flee_odds、_raid_fled）。"""
@@ -121,7 +125,11 @@ def raid(ctx, other: Game) -> list[str]:
     s, c, cfg = ctx.state, ctx.content, ctx.content.config.raid
     me, them = s.player, other.state.player
     feud = jieyi_base.feud_against(c, ctx.world, me.name, them.name, ctx.now)  # 替兄出頭（結義第一批）：打之前先認這一筆
+    spare = spare and zongmen_base.sparing(s, c)  # 點化（白馬寺）：打贏了不拿他的東西
     me.stamina -= cfg.stamina
+    vowed = zongmen_base.breach(ctx, "raid") if s.player.sect == zongmen_base.ACADEMY else []  # 書院：截殺一次就是有辱斯文
+    if vowed and ctx._draft is None:
+        ctx._write(zongmen_base.VOW_TITLE, vowed)
     s.world.raids[ctx._raid_key(me.name, them.name)] = s.world.time
     s.world.raided[name_key(them.name)] = s.world.time
     # 策馬脫身（裝備四欄 5.10）：付完體力、記完冷卻才擲（跑掉了冷卻照算，不然可以一直按到追上），用自己的亂數、不動 Game.rng
@@ -141,7 +149,10 @@ def raid(ctx, other: Game) -> list[str]:
         winner = loser = None
     # 名聲 5.4：交差之前先判會不會交到官府通緝（打贏了、手上揭著他的官府通緝），把惡名少的那一點算進輸的那一邊，兩邊的戰報才寫得到
     official = winner is ctx and renown.on(c, "official_wanted") and bounty_base.official_hit(s, c, them.name)
-    spoils = winner._raid_spoils(loser, evil=c.config.renown.official_evil_loss if official else 0) if winner is not None else None
+    if winner is ctx and spare:
+        spoils = take_spoils(ctx, loser, spare=True)
+    else:
+        spoils = winner._raid_spoils(loser, evil=c.config.renown.official_evil_loss if official else 0) if winner is not None else None
     ctx.touched.add(them.name)
     other._raid_record(mirrored, me.name, ours, ctx, spoils, attacker=False, shown=ours_shown)
     msgs = ctx._raid_record(result, them.name, theirs, other, spoils, attacker=True, shown=theirs_shown)
@@ -149,6 +160,13 @@ def raid(ctx, other: Game) -> list[str]:
         msgs += jieyi_base.avenge(ctx, them.name, spoils.taken)
     elif winner is ctx:
         jieyi_base.record_feud(ctx, them.name, me.name)  # 他有結義兄弟：記一筆仇
+    if winner is ctx and spare:
+        zongmen_base.mark_spare(me, them.name)  # 事件 raid_win 的 zongmen 格讀：記五點度化值
+    elif winner is ctx and s.player.sect == zongmen_base.BAIMA:  # 寺裡的人截殺打贏、拿了東西：破戒
+        broke = zongmen_base.breach(ctx, "raid")
+        if broke and ctx._draft is None:
+            ctx._write(zongmen_base.VOW_TITLE, broke)
+        msgs += broke
     if winner is ctx:
         msgs += ctx._raid_bounty(them.name)
         heard = figure_life.spread(s, c, "raid", name_key(them.name), at=me.location, side=them.faction,
@@ -184,13 +202,16 @@ def fled(ctx, other: Game) -> list[str]:
     return msgs
 
 
-def take_spoils(ctx, loser: Game, evil: int = 0) -> RaidSpoils:
+def take_spoils(ctx, loser: Game, evil: int = 0, spare: bool = False) -> RaidSpoils:
     """贏的是 ctx：loser 失銀兩（比例、有上限）與氣血（上限的一成弱，乘 1−他身上防具的減損；不吃化勁、不變成內傷，裝備四欄 4.4），
     ctx 拿走一部分銀兩、記一點貢獻。evil 是 loser 惡名少幾點（名聲 5.4：贏的人揭著他的官府通緝；夾在 0）。"""
     c, cfg = ctx.content, ctx.content.config.raid
     lp, wp = loser.state.player, ctx.state.player
     purse = lp.stats.get("silver", 0)
     lost = min(cfg.silver_cap, math.ceil(purse * cfg.silver_share)) if purse > 0 else 0
+    lost = math.ceil(lost * zongmen_base.loss_share(loser.state, c, loser.world))  # 青旗寨二旗・暗樁：少丟一半
+    if spare:  # 白馬寺點化：不拿他的銀兩
+        lost = 0
     taken = math.ceil(lost * cfg.take_share)
     lp.stats["silver"] = purse - lost
     wp.stats["silver"] = wp.stats.get("silver", 0) + taken
@@ -205,7 +226,7 @@ def take_spoils(ctx, loser: Game, evil: int = 0) -> RaidSpoils:
     cut = min(evil, lp.stats.get("evil", 0))
     if cut > 0:
         lp.stats["evil"] = lp.stats.get("evil", 0) - cut
-    return RaidSpoils(winner=wp.name, lost=lost, taken=taken, hp=round(hp), contrib=contrib, evil=cut)
+    return RaidSpoils(winner=wp.name, lost=lost, taken=taken, hp=round(hp), contrib=contrib, evil=cut, spared=spare)
 
 
 def raid_record(
@@ -228,6 +249,8 @@ def raid_record(
     if spoils is None:
         story = f"你攔下{rival}動手，兩人鬥了半天不分高下，各自退開。" if attacker else \
             f"{rival}半路攔下你動手，兩人鬥了半天不分高下，各自退開。"
+    elif won and spoils.spared:  # 白馬寺點化（待 joy 潤）
+        story = f"你攔下{rival}動手，{rival}不敵，伏在地上，耳邊響起了鐘聲。你沒拿{gender.pronoun(rival_game.state)}的東西。"
     elif won:
         record.silver = spoils.taken
         if spoils.contrib:
@@ -241,7 +264,7 @@ def raid_record(
             record.changes.append(f"氣血 -{spoils.hp}")
         if spoils.evil:  # 名聲 5.4
             record.changes.append(bounty_base.BEATEN_OFFICIAL.format(n=spoils.evil, winner=spoils.winner))
-        story = f"你攔下{rival}動手，卻不是{gender.pronoun(rival_game.state)}的對手，只得丟下銀兩脫身。" if attacker else \
+        story = f"{rival}半路攔下你，你不敵倒地。{gender.pronoun(rival_game.state)}沒拿你的東西，只在你耳邊念了一句佛號。" if spoils.spared and not attacker else f"你攔下{rival}動手，卻不是{gender.pronoun(rival_game.state)}的對手，只得丟下銀兩脫身。" if attacker else \
             f"{rival}半路截殺你，你不敵，丟下銀兩脫身。"
     record.notes.append(story)
     guarded = guard_base.raid_lines(s, c, rival_game.state, "even" if spoils is None else "won" if won else "lost")  # 親衛隊長第四批：他在一旁的那一句

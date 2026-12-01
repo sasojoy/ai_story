@@ -601,7 +601,7 @@ class TavernScenario(Scenario):
 
 
 register_track("tavern", TavernScenario, (("tianxia/features/tavern/rules.py",), ("滿堂叫好。", "滿堂叫好！")), "week7",
-               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "legacy", "looks", "mall",
-                       "map", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
-                       "story", "tavern", "travel", "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy",
+                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

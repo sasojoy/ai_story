@@ -79,7 +79,7 @@ answer-form arena-free create-form free-form gate-form outing-answer pw-form
 
 # web/app.js 比的 ev.target.id
 APP_JS_TARGET_IDS = frozenset("""
-adult anon hints-off mt-motto
+anon hints-off mt-motto
 """.split())
 
 # web/app.js 的頂層名字（scripts/test_for.py 的 _JS_TOP）
@@ -265,6 +265,10 @@ NO_LOGIN_ROUTES = {
     ("GET", "/api/mail"): "mail：Config.mail.enabled 關著 404，連登入都不問（同 /api/events）；開著沒登入 401",
     ("GET", "/api/mail/thread"): "mail：同上",
     ("POST", "/api/mail/{op}"): "mail：同上",
+    # yiwen（異聞四，第 285 批；企劃者 2026-11-21「五處都可以」）
+    ("GET", "/api/yiwen/book"): "yiwen：Config.yiwen.enabled 關著 404，連登入都不問（同 /api/events）；開著沒登入 401",
+    ("GET", "/api/yiwen/tale/{tid}"): "yiwen：同上",
+    ("POST", "/api/yiwen/report"): "yiwen：同上",
     ("GET", "/api/looks/img/{look}/{sheet}"): "形象圖，<img> 不帶登入、只回圖",
     # topup（儲值；Joy 2026-11-29「金流的事情現在來處理吧」、2026-12-01「改成用Xsolla好了」）：Xsolla 打回來的一條，關著 404（gate 先於一切）
     ("POST", "/topup/xsolla"): "topup：Xsolla 的伺服器打過來的 webhook（查玩家在不在、付款結果、退款），沒有 cookie；靠簽章（sha1(body＋webhook 密鑰)，密鑰只有 Xsolla 與我們有）認是 Xsolla、靠單號認是哪一張，入帳編號不重複",

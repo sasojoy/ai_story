@@ -324,7 +324,7 @@ def test_the_limit_is_told_before_the_unfit_reason():
 def test_the_other_shelf_rows_are_not_blocked():
     game = make_game(side=None)
     to_week(game, 3)
-    others = [r for r in mall_actions.view(game)["items"] if r["id"] != "zhuan_art"]
+    others = [r for r in mall_actions.view(game)["items"] if r["id"] != "zhuan_art" and not r["paid"]]  # 只收元寶的（two_coins 開著）沒儲值本來就買不起
     assert others and all(r["can"] and r["why"] is None for r in others)
 
 

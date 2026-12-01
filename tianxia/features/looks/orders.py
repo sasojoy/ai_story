@@ -25,6 +25,7 @@ from tianxia import naming
 from tianxia import speech  # 共用規則層（玩家寫的字過字表；名帖、挑釁同一道）
 from tianxia.models import Content, MallItem
 from tianxia.core.services import paid_only  # 元寶拆成兩種：這件只收元寶嗎
+from tianxia.core import lunjian_base  # 核心（門派論劍的免費絕招動畫：退回、撤回的那一句）
 from tianxia.wallet import PAID, Purchase, Wallet, coins_of
 
 EFFECT = "look_order"
@@ -326,6 +327,8 @@ def reject(wallet: Wallet, order: Order, *, now: float, admin: str, note: str) -
             return "（這一筆已經退過了。）"
         wallet.mark_refunded(order.pid, now)
         wallet.update_data(order.pid, status=REJECTED, reason=note)
+    if (bought.data or {}).get(lunjian_base.VOUCHER):
+        return f"退回了「{order.name}」：用的是論劍的免費一次，那一次還給{order.owner}。"
     return f"退回了「{order.name}」：元寶 +{bought.price} 退給{order.owner}。"
 
 
@@ -347,6 +350,8 @@ def withdraw(wallet: Wallet, order: Order, *, now: float) -> str:
             return "（這一筆已經退過了。）"
         wallet.mark_refunded(order.pid, now)
         wallet.update_data(order.pid, status=REJECTED, reason=WITHDRAWN)
+    if (bought.data or {}).get(lunjian_base.VOUCHER):
+        return f"撤回了「{order.name}」：論劍禮匣開出的免費一次還給你了。"  # 待 joy 潤
     return f"撤回了「{order.name}」：元寶 +{bought.price} 退回來了。"
 
 

@@ -268,4 +268,4 @@ class CounterScenario(PlacardScenario):
 register_track("counter", CounterScenario, (("tianxia/core/shop_base.py",), ('return "held"', 'return "hold"')), "week7",
                covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "cultivation", "explore", "faction", "figure_acts",
                        "gear", "guard", "guide", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "travel", "zhuan"))
+                       "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan"))

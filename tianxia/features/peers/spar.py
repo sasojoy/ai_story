@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from tianxia import gender
 from tianxia.characters import name_key
 from tianxia.core import identity_base  # 綁手機才能切磋（帳號與客服第 205 批）：發起與答應的鈕灰掉寫同一句
+from tianxia.core import zongmen_base  # 嵩陽劍廬的門規：婉拒的鈕先問一次
 from tianxia.rules import season_one
 
 from . import invite_actions, invites, social, spar_actions
@@ -33,11 +34,11 @@ def buttons(game: Game, other: Game) -> list[social.CardButton]:
         if not identity_base.phone_ok(game, KIND):  # 只問答應的人（第 205 批）；婉拒照舊
             return [
                 social.CardButton(action=KIND, arg="yes", label="答應切磋", note=identity_base.PHONE_NEEDED, enabled=False),
-                social.CardButton(action=KIND, arg="no", label="婉拒"),
+                social.CardButton(action=KIND, arg="no", label="婉拒", confirm=zongmen_base.vow_warning(game.state, game.content, "decline")),
             ]
         return [
             social.CardButton(action=KIND, arg="yes", label="答應切磋", note=f"體力 {cost}", enabled=not tired),
-            social.CardButton(action=KIND, arg="no", label="婉拒"),
+            social.CardButton(action=KIND, arg="no", label="婉拒", confirm=zongmen_base.vow_warning(game.state, game.content, "decline")),
         ]
     if inv is not None:
         return [social.CardButton(action=KIND, arg="cancel", label="收回切磋邀請", note=f"等{gender.pronoun(other.state)}回覆")]

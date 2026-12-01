@@ -1701,8 +1701,6 @@ ul.board-book { list-style: none; margin: 0; padding: 0; }
 .who.rv .more-ico, .who.rv .pts { display: none; }
 .who-ava { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--disk); color: #ede2d3;
   font: 700 18px var(--kai); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--ink); }
-/* 還有點可配：頭像右上一顆紅點（2026-11-29 統一狀態列，接江湖頁那一條名號印上的點） */
-.who-ava .dot { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 1.5px solid var(--paper); }
 .who-ava b { position: absolute; right: -6px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff;
   font: 700 11px/18px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--card); }
 /* 行動列四格：金色水墨圖蓋掉線條小圖 */

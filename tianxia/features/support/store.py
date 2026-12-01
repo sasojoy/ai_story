@@ -43,8 +43,14 @@ SCHEMA = (
     # 客服自動受理第 216 批：單上的記號（kind='human' 玩家按了找真人，ref NULL、一張單最多一列；kind='relay' 客服官轉達真人的那一則，ref＝replies.id）。
     # 第 215 批的舊檔打開時補上，舊的五張表不 ALTER
     "CREATE TABLE IF NOT EXISTS flags (id INTEGER PRIMARY KEY, ticket_id INTEGER NOT NULL, kind TEXT NOT NULL, ref INTEGER, created REAL NOT NULL)",
+    # 2026-11-30：到期刪除刪到最新的幾列時記下刪之前的最大號碼，新的一列接在它後面（號碼不重用：客服的橋的水位與 Discord 訊息靠它）
+    "CREATE TABLE IF NOT EXISTS id_floor (tbl TEXT PRIMARY KEY, last INTEGER NOT NULL)",
     "CREATE INDEX IF NOT EXISTS flags_ticket ON flags (ticket_id, kind)",
 )
+
+# 新的一列的號碼：表裡最大的與 id_floor 記的取大的再 +1（INTEGER PRIMARY KEY 沒有 AUTOINCREMENT，最大的那幾列被刪掉會拿回同一個號碼）
+_NID = {t: f"(SELECT MAX(COALESCE((SELECT MAX(id) FROM {t}), 0), COALESCE((SELECT last FROM id_floor WHERE tbl = '{t}'), 0)) + 1)"
+        for t in ("tickets", "replies", "files", "flags")}
 
 
 class Refused(ValueError):
@@ -113,8 +119,8 @@ class SupportStore:
             if why is not None:
                 raise Refused(why)
             cur = conn.execute(
-                "INSERT INTO tickets (account_id, account_created, login, character, version, category, body, status, admin_flag, created, updated) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
+                "INSERT INTO tickets (id, account_id, account_created, login, character, version, category, body, status, admin_flag, created, updated) "
+                "VALUES (" + _NID["tickets"] + ", ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
                 (account_id, account_created, login, character, version, category, body, rules.OPEN, now, now))
             return int(cur.lastrowid)
 
@@ -184,7 +190,7 @@ class SupportStore:
                 raise Refused(rules.NOT_FOUND)
             if t["status"] == rules.CLOSED:
                 raise Refused(rules.CLOSED_ALREADY)
-            conn.execute("INSERT INTO replies (ticket_id, by_account_id, staff, internal, body, created) VALUES (?, ?, 0, 0, ?, ?)",
+            conn.execute("INSERT INTO replies (id, ticket_id, by_account_id, staff, internal, body, created) VALUES (" + _NID["replies"] + ", ?, ?, 0, 0, ?, ?)",
                          (ticket_id, account_id, body, now))
             conn.execute("UPDATE tickets SET status = ?, updated = ? WHERE id = ?", (rules.after_player_reply(t["status"]), now, ticket_id))
 
@@ -204,7 +210,7 @@ class SupportStore:
             if count >= files_max:
                 raise Refused(rules.FILES_FULL.format(n=files_max))
             seq = int(top) + 1
-            cur = conn.execute("INSERT INTO files (ticket_id, seq, kind, bytes, sha256, created) VALUES (?, ?, ?, ?, ?, ?)",
+            cur = conn.execute("INSERT INTO files (id, ticket_id, seq, kind, bytes, sha256, created) VALUES (" + _NID["files"] + ", ?, ?, ?, ?, ?, ?)",
                                (ticket_id, seq, kind, size, sha256, now))
             if part is not None:
                 os.replace(part, Path(part).with_name(f"{seq}.{kind}"))
@@ -265,11 +271,11 @@ class SupportStore:
                 raise Refused(rules.NOT_FOUND)
             if t["status"] == rules.CLOSED:
                 raise Refused(rules.CLOSED_ALREADY)
-            cur = conn.execute("INSERT INTO replies (ticket_id, by_account_id, staff, internal, body, created) VALUES (?, ?, 1, ?, ?, ?)",
+            cur = conn.execute("INSERT INTO replies (id, ticket_id, by_account_id, staff, internal, body, created) VALUES (" + _NID["replies"] + ", ?, ?, 1, ?, ?, ?)",
                                (ticket_id, by_account_id, int(internal), body, now))
             if relay:
-                conn.execute("INSERT INTO flags (ticket_id, kind, ref, created) VALUES (?, 'relay', ?, ?)", (ticket_id, cur.lastrowid, now))
-                conn.execute("INSERT INTO replies (ticket_id, by_account_id, staff, internal, body, created) VALUES (?, ?, 1, 1, ?, ?)",
+                conn.execute("INSERT INTO flags (id, ticket_id, kind, ref, created) VALUES (" + _NID["flags"] + ", ?, 'relay', ?, ?)", (ticket_id, cur.lastrowid, now))
+                conn.execute("INSERT INTO replies (id, ticket_id, by_account_id, staff, internal, body, created) VALUES (" + _NID["replies"] + ", ?, ?, 1, 1, ?, ?)",
                              (ticket_id, by_account_id, rules.RELAY_NOTE.format(who=relay), now))
             status = rules.after_staff(then, t["status"])
             conn.execute("UPDATE tickets SET status = ?, admin_flag = ?, updated = ? WHERE id = ?",
@@ -333,7 +339,7 @@ class SupportStore:
             if t["status"] == rules.CLOSED:
                 raise Refused(rules.CLOSED_ALREADY)
             if conn.execute("SELECT 1 FROM flags WHERE ticket_id = ? AND kind = 'human'", (ticket_id,)).fetchone() is None:
-                conn.execute("INSERT INTO flags (ticket_id, kind, ref, created) VALUES (?, 'human', NULL, ?)", (ticket_id, now))
+                conn.execute("INSERT INTO flags (id, ticket_id, kind, ref, created) VALUES (" + _NID["flags"] + ", ?, 'human', NULL, ?)", (ticket_id, now))
                 conn.execute("UPDATE tickets SET status = ?, updated = ? WHERE id = ?", (rules.after_human(t["status"]), now, ticket_id))
             return _row(conn.execute("SELECT * FROM tickets WHERE id = ?", (ticket_id,)).fetchone())
 
@@ -348,8 +354,8 @@ class SupportStore:
                 "AND COALESCE((SELECT MAX(r.created) FROM replies r WHERE r.ticket_id = t.id), t.updated) < ? ORDER BY t.id",
                 (rules.ANSWERED, cutoff))]
             for tid in ids:
-                conn.execute("INSERT INTO replies (ticket_id, by_account_id, staff, internal, body, created, seen, journaled) "
-                             "VALUES (?, ?, 1, 0, ?, ?, 0, 1)", (tid, rules.SYSTEM_ACCOUNT, body, now))
+                conn.execute("INSERT INTO replies (id, ticket_id, by_account_id, staff, internal, body, created, seen, journaled) "
+                             "VALUES (" + _NID["replies"] + ", ?, ?, 1, 0, ?, ?, 0, 1)", (tid, rules.SYSTEM_ACCOUNT, body, now))
                 conn.execute("UPDATE tickets SET status = ?, admin_flag = 0, updated = ? WHERE id = ?", (rules.CLOSED, now, tid))
         return ids
 
@@ -363,6 +369,9 @@ class SupportStore:
                 "SELECT t.id FROM tickets t WHERE t.status = ? "
                 "AND MAX(t.updated, COALESCE((SELECT MAX(r.created) FROM replies r WHERE r.ticket_id = t.id), t.updated)) < ? ORDER BY t.id",
                 (rules.CLOSED, cutoff))]
+            for table in _NID if ids else ():  # 刪之前記下每張表此刻最大的號碼（只往上）
+                conn.execute(f"INSERT INTO id_floor (tbl, last) SELECT ?, COALESCE(MAX(id), 0) FROM {table} WHERE true "  # noqa: S608  表名寫死
+                             "ON CONFLICT (tbl) DO UPDATE SET last = MAX(last, excluded.last)", (table,))
             for tid in ids:
                 for table in ("replies", "files", "flags", "pending_notes", "lookups"):
                     conn.execute(f"DELETE FROM {table} WHERE ticket_id = ?", (tid,))  # noqa: S608  表名是上面寫死的

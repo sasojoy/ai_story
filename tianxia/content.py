@@ -355,7 +355,7 @@ def load_content(root: Path, profile: str | None = None, *, only: str | None = N
         looks=_index(Look, _read(at("looks.json"))) if at("looks.json").exists() else {},  # 擂台形象（功能包 looks）
         relations=[_build(RelationDef, raw) for raw in _read(at("relations.json"))] if at("relations.json").exists() else [],
         heroines={cid: _build(HeroineDef, raw) for cid, raw in _read(at("heroines.json")).items() if not cid.startswith("_")}
-        if at("heroines.json").exists() else {},  # 女子與隱線（features/heroines）
+        if at("heroines.json").exists() else {},  # 女子（features/heroines）
         personas={cid: [_build(PersonaAxis, raw) for raw in rows] for cid, rows in _read(at("personas.json")).items() if not cid.startswith("_")}
         if at("personas.json").exists() else {},  # 人物性子（features/persona）
         itineraries=[_build(Itinerary, raw) for raw in _read(at("itineraries.json"))] if at("itineraries.json").exists() else [],

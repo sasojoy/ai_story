@@ -597,9 +597,28 @@ class LunjianWeek(BaseModel):
 
 
 class LunjianWorld(BaseModel):
-    """門派論劍的全服那一份（WorldState.lunjian）：None 起家、第一次要開才建；換季整個重來（跨季的論劍壁在第二批）。"""
+    """門派論劍的全服那一份（WorldState.lunjian）：None 起家、第一次要開才建；換季整個重來（跨季的論劍壁照舊季的這一份現算）。"""
 
     weeks: list[LunjianWeek] = Field(default_factory=list)
+    crowned: bool = Field(False, json_schema_extra=QUIET)  # 這一季看過上一季的論劍榜了沒（第二批：一季只讀一次舊季）
+    crown: str = Field("", json_schema_extra=QUIET)  # 上一季論劍榜第一的門派 id：這一整季全門戴金印「天下第一門」（沒有是空的）
+
+
+class ZongmenBag(BaseModel):
+    """門派四門獨門玩法（features/zongmen；Joy 2026-11-30「四個都做！」）身上那一份：門規罰到幾時、叛徒、受戒、還能挑幾份四階。
+    時刻都是這一季的世界秒（換季時 zongmen 包只帶 picks 過去）。"""
+
+    vows: dict[str, float] = Field(default_factory=dict)  # 犯了門規罰到這一刻：破戒、有辱斯文、通官、怯戰
+    traitor: str = ""  # 叛出的那一門 id（名帖上掛叛徒、原門派的人截殺他不受冷卻）
+    traitor_until: float = 0.0
+    ordained_until: float = 0.0  # 被白馬寺強行度化：受戒到這一刻才能還俗
+    origin: str = ""  # 被度化之前是哪一門（空的是散人；還俗回去）
+    picks: int = 0  # 門派給的、還沒挑的第四階素材
+    shared_season: int = 0  # 青旗寨分贓領過的那一季
+    spare: str = ""  # 這一下截殺按的是「點化」：對手的名號鍵（截殺那一下寫、事件 raid_win 讀了就清）
+    verdict: str = ""  # 潁川書院清議上榜、印在名帖上的那一句四字評（第二批）；空的是沒有
+    verdict_praise: bool = True  # 褒的（墨字）還是貶的（朱字）
+    verdict_until: float = 0.0  # 印到這一刻（世界秒）
 
 
 class LunjianBag(BaseModel):
@@ -611,7 +630,7 @@ class LunjianBag(BaseModel):
     seal_until: float = 0.0  # 朱印「論劍三傑」戴到這一刻（世界秒；下一場開打）；季的世界秒換季重來，換季時清
     seal_season: int = 0  # 朱印是哪一季的
     opened: list[str] = Field(default_factory=list)  # 最近開出的幾樣（畫面那一行；最多留 5 筆）
-    moves: int = 0  # 禮匣開出、還沒用的「免費製作一次絕招動畫」（畫坊那一頭第二批接上）
+    moves: int = 0  # 禮匣一共開出過幾次「免費製作一次絕招動畫」；還剩幾次＝它減掉畫坊用掉的（core/lunjian_base.vouchers_left，第二批）
     count: int = 0  # 一共開過幾個禮匣（元寶入帳的編號用，不重複）
 
 
@@ -1380,8 +1399,6 @@ class PlayerState(BaseModel):
     # 空的時候不寫進存檔（QUIET_DEFAULTS）：關著的季 JSON 一個鍵都不多
     stance_notes: dict[str, StanceNote] = Field(default_factory=dict, json_schema_extra=QUIET)
     persona_notes: dict[str, PersonaNote] = Field(default_factory=dict, json_schema_extra=QUIET)  # 人物性子（features/persona）：對話人物 id → 你推過他什麼
-    heroines: HeroineNotes = Field(default_factory=lambda: HeroineNotes(), json_schema_extra=QUIET)  # 女子與隱線（features/heroines）：隱線走到哪，換季重來
-    heroines_adult: bool = Field(False, json_schema_extra=QUIET)  # 女子與隱線：設定頁的「成人內容」（預設關，打開前確認年滿十八歲；換季照帶）
     errands: list[ErrandState] = Field(default_factory=list, json_schema_extra=QUIET)
     # 上一季論功拿到的稱號（減法季設計 3.3；wins.settle 存在上一季的 WorldState.final_tiers，換季時 _reset_player_for_new_season 掛上）：
     # social.affiliation 接在後面；沒有是空字串（不寫進存檔）
@@ -1483,6 +1500,8 @@ class PlayerState(BaseModel):
     unfold: UnfoldBook | None = Field(None, json_schema_extra=QUIET)
     # 門派論劍（tianxia/features/lunjian）：贏來還沒用的四階、禮匣與朱印。跟著帳號走、換季照帶；None 的時候不寫進存檔（QUIET_DEFAULTS）
     lunjian: LunjianBag | None = Field(None, json_schema_extra=QUIET)
+    # 門派四門獨門玩法（tianxia/features/zongmen；Joy 2026-11-30「四個都做！」）：門規的罰、叛徒、受戒、門派給的四階。None 的時候不寫進存檔
+    zongmen: ZongmenBag | None = Field(None, json_schema_extra=QUIET)
     # 稱號與官職（tianxia/features/titles）：自己挑的那一個（名號 id；""＝自動戴最高檔）、此刻戴著的（{"id", "name", "grade"}，
     # 包在同步時寫；名帖、玩家卡、決戰快照、榜單只讀這一格）。都在 QUIET_DEFAULTS：開關關著存檔一個鍵都不多；角色每季重來
     titles_pin: str = Field("", json_schema_extra=QUIET)
@@ -1759,15 +1778,6 @@ class StoryCard(BaseModel):
     image: str | None = None
     ending: str = ""  # 結局的名字（end 才有）
     failed: bool = False
-
-
-class HeroineNotes(BaseModel):
-    """女子與隱線（功能包 features/heroines；PlayerState.heroines，換季重來；成人內容的開關另外一格 PlayerState.heroines_adult）。steps 是每位女子的隱線應下到第幾段（人物 id → 3 或 4；換季重來）；scene 是此刻端在眼前、還沒選的那一段
-    （「人物 id:段」；None 是沒有）；declined 是婉拒的那一天（人物 id → 遊戲日），同一天不再問。"""
-
-    steps: dict[str, int] = Field(default_factory=dict)
-    scene: str | None = None
-    declined: dict[str, int] = Field(default_factory=dict)
 
 
 class PersonaNote(BaseModel):

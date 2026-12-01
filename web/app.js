@@ -479,9 +479,13 @@
     ].join("");
     // 點名號展開屬性：序章裡「屬性」那一步才點得開（data-glow="stats" 指路）；沒亮就不是按鈕
     // 介面重整：序章、初入江湖以外，點名號去俠客頁的「屬性」（以前在這裡攤開經驗、等級、屬性一大串），頭像角上一個等級
+    // 全站一條狀態列（Joy 2026-11-29「統一成新版」）：新江湖頁開著時，沒有大圖的頁也畫江湖頁那一條（jianghu 包的 jhShellBar，墨底）
+    const ink = !inPro && typeof jhShellBar === "function" ? jhShellBar(S.main, S.stamOpen && shown("stamina") && ((s.stamina_help && s.stamina_help.length) || s.pills)
+      ? `<div class="jh-help" id="stam-help">${(s.stamina_help || []).map((t) => `<p>${esc(t)}</p>`).join("")}${pillButtonHtml(s)}</div>` : "", subs.replace(/class="where sub"/g, 'class="jh-trip"')) : "";
+    if (ink) return ink;
     const rv = (typeof uiV2 === "function" && uiV2()) && !inPro && !onb() && shown("stats");
     if (rv) S.showMore = false;
-    const who = rv ? `<div class="who rv" data-act="hero-attrs" role="button" tabindex="0" aria-label="看屬性"><span class="who-ava" aria-hidden="true">${esc((s.name || "").slice(0, 1))}<b>${s.level}</b>${s.stat_points ? dotHtml(true) : ""}</span>`
+    const who = rv ? `<div class="who rv" data-act="hero-attrs" role="button" tabindex="0" aria-label="看屬性"><span class="who-ava" aria-hidden="true">${esc((s.name || "").slice(0, 1))}<b>${s.level}</b></span>`
       : shown("stats")
       ? `<div class="who" data-act="toggle-more" role="button" tabindex="0" aria-expanded="${S.showMore}" data-glow="stats">`
       : '<div class="who static">';
@@ -1194,7 +1198,7 @@
     else if (S.news === "chronicle") {
       // 江湖史（見聞改版）：點得開的戰記與玉璽排最上面，下面照日子分段（天下大事併進來了，伺服器 chronicle_text）
       const c = newsChronicleHtml(m.chronicle);
-      body = S.taleOpen != null ? taleHtml(S.tales[S.taleOpen]) : `${typeof lingyanEntryHtml === "function" ? lingyanEntryHtml(m) : ""}${taleIndexHtml(m.tales)}${c.seal ? `<div class="card nw-card">${c.seal}</div>` : ""}${c.body}`;
+      body = S.taleOpen != null ? taleHtml(S.tales[S.taleOpen]) : `${typeof lingyanEntryHtml === "function" ? lingyanEntryHtml(m) : ""}${typeof yiwenBookEntryHtml === "function" ? yiwenBookEntryHtml(m) : ""}${taleIndexHtml(m.tales)}${c.seal ? `<div class="card nw-card">${c.seal}</div>` : ""}${c.body}`;
     }
     else if (S.news === "annals") body = annalsHtml(S.annals);
     else if (S.news === "boards") body = boardsHtml(S.boards);
@@ -1231,7 +1235,6 @@
         <div class="grip"></div>
         <div class="top-row"><h3 style="flex:1">設定</h3>${S.main.admin ? `<a class="btn small ghost ad-entry" href="/admin">管理者工具 ›</a>` : supportDeskLink()}<button class="btn small ghost" data-act="sheet-close">關閉</button></div>
         <div class="label">通知與隱私</div>
-        ${adultRow()}
         ${pushRow()}
         <label class="toggle"><input type="checkbox" id="anon" ${s.anonymous ? "checked" : ""}><span><b>匿名行走</b><small>只在地方傳聞裡不寫名號；天下大事、軍情、江湖史、排行照寫</small></span></label>
         <div class="label">新手與說明</div>
@@ -1915,9 +1918,6 @@
 
   document.addEventListener("change", async (ev) => {
     if (ev.target.id === "anon") await doMain("anonymous", { value: ev.target.checked });
-    if (ev.target.id === "adult") { // 成人內容：打開先跳確認卡（勾先放回去，確認了才算），關掉直接送
-      if (ev.target.checked) { ev.target.checked = false; S.adultAsk = true; render(); } else await adultSet(false);
-    }
     if (ev.target.id === "hints-off") await doMain("hints_off", { value: ev.target.checked }); // 碰到才說的小提醒（新手引導計畫三）；打開時排著的清掉
     await Promise.all(CHANGES.map((fn) => fn(ev)));
   });

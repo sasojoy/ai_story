@@ -92,7 +92,7 @@ def test_the_greenwood_fort_is_strongest_in_mountain():
 def test_the_virtue_perks_name_the_lessons():
     c = real_content("week7")
     assert "潁川書院教守義劍" in renown.virtue_perks(c, "俠", 1) and "潁川書院教養浩訣" in renown.virtue_perks(c, "俠", 2)
-    assert "綠林山寨教剪徑刀" in renown.virtue_perks(c, "寇", 1) and "綠林山寨教嘯林功" in renown.virtue_perks(c, "寇", 2)
+    assert "青旗寨教剪徑刀" in renown.virtue_perks(c, "寇", 1) and "青旗寨教嘯林功" in renown.virtue_perks(c, "寇", 2)
     c.config.renown.lessons = False
     assert not any(perk.endswith("守義劍") for perk in renown.virtue_perks(c, "俠", 1))
 

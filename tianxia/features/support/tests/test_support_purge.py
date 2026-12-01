@@ -130,3 +130,27 @@ def test_watcher_survives_a_bad_round(tmp_path):
     thread = purge.start(lambda: tmp_path / "tianxia.db", clock, 365, interval=0.01, stop=stop, warn=said.append)
     thread.join(5)
     assert not thread.is_alive() and len(calls) >= 2 and "失敗" in said[0]
+
+
+def test_numbers_are_not_reused_after_the_newest_rows_are_purged(tmp_path):
+    """2026-11-30：INTEGER PRIMARY KEY 沒有 AUTOINCREMENT，最新的單整張刪掉之後新單會拿回同一個號碼（回覆、截圖、記號也是）；
+    客服的橋靠號碼記水位與 Discord 訊息，所以刪之前記 id_floor，新的一列接在刪掉的後面。"""
+    db = tmp_path / "tianxia.db"
+    sc = store.SupportStore(store.store_path(db))
+    files = store.files_dir(db)
+    tid = _full(sc, files, T0)
+    with contextlib.closing(sqlite3.connect(sc.path)) as conn:
+        top = {t: conn.execute(f"SELECT MAX(id) FROM {t}").fetchone()[0] for t in ("tickets", "replies", "files", "flags")}  # noqa: S608
+    assert purge.purge_once(db, T0 + YEAR + 1, 365) == [tid]
+    later = T0 + YEAR + 2
+    new = _ticket(sc, later)
+    assert new == top["tickets"] + 1
+    sc.player_reply(new, 1, 1.0, "又來了", later)
+    sc.add_human(new, 1, 1.0, later)
+    (files / str(new)).mkdir(parents=True)
+    part = files / str(new) / "x.part"
+    part.write_bytes(b"png")
+    sc.add_file(new, 1, 1.0, "png", 3, "00", later, 3, part=part)
+    with contextlib.closing(sqlite3.connect(sc.path)) as conn:
+        for t in ("replies", "files", "flags"):
+            assert conn.execute(f"SELECT MIN(id) FROM {t}").fetchone()[0] > top[t]  # noqa: S608

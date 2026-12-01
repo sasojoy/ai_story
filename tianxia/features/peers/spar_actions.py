@@ -144,6 +144,7 @@ def spar_record(ctx, result: encounter.EncounterResult, rival: str, rival_power:
     record.notes += guarded
     ctx._play_rounds(record, squad, result.tier, None)
     line = ctx._file_battle(record, team_exp=False)
+    guarded += ctx.publish("spar_win", rival) if outcome == "won" else []  # 事件 spar_win：劍廬試劍（門派包）
     # 兩邊對稱（FB-244）：各寫各自拿到的經驗與心得（只有本人拿，不寫「（每人）」）、各連自己的戰報
     msgs = [line] + guarded + ([f"經驗 +{cfg.exp}"] if record.exp else []) + [f"心得 +{xinde}"] + maxed_note + ups + ctx._last_wear  # 滿級不寫經驗（FB-451）
     if ctx._draft is None:  # 對方那一邊（或從玩家卡答應、沒有草稿）：替他記一則，連到這一份戰報

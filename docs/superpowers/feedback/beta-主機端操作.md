@@ -597,6 +597,16 @@ Rename-Item tianxia.db.pre-restore-20261006-050000-shm tianxia.db-shm   # 腳本
 - 查不到帳號的人先留在旁檔的 `pending`（30 分鐘），建角色成功那一下才開帳號；開帳號跟密碼註冊共用同一份註冊限制（同一個來源一小時 5 個）。
 - 只想關第三方：從 `ways` 拿掉 `line`、`google`，或從 `.local/identity.json` 拿掉那一家的兩欄。
 
+**Google 登入的金鑰與備份（現況，2026-11-30 補）**：
+- 設定：`content/profiles/season21.json`、`week7.json` 現在都是 `"identity": {"enabled": true, "ways": ["google"], "redirect_base": "https://tianxiadashi.com"}`；`content/config.json` 那一層沒寫，照 `tianxia/core/tuning/identity.py` 的預設關著。
+- 主機的 `.local/identity.json` 要有：`key`（至少 16 字的字串，`tianxia/core/identity_base.py` 的 `read_key`），加上 `google` 底下的 `client_id`、`client_secret` 兩欄（都要是不空的字串，`tianxia/features/identity/oauth.py` 的 `secrets`）。identity 算不算開著看 `identity_base.on`：開關開著**而且** `key` 讀得到；Google 鈕畫不畫看 `oauth.ready`：`ways` 有 `google`、`redirect_base` 不空、那兩欄都在（`routes.gate_info` 只列 ready 的那幾家）。
+- **備份不帶 `.local/`**：手動備份與每日備份都是 `scripts/backup_db.py`，它只備份主資料庫、`SIDE_FILES` 那幾個旁檔與 `<db>-support-files/` 夾（`SIDE_DIRS`），`.local/` 底下的檔一個都不抄（`scripts/daily_ops/README.md` 也寫了「每日備份不帶 `.local/`」）。所以換機器、重灌、搬資料夾，**要另外把 `.local/identity.json` 搬過去**，平常也另外找安全的地方存一份。
+- 丟了（或讀不到、格式不對）會怎樣：
+  - identity 整包算關著（`identity_base.on` 回假）：identity 的路由一律 404（`/api/identity/gate`、`/api/identity/start`、`/auth/google/callback`……，不用登入的路由第一行就是 `gate`；要登入的路由先查登入、沒登入回 401，登入了才過 `gate` 回 404），登入頁不畫 Google 鈕。
+  - **用 Google 開的帳號沒有密碼**（`/api/identity/character` 用 `accounts.create_without_password` 開，帳號鍵是 `id:<n>`），密碼登入那條路找不到他們，所以登不進來；在設定裡補設過密碼的（`/api/identity/password/set`）照樣用那一組帳號密碼登得進。把 `identity.enabled` 關掉、或退回沒有 identity 包的程式，結果一樣。
+  - 只剩 `key`、`google` 那兩欄沒了：identity 照開，但 Google 鈕不畫，`/api/identity/start` 回 404，Google 帳號一樣登不進。
+  - **生一把新的 `key` 頂替**：Google 帳號登得回來（`logins` 存的是 Google 給的身分原文，`accounts.login_key` 照原文查，不經金鑰），但 Email、手機綁定的雜湊（`identity_base.subject_hmac`）全部對不上，解綁之後 30 天內不能拿同一個身分開新帳號那一道（`identity/binding.py` 的 `subject_hash`）也認不出以前解綁的；Email、手機登入存的身分本身就是舊 `key` 的雜湊，換了新的那兩種方式也查不回原帳號（現在只開 Google，暫時碰不到；以後開了這一條就是最重的）。新的檔也要留著 `google` 那兩欄，只寫一個 `key` 的話 Google 鈕不畫。所以丟了先找存的那一份放回去，不要先生新的。
+
 **開 Email、手機驗證碼登入（K 波第 203 批）**：
 - `.local/identity.json` 要有 `key` 與 `turnstile_secret`（Cloudflare Turnstile 的 secret；網站金鑰是設定的 `identity.turnstile_site_key`）。伺服器端驗的時候 siteverify 回的 action 要等於設定的 `identity.turnstile_action`（預設 `identity_code`），Turnstile 元件那邊的 action 要寫一樣的。
 - **正式機的 `identity.fake_services` 一定要是 `false`**：開著時用假的寄送（不真的寄，只記在行程裡）與假的 Turnstile（L 波起不看 token、一律放行），只給開發、測試、QA 用。L 波起的擋法：開著時伺服器啟動一律印一行「警告：identity.fake_services 開著（假的簡訊、Email 與 Turnstile），正式機必須關。」；**`TIANXIA_PUBLIC_URL` 是正式網域（`tianxiadashi.com`、`www.tianxiadashi.com`）就拒絕啟動**（印原因後結束）。其他網址或沒設照常起，所以企劃者的測試環境（season21）可以開假寄送驗驗證碼登入。開正式伺服器照舊一定設 `TIANXIA_PUBLIC_URL=https://tianxiadashi.com`，這道擋才有用。
@@ -622,13 +632,13 @@ Rename-Item tianxia.db.pre-restore-20261006-050000-shm tianxia.db-shm   # 腳本
 
 名單上的人（不是管理者）登入之後，設定抽屜頂上有「客服單 ›」，進 `/admin` 看到的是客服頁，管理者工具與 `/api/admin*` 一條都打不過。**管理者本人不自動算客服**：沒列進名單的管理者沒有客服頁；列進名單的管理者從設定抽屜「管理者工具 ›」進管理頁，頂上那一列多一顆「客服單 ›」，點了進客服頁（網址換成 `/admin#support`，重新整理也留在客服頁；直接開這個網址也一樣），客服頁頂上有「‹ 管理者工具」回去（第 228 批；以前管理者列進名單畫面上也沒有入口）。客服要**用帳號密碼登入、登入 6 小時內**（`identity.staff_hours`）才有客服權限，細節看「開真人客服之前」。客服單存在 `<db>-support.sqlite`（有人送單才建），截圖在 `<db stem>-support-files\`（有人附圖才建），備份還原見上面「怎麼備份資料庫」「怎麼還原」的旁檔那一句。
 
-**緊急開關**：`identity.enabled`、`support.enabled` 設 `false`、兩個程式重開，就回到原本的行為；兩邊都沒有存檔欄位、資料庫第 9 版不動，季中能換，旁檔留著不讀。**只關客服**：設定覆寫檔（`content/profiles/season21.json` 或 `week7.json`，線上用哪一份改哪一份）的 `support.enabled` 設 `false`、兩個程式重開；客服旁檔與截圖夾留著不讀，再打開時單與截圖都還在。
+**緊急開關**：`identity.enabled`、`support.enabled` 設 `false`、兩個程式重開，就回到原本的行為；兩邊都沒有存檔欄位、不改資料庫結構（現在是第 10 版，見「現在是第 10 版」那一節），季中能換，旁檔留著不讀。**只關客服**：設定覆寫檔（`content/profiles/season21.json` 或 `week7.json`，線上用哪一份改哪一份）的 `support.enabled` 設 `false`、兩個程式重開；客服旁檔與截圖夾留著不讀，再打開時單與截圖都還在。
 
 ### 客服的橋（第 217 批）
 
 橋把新單、玩家再回、找真人、補的截圖貼到 Discord 的 #客服（只讀客服旁檔、不寫；規則見 `tianxia/features/support/README.md`「主機端」）。要先在 `.local/support.json` 寫好 `discord_webhook`（與找真人要點的 `mention`）；沒寫就只記 log、不貼。跟 `server.py` 用同一個 `TIANXIA_DB`。
 
-**開橋之前**：橋貼到 Discord 的東西第 250 批已經寫進隱私權條款第三條（`2026-11-v2`）；**條款 `2026-11-v2` 上線之後才開橋**（上線那天的順序在「開真人客服之前」第 3 步）。橋不記 Discord 的訊息 id，貼出去的訊息程式刪不了（客服單到期刪除那一批要人工清頻道，或先改橋）。
+**開橋之前**：橋貼到 Discord 的東西第 250 批已經寫進隱私權條款第三條（`2026-11-v2`）；**條款 `2026-11-v2` 上線之後才開橋**（上線那天的順序在「開真人客服之前」第 3 步）。2026-11-30 起橋記下 Discord 的訊息 id（進度檔 `posted`），單到期刪了、貼滿一年就由橋刪掉那幾則；人在 #客服 打的字照舊要人工清。
 
 1. **第一次開之前先試一輪、把舊單記成貼過**（進度檔不在時會把現有的單全部當新單貼一次）：
    `& "C:\Ray\專案\天下大勢\.venv\Scripts\python.exe" -u "C:\Ray\專案\天下大勢\scripts\support_bridge.py" --once --dry-run --db <線上資料庫檔> --log C:\Ray\tianxia-support\bridge.log`
@@ -799,6 +809,23 @@ cd C:\Ray\專案\天下大勢
 - 個別一個人的帳、補發、扣回、退一筆購買在遊戲裡做：用管理者登入，⚙ → 管理者工具 →「商城」那一組（每一筆都寫進帳：誰、何時、為什麼）。
 
 正式開服時整份資料庫換新，元寶、購買紀錄、月卡一起清掉。
+
+### 現在是第 10 版：第 6 版以後每一次升級都一樣回不去（2026-11-30 補）
+
+上面這一節寫的是第 5 版升第 6 版那一次；之後又升了四次，現在的程式是**第 10 版**（`tianxia/database.py` 的 `SCHEMA_VERSION`）。每一版加了什麼（`database.py` 裡 `MIGRATIONS` 每一組前面的註）：
+
+| 版 | 哪一次 | 改了什麼 |
+|---|---|---|
+| 6 | 商城（2026-10-20） | 新表 `mall_ledger`、`mall_purchases`、`mall_entitlements` |
+| 7 | 減法季批 0（2026-10-24），真人量表 | 新表 `action_counts`、`action_firsts`（只給 `scripts/play_metrics.py` 算總數） |
+| 8 | 審查 S-12（2026-10-31） | 拿掉沒人讀寫的 `rumor_heard` |
+| 9 | 審查 S-10（2026-10-31） | 新表 `sessions`：登入狀態存進資料庫，重開伺服器不再全服登出 |
+| 10 | 元寶拆兩種（2026-11-26，Joy） | `mall_ledger` 多一欄 `coin`（`gift`／`paid`），舊帳全算 `gift`，儲值那幾筆改 `paid` |
+
+- 新程式第一次打開舊版的檔（伺服器、假人程式、`set_password.py` 誰先開都一樣），照 `MIGRATIONS` 一版一版升到第 10 版，在同一筆交易裡做完，中途出錯整筆撤回、檔還是原本那一版（`Database._ensure_schema`）。第 10 版不看 `mall.two_coins` 開不開，新程式一打開就升。
+- **舊程式打開新版的檔開不起來**：程式認得的版號比檔小，會直接報「資料庫結構是第 10 版，這版程式只認得第 N 版：<檔>」（`_ensure_schema` 那一句 `RuntimeError`）。所以要退回第 10 版以前的程式（2026-11-26 元寶拆兩種那一筆以前），**只能拿升級前的備份還原**，步驟照上面「怎麼還原」，不能直接換程式。升級之後玩家做的事（那之後的帳、角色、江湖史）會跟著備份回到升級前那一刻。
+- 所以每一次會升版的部署之前，照上面「商城上線：資料庫升到第 6 版」那一節的四步（停服、手動備份、換程式、再備份驗版號）先**手動備份**（「怎麼備份資料庫」的手動備份；手動備份永遠留著），看備份印的「結構第 N 版」是升級前的版號，換程式之後再備份一次看到「結構第 10 版」、帳號角色季江湖史的數字對得上。
+- 上面「裝備一」到「挑戰大勢人物每季都有」那幾段「退回舊程式」寫的第 4、5 版是當時的版號；現在要退到那些程式，一律先過這一條（拿當時升級前的備份還原）。
 
 ## 換成第一季濃縮版的那一天
 

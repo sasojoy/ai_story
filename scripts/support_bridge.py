@@ -5,7 +5,12 @@
 - 不 import tianxia（同 scripts/monitor.py）：旁檔與截圖的資料夾照 store.store_path、store.files_dir 的檔名規則自己算
   （<db stem>-support.sqlite、<db stem>-support-files/<單號>/<seq>.<kind>），類別名自己一份 CATEGORIES（測試釘死跟包一樣）。
 - 只讀旁檔（mode=ro），不建表、不寫；進度記在 --state（預設 .local/support_bridge.json），逐張記：
-  {"new": [貼過 NEW 的單號…], "reply": 貼過的玩家回覆最大 id, "flag": 最大 flags.id, "file": 最大 files.id}。
+  {"new": [貼過 NEW 的單號…], "reply": 貼過的玩家回覆最大 id, "flag": 最大 flags.id, "file": 最大 files.id,
+   "posted": {"單號": {"at": 第一次貼的時間, "ids": [Discord 訊息 id…]}}}。
+- 貼的時候帶 ?wait=true、記下 Discord 回的訊息 id（2026-11-30）：旁檔裡那張單不見了（support 包到期刪除）、而且第一次貼已經過了
+  --purge-days（365）天，就用同一個 webhook 把那幾則刪掉（隱私權條款第三條「轉貼到 Discord 的內容，保存期限與客服單相同」）。
+  天數那一道是保險：旁檔換掉、還原舊備份時，一年內貼的一則都不會被當成到期刪掉。旁檔的號碼不會重用（support 包
+  store.py 的 id_floor：到期刪掉最新的幾列之後，新的一列照樣接在刪掉的後面），橋的水位與這裡認單號都靠這一條。
 - 新單等 grace（60）秒、或已有一張圖才貼（圖跟著一起上）；還在等的單，它的玩家回覆、找真人也先停著，不越過。
 - 貼到 Discord 的字不帶帳號（login）、Email、手機；payload_json 一律帶 allowed_mentions（單裡寫 @everyone 也點不到人；
   找真人只點 .local/support.json 的 mention 那兩個 ID）。
@@ -57,7 +62,7 @@ class Event:
 
 
 def empty_state() -> dict:
-    return {"new": [], "reply": 0, "flag": 0, "file": 0}
+    return {"new": [], "reply": 0, "flag": 0, "file": 0, "posted": {}}
 
 
 def paths(db: Path) -> tuple[Path, Path]:
@@ -173,6 +178,10 @@ def load_state(path: Path) -> dict:
     state["new"] = sorted({int(t) for t in data.get("new", [])})
     for key in ("reply", "flag", "file"):
         state[key] = int(data.get(key, 0))
+    posted = data.get("posted", {})
+    if not isinstance(posted, dict):
+        raise ValueError("state")
+    state["posted"] = {str(int(t)): {"at": float(v["at"]), "ids": [str(i) for i in v["ids"]]} for t, v in posted.items()}
     return state
 
 
@@ -196,10 +205,12 @@ MIME = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 DEAD_WARN = "webhook 回 {code}：這一則跳過不貼（webhook 壞了或被刪了？看一下 .local/support.json）。"  # 待 joy 潤
 
 
-def post(webhook: str, content: str, files: list[Path], mention_ids: list[str], post_fn=requests.post) -> str:
+def post(webhook: str, content: str, files: list[Path], mention_ids: list[str], post_fn=requests.post,
+         got_ids: list | None = None) -> str:
     """貼一則（multipart：payload_json＋files[i]）。payload_json 一律帶 allowed_mentions：一般 {"parse": []}（單裡寫 @everyone、<@某人> 也點不到）、
     要點人時 {"parse": [], "users": mention_ids}。回 "ok"（2xx）／"retry"（逾時、連不上、429、5xx：這一輪停、下一輪再來）／
-    "dead"（其他 4xx：印一句警告、照樣前進，不然永遠卡在同一則）。例外的字不印（requests 的例外字串帶 webhook 網址＝金鑰）。"""
+    "dead"（其他 4xx：印一句警告、照樣前進，不然永遠卡在同一則）。例外的字不印（requests 的例外字串帶 webhook 網址＝金鑰）。
+    帶 ?wait=true：Discord 回訊息本體，2xx 時把它的 id 放進 got_ids（讀不到 id 就不放：那一則到期只能人工清）。"""
     allowed: dict = {"parse": []}
     if mention_ids:
         allowed["users"] = [str(i) for i in mention_ids]
@@ -212,16 +223,52 @@ def post(webhook: str, content: str, files: list[Path], mention_ids: list[str], 
         kind = Path(p).suffix.lstrip(".")
         parts[f"files[{i}]"] = (Path(p).name, data, MIME.get(kind, "application/octet-stream"))
     try:
-        r = post_fn(webhook, files=parts, timeout=20)
+        r = post_fn(webhook, params={"wait": "true"}, files=parts, timeout=20)
     except requests.RequestException:
         return "retry"
     code = int(r.status_code)
     if 200 <= code < 300:
+        if got_ids is not None:
+            try:
+                mid = r.json().get("id")
+            except (ValueError, AttributeError):
+                mid = None
+            if isinstance(mid, str) and mid.isdigit():
+                got_ids.append(mid)
         return "ok"
     if code == 429 or code >= 500:
         return "retry"
     print(DEAD_WARN.format(code=code), file=sys.stderr)
     return "dead"
+
+
+GONE_WARN = "刪 Discord 訊息時 webhook 回 {code}：那一則當成刪不了，不再試（到 #客服 人工看一下）。"  # 待 joy 潤
+DAY = 86400.0
+
+
+def delete(webhook: str, message_id: str, delete_fn=requests.delete) -> str:
+    """刪 webhook 自己貼的一則。回 "ok"（2xx，或 404＝已經不在）／"retry"（逾時、429、5xx：下一輪再來）／"dead"（其他 4xx：警告、不再試）。
+    例外的字不印（帶 webhook 網址）。"""
+    try:
+        r = delete_fn(f"{webhook.rstrip('/')}/messages/{message_id}", timeout=20)
+    except requests.RequestException:
+        return "retry"
+    code = int(r.status_code)
+    if 200 <= code < 300 or code == 404:
+        return "ok"
+    if code == 429 or code >= 500:
+        return "retry"
+    print(GONE_WARN.format(code=code), file=sys.stderr)
+    return "dead"
+
+
+def due_purges(state: dict, alive: set[int], now: float, purge_days: float) -> list[str]:
+    """哪幾張單的 Discord 訊息該刪：旁檔裡已經沒有這張單、第一次貼已經過了 purge_days 天。
+    alive＝旁檔此刻的單號；一張單都沒有（換成新的空檔）時一張都不刪。"""
+    if not alive:
+        return []
+    return sorted((t for t, v in state.get("posted", {}).items()
+                   if int(t) not in alive and now - float(v["at"]) >= purge_days * DAY), key=int)
 
 
 NO_HOOK = "金鑰檔沒有 discord_webhook：只記 log、不貼 Discord（進度照樣往前）。"  # 待 joy 潤
@@ -254,7 +301,7 @@ def _config(path: Path) -> dict:
 
 
 def _round(db: Path, state: dict, state_path: Path, log: Path, webhook: str | None, mention: list[str], grace: float,
-           post_fn, now: float) -> bool:
+           post_fn, now: float, delete_fn=requests.delete, purge_days: float = 365.0) -> bool:
     """一輪。回 False＝這一輪沒做完（旁檔讀不到、Discord 要再試）：停在那一則，進度不越過。"""
     sidecar, _ = paths(db)
     if not sidecar.exists():
@@ -268,6 +315,7 @@ def _round(db: Path, state: dict, state_path: Path, log: Path, webhook: str | No
             for tid in {e.ticket_id for e in events}:
                 row = conn.execute("SELECT id, category, character, version, created, body FROM tickets WHERE id = ?", (tid,)).fetchone()
                 rows[tid] = dict(row)
+            alive = {int(r[0]) for r in conn.execute("SELECT id FROM tickets")}
             conn.execute("ROLLBACK")
         finally:
             conn.close()
@@ -276,18 +324,34 @@ def _round(db: Path, state: dict, state_path: Path, log: Path, webhook: str | No
     for e in events:
         ids = list(mention) if e.mention else []
         if webhook:
-            got = post(webhook, render(e, rows[e.ticket_id], ids), e.files, ids, post_fn)
+            got_ids: list[str] = []
+            got = post(webhook, render(e, rows[e.ticket_id], ids), e.files, ids, post_fn, got_ids)
             if got == "retry":
                 return False
+            if got_ids:
+                slot = state.setdefault("posted", {}).setdefault(str(e.ticket_id), {"at": now, "ids": []})
+                slot["ids"].extend(got_ids)
         advance(state, e)
         save_state(state_path, state)
         log_line(log, f"{e.kind} {e.ticket_id}")
         print(f"{e.kind} {e.ticket_id}" + ("" if webhook else DRY), flush=True)
+    if webhook:
+        for tid in due_purges(state, alive, now, purge_days):
+            slot = state["posted"][tid]
+            while slot["ids"]:
+                got = delete(webhook, slot["ids"][0], delete_fn)
+                if got == "retry":
+                    return True  # 刪不成不擋貼新的：下一輪再刪
+                slot["ids"].pop(0)
+                save_state(state_path, state)
+            del state["posted"][tid]
+            save_state(state_path, state)
+            print(f"PURGE {tid}", flush=True)  # 只印 stdout、不進 --log：客服官不用為這個醒
     return True
 
 
-def main(argv=None, *, post_fn=None, clock=time.time, sleep=time.sleep) -> int:
-    """post_fn、clock、sleep 給測試注入（預設 requests.post、time.time、time.sleep）。"""
+def main(argv=None, *, post_fn=None, delete_fn=None, clock=time.time, sleep=time.sleep) -> int:
+    """post_fn、delete_fn、clock、sleep 給測試注入（預設 requests.post、requests.delete、time.time、time.sleep）。"""
     p = argparse.ArgumentParser(description="客服的橋：新單、玩家再回、找真人、補圖貼到 #客服。")  # 待 joy 潤
     p.add_argument("--db", default=os.environ.get("TIANXIA_DB") or str(ROOT / "saves" / "tianxia.db"))
     p.add_argument("--config", default=str(ROOT / ".local" / "support.json"))
@@ -297,11 +361,13 @@ def main(argv=None, *, post_fn=None, clock=time.time, sleep=time.sleep) -> int:
     p.add_argument("--grace", type=float, default=60.0)
     p.add_argument("--once", action="store_true")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--purge-days", type=float, default=365.0)
     try:
         opts = p.parse_args(argv)
     except SystemExit as e:
         return int(e.code or 0)
     post_fn = post_fn or requests.post
+    delete_fn = delete_fn or requests.delete
     cfg = _config(Path(opts.config))
     hook = cfg.get("discord_webhook")
     webhook = None if opts.dry_run or not isinstance(hook, str) or not hook.strip() else hook.strip()
@@ -323,7 +389,7 @@ def main(argv=None, *, post_fn=None, clock=time.time, sleep=time.sleep) -> int:
         if alive is None or now - alive >= ALIVE_EVERY:
             alive = now
             print(f"ALIVE {_when(now)}", flush=True)
-        ok = _round(Path(opts.db), state, state_path, log, webhook, mention, opts.grace, post_fn, now)
+        ok = _round(Path(opts.db), state, state_path, log, webhook, mention, opts.grace, post_fn, now, delete_fn, opts.purge_days)
         fails = 0 if ok else fails + 1
         if fails and fails % 10 == 0:
             print(STUCK.format(n=fails), file=sys.stderr, flush=True)

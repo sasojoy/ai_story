@@ -123,7 +123,7 @@
     if (id === "chronicle") {
       const n = jwSealCount(m);
       const seal = n == null ? "" : n ? `玉璽現世 ${n} 片` : "七片玉璽都沒現世"; // 待 joy 潤
-      return [seal, m.lingyan ? "凌煙閣" : ""].filter(Boolean).join("・") || "這一季的大事"; // 待 joy 潤
+      return [seal, m.lingyan ? "凌煙閣" : "", m.lunjian ? "論劍壁" : ""].filter(Boolean).join("・") || "這一季的大事"; // 待 joy 潤（論劍壁：門派論劍那一包開著才有 main.lunjian）
     }
     if (id === "boards") {
       const top = jwMyTop();
@@ -149,9 +149,10 @@
 
   // ── 頁首 ──
   function jwHero(m, mini) {
+    const st = typeof jhStatusHtml === "function" ? jhStatusHtml(m) : "";
     const art = `<img class="jw-art" src="${JW_ART}" alt="" decoding="async">`;
-    if (mini) return `<section class="jw-hero mini">${art}<button class="jw-dim" data-act="jw-close" aria-label="${JW_CLOSE}"></button></section>`;
-    return `<section class="jw-hero">${art}<div class="jw-pl-hd"><h1>見聞</h1><span class="jw-seal" aria-hidden="true">${JW_SEAL.split("").join("<br>")}</span></div></section>`;
+    if (mini) return `<section class="jw-hero mini${st ? " st" : ""}">${art}${st}<button class="jw-dim" data-act="jw-close" aria-label="${JW_CLOSE}"></button></section>`;
+    return `<section class="jw-hero${st ? " st" : ""}">${art}${st}<div class="jw-pl-hd"><h1>見聞</h1><span class="jw-seal" aria-hidden="true">${JW_SEAL.split("").join("<br>")}</span></div></section>`;
   }
   // 圖下一句：天下形勢最新一篇的頭一句；沒有就是本週的主題
   function jwProse(m) {
@@ -268,7 +269,8 @@
     const chunks = now.split(/(?=<h4>)/).filter((c) => /<h4>/.test(c));
     const days = chunks.map((c) => ({ day: jwText((c.match(/<h4>([\s\S]*?)<\/h4>/) || ["", ""])[1]), html: (c.replace(/<h4>[\s\S]*?<\/h4>/, "").match(/<p>[\s\S]*?<\/p>/g) || []).map(jwEvRow).join("") }));
     const halls = [typeof lingyanEntryHtml === "function" && m.lingyan ? `<a class="jw-hall" href="/lingyan"><img src="/static/img/events/academy.webp" alt=""><span class="plq">凌煙閣</span><span class="bd"><small>一季一卷，冠絕當世者名垂於此</small></span></a>` : "", // 待 joy 潤
-      typeof lunjianHallHtml === "function" ? lunjianHallHtml(m) : ""].filter(Boolean); // 門派論劍的論劍壁：那一包做好了自己給一塊
+      typeof lunjianHallHtml === "function" ? lunjianHallHtml(m) : "", // 門派論劍的論劍壁：那一包做好了自己給一塊
+      typeof yiwenHallHtml === "function" ? yiwenHallHtml(m) : ""].filter(Boolean); // 異聞錄（web/yiwen.js，第 286 批）
     const tales = typeof taleIndexHtml === "function" ? taleIndexHtml(m.tales) : "";
     return `${halls.length ? `<div class="jw-halls${halls.length === 1 ? " one" : ""}">${halls.join("")}</div>` : ""}${shards}${tales ? `<div class="jw-tales">${tales}</div>` : ""}`
       + `${days.length ? `<div class="jw-sec"><h3>這一季</h3></div>${jwDays(days, "hist")}` : now ? `<div class="jw-card">${now}</div>` : ""}`

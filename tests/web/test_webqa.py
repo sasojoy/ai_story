@@ -894,7 +894,8 @@ def test_new_yiwen_lists_the_yw_rounds_differences_and_keeps_the_heads_errors_re
     assert {r["class"] for r in kept if r["round"] == "yw"} == {"console-head-only", "css-rules", "words"}
     assert gate.split_round_new(rows, ["identity"]) == (rows, []), "不帶 --new yiwen：一列都不動"
     assert gate.split_round_new(rows, []) == (rows, [])
-    assert gate.ROUND_PACKAGE == {"yw": "yiwen"} and "yw" in gate.ROUNDS and (TOOL / "flows" / "yw.mjs").exists()
+    assert gate.ROUND_PACKAGE == {"yw": "yiwen", "uf": "unfold"} and "yw" in gate.ROUNDS and (TOOL / "flows" / "yw.mjs").exists()
+    assert "uf" in gate.ROUNDS and (TOOL / "flows" / "uf.mjs").exists()  # batch 272: the unfolding book's round
 
 
 def test_a_skipped_round_and_the_listed_rows_are_in_the_report(tmp_path):
@@ -948,6 +949,56 @@ def test_the_yw_padding_mutation_touches_the_meeting_card_only(tmp_path):
     (web / "yiwen.css").write_text("/* nothing */\n", encoding="utf-8")
     with pytest.raises(gate.ToolBroke):
         gate.mutate(str(tmp_path), gate.YW_PADDING)
+
+
+def test_the_jh_padding_mutation_touches_the_new_jianghu_page_only(tmp_path):
+    """Batch 272: the control that proves the new 江湖頁 is looked at changes one rule of web/jianghu.css, .jh-page."""
+    gate = _load("gate")
+    web = tmp_path / "web"
+    web.mkdir()
+    css = "/* a */\n.jh-page { --jh-fade: 1; position: relative; }\n.jh-page .x { margin: 0; }\n"
+    (web / "jianghu.css").write_text(css, encoding="utf-8", newline="")
+    gate.mutate(str(tmp_path), gate.JH_PADDING)
+    got = (web / "jianghu.css").read_text(encoding="utf-8")
+    assert got == css.replace("position: relative; }", "position: relative;  padding: 31px 23px; }", 1)
+    assert "\n.jh-page {" in (ROOT / "web" / "jianghu.css").read_text(encoding="utf-8"), "江湖頁的規則換了寫法，突變要跟著換"
+    (web / "jianghu.css").write_text("/* nothing */\n", encoding="utf-8")
+    with pytest.raises(gate.ToolBroke):
+        gate.mutate(str(tmp_path), gate.JH_PADDING)
+
+
+def test_the_xk_padding_mutation_touches_the_new_xiake_page_only(tmp_path):
+    """Batch 273: the control that proves the new 俠客頁 is looked at changes one rule of web/xiake.css, .xk-page."""
+    gate = _load("gate")
+    web = tmp_path / "web"
+    web.mkdir()
+    css = "/* a */\n.xk-page { --xk-fade: 1; position: relative; }\n.xk-page .x { margin: 0; }\n"
+    (web / "xiake.css").write_text(css, encoding="utf-8", newline="")
+    gate.mutate(str(tmp_path), gate.XK_PADDING)
+    got = (web / "xiake.css").read_text(encoding="utf-8")
+    assert got == css.replace("position: relative; }", "position: relative;  padding: 31px 23px; }", 1)
+    assert "\n.xk-page {" in (ROOT / "web" / "xiake.css").read_text(encoding="utf-8"), "俠客頁的規則換了寫法，突變要跟著換"
+    (web / "xiake.css").write_text("/* nothing */\n", encoding="utf-8")
+    with pytest.raises(gate.ToolBroke):
+        gate.mutate(str(tmp_path), gate.XK_PADDING)
+
+
+def test_the_flows_find_the_hero_page_by_its_plaques():
+    """Batch 273: the old 俠客頁's sub tabs (hero-tab) are not on the page any more; the flows pull a plaque up (common.mjs hero, XK)."""
+    flows = TOOL / "flows"
+    for f in flows.glob("*.mjs"):
+        text = f.read_text(encoding="utf-8")
+        assert '[data-act="hero-tab"]' not in text, f.name
+    common = (flows / "common.mjs").read_text(encoding="utf-8")
+    assert 'export const XK = (sec) => `[data-act="xk-open"][data-sec="${sec}"]`;' in common
+    assert 'data-act="xk-open" data-sec="${esc(k)}"' in (ROOT / "web" / "xiake.js").read_text(encoding="utf-8"), "牌子的寫法換了，XK 要跟著換"
+
+
+def test_only_the_uf_round_leaves_the_unfolding_book_on():
+    """Batch 272: serve.py turns unfold off for every round but uf (every walk account is new; old characters see the page laid out)."""
+    text = (TOOL / "serve.py").read_text(encoding="utf-8")
+    assert 'if os.environ.get("QA_ROUND") != "uf" and getattr(server.CONTENT.config, "unfold", None) is not None:' in text
+    assert "server.CONTENT.config.unfold.enabled = False" in text
 
 
 def test_only_the_yw_round_turns_the_strange_tales_on_and_its_patch_targets_are_there():
@@ -1030,3 +1081,463 @@ def test_a_fixed_layer_outside_the_app_that_scrolls_is_what_the_pictures_scroll(
 
 
 H_812 = 812
+
+
+# ── 第 274 批：selftest 的 animation pass 紅了，replay_work 留著 ──
+
+@pytest.mark.parametrize("anim_real", [False, True])
+def test_selftest_keeps_the_replay_work_only_when_the_animation_pass_is_red(tmp_path, monkeypatch, anim_real):
+    sys.path.insert(0, str(TOOL))
+    selftest = _load("selftest")
+    work = tmp_path / "replay_work"
+
+    def fake_replay(dom, base_web, head_web, out, frozen=True, shoot=True, **kw):
+        Path(out).mkdir(parents=True, exist_ok=True)
+        real = [{"scene": "pg_007", "class": "style", "detail": {"file": "pg_007.json", "props": ["animation-name"]}}] if not frozen and anim_real else []
+        return {"real": real, "tool": [], "snapshots": 1, "with_map_host": 0, "noise": {}, "seconds": 0, "settle": {}}
+
+    def fake_unpack(repo, sha, dest):
+        Path(dest, "web").mkdir(parents=True, exist_ok=True)
+        return dest
+
+    monkeypatch.setattr(selftest.replay, "replay", fake_replay)
+    monkeypatch.setattr(selftest.unpack, "unpack", fake_unpack)
+    monkeypatch.setattr(selftest.gate, "MUTATIONS", ())
+    monkeypatch.setattr(selftest.gate, "mutate", lambda other, which: None)
+    a = type("A", (), {"out": str(tmp_path), "repo": "", "sha": "x", "rounds": "c", "cdp_ports": None, "chrome": None, "node": None})()
+    rows = []
+    selftest._replay_controls(a, rows)
+    anim = [r for r in rows if r[0] == "replay animation pass, same against same"][0]
+    assert anim[1] is (not anim_real)
+    assert work.exists() is anim_real, "紅了才留，綠的照舊清掉"
+    if anim_real:
+        assert "first pg_007 style pg_007.json" in anim[2] and str(work) in anim[2], "那一列寫第一筆與留下來的夾"
+
+
+# ── 第 275 批：見聞頁、鐵匠鋪、萬寶閣重排與統一狀態列之後，走查照新頁找東西；地方大事、門派論劍在 v 回合走一段 ──
+
+def test_the_flows_find_things_on_the_redone_pages():
+    common = (TOOL / "flows" / "common.mjs").read_text(encoding="utf-8")
+    for helper in ("export async function smith(", "export async function news(", "export const SHOP_OUT", "export const JW ="):
+        assert helper in common, helper
+    assert ".jh-eye-idle" in common, "眼下沒有能做的事時，清單由 .jh-eye-idle 拉起（#337）"
+    flows = "".join((TOOL / "flows" / f"{r}.mjs").read_text(encoding="utf-8") for r in ("main", "x", "y", "extra"))
+    assert '[data-act="news"][data-news="chronicle"]' not in flows and '[data-act="news"][data-news="reports"]' not in flows, "見聞頁沒有那一排籤了"
+    assert '.shop-layer .shop-back"' not in flows and "'.shop-layer .shop-back'" not in flows, "出店照 SHOP_OUT（鐵匠鋪是 .tp-out）"
+    assert '.shop-worn .shop-bigs' not in flows, "修、淬煉在裝備庫那一塊的 .tp-wcard .tp-wgo"
+    # #344 收回 #338：每一頁又畫疊在圖上的那一條（jhStatusHtml，.jh-st），三景走頁上那一條
+    assert 'header.top .bar.stam' not in flows and '.jh-st ${SHEET("stam")}' in flows, "體力攤開在頁上疊的那一條 .jh-st（#344）"
+
+
+def test_the_v_round_walks_the_local_affairs_and_the_sect_contest():
+    v = (TOOL / "flows" / "v.mjs").read_text(encoding="utf-8")
+    for bit in ("stage.difang_here", "stage.difang_fill", "stage.sect(", "stage.lunjian_when", '"xk_sect"', 'CH("lunjian:sign")', 'CH("difang:go")'):
+        assert bit in v, bit
+    gate = _load("gate")
+    for f in ("web/jianwen.js", "web/tiepu.js", "web/wanbao.js", "web/difang.js", "web/lunjian.js"):
+        assert f not in gate.NOT_ON_TABLE, f"{f}：有回合走到了，覆蓋表列著它"
+
+
+def test_stage_difang_fill_leaves_the_third_act_one_share_short():
+    stage = _load("stage_lib")
+
+    class Affair:
+        def __init__(self):
+            self.act, self.got, self.need, self.status, self.affair, self.region = 1, 0, [3, 4, 5], "open", "a", "r"
+
+    class Season:
+        def __init__(self):
+            self.difang = type("DW", (), {"affairs": [Affair()]})()
+
+    class World:
+        def __init__(self):
+            self.season = Season()
+
+        def get_season(self):
+            return self.season
+
+        def mutate_season(self, fn):
+            fn(self.season)
+            return self.season
+
+    w = World()
+    assert stage.difang_fill(w) == {"act": 3, "got": 4, "need": [3, 4, 5], "status": "open"}
+    w.season.difang.affairs = []
+    assert stage.difang_fill(w) is None, "沒有開著的那一件：什麼都不動"
+
+
+# 第 276 批：driver.mjs 開 --disable-lcd-text（1280 那一窗場景圖上的字一邊 LCD 一邊灰階，第 272～274 批），旗標自己帶來的進位差
+# （z 回合管理頁分頁鈕底邊 127～131 px、2 級）歸 lcd-off-blend：只在 1280 那一窗、DOM 與計算樣式全同（used 值也算差）、尺寸一樣、每個色版不超過 3 級
+def _walk_levels(root: Path, *, dots: int, level: int, view: str = "1280", **kw) -> Path:
+    """_walk 那一張圖改成塗 dots 個點、每點差 level 級（_walk 塗的是 5 級）；view 1280 就把那一窗整個改名成 1280（sw 1280）。"""
+    from PIL import Image
+
+    _walk(root, dots=dots, width=1280 if view == "1280" else None, **kw)
+    img = Image.new("RGB", (40, 40), (255, 255, 255))
+    for i in range(dots):
+        img.putpixel((i % 40, i // 40), (255 - level, 255, 255))
+    img.save(root / "shots" / f"001_scene__{view}.png")
+    if view != "375-light":
+        (root / "shots" / "001_scene__375-light.png").unlink()
+        (root / "style" / "001_scene__375-light.json.gz").rename(root / "style" / f"001_scene__{view}.json.gz")
+        rp = root / "report.json"
+        rp.write_text(rp.read_text(encoding="utf-8").replace("375-light", view), encoding="utf-8")
+    return root
+
+
+def test_lcd_off_blend_takes_three_levels_and_never_four(noise):
+    assert noise.BLEND_MAX_LEVELS == 3, "企劃者與 PM 定的上限，不准調高"
+    assert noise.pixel_class(131, 2, view="1280", clean_strict=True) == "lcd-off-blend"
+    assert noise.pixel_class(100000, 3, view="1280", clean_strict=True) == "lcd-off-blend", "不設面積上限"
+    assert noise.pixel_class(131, 4, view="1280", clean_strict=True) is None, "4 級就不是這一類"
+    assert noise.pixel_class(131, 2, view="1280") is None, "沒說樣式全同（clean_strict）就不收"
+    assert noise.pixel_class(131, 2, view="1280", clean=False, clean_strict=True) is None
+    assert noise.pixel_class(131, 2, view="1280", clean_strict=True, same_size=False) is None
+    assert noise.pixel_class(131, 2, view="1280", clean_strict=True, unstable=True) is None
+    assert noise.pixel_class(100, 2, view="1280", clean_strict=True) == "aa", "小的照舊歸 aa（aa 在前）"
+    for view in ("375-light", "375-dark", "640", "900"):
+        assert noise.pixel_class(131, 2, view=view, clean_strict=True) is None, "只在 1280 那一窗（量到的、LCD 字也只在那一窗）"
+
+
+def test_lcd_off_blend_in_a_walk_only_with_the_dom_and_every_style_the_same(compare, tmp_path):
+    a = _walk_levels(tmp_path / "a", dots=0, level=0)
+    out = compare.compare(a, _walk_levels(tmp_path / "b", dots=500, level=3), HOSTS)
+    assert out["real"] == [] and out["noise"] == {"lcd-off-blend": 1}
+    assert out["noise_rows"] == [{"file": "001_scene__1280.png", "class": "lcd-off-blend", "pixels": 500, "levels": 3, "box": [0, 0, 40, 13]}]
+    assert _classes(compare.compare(a, _walk_levels(tmp_path / "c", dots=500, level=4), HOSTS)) == ["pixel"], "一個色版差 4 級就紅"
+    out = compare.compare(a, _walk_levels(tmp_path / "d", dots=500, level=3, vals=("blue", "1px")), HOSTS)
+    assert _classes(out) == ["pixel", "style"], "樣式指紋不同（卡的底色改了）照紅"
+    out = compare.compare(a, _walk_levels(tmp_path / "e", dots=500, level=3, vals=("red", "312.5px")), HOSTS)
+    assert "pixel" in _classes(out) and "lcd-off-blend" not in out["noise"], "used 值動了也算樣式有差，不收"
+    out = compare.compare(a, _walk_levels(tmp_path / "f", dots=500, level=3, dom="<body><p>乙</p></body>"), HOSTS)
+    assert _classes(out) == ["dom", "pixel"], "DOM 有差照紅"
+    out = compare.compare(a, _walk_levels(tmp_path / "g", dots=60, level=3), HOSTS)
+    assert out["noise"] == {"aa": 1}, "100 px 以內照舊是 aa"
+    out = compare.compare(_walk(tmp_path / "h", dots=0), _walk_levels(tmp_path / "i", dots=500, level=3, view="375-light"), HOSTS)
+    assert _classes(out) == ["pixel"], "375 那兩窗不收（selftest img-plus4：圖真的加 4 級、頁面壓暗後畫出來只差 2～3 級）"
+    # 那一窗沒有樣式傾印：沒有樣式列不等於樣式一樣，不收（第 276 批 selftest card-bg-4：c 回合 bt_watch_open/shut 1280 卡的底色暗了、113979 px 3 級；
+    # 第 277 批起 driver.mjs 1280 每一景都傾印，這一條照舊留著）
+    j, k = _walk_levels(tmp_path / "j", dots=0, level=0), _walk_levels(tmp_path / "k", dots=500, level=3)
+    for w in (j, k):
+        rep = json.loads((w / "report.json").read_text(encoding="utf-8"))
+        rep["scenes"]["001_scene"]["sty"] = {}
+        (w / "report.json").write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+    assert _classes(compare.compare(j, k, HOSTS)) == ["pixel"], "那一窗兩邊都要有樣式傾印"
+
+
+def test_lcd_off_blend_has_its_own_column(noise):
+    rows = [{"round": "z", "file": "003_z_ad_battle_hold__1280.png", "class": "lcd-off-blend", "pixels": 131, "levels": 2},
+            {"round": "z", "file": "003_z_ad_battle_hold__1280__s1.png", "class": "lcd-off-blend", "pixels": 127, "levels": 2},
+            {"round": "z", "file": "005_z_ad_trend_hold__1280.png", "class": "lcd-off-blend", "pixels": 129, "levels": 3},
+            {"round": "z", "file": "041_z_op_seal_stir_close__375-dark.png", "class": "aa", "pixels": 14, "levels": 1}]
+    assert noise.blend_column(rows) == {"scenes": 2, "shots": 3, "max_px": 131, "max_levels": 3}
+    assert noise.blend_column([]) == {"scenes": 0, "shots": 0, "max_px": 0, "max_levels": 0}
+
+
+def test_the_blend_controls_change_what_they_say(tmp_path):
+    # 第 276 批：selftest 的兩個對照。img-plus4：戰報頁的場景圖每個像素每個色版加 4 級（255 停在 255）、同尺寸、存無損，指紋一樣、像素差 4 → 要紅；
+    # card-bg-4：.card 的底色暗 4 級，樣式指紋不同 → 要紅
+    Image = pytest.importorskip("PIL.Image")
+    gate = _load("gate")
+    ev = tmp_path / "web" / "img" / "events"
+    ev.mkdir(parents=True)
+    for name in ("fight.webp", "camp.webp"):
+        Image.new("RGB", (4, 3), (10, 200, 253)).save(ev / name, format="WEBP", lossless=True)
+    gate.mutate(str(tmp_path), gate.IMG_PLUS4)
+    for name, px in (("fight.webp", (14, 204, 255)), ("camp.webp", (10, 200, 253))):
+        with Image.open(ev / name) as im:
+            assert (im.format, im.size) == ("WEBP", (4, 3)) and im.convert("RGB").getpixel((3, 2)) == px, name
+    assert gate.IMG_PLUS4_FILE == "web/img/events/fight.webp"
+    assert '"/static/img/events/fight.webp"' in (ROOT / "web" / "jianghu.js").read_text(encoding="utf-8")  # 戰報頁的場景圖換了檔名，突變要跟著換
+    (tmp_path / "web" / "style.css").write_text("a { color: red; }\n.card { background: var(--card); }\n", encoding="utf-8")
+    gate.mutate(str(tmp_path), gate.CARD_BG_4)
+    css = (tmp_path / "web" / "style.css").read_text(encoding="utf-8")
+    assert css == "a { color: red; }\n.card { background: var(--card);   background: rgb(from var(--card) calc(r - 4) calc(g - 4) calc(b - 4));\n}\n"
+
+
+# 第 277 批：1280 那一窗每一景都傾印樣式（淺色的景也是），lcd-off-blend 才驗得到「兩邊樣式一樣」；拍每一張之前等那一窗裡的圖都進來（main wb_tie：萬寶閣貨卡圖 loading=lazy）
+def test_1280_dumps_styles_on_every_scene_and_waits_for_the_pictures():
+    text = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert '--disable-lcd-text' in text, "旗標兩邊同一份 driver 都帶"
+    body = text.split("async function shootWindow(", 1)[1].split("\n}\n", 1)[0]
+    assert 'if (v[0] === "375-light" || v[0] === "1280") await dumpStyles(id, v[0], facts);' in body, "淺色的景 1280 也傾印"
+    assert "!light && v[0] === \"1280\"" not in text
+    tail = body.rsplit("await dumpStyles(", 1)[0]
+    assert tail.count("await grab(") == 2 and body.index("await dumpStyles(") > body.rindex("await grab("), "傾印在這一窗每一張圖之後：不改任何一張圖"
+    assert body.count("await picturesIn(id, v[0]);") == 2, "第一張與捲動的每一張之前都等圖"
+    assert "sc.ch)}; 0`);\n      await picturesIn(id, v[0]);\n      await sleep(70);" in body, "等圖在捲好之後、拍之前"
+    pics = text.split("async function picturesIn(", 1)[1].split("\n}\n", 1)[0]
+    assert "im.complete" in text and "picBudget" in pics and "3000" in pics and "pictures not in" in pics, "等條件、有上限與總預算，不是睡固定秒數"
+
+
+_FAKE_C = """
+const shot = [], steps = [];
+const c = { report: { steps, facts: {} }, ev: async () => false, sleep: async () => {}, settle: async () => {}, load: async () => {},
+  tab: async () => "ok", click: async () => "ok", api: async () => ({ status: 200 }), py: async () => 1, step: async () => "ok",
+  shoot: async (name) => { shot.push(name); } };
+"""
+
+
+def test_a_wait_that_never_comes_is_not_shot():
+    # 第 278 批：等不到照樣拍的話，條件從沒成立的景也算到了（uf_attrs、uf_hero、uf_attrs_seen、jw_reports）。假的 c 什麼都等不到：一張都不拍、steps 寫明等什麼
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    uf, common = (TOOL / "flows" / "uf.mjs").as_uri(), (TOOL / "flows" / "common.mjs").as_uri()
+    code = (_FAKE_C + f"const {{ flows }} = await import({json.dumps(uf)}); const {{ news }} = await import({json.dumps(common)});"
+            "await Object.fromEntries(flows)['uf_grow'](c); const r = await news(c, 'reports');"
+            "console.log(JSON.stringify({ shot, steps, r }));")
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    got = json.loads(out.stdout)
+    assert got["shot"] == [], "等不到的景不拍：落進 not reached"
+    for name in ("uf_attrs", "uf_hero", "uf_attrs_seen"):
+        assert any(f"uf: {name} not shot" in s for s in got["steps"]), name
+    assert got["r"] != "ok" and got["r"].startswith("not ready")
+    assert any(s.startswith("news: reports not ready") for s in got["steps"])
+    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
+    assert "if (!(await wbReady()))" in text and "return got;" in text, "萬寶閣那一類等不到圖也不拍"
+
+
+def test_stage_mate_takes_a_figure_whose_side_fits():
+    # 第 278 批：走查的帳號有親衛、沒有同伴，俠客頁同伴那一格一張臉都沒有（xk_person、xk_teach、pr_release 走不到）。直接寫狀態（公開的招募擲成功率）
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    figures = {"guanyu": NS(recruitable=True, side="guan"), "zhangjiao": NS(recruitable=True, side="huang"), "hermit": NS(recruitable=True, side=None)}
+    st = NS(player=NS(name="沈浪", faction="huang", team=[]))
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    owners = {}
+
+    def try_recruit(cid, who, cap=None):
+        if cid in owners:
+            return False
+        owners[cid] = who
+        return True
+
+    world = NS(try_recruit=try_recruit)
+    assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "zhangjiao", "關羽是官軍的：換一位陣營合的"
+    assert st.player.team == ["zhangjiao"] and saved == [st]
+    assert stage.mate(chars, NS(characters=figures), world, "沈浪") == "hermit", "有主的跳過"
+    owners["guanyu"] = owners["hermit"] = owners["zhangjiao"]
+    assert stage.mate(chars, NS(characters={"guanyu": figures["guanyu"]}), world, "沈浪") is None
+
+
+# 第 281 批：等圖逾時（driver picturesIn 用完 3 秒或總預算）以前只印主控台；現在記在那一景的 picsLate，compare 收進 info、gate 收進 summary.json。只是看得到，不判定
+def test_pictures_not_in_goes_to_info_and_decides_nothing(compare, tmp_path):
+    a = _walk_1280(tmp_path / "a")
+    b = _walk_1280(tmp_path / "b")
+    rb = json.loads((b / "report.json").read_text(encoding="utf-8"))
+    rb["scenes"]["001_scene"]["picsLate"] = [["1280", 3004, 2]]
+    (b / "report.json").write_text(json.dumps(rb, ensure_ascii=False), encoding="utf-8")
+    out = compare.compare(a, b, HOSTS)
+    assert out["real"] == [] and out["tool"] == [], "不因此紅"
+    assert out["info"]["pictures not in"] == ["B 001_scene 1280 3004ms 2"]
+    assert "pictures not in" not in compare.compare(a, _walk_1280(tmp_path / "c"), HOSTS)["info"]
+
+
+def test_pictures_not_in_is_kept_on_the_scene_and_in_the_summary():
+    text = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    pics = text.split("async function picturesIn(", 1)[1].split("\n}\n", 1)[0]
+    assert "sceneFacts.picsLate = (sceneFacts.picsLate || []).concat([[view, Date.now() - t0, n]])" in pics, "哪一窗、等了幾 ms、還有幾張"
+    body = text.split("async function shoot(", 1)[1].split("\n}\n", 1)[0]
+    assert body.index("sceneFacts = facts;") < body.index("await shootWindow("), "記在拍著的那一景"
+    gate = (TOOL / "gate.py").read_text(encoding="utf-8")
+    assert '"info": {}' in gate and 'summary["info"][r] = out["info"]' in gate
+
+
+def test_a_mall_part_whose_pictures_never_come_in_is_not_shot():
+    # 第 281 批：第 278 批 wbReady 等不到那一支只有原文的字串測試。真的跑 main 的 mall：假的 c 只答萬寶閣的分類（a、b），圖永遠等不到
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    main = (TOOL / "flows" / "main.mjs").as_uri()
+    fake = """
+const shot = [], steps = [];
+const c = { report: { steps, facts: {} },
+  ev: async (js) => (js.includes(`data-act="wb-cat"]')].map`) ? ["a", "b"] : false),
+  sleep: async () => {}, settle: async () => {}, load: async () => {}, crawl: async () => {}, log: () => {},
+  click: async () => "ok", step: async () => "ok", shoot: async (name) => { shot.push(name); } };
+"""
+    code = (fake + f"const {{ flows }} = await import({json.dumps(main)});"
+            "await Object.fromEntries(flows)['mall'](c);"
+            "console.log(JSON.stringify({ shot, steps, facts: c.report.facts }));")
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    got = json.loads(out.stdout)
+    assert "wb_a" not in got["shot"] and "wb_b" not in got["shot"], "等不到圖的那一類不拍"
+    for k in ("a", "b"):
+        assert any(s.startswith(f"wb: wb_{k} not shot") for s in got["steps"]), k
+    assert got["facts"]["wb_cats"] == "a,b"
+
+
+def test_stage_mate_recruits_the_way_the_real_recruit_does(monkeypatch):
+    # 第 281 批：真的招募三條路（roster.attempt_recruit、roster.recruit、hire）都帶上限、配起手武學與內功、經 team.add_to_team 收進隊伍；mate 照那三步。名下滿了回 None、不寫
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    calls, owners = [], {}
+
+    def try_recruit(cid, who, cap=None):
+        calls.append(("try", cid, cap))
+        if cid in owners or sum(1 for v in owners.values() if v == who) >= cap:
+            return False
+        owners[cid] = who
+        return True
+
+    roster = NS(_capped=lambda content: {"cap": content.config.cap}, owned_by=lambda world, cid: owners.get(cid),
+                _seed_starting_skills=lambda world, cid, ch: calls.append(("seed", cid)))
+    team = NS(add_to_team=lambda state, cid: (state.player.team.append(cid), calls.append(("team", cid)))[1] or [])
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: {"tianxia.roster": roster, "tianxia.team": team}[n]))
+    figures = {"guanyu": NS(recruitable=True, side=None), "zhangfei": NS(recruitable=True, side=None), "hermit": NS(recruitable=True, side=None)}
+    st = NS(player=NS(name="沈浪", faction=None, team=[]))
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    content = NS(characters=figures, config=NS(cap=1))
+    assert stage.mate(chars, content, NS(try_recruit=try_recruit), "沈浪") == "guanyu"
+    assert calls == [("try", "guanyu", 1), ("seed", "guanyu"), ("team", "guanyu")] and st.player.team == ["guanyu"] and saved == [st]
+    calls.clear()
+    owners["zhangfei"] = "別人"
+    assert stage.mate(chars, content, NS(try_recruit=try_recruit), "沈浪", cid="zhangfei") is None, "名下滿了"
+    assert calls == [("try", "zhangfei", 1), ("try", "guanyu", 1), ("try", "hermit", 1)] and saved == [st] and st.player.team == ["guanyu"], "有主的跳過；沒人有而招不到＝滿了，就停、不寫"
+
+
+def test_round_x_wears_a_title_through_the_public_route():
+    # 第 281 批：web/titles.js 只有 main、extra 碰得到。x 的白飛在 x_smith 鑄的神器原品都進了裝備庫：x_peer 開頭經 /api/menxia/wield 換上一件，
+    # 下一次同步 titles 的 on_sync 戴上「神器之主」；名帖上看得到印才拍 x_peer_seal（必到），看不到寫進 steps
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    sword, axe, plain = (NS(id="兵:2", name="青霜", original=True, secret="s1"), NS(id="兵:1", name="裂岳", original=True, secret="s2"),
+                         NS(id="兵:3", name="鐵刀", original=False, secret=None))  # 第 285 批：判斷改問 titles 的 divine_owner，它讀名字
+    p = NS(weapon=axe, armor=None, rack=[sword, plain], held_gear=[])
+    assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2"], "戴著的、不是原品的不算"
+    text = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    body = text.split('["x_peer", async (c) => {', 1)[1].split("\n  }],", 1)[0]
+    assert body.index('"/api/menxia/wield"') < body.index('c.api("p2", "/api/main")') < body.index('c.shoot("x_peer", ') < body.index('c.shoot("x_peer_seal"')
+    assert 'c.report.steps.push("x_peer_seal not shot: no title seal")' in body
+    assert "x:x_peer_seal" in (TOOL / "must_reach.txt").read_text(encoding="utf-8").split()
+
+
+def test_a_picture_in_after_the_last_flush_flips_the_scheme_first():
+    # 第 282 批：main wb_tie 375 淺色約 15 邊壞 1 邊（貨卡圖上下的底與陰影差 1 級）。圖早就到了，翻 dpr 回來照樣畫出壞的那一張（5／5），
+    # 翻一次深淺色就好。條件：這一頁上一次翻深淺色（沒翻過＝開頁）之後有 <img> 載入完成，才翻
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("沒有 node")
+    src = (TOOL / "snippets.mjs").as_uri()
+    code = (f"const {{ needsFlush, IMG_LOADS_WATCH }} = await import({json.dumps(src)});"
+            "const cond = [needsFlush(null, 0), needsFlush({ n: 0, t: 0 }, 0), needsFlush({ n: 2, t: 500 }, 900), needsFlush({ n: 2, t: 900 }, 900),"
+            " needsFlush({ n: 1, t: 1200 }, 900), needsFlush({ n: 1, t: 40 }, 0), needsFlush({ n: 1, t: 40 }, undefined)];"
+            "let h = null, now = 0; const win = { addEventListener: () => { throw new Error('a load never reaches the window'); } };"
+            "const doc = { addEventListener: (type, f, cap) => { if (type === 'load' && cap === true) h = f; } };"
+            "new Function('window', 'document', 'performance', IMG_LOADS_WATCH)(win, doc, { now: () => now });"
+            "const seen = [win.__qaImgLoads.n]; now = 300; h({ target: { tagName: 'IMG' } }); seen.push(win.__qaImgLoads.n, win.__qaImgLoads.t);"
+            "now = 700; h({ target: { tagName: 'SCRIPT' } }); h({ target: {} }); h({}); seen.push(win.__qaImgLoads.n, win.__qaImgLoads.t);"
+            "now = 800; h({ target: { tagName: 'IMG' } }); seen.push(win.__qaImgLoads.n, win.__qaImgLoads.t);"
+            "console.log(JSON.stringify([cond, seen, needsFlush(win.__qaImgLoads, 750), needsFlush(win.__qaImgLoads, 800)]));")
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    cond, seen, after, same = json.loads(out.stdout)
+    assert cond == [False, False, False, False, True, True, True], "沒載入、載入在上一次翻之前或同一刻都不翻；之後才翻；沒翻過的頁從 0 算"
+    assert seen == [0, 1, 300, 1, 300, 2, 800], "只數 IMG（capture 收得到不冒泡的 load），記最後一張的時刻"
+    assert after is True and same is False
+    # driver.mjs 跑不起來單測：守先後與接線。開頁就裝監聽；同一視窗那一支先翻 dpr、再問條件翻深淺色，最後才設回這個視窗
+    text = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    main = text[text.index("await connect();"):]
+    assert main.index("source: freeze(") < main.index("source: IMG_LOADS_WATCH") < main.index("await setView(VIEWS[0], 1);")
+    body = text[text.index("async function shootWindow("):]
+    body = body[:body.index("\n}\n")]
+    ask = body.index("sameWindow(lastView, v, d)")
+    flip_line = body[ask:body.index("\n", ask)]
+    assert flip_line.index("FLIPPED(d === 1 ? 2 : 1)") < flip_line.index("await schemeFlush(id, v, d, facts)") and body.index("await schemeFlush(") < body.index("await setView(v, d);")
+    fl = text[text.index("async function schemeFlush("):]
+    fl = fl[:fl.index("\n}\n")]
+    order = [fl.index(s) for s in ("await ev(IMG_LOADS_READ)", "if (!needsFlush(loads, flushed)) return;", 'v[4] === "dark" ? "light" : "dark"], d)',
+                                   "await ev(FLIPPED(d))", "window.__qaFlushed = performance.now()", "facts.schemeFlip")]
+    assert order == sorted(order) and "sleep(" not in fl, "條件、不睡固定秒數；同一個 dpr 換深淺色、等兩個影格，翻完才記"
+    assert "setView(v, d)" not in fl, "設回這個視窗與 stable 照舊在 shootWindow"
+
+
+def test_a_scheme_flip_not_drawn_is_only_listed_in_info(compare, tmp_path):
+    # 第 282 批：driver 翻深淺色等不到兩個影格（FLIPPED 回 -1）記在那一景的 schemeFlip，compare 收進 info；畫過的不列。只是看得到，不判定
+    a = _walk_1280(tmp_path / "a")
+    b = _walk_1280(tmp_path / "b")
+    rb = json.loads((b / "report.json").read_text(encoding="utf-8"))
+    rb["scenes"]["001_scene"]["schemeFlip"] = [["375-light", -1, 4], ["375-dark", 33, 4]]
+    (b / "report.json").write_text(json.dumps(rb), encoding="utf-8")
+    out = compare.compare(a, b, HOSTS)
+    assert out["real"] == [] and out["tool"] == [], "不因此紅"
+    assert out["info"]["scheme flip not drawn"] == ["B 001_scene 375-light"]
+    assert "scheme flip not drawn" not in compare.compare(a, _walk_1280(tmp_path / "c"), HOSTS)["info"]
+
+
+def test_stage_mate_asks_the_real_recruits_checks(monkeypatch):
+    # 第 285 批：mate 叫真的招募用的那兩個檢查，不自己抄條件。recruit_problem（陣營照 side_in、名下滿了；roster.on 開著才問，同 roster.recruit）
+    # 擋了就換下一位，名下滿了每一位都擋＝None、不寫；historical_closed（五項屬性的季歷史武將不同行）只記一行、不擋（擋了 xk_person 那幾景全沒了）
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    owners, asked = {}, []
+    season = NS(tag="這一季")
+
+    def problem(state, content, world, cid):
+        asked.append((cid, state.world))
+        if sum(1 for v in owners.values() if v == state.player.name) >= content.config.cap:
+            return "名下滿了"
+        return "陣營不合" if content.characters[cid].side_now not in (None, state.player.faction) else None
+
+    def try_recruit(cid, who, cap=None):
+        if cid in owners:
+            return False
+        owners[cid] = who
+        return True
+
+    roster = NS(_capped=lambda content: {"cap": content.config.cap}, owned_by=lambda world, cid: owners.get(cid),
+                _seed_starting_skills=lambda world, cid, ch: None, on=lambda content: content.config.on, recruit_problem=problem,
+                historical_closed=lambda state, content, cid: state.world is season and content.config.closed)
+    team = NS(add_to_team=lambda state, cid: state.player.team.append(cid) or [])
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: {"tianxia.roster": roster, "tianxia.team": team}[n]))
+    figures = {"guanyu": NS(recruitable=True, side=None, side_now="guan"), "zhangjiao": NS(recruitable=True, side="guan", side_now="huang"),
+               "hermit": NS(recruitable=True, side=None, side_now=None)}
+    st = NS(player=NS(name="沈浪", faction="huang", team=[]), world="存檔上的")
+    saved = []
+    chars = NS(load=lambda name: st, save=saved.append)
+    world = NS(try_recruit=try_recruit, get_season=lambda: season)
+    content = NS(characters=figures, config=NS(cap=1, on=True, closed=True))
+    why = []
+    assert stage.mate(chars, content, world, "沈浪", why=why) == "zhangjiao", "關羽此刻歸官軍（side_in）擋掉；張角存檔寫官軍、此刻歸黃巾，照真的檢查收"
+    assert why == ["refused guanyu", "closed zhangjiao"] and st.player.team == ["zhangjiao"] and saved == [st]
+    assert asked == [("guanyu", season), ("zhangjiao", season)] and st.world == "存檔上的", "檢查讀這一季，問完放回原狀"
+    why.clear()
+    assert stage.mate(chars, content, world, "沈浪", why=why) is None, "名下滿了：每一位都擋"
+    assert why == ["refused guanyu", "refused zhangjiao", "refused hermit"] and saved == [st] and owners == {"zhangjiao": "沈浪"}, "不寫"
+    # roster.on 關著（同 roster.recruit 不問 recruit_problem）：照舊比存檔的陣營
+    owners.clear()
+    asked.clear()
+    assert stage.mate(chars, NS(characters=figures, config=NS(cap=3, on=False, closed=False)), world, "沈浪") == "guanyu"
+    assert asked == []
+    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
+    assert "stage.mate(chars, content, world, '沈浪', why=w)" in text and 'c.log("mate", "none")' in text and "c.report.facts.mate_closed = true" in text
+
+
+def test_stage_divine_originals_leaves_out_what_divine_owner_does(monkeypatch):
+    # 第 285 批：哪幾件算，問 titles 的 divine_owner（原品、有秘方、名字沒有「無名」），一件一件當成身上唯一的那一件問，不自己抄條件
+    from types import SimpleNamespace as NS
+
+    stage = _load("stage_lib")
+    named, unnamed, plain, worn = (NS(id="兵:2", name="青霜", original=True, secret="s"), NS(id="兵:4", name="無名劍", original=True, secret="s"),
+                                   NS(id="兵:3", name="鐵刀", original=False, secret=None), NS(id="兵:1", name="裂岳", original=True, secret="s"))
+    p = NS(weapon=worn, armor=None, rack=[named, unnamed, plain], held_gear=[])
+    asked = []
+
+    def owner(state):
+        asked.append((state.player.weapon.id, state.player.armor))
+        w = state.player.weapon
+        return w.original and bool(w.secret) and "無名" not in w.name
+
+    fs = NS(owned_gear=lambda pl: [pl.weapon, *pl.rack])
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: {"tianxia.forge_secrets": fs, "tianxia.features.titles.rules": NS(divine_owner=owner)}[n]))
+    assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2"], "無名的排掉；戴著的不問"
+    assert asked == [("兵:2", None), ("兵:4", None), ("兵:3", None)]
+    # 沒有 titles 包的舊程式：照第 281 批的判斷
+    monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: fs if n == "tianxia.forge_secrets" else (_ for _ in ()).throw(ImportError(n))))
+    assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2", "兵:4"]

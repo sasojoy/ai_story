@@ -110,3 +110,101 @@
   .zongmen .zm-hero-art { filter: brightness(0.78) saturate(0.85); }
   .zongmen .zm-dots i.on { background: var(--ink); }
 }
+
+/* ── 四門獨門玩法（Joy 2026-11-30「四個都做！」）：門規小印、度化、鐘聲、聚義廳的三面旗、門派給的四階 ── */
+.zongmen .zm-seals { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.zongmen .zm-marks { display: flex; gap: 6px; flex-wrap: wrap; }
+.zongmen .zm-mark {
+  padding: 2px 8px; border: 1.5px solid var(--accent); border-radius: 3px; color: var(--accent);
+  font: 700 13px/1.4 var(--kai); letter-spacing: 0.12em; background: var(--card); transform: rotate(3deg);
+}
+.zongmen .zm-motto, .zongmen .zm-ordained { margin: 0 2px 8px; font: 400 14px/1.7 var(--kai); color: var(--ink-2); }
+.zongmen .zm-ordained { color: var(--accent); font-weight: 700; }
+.zongmen .zm-near { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.zongmen .zm-near li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px;
+  border-radius: 10px; background: var(--card); border: 1px solid var(--line);
+}
+.zongmen .zm-near b { font: 700 16px/1.3 var(--kai); color: var(--ink); }
+.zongmen .zm-near small { font: 600 13px var(--kai); color: var(--accent); }
+.zongmen .zm-bell {
+  padding: 14px 16px; border-radius: var(--radius); background: color-mix(in srgb, var(--ink) 88%, var(--card)); color: var(--card);
+  box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px;
+}
+.zongmen .zm-bell b { font: 700 18px/1.3 var(--kai); letter-spacing: 0.16em; }
+.zongmen .zm-bell p { margin: 0; font: 400 14px/1.7 var(--kai); opacity: 0.9; }
+.zongmen .zm-chest {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 14px;
+  border-radius: 10px; background: var(--card-2);
+}
+.zongmen .zm-chest b { font: 700 20px/1.3 var(--kai); color: var(--ink); }
+.zongmen .zm-chest small { font: 400 13px var(--sans); color: var(--ink-2); }
+.zongmen .zm-flags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.zongmen .zm-flag {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--card);
+  border: 1px solid var(--line); opacity: 0.55;
+}
+.zongmen .zm-flag.on { opacity: 1; border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.zongmen .zm-flag > div { display: flex; flex-direction: column; min-width: 0; }
+.zongmen .zm-flag b { font: 700 16px/1.3 var(--kai); color: var(--ink); }
+.zongmen .zm-flag small { font: 400 13px/1.5 var(--sans); color: var(--ink-2); }
+.zongmen .zm-banner { /* 一面直書的小旗：青旗寨的青 */
+  flex: none; writing-mode: vertical-rl; padding: 8px 5px 12px; font: 700 14px/1 var(--kai); letter-spacing: 0.2em;
+  color: var(--ink-2); background: var(--card-2); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
+}
+.zongmen .zm-flag.on .zm-banner { color: #eef3ec; background: #2f5d55; }
+.zongmen .zm-hall-note {
+  margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; font: 600 13px/1.6 var(--sans); color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card)); border-left: 3px solid var(--accent);
+}
+.zongmen .zm-give { display: flex; gap: 8px; margin-top: 12px; }
+.zongmen .zm-give .input { flex: 1; min-width: 0; width: auto; color: var(--ink); font: 600 16px var(--sans); }
+.zongmen .zm-give input::-webkit-inner-spin-button, .zongmen .zm-give input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.zongmen .zm-give .input { -moz-appearance: textfield; appearance: textfield; }
+.zongmen .zm-give .zm-go { flex: none; width: auto; padding: 0 28px; }
+.zongmen .zm-purse { display: block; margin: 4px 2px 0; font: 400 12px var(--sans); color: var(--ink-2); }
+.zongmen .zm-hall-log { margin-top: 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+.zongmen .zm-hall-log b { display: block; margin-bottom: 6px; font: 700 15px/1.3 var(--kai); letter-spacing: 0.16em; color: var(--ink); }
+.zongmen .zm-hall-log ol { list-style: none; margin: 0; padding: 0; }
+.zongmen .zm-hall-log li { padding: 8px 0; font: 400 14px/1.7 var(--kai); color: var(--ink-2); border-top: 1px dashed var(--line); }
+.zongmen .zm-hall-log li:first-child { border-top: 0; padding-top: 0; }
+.zongmen .zm-marks-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 2px 12px; }
+.zongmen .zm-marks-row small { font: 600 13px var(--sans); color: var(--ink-2); }
+.zongmen .zm-mats { display: flex; flex-wrap: wrap; gap: 8px; }
+.zongmen .zm-mats .zm-go { width: auto; }
+.zongmen .zm-stones { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.zongmen .zm-stone { /* 一座一塊碑：直書劍名 */
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; min-height: 128px;
+  border-radius: 36px 36px 6px 6px; background: linear-gradient(var(--card-2), var(--card)); border: 1px solid var(--line);
+}
+.zongmen .zm-stone b { writing-mode: vertical-rl; font: 700 20px/1.1 var(--kai); letter-spacing: 0.18em; color: var(--ink); }
+.zongmen .zm-stone small { font: 400 11px/1.4 var(--sans); color: var(--ink-2); text-align: center; }
+.zongmen .zm-stone i { font: 400 11px var(--sans); font-style: normal; color: var(--ink-2); opacity: 0.8; }
+.zongmen .zm-stone.taken { opacity: 0.5; }
+.zongmen .zm-stone.taken b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.zongmen .zm-bury {
+  margin-bottom: 10px; padding: 12px 14px; border-radius: var(--radius); border: 1.5px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--card));
+}
+.zongmen .zm-bury b { font: 700 17px/1.3 var(--kai); letter-spacing: 0.16em; color: var(--accent); }
+.zongmen .zm-bury p { margin: 4px 0 0; font: 400 14px/1.7 var(--kai); color: var(--ink-2); }
+.zongmen .zm-qy-hd { display: block; margin: 4px 2px 6px; font: 600 12px var(--sans); color: var(--ink-2); }
+.zongmen .zm-qy { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.zongmen .zm-qy li {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 10px;
+  background: var(--card); border: 1px solid var(--line);
+}
+.zongmen .zm-qy li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.zongmen .zm-qy b { font: 700 16px/1.3 var(--kai); color: var(--ink); }
+.zongmen .zm-qy small { font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
+.zongmen .zm-qy em { font: 600 12px var(--sans); font-style: normal; color: var(--ink-2); }
+.zongmen .zm-qy .zm-go { flex: none; width: auto; padding: 0 18px; }
+.zongmen .zm-word { /* 四字評：褒的墨字、貶的朱字 */
+  flex: none; writing-mode: vertical-rl; padding: 6px 4px; font: 700 15px/1 var(--kai); letter-spacing: 0.12em;
+  color: var(--ink); border: 1.5px solid var(--ink); border-radius: 3px;
+}
+.zongmen .zm-word.blame { color: var(--accent); border-color: var(--accent); }
+@media (prefers-color-scheme: dark) {
+  .zongmen .zm-flag.on .zm-banner { background: #3f7a6f; }
+  .zongmen .zm-bell { background: #2a1e1b; color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+}

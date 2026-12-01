@@ -154,7 +154,7 @@ def present_at(state: GameState, content: Content, loc_id: str) -> list[str]:
 
 
 def heroine_ending(state: GameState, content: Content, cid: str) -> str | None:
-    """女子（content/heroines.json，女子與隱線包 features/heroines 讀它；Joy 2026-11-06「開工」）那一條奇事收在哪一個留得下她的
+    """女子（content/heroines.json，女子包 features/heroines 讀它；Joy 2026-11-06「開工」）那一條奇事收在哪一個留得下她的
     結局；不是女子、沒走、還在走、收在別的結局（失敗、季末沒收）是 None。放在共用規則層：placed_characters 要問，共用規則層不 import 包。"""
     hd = content.heroines.get(cid)
     progress = None if hd is None else state.player.storylines.get(hd.line)
