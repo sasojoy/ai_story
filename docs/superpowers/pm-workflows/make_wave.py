@@ -3347,6 +3347,7 @@ def main():
     ap.add_argument("--merged-head", default="", help="合併已經做完（下一波已從這一筆開工）：收尾不再合")
     ap.add_argument("--stop-after-merge", action="store_true", help="只合併就回來，閘門之後另外叫（企劃者 11/07：波與波疊著跑）")
     ap.add_argument("--docs-alongside", action="store_true", help="文件輪只動文件，跟閘門同時跑")
+    ap.add_argument("--gate-result", default="", help="PM 先自己跑完的閘門 result.json：收尾不再跑閘門，審查在閘門之後才開（AV 波第 3 條）")
     ap.add_argument("--opus", action="store_true", help="每一批都用 Opus（沒有逐批審查時比較保險）")
     ap.add_argument("--leftovers", default="", help="上一波開發回來的 built（JSON 檔）：寫到某一批的 leftovers 接進那一批的派工")
     a = ap.parse_args()
@@ -3381,7 +3382,10 @@ def main():
             args["stop_after_merge"] = True
         if a.docs_alongside:
             args["docs_alongside"] = True
-        name = f"wave-{a.wave}-merge.js" if a.stop_after_merge else f"wave-{a.wave}-finish.js"
+        if a.gate_result:
+            gate_text = Path(a.gate_result).read_text(encoding="utf-8")
+            args["gate_done"] = {"green": bool(json.loads(gate_text).get("green")), "result": gate_text}
+        name =f"wave-{a.wave}-merge.js" if a.stop_after_merge else f"wave-{a.wave}-finish.js"
     else:
         args["stop_after_build"] = True
         args["lines"] = [dict(name=l["name"], base=a.base, batches=[f() for f in l["batches"]]) for l in w["lines"]]
