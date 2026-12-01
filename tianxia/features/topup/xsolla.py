@@ -8,6 +8,7 @@
   簽章不對、不認得的玩家、金額不對回 400 {"error": {"code": "INVALID_SIGNATURE" / "INVALID_USER" / "INCORRECT_AMOUNT" / "INCORRECT_INVOICE", "message": ...}}。
 Joy 拿到帳號第一次實測時要再對的：Basic 認證那一對、付款 webhook 裡單號放在哪（transaction.external_id；另外帶 custom_parameters.order_no 當備用）、
 purchase.checkout 的金額欄位。對不上改這一檔。
+- settings.language 只收兩個小寫字母（12/02 第一次實測 422 才知道）：繁體中文是 "tw"、簡體 "cn"。
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ class XsollaError(Exception):
     """換 token 失敗（網路、認證、參數）。訊息只進 log，不給玩家看。"""
 
 
-def token_body(keys: dict, *, sandbox: bool, order_no: str, user_id: str, amt: int, return_url: str, language: str = "zh-TW") -> dict:
+def token_body(keys: dict, *, sandbox: bool, order_no: str, user_id: str, amt: int, return_url: str, language: str = "tw") -> dict:
     """換 token 的 body：固定金額（新台幣 amt 元）、我們的單號當 external_id，另外塞進 custom_parameters 當備用。"""
     body = {
         "user": {"id": {"value": str(user_id)}, "country": {"value": "TW", "allow_modify": True}},  # 伺服器換 token 要帶國家或 IP（文件）
@@ -49,7 +50,7 @@ def _post_json(url: str, body: dict, auth: str) -> dict:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as res:
             return json.loads(res.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as e:
-        raise XsollaError(f"HTTP {e.code}: {e.read()[:300]!r}") from e
+        raise XsollaError(f"HTTP {e.code}: {e.read()[:1500]!r}") from e
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         raise XsollaError(str(e)) from e
 
