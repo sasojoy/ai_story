@@ -17,13 +17,14 @@ class TopupPack(BaseModel):
     bonus: int = Field(default=0, ge=0)
 
 
-# 面額：1 元＝4 元寶（月卡、一套形象都是 600 元寶＝150 元）；計畫書 https://claude.ai/artifact/5c5oFA2zpDb2Eji4fivGC4 的建議，Joy 還沒定
+# 面額：1 元＝4 元寶（月卡、一套形象都是 600 元寶＝150 元）；Joy 2026-12-02「方案一 最小面額90 最高的3000左右」
 DEFAULT_PACKS = [
-    TopupPack(id="p30", amt=30, coins=120),
+    TopupPack(id="p90", amt=90, coins=360),
     TopupPack(id="p150", amt=150, coins=600),
     TopupPack(id="p300", amt=300, coins=1200),
     TopupPack(id="p750", amt=750, coins=3000, bonus=150),
     TopupPack(id="p1500", amt=1500, coins=6000, bonus=450),
+    TopupPack(id="p3000", amt=3000, coins=12000, bonus=1200),
 ]
 
 
