@@ -1,5 +1,5 @@
-"""女子與隱線（features/heroines）：葉三娘走完〈渡口帳〉才出現在孟津渡；成人內容預設關，開了、結局對、情誼到了才有隱線兩段；
-給模型的提示與寫回來的過濾照段落的尺度（甲）；假人不走；換季帶開關、隱線重來。用正式內容（season21）。"""
+"""女子（features/heroines）：葉三娘走完〈渡口帳〉才出現在孟津渡；跟她們只是正常聊天（Joy 2026-11-30 拿掉隱線與成人內容）：
+給模型的提示只寫交情、寫回來的過濾不看多熟；開過舊開關的存檔照讀。用正式內容（season21）。"""
 from __future__ import annotations
 
 from unittest import mock
@@ -8,10 +8,10 @@ import pytest
 from jianfa_kit import jianfa_game, ready
 
 from tianxia.features.explore import explore_rules as explore_one
-from tianxia.features.heroines import actions, rules
+from tianxia.features.heroines import rules
 from tianxia.models import Condition
 from tianxia.rules import day_seconds
-from tianxia.state import StoryProgress
+from tianxia.state import GameState, StoryProgress
 
 L, YE = "yesanniang", "yesanniang"
 FORD, HILL = "mengjin_ford", "beimang_hill"
@@ -74,96 +74,57 @@ def test_the_ledger_walked_to_the_end_where_the_boat_comes_back():
     assert YE in game._figures_here()
 
 
-def test_the_hidden_line_needs_the_switch_the_ending_and_the_affinity():
+def test_old_saves_with_the_removed_switch_still_load_and_offer_nothing():
+    """Joy 2026-11-30 拿掉隱線：開過「成人內容」、走過隱線的舊存檔照讀，那兩格丟掉；此地不多任何一顆、設定頁也沒有那一格。"""
     game = _game()
-    _ended(game, "chuan", 70)
-    assert not any(i.startswith("heroines:") for i in _ids(game))  # 預設關：什麼都沒有
-    actions.set_adult(game, True)
-    assert "heroines:open:yesanniang" in _ids(game)
-    _ended(game, "cuo", 90)  # 她心裡還有葉樁：不開
+    _ended(game, "chuan", 90)
+    raw = game.state.model_dump(mode="json")
+    raw["player"]["heroines_adult"] = True
+    raw["player"]["heroines"] = {"steps": {YE: 4}, "scene": "yesanniang:4", "declined": {}}
+    loaded = GameState.model_validate(raw)
+    assert "heroines_adult" not in loaded.player.model_dump() and "heroines" not in loaded.player.model_dump()
+    game.state = loaded
+    assert YE in game._figures_here()
     assert not any(i.startswith("heroines:") for i in _ids(game))
-    _ended(game, "shao", 69)
-    assert not any(i.startswith("heroines:") for i in _ids(game))
+    assert "heroines" not in game.feature_status()  # 設定頁那一格沒了
 
 
-def test_two_scenes_in_order_and_a_decline_waits_a_day():
-    game = _game()
-    p = game.state.player
-    actions.set_adult(game, True)
-    _ended(game, "shao", 90)
-    game.choose("heroines:open:yesanniang")
-    assert _ids(game) == ["heroines:yes", "heroines:no"]
-    game.choose("heroines:no")
-    assert p.heroines.steps == {} and "heroines:open:yesanniang" not in _ids(game)  # 婉拒：今天不再問
-    game.state.world.time += int(day_seconds(game.content, game.state.world)) + 1
-    game.choose("heroines:open:yesanniang")
-    game.choose("heroines:yes")
-    assert p.heroines.steps == {YE: 3}
-    game.choose("heroines:open:yesanniang")  # 情誼 90：第四段接著端得出來
-    assert game.state.player.heroines.scene == "yesanniang:4"
-    game.choose("heroines:yes")
-    assert p.heroines.steps == {YE: 4} and rules.next_scene(game.state, game.content, YE) is None
-
-
-def test_turning_the_switch_off_hides_the_scene_in_front_of_you():
-    game = _game()
-    actions.set_adult(game, True)
-    _ended(game, "chuan", 80)
-    game.choose("heroines:open:yesanniang")
-    actions.set_adult(game, False)
-    assert game.state.player.heroines.scene is None and not any(i.startswith("heroines:") for i in _ids(game))
-
-
-def test_bots_never_open_it():
-    game = _game()
-    game.state.player.bot = True
-    assert actions.set_adult(game, True) == [rules.NO_BOT] and not game.state.player.heroines_adult
-    assert actions.status(game) == {}
-
-
-def test_the_prompt_says_who_she_is_and_how_far_it_may_go():
+def test_the_prompt_says_who_she_is_and_keeps_it_to_friendship():
     game = _game()
     s, c = game.state, game.content
     assert rules.prompt_lines(s, c, "luzhi") == "" and rules.role(c, "luzhi") == rules.ROLE_REAL
-    _ended(game, "chuan", 90)
+    _ended(game, "chuan", 100)
     text = rules.prompt_lines(s, c, YE)
     assert "官倉把阿稻還給了她" in text and "不寫調情" in text and rules.role(c, YE) == rules.ROLE_OWN
-    actions.set_adult(game, True)
-    assert "不寫調情" in rules.prompt_lines(s, c, YE)  # 開了、還沒應下第三段：照舊只寫交情
-    s.player.heroines.steps[YE] = 4
-    text = rules.prompt_lines(s, c, YE)
-    assert "已經是相好" in text and "寫到熄燈為止" in text and "成年人" in text
+    assert "成年" not in text and "相好" not in text and "熄燈" not in text
 
 
-def test_what_comes_back_is_filtered_by_the_step():
+def test_what_comes_back_is_filtered_however_close_you_are():
     game = _game()
     s, c = game.state, game.content
-    _ended(game, "chuan", 90)
+    _ended(game, "chuan", 100)
     nar, opts, said, blocked = rules.clean(s, c, YE, "她靠過來吻了你。", ["說酒", "問船", "看河"], "")
     assert blocked and nar == rules.FALLBACK.format(name="葉三娘")
-    actions.set_adult(game, True)
-    s.player.heroines.steps[YE] = 3
-    nar, opts, said, blocked = rules.clean(s, c, YE, "她靠過來吻了你。", ["說酒", "問船", "看河"], "")
-    assert not blocked  # 第三段：到親吻為止
     nar, opts, said, blocked = rules.clean(s, c, YE, "燈下。", ["替她寬衣", "問船", "看河"], "妳還是少女")
     assert blocked and opts == [rules.FALLBACK_OPTION, "問船", "看河"] and said == "……"
+    assert rules.clean(s, c, YE, "她把算盤推過來。", ["說酒"], "多少錢") == ("她把算盤推過來。", ["說酒"], "多少錢", False)
     assert rules.clean(s, c, "luzhi", "強迫", [], "") == ("強迫", [], "", False)  # 不是女子：原樣
 
 
-def test_the_switch_carries_into_the_next_season_and_the_line_starts_over():
-    game = _game()
-    old = game.state.model_copy(deep=True)
-    old.player.heroines_adult, old.player.heroines.steps = True, {YE: 4}
-    game.state.player.heroines.steps = {}
-    actions.on_season_start(game, old)
-    assert game.state.player.heroines_adult and game.state.player.heroines.steps == {}
+def test_her_fixed_text_has_no_romance_left():
+    """固定寫好的字（人物表那一位、三條奇事、結局之後）一個親密的字都沒有。"""
+    import json
+    from pathlib import Path
 
-
-def test_the_settings_row_shows_the_switch():
-    game = _game()
-    assert actions.status(game) == {"heroines": {"adult": False}}
-    actions.set_adult(game, True)
-    assert actions.status(game) == {"heroines": {"adult": True}}
+    root = Path(rules.__file__).parent / "content"
+    for path in root.rglob("*.json"):
+        text = path.read_text(encoding="utf-8")
+        bad = [w for w in rules.BANNED if w in text and w not in rules.MINOR]
+        assert not bad, f"{path.name} 有 {bad}"
+        assert "成人" not in text and "隱線" not in text
+    for hd in json.loads((root / "heroines.json").read_text(encoding="utf-8")).values():
+        if isinstance(hd, dict):
+            assert set(hd) <= {"line", "endings", "stay"}
 
 
 def _walk(game, line: str, steps: list[tuple[str | None, float, str, int]]):
