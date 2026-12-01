@@ -67,6 +67,12 @@ class Scenario:
         self.passwords: dict[str, str] = {}
         self.duel_default = self.c.config.jianfa.sortie_duel if hasattr(self.c.config, "jianfa") else None
         self.big_default = self.c.config.big_fight_difficulty
+        # 第 290 批：異聞在 week7、season21 開著之後，每一段探索有 discover_chance／rewalk_chance 的機會撞見（或重走），撞上了選單被撞見卡接管、
+        # 後面的步驟安靜落空（兩邊一樣所以不紅）。記憶體壓成 0，每一軌、每個子行程都經這裡；yiwen 軌要的機率自己設、段尾放回。
+        # 設定沒有 yiwen 那一格的舊 base 跳過。
+        if hasattr(self.c.config, "yiwen"):
+            self.c.config.yiwen.discover_chance = 0.0
+            self.c.config.yiwen.rewalk_chance = 0.0
 
     # ── 打 API ──
 

@@ -172,8 +172,8 @@ class YiwenScenario(PeersScenario):
     def switch(self, on: bool) -> None:
         t = self.c.config.yiwen
         t.enabled = on
-        t.discover_chance = 1.0 if on else 0.0002
-        t.rewalk_chance = 1.0 if on else 0.07
+        t.discover_chance = 1.0 if on else 0.0  # 第 290 批：關著放回開世界時的值（base.Scenario 壓成 0）
+        t.rewalk_chance = 1.0 if on else 0.0
         if on:
             self.world.mutate(lambda st: setattr(st.season, "yiwen_on", True))
 
