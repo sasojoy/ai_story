@@ -29,5 +29,6 @@
  "tiepu": {"enabled": true},
  "wanbao": {"enabled": true},
  "lunjian": {"enabled": true},
+ "topup": {"enabled": true},
  "unfold": {"enabled": true},
  "identity": {"enabled": true, "ways": ["google"], "redirect_base": "https://tianxiadashi.com"}}

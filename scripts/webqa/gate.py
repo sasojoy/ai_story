@@ -140,6 +140,7 @@ NOT_ON_TABLE = {  # batch 110: page files no round reaches, and why; coverage.py
     # batch 275: web/jianwen.js, web/tiepu.js and web/wanbao.js left (main walks the redone 見聞頁, 鐵匠鋪 and 萬寶閣 plaque by plaque);
     # web/difang.js and web/lunjian.js left too: the v round ends with 地方大事 (stage_lib difang_here, difang_fill) and 門派論劍
     # (stage_lib sect, lunjian_when and the admin's fast forward: sign, drawn, fought)
+    "web/topup.js": "the 儲值 package (Joy 2026-11-29「金流的事情現在來處理吧」, 2026-12-01「改成用Xsolla好了」) is off in every profile until 金流 goes live: rounds only call topupOn and topupBtnHtml, which answer false and an empty string",
 }
 
 
