@@ -4002,6 +4002,7 @@ def test_only_the_out_of_lock_steps_enter_the_model_queue():
         "guard_say",  # 親衛隊長自己寫的那一句（features/guard）：三段同 feast_text
         "_draft",  # 一句話自創的導演稿（功能包 looks 的 routes）：A 鎖內驗那一句 → B 鎖外請模型填表 → C 鎖內組稿／扣元寶
         "yiwen_step",  # 異聞的說書人寫一幕（features/yiwen，第 252 批）：A step_request → B 鎖外審字＋writer.write_scene → C apply_step
+        "junyi_speak",  # 軍議帳內自己獻策的一句（features/junyi）：三段同 guard_say，模型扮主公歸路、評說服力、回一句
     }
     # 宣告、model_call 讀、main() 建佇列；另外兩個只看不排：/api/queue 問位置、管理者那份資料抄總數（admin_choices 在 look 的鎖裡，
     # 但 snapshot 只碰佇列自己的短鎖、不等任何一件，不算在行動鎖裡排隊）
@@ -4882,6 +4883,7 @@ NOT_IN_THE_FINGERPRINT = {
         "yiwen": "異聞的名額與每天的數：撞見那一下另寫一則地方傳聞（傳聞流水號已在指紋裡）；撞見卡只畫自己眼前那一則，別人的畫面不讀它",
         "lunjian": "門派論劍：報名換分身、抽籤、開打都是自己那一份或另寫一則傳聞與江湖史（流水號已在指紋裡）；別人報了名，本門人數多一位，等下一次輪詢就好",
         "difang": "地方大事的進度：換週、換幕、收場都另寫一則地方傳聞或江湖史（流水號已在指紋裡）；同一幕裡別人出一份力，墨痕多一點，等下一次輪詢就好",
+        "junyi": "軍議的份量與決議：散會定策另寫一則江湖史與天下大事（流水號已在指紋裡）；別人開了口只動份量，畫面不給看，不必推",
         "no_gentry": "開季時蓋的章（拿掉地方豪強），開季之後不變",
         "titles_week": "名號結算到第幾週的記號，跟 titles_holders 一起寫",
         "titles_holders": "名號結算的那一下寫江湖傳聞（傳聞流水號已在指紋裡）；各人戴哪一個是自己存檔的事，下次輪詢才補也不礙事",

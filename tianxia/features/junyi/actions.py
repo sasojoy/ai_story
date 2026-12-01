@@ -38,6 +38,7 @@ SPOKE = "你起身，把想好的話說了。"  # 待 joy 潤（自己獻策；�
 GONE = "會已經散了。"  # 待 joy 潤
 ONCE = "這一場你已經開過口了。"  # 待 joy 潤
 EMPTY = "你張了張口，一時沒想好要說什麼。"  # 待 joy 潤（獻策是空的）
+FOREIGN = "帳裡沒人聽得懂這種話。用平常的話說。"  # 待 joy 潤（獻策裡有英文字母或數字：擋掉叫模型改規則的那一類）
 UNHEARD = "帳裡人聲嘈雜，{host}沒聽清你的話。換個說法，或附議一位同僚。"  # 待 joy 潤（模型叫不動、關鍵字也歸不了：不記）
 HOST_SAYS = "{host}：「{reply}」"  # 待 joy 潤（模型替主公回的那一句）
 RECORD_TITLE = "{title}・議事錄"  # 待 joy 潤
@@ -249,9 +250,9 @@ def scene_lines(ctx, sd: dict) -> list[str]:
     return lines + [SAYS.format(who=c["name"], line=c["line"]) for c in sd["colleagues"]]
 
 
-def _say(ctx, seat: JunyiSeat, sid: str, weight: float, how: str) -> None:
+def _say(ctx, seat: JunyiSeat, sid: str, weight: float, how: str, reply: str = "") -> None:
     key = _key(ctx)
-    seat.said[key] = [sid, float(weight), how]
+    seat.said[key] = [sid, float(weight), how] + ([reply] if reply else [])  # 第四格：模型替主公回這個人的那一句（只給他自己看）
     seat.names[key] = ctx.state.player.name
     if sid:
         seat.tally[sid] = float(seat.tally.get(sid, 0.0)) + float(weight)
@@ -279,10 +280,12 @@ def speak(ctx, sid: str, bonus: float, reply: str = "") -> list[str]:
     t = _t(ctx)
     said = HOST_SAYS.format(host=_host_name(ctx, sd), reply=reply) if reply else ""
     if sid not in [d.id for d in _roads(ctx, sd)]:
-        _say(ctx, seat, "", 0.0, rules.NONE)
+        _say(ctx, seat, "", 0.0, rules.NONE, said)
         lines = [SPOKE, said or sd["replies"][""]]
     else:
-        _say(ctx, seat, sid, float(t.weight_speak) + rules.clamp_bonus(t, bonus), rules.SPEAK)
+        # 說服力零分的（只表態、沒有理由）跟附議一樣重：亂寫一句不會比附議划算
+        weight = float(t.weight_back) if bonus <= 0 else float(t.weight_speak) + rules.clamp_bonus(t, bonus)
+        _say(ctx, seat, sid, weight, rules.SPEAK, said)
         lines = [SPOKE, said or sd["replies"][sid]]
     ctx._save_season()
     return lines
@@ -297,6 +300,8 @@ def speak_request(ctx, text: str) -> judge.SpeakRequest | list[str]:
     text = " ".join(str(text or "").split())
     if not text:
         return [EMPTY]
+    if judge.FOREIGN.search(text):
+        return [FOREIGN]
     problem = speech.word_problem(text, ctx.content, speech.MOTTO, int(_t(ctx).speak_max))
     if problem:
         return [problem]
@@ -371,7 +376,8 @@ def status(ctx) -> dict:
     said = seat.said.get(key) if seat is not None else None
     inside = seat is not None and key in seat.inside
     card = {
-        "id": m["id"], "title": m["title"], "venue": sd["venue"], "host": _host_name(ctx, sd), "phase": phase,
+        "id": m["id"], "title": m["title"], "venue": sd["venue"], "host": _host_name(ctx, sd), "host_id": sd["host"], "phase": phase,
+        "none_label": sd["none_label"], "leave_label": sd["leave_label"], "chars": int(_t(ctx).speak_max),
         "call": sd["call"], "call_note": sd["call_note"],
         "closes": ctx.stamp(times[1]) if times else "",
         "inside": inside, "away": seat is not None and key in seat.away,
@@ -383,7 +389,7 @@ def status(ctx) -> dict:
         card["ask"] = sd["ask"]
         card["colleagues"] = [{"name": c["name"], "role": c["role"], "line": c["line"], "road": c.get("stance", "")} for c in sd["colleagues"]]
         if said:
-            card["reply"] = sd["replies"][said[0]]
+            card["reply"] = said[3] if len(said) > 3 else sd["replies"][said[0]]
     if phase == "decided" and seat is not None and seat.decided:
         card["record"] = {"road": seat.decided, "name": _road_name(ctx, sd, seat.decided), "lines": record_lines(ctx, m, sd, seat)}
     return {"junyi": {"card": card}}

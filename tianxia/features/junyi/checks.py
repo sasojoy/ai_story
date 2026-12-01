@@ -34,6 +34,7 @@ def check_content(content, need) -> None:
             w = f"{where}.{side}"
             fig = content.figures.get(sd.get("host", ""))
             need(fig is not None and bool(fig.stances) and fig.faction == side, f"{w}：host 要是這一邊有心意的人物")
+            need((rules.HERE.parents[2] / "web" / "img" / "figures" / f"{sd.get('host', '')}.webp").exists(), f"{w}：host 沒有小像（web/img/figures/<id>.webp）")
             roads = [d.id for d in fig.stances] if fig is not None else []
             need(sd.get("history") in roads, f"{w}：history 要是他的心意之一")
             stances = [c.get("stance", "") for c in sd.get("colleagues", [])]

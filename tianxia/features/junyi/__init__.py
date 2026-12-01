@@ -15,7 +15,7 @@ from tianxia.core.features import Feature, Outcome
 class JunyiFeature(Feature):
     name = "junyi"
     prefix = "junyi"  # junyi:go（赴會）、junyi:skip（告假）、junyi:back:<路>（附議主張那一路的同僚）、junyi:none（無異議）
-    web: tuple[str, ...] = ()  # 畫面下一批做（main.junyi 已經給了）
+    web: tuple[str, ...] = ("junyi.js", "junyi.css")  # 江湖頁眼下那一件與點開的那一層（main.junyi）
     content: tuple[str, ...] = ("junyi.json",)  # 包自己讀（rules.FILE），Content 不加欄位
     player_fields: tuple[str, ...] = ()  # 沒有玩家欄位：帳全在 WorldState.junyi
     carried: tuple[str, ...] = ()

@@ -12,7 +12,7 @@ class JunyiTuning(BaseModel):
     open_hours: float = 20.0  # 那件大事前幾個小時（世界秒 ÷ 3600）發議帖、開帳
     close_hours: float = 2.0  # 大事前幾個小時散會定策（之後主公照定的那一路做事，直到這一週過完）
     weight_back: float = 1.0  # 附議一位同僚的份量
-    weight_speak: float = 1.5  # 自己獻策的底（模型評的說服力再加，最多加 speak_bonus_max）
+    weight_speak: float = 1.5  # 自己獻策的底（模型評的說服力再加，最多加 speak_bonus_max）；說服力零分的照 weight_back
     speak_bonus_max: float = 1.5
     weight_bot: float = 0.5  # 補位的人附議的份量（人少的服會也開得成，又不蓋過真人）
     names_max: int = 3  # 議事錄點名幾位

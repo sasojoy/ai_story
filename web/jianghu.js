@@ -252,6 +252,7 @@
     // 地方大事（web/difang.js）、門派論劍（web/lunjian.js）：主鈕拉起它那一層；此刻做不了的（今天赴完了、等開打）排進在等的
     if (typeof difangEyeItem === "function") { const df = difangEyeItem(m); if (df) (df.wait ? wait : on).push(df); }
     if (typeof lunjianEyeItem === "function") { const lj = lunjianEyeItem(m); if (lj) (lj.wait ? wait : on).push(lj); }
+    if (typeof junyiEyeItem === "function") { const jy = junyiEyeItem(m); if (jy) (jy.wait ? wait : on).push(jy); } // 軍議（web/junyi.js）
     if (p.daily) { // 月卡今天的份：主鈕直接領
       const today = m.mall && m.mall.daily;
       on.push({ key: "daily", seal: "月卡", title: JH_DAILY, sub: today && typeof dailyWhat === "function" ? dailyWhat(today) : "", btn: "領取", attrs: 'data-act="mall-claim"' });
@@ -431,7 +432,7 @@
   // 選項只認前綴（伺服器沒有「這一顆是哪一類」的欄位）；兩類都不是的（義聚、探望……）排在軍務清單的「此地還能」。
   const JH_PLACE = /^(act:(bounties|smith|tavern|arena|heal|market|dadian|feast|donate|silver_donate)$|feast:join:|learn:|sect:)/;
   const JH_DUTY = /^(act:duty$|act:convoy$|act:works|fs:|ambush:|opp:|plan:(help|block):|battle:|defect:|works:|seal:)/;
-  const JH_SKIP = /^(aid:guard:|aid:rally:|act:challenge:|jieyi:(?:yes|no):|hire:|invite:|faction:|act:call$|call:|act:socialize$|difang:|lunjian:)/; // 人物卡、眼下、投靠卡、地方大事、門派論劍那一層已經有的
+  const JH_SKIP = /^(aid:guard:|aid:rally:|act:challenge:|jieyi:(?:yes|no):|hire:|invite:|faction:|act:call$|call:|act:socialize$|difang:|lunjian:|junyi:)/; // 人物卡、眼下、投靠卡、地方大事、門派論劍那一層已經有的
   const JH_SIGN_GROUP = [[/^learn:/, "學藝"], [/^feast:join:/, "赴宴"], [/^sect:/, "拜師"]]; // 待 joy 潤：同類一塊牌子
   const JH_PLACES_HEAD = "這裡的去處"; // 待 joy 潤
   const JH_NO_SHOP = "荒郊野外，沒有店家。"; // 待 joy 潤
@@ -831,6 +832,11 @@
       const html = typeof lunjianSheetHtml === "function" ? lunjianSheetHtml(m) : "";
       if (!html) { S.jhSheet = null; return ""; }
       return wrap(m.lunjian.title, html);
+    }
+    if (which === "junyi") { // 軍議那一層（web/junyi.js）
+      const html = typeof junyiSheetHtml === "function" ? junyiSheetHtml(m) : "";
+      if (!html) { S.jhSheet = null; return ""; }
+      return wrap(m.junyi.card.title, html);
     }
     if (which === "sides") {
       const html = typeof sidesFirstHtml === "function" ? sidesFirstHtml(m) : "";

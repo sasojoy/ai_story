@@ -670,7 +670,7 @@ class JunyiSeat(BaseModel):
 
     inside: list[str] = Field(default_factory=list)  # 赴會進了帳的帳號鍵
     away: list[str] = Field(default_factory=list)  # 告假的帳號鍵
-    said: dict[str, list] = Field(default_factory=dict)  # 帳號鍵 → [哪一路（無異議是空字串）, 份量, 怎麼說的（策、附、無）]
+    said: dict[str, list] = Field(default_factory=dict)  # 帳號鍵 → [哪一路（無異議是空字串）, 份量, 怎麼說的（策、附、無）, 模型替主公回他的那一句（有才有）]
     names: dict[str, str] = Field(default_factory=dict)  # 帳號鍵 → 名號（開口那一刻的；議事錄具名用）
     tally: dict[str, float] = Field(default_factory=dict)  # 哪一路 → 份量加總
     decided: str = ""  # 散會定了哪一路；還沒散會是空的
