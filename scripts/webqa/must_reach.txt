@@ -585,6 +585,8 @@ extra:fg_persuaded
 extra:fg_open
 extra:fg_talk
 extra:ml_shop
+extra:ml_paid_off
+extra:ml_two_purse
 extra:ml_ask
 extra:ml_bought
 extra:ml_claim
