@@ -435,6 +435,6 @@ class ZhuanScenario(Scenario):
 register_track("zhuan", ZhuanScenario, (("tianxia/features/zhuan/zhuan_end.py",),
                                         ('SEAL_DONE = "列傳末尾蓋上一方朱印：{seal}。"', 'SEAL_DONE = "列傳末尾蓋上一方朱印：{seal}！"')), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "legacy", "looks", "lunjian",
-                       "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
-                       "story", "tavern", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "faction", "figure_acts", "gear", "guard", "guide", "horses", "legacy", "looks", "lunjian", "mall",
+                       "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
+                       "tavern", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

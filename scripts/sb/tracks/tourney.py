@@ -547,7 +547,7 @@ class TourneyScenario(Clocked):
 # 改一個字（selftest）：戰策的字數上限多放一個字（> n 改 > n + 1），31 個字的戰策被收下，season21 plans 那一段鳴劍子第一句抓到
 register_track("tourney", TourneyScenario, (("tianxia/features/lunjian/actions.py",), ("    if len(plan) > n:", "    if len(plan) > n + 1:")), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "heroines", "hire", "horses", "legacy",
-                       "lingyan", "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
-                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
-                       "zhuan", "zongmen"))
+                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "legacy", "lingyan",
+                       "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
+                       "zongmen"))
