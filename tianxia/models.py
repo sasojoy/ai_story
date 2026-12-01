@@ -29,6 +29,7 @@ from .core.tuning.jianwen import JianwenTuning  # 見聞頁重排
 from .core.tuning.tiepu import TiepuTuning  # 鐵匠鋪重排
 from .core.tuning.wanbao import WanbaoTuning  # 萬寶閣重排
 from .core.tuning.lunjian import LunjianTuning  # 門派論劍
+from .core.tuning.junyi import JunyiTuning  # 軍議
 # ── tuning import（new_feature.py 接在這一行前面）──
 
 STATS = ("str", "agi", "con", "wis", "lore", "silver", "good", "evil", "fame", "xinde")
@@ -4507,6 +4508,7 @@ class Config(_Strict):
     tiepu: TiepuTuning = Field(default_factory=TiepuTuning)  # 鐵匠鋪重排（tianxia/core/tuning/tiepu.py）
     wanbao: WanbaoTuning = Field(default_factory=WanbaoTuning)  # 萬寶閣重排（tianxia/core/tuning/wanbao.py）
     lunjian: LunjianTuning = Field(default_factory=LunjianTuning)  # 門派論劍（tianxia/core/tuning/lunjian.py）
+    junyi: JunyiTuning = Field(default_factory=JunyiTuning)  # 軍議（tianxia/core/tuning/junyi.py）
     # ── tuning 欄位（new_feature.py 接在這一行前面：新包的子模型在 tianxia/core/tuning/<包>.py）──
 
     @field_validator("world_tick_seconds")
