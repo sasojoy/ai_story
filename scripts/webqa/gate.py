@@ -30,6 +30,8 @@ reads the layout again when a window is done and shoots it again when sw or cw m
 layoutEnd and moved (report.txt info "gutter moved"), and compare.py judges the scrolled pictures and the styles by the end-of-window sw.
 A window shot before its pictures were all in (driver picturesIn out of time, batch 281) keeps picsLate [window, ms, pictures out] on the
 scene; compare.py lists it in info "pictures not in", and the per-round info goes to summary.json "info" and report.txt. It decides nothing.
+Likewise a colour-scheme flip that did not draw two frames in time (driver schemeFlush, batch 282) keeps -1 in schemeFlip on the scene, and
+compare.py lists it in info "scheme flip not drawn": only to be seen, it decides nothing.
 The yw round (batch 256) walks the strange tales (yiwen package), off in every profile: only that round's server turns them on in memory,
 makes both rolls always hit, holds the storyteller (writer.write_scene) while the walk has it armed so the waiting page can be shot, and has
 a fake screen call one line bad so the 自己說 box can be spent (serve.py). A side whose copy lacks what the round stands on (ROUND_NEEDS:

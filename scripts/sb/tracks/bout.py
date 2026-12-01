@@ -652,14 +652,14 @@ class RingScenario(BoutScenario):
 register_track("bout", BoutScenario, (("tianxia/features/bout/arena_rules.py",),
                                        ("別人隨時可以來挑。", "別人隨時可以來挑！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jianghu", "jieyi",
-                       "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
-                       "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy",
+                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))
 register_track("ring", RingScenario, (("tianxia/features/bout/duel_actions.py", "tianxia/engine.py"),
                                        ("攔住了去路！", "攔住了去路。")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jianghu", "jieyi",
-                       "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
-                       "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy",
+                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

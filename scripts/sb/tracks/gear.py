@@ -704,7 +704,7 @@ class GearScenario(Scenario):
 register_track("gear", GearScenario, (("tianxia/features/gear/signature_arms.py",),
                                       ("託人把【{arm}】送到你手上", "託人將【{arm}】送到你手上")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jianghu", "legacy",
-                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen",
-                       "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "legacy", "looks",
+                       "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan",
+                       "zongmen"))

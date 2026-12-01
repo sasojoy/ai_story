@@ -747,6 +747,6 @@ class SenseScenario(ExploreScenario):
 register_track("sense", SenseScenario, (("tianxia/features/sense/actions.py", "tianxia/engine.py"),
                                          ("（在畫布上一筆畫下心中的形。）", "（在畫布上一筆畫下心中的形！）")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "jianghu", "legacy", "looks",
-                       "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "legacy", "looks", "lunjian",
+                       "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
+                       "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

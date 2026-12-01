@@ -44,3 +44,9 @@
 
 identity 開著時，被扣押的帳號不能上架形象市集：`actions.market_list` 緊接在 `phone_ok` 那兩行之後問核心 `identity_base.hold_reason(ctx, "looks_market")`，有就回那一句（不灰鈕，`web/looks.js` 沒動）。
 下架 `market_unlist` 不擋（第 208 批計畫）；買 `market_buy` 也在花元寶，M 波起買的人被扣押也擋（同一個鍵、同一句，在它的 `phone_ok` 之後）。沒有新路由、新欄位、新表。測試 `tests/test_looks_hold.py`。另外要跑的：改 `core/identity_base.py` 時跑 `tests/core/test_identity_base.py`、四包的 `test_*_phone_gate.py` 與 mall、peers、looks 的 `test_*_hold.py`、admin 的 `test_admin_reset_hold.py`。
+
+## 比對軌
+
+- 論劍禮匣的免費一次（工具批第 284 批）：`scripts/sb/tracks/tourney.py`（`tourney`）後半最後的 `studio` 段。第二季開出絕招動畫（`main.lunjian.moves` 1）的那一位 `POST /api/looks/move` 帶 `free`：還沒有自己的武功（`NO_ART`）→ 直接穿一門全服登記的武功（寫狀態；理由：自創、合成要心得、意境與三段式取名，craft、arts 兩軌守，畫坊只問現在練的是不是全服登記的）→ 下單（`FREE_PLACED`：價錢 0、data 帶論劍的免費一次、免費次數 1→0、錢包不扣）→ 再下一張（有單在做：`OPEN_ORDER`，輪不到數免費次數）→ `POST /api/looks/withdraw` 撤回（免費次數還回來、帳本多一筆）→ 記憶體裡關掉論劍開關再帶 `free` 下一張（照收：畫坊與 `vouchers_left` 不看論劍開關）、撤回 → 沒開過絕招動畫的鳴劍子穿一門、硬帶 `free`（`NO_FREE`）；最後全部撤回。每一步印 `GET /api/looks` 的 `moves.free`、`main.lunjian.moves`、錢包餘額與帳本筆數、每一張絕招單（價錢、是不是免費那一次、狀態、退了沒）。不連外：環境不設 `TIANXIA_LOOK_GEN`（不畫圖），沒帶 draft 時路由在鎖外問的 client 丟連線錯誤、落回關鍵字導演。
+  走不到的：產圖、管理者上傳上架（`/api/do/moves_upload` 會寫圖檔）、上架之後免費次數用完的那一種 `NO_FREE`。test 設定沒有門派，`studio` 沒有開出免費一次的人，照實印。
+- 另外要跑的（改這一包時）：那一軌的 selftest `python scripts/same_behavior.py selftest --base <那一份程式的夾> --tmp <暫存夾> --tracks tourney`、前後對照 `compare --base <舊的那一份的夾> --head <新的那一份的夾> --tmp <暫存夾> --tracks tourney`（夾是 `git archive` 解開的那一份或工作樹，不是 SHA；`PYTHONHASHSEED=0`，環境裡不帶 `TIANXIA_DB`）。

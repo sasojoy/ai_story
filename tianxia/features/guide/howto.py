@@ -385,6 +385,9 @@ def _fame_sources(content: Content, season: WorldState) -> list[str]:
                      f"+{round(land.take_fame * land.faction_pool_share)}；守方把五成以上的進度拉回零，照拉回的分守城功（再打"
                      f"{_tenth(land.guard_pool_share)}）。")
     lines += features_core.howto_insert("fame_tavern", content, season)  # 酒肆那兩句：判斷在酒肆包（HOWTO_INSERTS）
+    zm = cfg.zongmen
+    if zm.enabled and zm.academy_on and zm.verdict_fame > 0:  # 潁川書院清議（門派四門獨門玩法第二批）；待 joy 潤
+        lines.append(f"潁川書院的清議上了榜：褒的 +{zm.verdict_fame}、貶的 -{zm.verdict_fame}；被貶的去書院辯贏了還回來。")
     return lines
 
 

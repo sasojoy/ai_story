@@ -42,6 +42,8 @@ export const sameWindow = (prev, v, dpr) => !!prev && prev[1] === dpr && prev[0]
 // load that does not bubble is seen) counts once in window.__qaImgLoads {n, t: performance.now()}. On the document, not the window: a
 // load event's path stops at the document (the first walk with it on window counted none). The driver marks window.__qaFlushed
 // (performance.now()) after a scheme flip; a navigation starts both again (a new page, a new clock). Nothing on the page reads them.
+// What it cannot see (batch 285): an <img> inside a shadow root (its load stops at the shadow root), CSS background pictures, SVG <image>,
+// a new Image() never put in the page, and anything inside an iframe. Those never count, so they never ask for a flip: the old behaviour.
 export const IMG_LOADS_WATCH = `(() => { window.__qaImgLoads = { n: 0, t: 0 }; document.addEventListener("load",(e) => { const t = e && e.target; if (t && t.tagName === "IMG") { window.__qaImgLoads.n++; window.__qaImgLoads.t = performance.now(); } }, true); })();`;
 export const IMG_LOADS_READ = `[window.__qaImgLoads || null, window.__qaFlushed || 0]`;
 // Did a picture come in after the last scheme flip (or, never flipped on this page, at all)? loads: window.__qaImgLoads or null.

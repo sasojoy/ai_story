@@ -60,7 +60,7 @@ def test_closed_the_new_sects_are_nowhere():
 def test_every_new_sect_has_a_place_and_a_first_art():
     c = _content()
     mine = [s for s in c.sects.values() if rules.own(s)]
-    assert {s.id for s in mine} == {"baima", "nanhua", "songyang", "lulin", "xiangshe"}
+    assert {s.id for s in mine} == {"baima", "songyang", "lulin"}  # 南華觀、鄉里結社 Joy 2026-11-30 拿掉
     for s in mine:
         assert s.location in c.locations and rules.first_art(c, s.id), s.id
         assert rules.sect_here(c, s.location) is s
@@ -87,10 +87,10 @@ def test_leaving_locks_that_sect_for_the_season_but_not_the_others():
     g = _game(c)
     g.choose("zongmen:join:baima")
     msgs = g.choose("zongmen:leave:baima")
-    assert g.state.player.sect is None and msgs == ["你叛出了白馬寺。"]
+    assert g.state.player.sect is None and msgs[0] == "你叛出了白馬寺。"  # traitor_on 開著時後面多一句叛徒
     assert "zongmen:join:baima" not in _ids(g)
-    g.state.player.location = "jade_cave"
-    assert "zongmen:join:nanhua" in _ids(g)
+    g.state.player.location = "deep_mountain"
+    assert "zongmen:join:songyang" in _ids(g)
 
 
 def test_the_sect_carries_into_the_next_season():
@@ -110,3 +110,15 @@ def test_bots_join_some_sects_by_a_fixed_roll():
     names = [f"甲{i}" for i in range(40)]
     joined = sum(bots._roll(n, "baima") < bots.JOIN_SHARE for n in names)
     assert 5 < joined < 30
+
+
+def test_a_removed_sect_sends_its_people_back_to_the_road_and_keeps_their_arts():
+    """Joy 2026-11-30「遊戲裡的該門派也拿掉」：還掛著南華觀、鄉里結社的人，同步時回散人、寫一則紀錄。"""
+    c = _content()
+    g = _game(c)
+    p = g.state.player
+    p.sect = "nanhua"
+    g.sync(1_000_060.0)
+    assert p.sect is None
+    assert any("南華觀閉門謝客" in line for e in g.state.journal for line in e.lines)
+    assert c.sects["lulin"].name == "青旗寨" and "nanhua" not in c.sects and "xiangshe" not in c.sects

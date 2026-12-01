@@ -1377,10 +1377,6 @@
     "kind": "武學",
     "attribute": "虛",
     "quality": "下品",
-    "learn": {
-      "at": "jade_cave",
-      "sect": "nanhua"
-    },
     "desc": "南華觀道人踏罡步斗的掌法，步子一亂，眼前就起了霧。",
     "weapon": "拳腳",
     "tactic": {
@@ -1435,7 +1431,7 @@
       "at": "lulin_zhai",
       "sect": "lulin"
     },
-    "desc": "綠林山寨裡人人都會的刀，劈柴開路用它，劫道砍人也用它。",
+    "desc": "青旗寨裡人人都會的刀，劈柴開路用它，劫道砍人也用它。",
     "weapon": "刀",
     "tactic": {
       "name": "劈嶺",
@@ -1458,10 +1454,6 @@
     "kind": "武學",
     "attribute": "快",
     "quality": "下品",
-    "learn": {
-      "at": "zhuo_militia_hall",
-      "sect": "xiangshe"
-    },
     "desc": "鄉里結社農閒時在村口練的弓，射得準，也射得快。",
     "weapon": "弓弩",
     "tactic": {
