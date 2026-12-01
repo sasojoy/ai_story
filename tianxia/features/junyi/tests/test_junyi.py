@@ -235,3 +235,39 @@ def test_real_content_file_passes_its_check(content):
     problems = []
     checks.check_content(content, lambda ok, msg: ok or problems.append(msg))
     assert problems == []
+
+
+class _Shell:
+    """殼的替身：三段式用到的那幾樣（不拿鎖、不排隊）。"""
+
+    BUSY_FREE_TEXT = "上一句還在掂量，稍等。"
+
+    def _monotonic(self):
+        return 0.0
+
+    def _open_request(self, game, open_it):
+        return 0.0, open_it()
+
+    def within_budget(self, client, left):
+        return client if left > 0 else None
+
+    def model_call(self, game, job, *, fallback, left=None, busy=None):
+        return job()
+
+    def act(self, game, fn):
+        return fn(game)
+
+
+def test_the_speak_route_walks_the_three_stages(game):
+    from tianxia.features.junyi import routes
+
+    _into_window(game)
+    assert routes.junyi_speak(_Shell(), game, {"text": "趁夜縱火"}) == [actions.GONE]  # 還沒進帳：A 段就擋
+    game.choose("junyi:go")
+    game.client = _Model({"road": "chuqi", "score": 2, "reply": "此計可行，容我再思。"})
+    lines = routes.junyi_speak(_Shell(), game, {"text": "賊營在草裡，今夜風大，可縱火"})
+    assert "皇甫嵩：「此計可行，容我再思。」" in lines
+    t = game.content.config.junyi
+    assert game.state.world.junyi.seats["changshe|guan"].tally == {"chuqi": t.weight_speak + t.speak_bonus_max * 2 / 3}
+    game.content.config.junyi.enabled = False
+    assert routes.junyi_speak(_Shell(), game, {"text": "再說一句"}) == []  # 關著：不進鎖、不動帳
