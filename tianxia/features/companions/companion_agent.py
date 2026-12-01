@@ -468,7 +468,10 @@ def _apply_turn(
     if delta:
         msgs.append(f"（情誼 {'+' if delta >= 0 else ''}{delta}）")  # 玩家看到的一律叫「情誼」（explain-1）；程式裡照舊叫 affinity／好感度
     if hear and content is not None and not idle:
-        msgs += stances.hear(state, content, companion_id, getattr(turn, "stance", None))
+        heard = stances.hear(state, content, companion_id, getattr(turn, "stance", None))
+        msgs += heard
+        if heard:  # 交談時為眼前的大事出力（world_now 開著才有）
+            msgs += world_now.lend(state, content, companion_id)
         msgs += persona.hear(state, content, companion_id, getattr(turn, "persona", None), before)  # 份量照這一句之前的情誼
     return msgs
 

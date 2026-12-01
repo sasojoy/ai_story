@@ -9,7 +9,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from tianxia import chapters, figures, rules, timetable  # 共用規則層
+from tianxia import chapters, figures, rules, timetable, wins  # 共用規則層
 from tianxia.models import Content
 from tianxia.state import GameState
 
@@ -44,6 +44,30 @@ def bio(state: GameState, content: Content, cid: str) -> str:
         if not until or until not in state.world.timeline:
             return stage["text"]
     return ""
+
+
+LENT = "（{name}把這番話聽進去了：{where}那一場，算你出了一分力。）"  # 待 joy 潤
+
+
+def lend(state: GameState, content: Content, cid: str) -> list[str]:
+    """交談時為眼前的大事出力（Joy 2026-12-01 提案乙第二件）：這一輪勸他的話記成了心意（一人一天一筆，stances.hear 把關），
+    他又是你這一軍的人、他守的那條線上還有一件章回推得動的大事（擲骰的或決戰）——替你這一軍在那一件上加 world_now_weight 的份量。
+    走的是章回同一本帳（WorldState.chapter_weights），所以照舊在 chapter_roll_cap、chapter_edge_cap 之內、越多越慢。
+    開關關著、章回關著、對不上是空的。回紀錄多的那一句。"""
+    w, p = state.world, state.player
+    amount = content.config.figure_life.world_now_weight
+    fid = figures.of_character(content, cid)
+    if not on(content) or not chapters.on(content, w) or fid is None or amount <= 0:
+        return []
+    side = content.figures[fid].faction
+    mine = wins.lean_of(p, content) or p.faction
+    front = figures.line_of(state, content, fid)
+    nxt = timetable.next_event_on(state, content, front) if front else None
+    if side != mine or nxt is None or not (nxt.kind == "showdown" or nxt.roll_side is not None):
+        return []
+    book = w.chapter_weights.setdefault(nxt.id, {})
+    book[side] = book.get(side, 0.0) + amount
+    return [LENT.format(name=content.figures[fid].name, where=_region(content, front) or "眼前")]
 
 
 def on(content: Content) -> bool:

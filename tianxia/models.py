@@ -3201,6 +3201,9 @@ class FigureLifeTuning(_Strict):
     # 人物知道天下事（Joy 2026-12-01；features/companions/world_now.py）：對話提示多一段【天下此刻】（剛過去與要來的大事、他那條線偏向誰、
     # 玩家手上那一回）。預設關：關著送出去的提示一個字都不變；打開前先在主機用真模型量一輪
     world_now: bool = False
+    # 交談時為眼前的大事出力（world_now.lend）：勸他的話記成心意的那一輪，替你這一軍在他那條線的下一件大事上加多少章回份量
+    # （做完一回章回是 1；一人一天一位人物一筆）。0 是不加
+    world_now_weight: float = Field(default=0.25, ge=0)
     # 情誼照表動：打退他的盟友、打退他的仇敵、替他的陣營在決戰立功、截殺他陣營的人（一件事一位人物只算一次）
     ally_beaten: int = -5
     foe_beaten: int = 3

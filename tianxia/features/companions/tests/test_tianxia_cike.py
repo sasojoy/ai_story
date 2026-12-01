@@ -88,3 +88,18 @@ def test_the_staged_situations_pass_their_check():
     beats = {e.id for e in content.timetable}
     for cid, stages in world_now._bios().items():  # 驗證在對不上的時刻表會整份跳過：正式內容這裡守每一個都對得上
         assert cid in content.characters and all(s["until"] in beats for s in stages[:-1]), cid
+
+
+def test_a_word_that_counts_lends_weight_to_the_next_beat_on_his_line(game):
+    s, c = game.state, game.content
+    assert world_now.lend(s, c, "huangfusong") == [] and not s.world.chapter_weights  # 關著：一個字、一筆帳都沒有
+    c.config.figure_life.world_now = True
+    out = world_now.lend(s, c, "huangfusong")
+    assert len(out) == 1 and "皇甫嵩" in out[0]
+    (beat, book), = s.world.chapter_weights.items()
+    assert book == {"guan": c.config.figure_life.world_now_weight}
+    event = next(e for e in c.timetable if e.id == beat)
+    assert event.kind == "showdown" or event.roll_side is not None  # 只加在章回推得動的那一種
+    assert world_now.lend(s, c, "bocai") == [] and book == {"guan": c.config.figure_life.world_now_weight}  # 對面的人：不替對面加
+    s.player.faction = None
+    assert world_now.lend(s, c, "huangfusong") == []  # 散人不算
