@@ -274,6 +274,7 @@
       const sh = m.legacy && m.legacy.shihai;
       if (sh && sh.offers && sh.offers.length) on.push({ key: "h:shihai", seal: "識海", title: "上一季的神品意境還沒挑", sub: "", btn: JH_LOOK, attrs: 'data-act="legacy-view" data-v="shihai"' }); // 待 joy 潤
     }
+    if (ds) on.sort((a, b) => jhEyeRank(a) - jhEyeRank(b)); // 大勢那一條開著：大勢與人物的事排前面（Array.sort 是穩定的，同一級照原本的先後）
     if (guideFar) on.push(guideFar);
     return { on, wait };
   }
@@ -315,6 +316,16 @@
       </section>`;
   }
 
+  // 大勢那一條開著時眼下的先後（Joy 2026-12-01「凸顯主要核心」第三步）：老石與說書人、別人遞來的邀約（半小時就作廢）照舊最前；
+  // 接著是人物的信與投靠、軍令、手上的線（奇事、主線）；地方大事、論劍、懸賞、月卡、名聲、屬性點這些排後面
+  function jhEyeRank(it) {
+    const k = String(it.key || "");
+    if (it.guide || k.startsWith("c:")) return 0;
+    if (k.startsWith("l:") || k === "sides") return 1;
+    if (k === "d:orders") return 2;
+    if (k.startsWith("q:")) return 3;
+    return 4;
+  }
   // 眼下已經有的（邀請的答應、婉拒）、收進人物卡的（護衛、犒軍、挑戰：aid 那幾顆）不再排進此地可為（施工單第 6 條「aid:* 不再散在此地可為」）
   function jhNotInEye(m, extras) {
     const ids = new Set((m.calls || []).flatMap((c) => (c.options || []).map((o) => o.id)));

@@ -8,7 +8,7 @@ from test_prologue_web import DRIVER as PROLOGUE_DRIVER
 import webharness
 
 pytestmark = [pytest.mark.skipif(webharness.NODE is None, reason="沒有 node，前端畫面測試略過")]
-DRIVER = PROLOGUE_DRIVER.replace('wholeApp(["S", ', 'wholeApp(["S", "jhDashiHtml", "jhEyeHtml", "jhSheetHtml", ', 1)
+DRIVER = PROLOGUE_DRIVER.replace('wholeApp(["S", ', 'wholeApp(["S", "jhDashiHtml", "jhEyeItems", "jhEyeHtml", "jhSheetHtml", ', 1)
 CHAPTER = {"line": "ch_guan_2", "no": "二", "title": "長社火攻", "side": "guan", "hint": "出城看風", "waiting": False, "scene": False, "here": True,
            "beat": "長社火攻", "at": "第 1 週・週三 20:00", "live": None, "sway": "官軍已有 3 人做成", "target": None}
 SIDES = {"joined": True, "cols": [{"id": "guan", "name": "官軍"}, {"id": "huang", "name": "黃巾"}]}
@@ -65,3 +65,16 @@ def test_strip_far_step_goes_to_the_map_and_waiting_has_no_button():
 def test_strip_for_someone_who_has_not_joined():
     html = _run(_m(chapter=None, sides_card={**SIDES, "joined": False}), "return H.jhDashiHtml(m);")
     assert "<b>長社火攻</b>" in html and "第 1 週・週三 20:00" in html and 'data-sheet="sides"' in html
+
+
+def test_strip_on_puts_figures_and_orders_before_side_systems():
+    """大勢那一條開著：人物的信排在月卡、名聲前面；關著照原本的先後（月卡在手上的線前面）。"""
+    letter = {"id": 7, "sender": "皇甫嵩", "kind": "來信", "text": "速來。"}
+    track = [{"line": "odd_1", "kind": "奇事", "title": "井底的聲音", "what": "去井邊", "left": "", "key": "odd_1"}]
+    kw = dict(letter=letter, codex={"track": track}, mall={"daily": {"silver": 100}}, chapter=None,
+              options=[{"id": "story:odd_1", "label": "未了之事", "enabled": True}])
+    script = "return H.jhEyeItems(m, { daily: true }).on.map((x) => x.key);"
+    on = _run(_m(**kw), script)
+    assert on.index("l:7") < on.index("q:odd_1") < on.index("daily")
+    off = _run(_m(on=False, **kw), script)
+    assert off.index("daily") < off.index("q:odd_1")
