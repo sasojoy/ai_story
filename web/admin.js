@@ -14,7 +14,7 @@
   // 管理頁的幾塊（照用途）：id、標題。沒東西的那一塊不畫（領地爭奪、玉璽、商城、形象、名帖照開關與有沒有資料）
   const AD_SECS = {
     season: "賽季與時鐘", battle: "決戰與時刻表", trend: "大勢與事件", conquest: "領地爭奪", seal: "玉璽",
-    player: "玩家與帳號", mall: "商城", looks: "形象與招式訂單", mingtie: "名帖檢舉", mail: "書信檢舉",
+    player: "玩家與帳號", mall: "商城", looks: "形象與招式訂單", mingtie: "名帖檢舉", mail: "書信檢舉", yiwen: "異聞檢舉",
   };
 
 
@@ -70,6 +70,7 @@
       mall: S.main.mall ? mallAdminHtml() : "", looks: S.main.mall && S.main.looks_admin ? looksAdminHtml() : "",
       mingtie: a.mingtie && a.mingtie.length ? mingtieAdminHtml(a.mingtie) : "",
       mail: a.mail && a.mail.length && typeof mailAdminHtml === "function" ? mailAdminHtml(a.mail) : "", // 帖友書信（web/mail.js）
+      yiwen: a.yiwen && a.yiwen.length && typeof yiwenAdminHtml === "function" ? yiwenAdminHtml(a.yiwen) : "", // 異聞（web/yiwen.js；第 285 批）
     }[id] || "";
   }
   // 四格：季、決戰、在線、模型佇列
@@ -375,6 +376,12 @@
       mail_remove: ["撤下這一封信：寄的人與收的人都看不到了，確定？", "確定撤下"],
       mail_keep: ["這一封信看過沒事：檢舉清掉（檢舉的人那裡照樣收著），確定？", "確定"],
       mail_mute: body.days ? [`停 ${body.name} 寄信 ${body.days} 天：這段時間他寫不了信（收照收），確定？`, "確定停寄"] : [`解開 ${body.name} 的停寄，確定？`, "確定解開"],
+      // 異聞的檢舉（web/yiwen.js 的 yiwenAdminHtml；第 285 批；待 joy 潤）
+      yiwen_remove_scene: ["下架這一幕：大家看到的換成「此處字跡漫漶」（原文留著，按「沒事」可以還原），確定？", "確定下架"],
+      yiwen_remove_words: ["抹掉這一句原話：朱批、定論框裡換成「此處字跡漫漶」，確定？", "確定抹掉"],
+      yiwen_remove_tale: ["撤下整則：不再撞得見、異聞錄只留標題，走在半路的人下次同步時放手；已經給的兆頭不收回，確定？", "確定撤下"],
+      yiwen_keep: ["看過沒事：還原這一處、檢舉清掉，之後再被檢舉也不會自動遮，確定？", "確定"],
+      yiwen_mute: body.days ? [`禁 ${body.name} 寫異聞 ${body.days} 天：撞見照樣撞見，自己說與開新路都灰掉，確定？`, "確定禁寫"] : [`解開 ${body.name} 的禁寫，確定？`, "確定解開"],
       seal_sink_check: ["照隱沒的條件現在判一次：只列出下一次換季會沉哪幾片，不改，確定？", "確定"],
       // 蓋章的後果要寫明（審查 I2）：天命之季過後再換季，七片全部散去、每一位持有者都失去碎片
       seal_mandate: body.when === "cancel"
@@ -483,6 +490,7 @@
             body.when = el.dataset.when || ""; // 蓋天命之季：next／now（玉璽二）
             body.hide = el.dataset.hide === "1"; // 領地爭奪的季「強制現世」是「現在藏一片」（問句不同；送出去的欄位一樣）
           }
+          if (op.startsWith("yiwen_")) { body.node = Number(el.dataset.node || 0); body.tid = Number(el.dataset.tid || 0); body.target = el.dataset.target || ""; body.name = el.dataset.name || ""; body.days = Number(el.dataset.days || 0); }
           if (op.startsWith("mail_")) { body.id = Number(el.dataset.id || 0); body.name = el.dataset.name || ""; body.days = Number(el.dataset.days || 0); }
           if (op.startsWith("mingtie_")) { body.name = el.dataset.name || ""; body.version = Number(el.dataset.version || 0); }
           if (op === "conquest_set" || op === "conquest_progress" || op === "admin_conquest_letter") { // 領地爭奪一組：區塊、陣營、進度照欄位讀

@@ -265,6 +265,10 @@ NO_LOGIN_ROUTES = {
     ("GET", "/api/mail"): "mail：Config.mail.enabled 關著 404，連登入都不問（同 /api/events）；開著沒登入 401",
     ("GET", "/api/mail/thread"): "mail：同上",
     ("POST", "/api/mail/{op}"): "mail：同上",
+    # yiwen（異聞四，第 285 批；企劃者 2026-11-21「五處都可以」）
+    ("GET", "/api/yiwen/book"): "yiwen：Config.yiwen.enabled 關著 404，連登入都不問（同 /api/events）；開著沒登入 401",
+    ("GET", "/api/yiwen/tale/{tid}"): "yiwen：同上",
+    ("POST", "/api/yiwen/report"): "yiwen：同上",
     ("GET", "/api/looks/img/{look}/{sheet}"): "形象圖，<img> 不帶登入、只回圖",
     # 先於登入擋掉：沒登入也不是 401，但碰不到資料
     ("POST", "/api/mall/rename"): "先驗名號（空名 400），給了名號才問登入",

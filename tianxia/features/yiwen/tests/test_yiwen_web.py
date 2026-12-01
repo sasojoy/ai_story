@@ -12,7 +12,7 @@ import webharness
 
 pytestmark = pytest.mark.skipif(webharness.NODE is None, reason="沒有 node，前端畫面測試略過")
 NAMES_START = 'wholeApp(["S", '
-DRIVER = PROLOGUE_DRIVER.replace(NAMES_START, 'wholeApp(["S", "yiwenCard", "yiwenScene", "yiwenClose", "yiwenWait", "yiwenTrack", "ywSigns", "ywSayBox", "yiwenForm", "ywStep", "yiwenMap", "yiwenSeek", ')
+DRIVER = PROLOGUE_DRIVER.replace(NAMES_START, 'wholeApp(["S", "yiwenCard", "yiwenScene", "yiwenClose", "yiwenWait", "yiwenTrack", "ywSigns", "ywSayBox", "yiwenForm", "ywStep", "yiwenMap", "yiwenSeek", "yiwenAdminHtml", "ywVerdict", ')
 BAD = '<img src=x onerror="alert(1)">&\'"{who}'
 
 
@@ -310,3 +310,48 @@ def test_seek_strip_only_with_charm():
     assert re.search(r'class="yw-seg on" data-act="yw-seek" data-on="1"', on) and 'data-on="0" aria-pressed="false"' in on
     off = run(f"return H.yiwenSeek({_js({'have': 1, 'on': False, 'left': 0, 'closed': True})});")
     assert re.search(r'class="yw-seg on" data-act="yw-seek" data-on="0"', off) and "撞不見新的怪事" in off
+
+
+# ── 異聞四（第 285 批）：定論框、讀不通與檢舉、管理頁清單 ──
+
+
+def test_verdict_frame_double_line_and_seal():
+    v = {"frame": "汝南荒野山道霧裡的身影，原是「官軍」。——陸三刀說的，此地從此這麼傳。五人走過這條路。", "omen": "這一帶的人都說，這是個好兆頭。",
+         "pending": None, "none": None, "unsettled": False}
+    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 1, 'mine': 1}, verdict=v))});")
+    assert 'class="yw-verdict"' in html and "yw-seal solid" in html and "定論" in html and "好兆頭" in html
+    pending = run(f"return H.ywVerdict({_js({'frame': None, 'pending': '此地眾說紛紜。再過兩天，足跡最多的那條路成為定論。'})});")
+    assert "yw-verdict pending" in pending and "眾說" in pending and "再過兩天" in pending
+    bad = run(f"return H.ywVerdict({_js({'frame': BAD})});")
+    assert "<img" not in bad and "&lt;img" in bad
+
+
+def test_scene_report_row_and_more():
+    sc = _scene(report={"done": [], "words": True})
+    html = run(f"return H.yiwenScene({_js(sc)});")
+    assert "這一段讀不通" in html and 'data-kind="unreadable"' in html and "檢舉這一段" not in html  # 檢舉收在「⋯」裡
+    opened = run(f"return H.yiwenScene({_js(sc)});", S={"ywRep": 7})
+    assert "檢舉這一段" in opened and "檢舉這一句話" in opened
+    done = run(f"return H.yiwenScene({_js(_scene(report={'done': ['scene:unreadable'], 'words': False}))});", S={"ywRep": 7})
+    assert "已說讀不通" in done and "disabled" in done and "檢舉這一句話" not in done
+    assert "讀不通" not in run(f"return H.yiwenScene({_js(_scene())});")  # 等待頁那種沒有 report 的不畫
+
+
+def test_summary_replaces_text():
+    html = run(f"return H.yiwenScene({_js(_scene(text=[], summary='有人在這裡選了「官軍」，身影的事從此多了一種說法。'))});")
+    assert 'class="yw-sum"' in html and "多了一種說法" in html
+
+
+def test_hidden_words_on_sign_send_original():
+    choices = [{"i": "zhupi", "label": "原來那句", "shown": "此處字跡漫漶，看不清了。", "state": "walked", "by": "乙", "steps": 1, "typed": True}]
+    html = run(f"return H.ywSigns({_js(_card(choices=choices))});")
+    assert "此處字跡漫漶" in html and 'data-label="原來那句"' in html and "「原來那句」" not in html
+
+
+def test_admin_list_draws_and_escapes():
+    rows = [{"node": 9, "tale": 3, "target": "words", "count": 3, "title": "霧裡的身影", "place": "汝南荒野", "season": 2, "depth": 1,
+             "who": BAD, "words": BAD, "text": [BAD], "hidden": True, "removed": False, "muted": True}]
+    html = run(f"return H.yiwenAdminHtml({_js(rows)});")
+    assert "<img" not in html and "&lt;img" in html
+    assert 'data-op="yiwen_remove_words"' in html and 'data-op="yiwen_keep"' in html and 'data-op="yiwen_remove_tale"' in html
+    assert 'data-tid="3"' in html and "解開禁寫" in html and "已先遮" in html

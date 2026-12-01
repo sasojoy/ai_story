@@ -76,6 +76,17 @@
   const YW_SEEK_NOTE = "手上 {n} 張・這一季還用得上 {left} 張"; // 待 joy 潤
   const YW_SEEK_HINT = "帶著出門，下一段探索必定撞見一件怪事；第一幕寫成才扣一張。"; // 待 joy 潤
   const YW_SEEK_CLOSED = "這一季已經撞不見新的怪事了，符留著。"; // 待 joy 潤
+  // 異聞四（第 285 批）：定論框、讀不通、檢舉
+  const YW_VERDICT = "定論"; // 待 joy 潤（定論框左上的實心朱印）
+  const YW_PENDING = "眾說"; // 待 joy 潤（還沒定論：空心朱印）
+  const YW_REP_UNREAD = "這一段讀不通"; // 待 joy 潤
+  const YW_REP_UNREAD_DONE = "已說讀不通"; // 待 joy 潤
+  const YW_REP_MORE = "檢舉"; // 待 joy 潤（「⋯」那一顆的說明字，給讀屏）
+  const YW_REP_SCENE = "檢舉這一段"; // 待 joy 潤
+  const YW_REP_WORDS = "檢舉這一句話"; // 待 joy 潤（玩家親口的那一句：第一步的答案、自己說的）
+  const YW_REP_DONE = "已檢舉"; // 待 joy 潤
+  const YW_REP_ASK = "檢舉這一處（罵人、洩漏別人的私事、冒充官方、色情）：管理者會看，幾個人檢舉就先遮起來。確定？"; // 待 joy 潤
+  const YW_REP_GO = "確定檢舉"; // 待 joy 潤
 
   function ywFill(text, slots) { // 一次換完：放進去的字不會再被當成空格換一次（玩家寫的 {who} 原樣留著）
     return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in slots ? String(slots[k]) : m));
@@ -102,9 +113,23 @@
   function yiwenScene(sc) {
     const echo = !sc.zhupi && sc.echo ? `<p class="yw-echo">${esc(sc.echo)}</p>` : "";
     const luck = sc.luck ? `<span class="yw-luck" aria-label="${esc(sc.luck)}">${esc(sc.luck)}</span>` : "";
-    const body = (sc.text || []).map((t) => `<p>${esc(t)}</p>`).join("");
+    const body = (sc.text || []).map((t) => `<p>${esc(t)}</p>`).join("") + (sc.summary ? `<p class="yw-sum">${esc(sc.summary)}</p>` : ""); // 讀不通到門檻：換梗概
     return `${echo}<div class="yw-book" data-node="${Number(sc.node) || 0}"><div class="yw-num">${ywAct(sc.depth)}</div>
-      <div class="yw-leaf${luck ? " yw-sealed" : ""}"><div class="yw-txt">${body}</div>${luck}</div>${sc.zhupi ? ywMargin(sc) : ""}</div>`;
+      <div class="yw-leaf${luck ? " yw-sealed" : ""}"><div class="yw-txt">${body}</div>${luck}</div>${sc.zhupi ? ywMargin(sc) : ""}</div>${ywReport(sc)}`;
+  }
+
+  // 每一幕底下（異聞四，設計 5.2、5.3）：一行「這一段讀不通」；「⋯」裡收著檢舉（這一段、玩家親口的那一句），不跟讀不通並排。按過的灰掉
+  function ywReport(sc) {
+    if (!sc.report) return "";
+    const n = Number(sc.node) || 0;
+    const done = new Set(sc.report.done || []);
+    const btn = (target, kind, label, doneLabel) => {
+      const was = done.has(`${target}:${kind}`);
+      return `<button class="yw-rep-btn" data-act="yw-report" data-node="${n}" data-target="${target}" data-kind="${kind}"${was ? " disabled" : ""}>${was ? doneLabel : label}</button>`;
+    };
+    const open = S.ywRep === n;
+    const more = open ? `<div class="yw-rep-more">${btn("scene", "abuse", YW_REP_SCENE, YW_REP_DONE)}${sc.report.words ? btn("words", "abuse", YW_REP_WORDS, YW_REP_DONE) : ""}</div>` : "";
+    return `<div class="yw-rep">${btn("scene", "unreadable", YW_REP_UNREAD, YW_REP_UNREAD_DONE)}<button class="yw-rep-dots" data-act="yw-rep-more" data-node="${n}" aria-expanded="${open}" aria-label="${YW_REP_MORE}">⋯</button></div>${more}`;
   }
 
   function ywFirstLine(sc) {
@@ -124,7 +149,8 @@
   // 一塊路牌：左邊做法（楷書），右邊一欄狀態
   function ywSign(card, c) {
     const typed = c.typed === true || c.i === "zhupi";
-    const label = typed ? `「${esc(c.label)}」<small>${ywFill(YW_TYPED_BY, { who: esc(c.by) })}</small>` : esc(c.label);
+    const shown = c.shown || c.label; // 被遮的原話：畫 removed 那一句，送出照舊送原來的那一句（data-label）
+    const label = typed ? `「${esc(shown)}」<small>${ywFill(YW_TYPED_BY, { who: esc(c.by) })}</small>` : esc(shown);
     let st, off = false;
     if (c.state === "walked") st = `<strong>${Number(c.steps) || 0}<small>${YW_FOOT}</small></strong>${ywFill(YW_WALKED_BY, { who: esc(c.by) })}`;
     else if (c.state === "free") st = `<span class="yw-chip free">${card.mark === "first" ? YW_CHIP_MINE : YW_CHIP_FREE}</span>${YW_NOBODY}`;
@@ -148,7 +174,7 @@
       return a.k - b.k;
     });
     const signs = rest.map(({ c }) => ywSign(card, c)).join("");
-    const merged = full.length ? `<div class="yw-sign locked yw-full"><b>${full.map(({ c }) => esc(c.label)).join("・")}</b><span class="yw-st"><span class="yw-chip off">${mine ? YW_CHIP_DONE : YW_CHIP_FULL}</span></span></div>` : "";
+    const merged = full.length ? `<div class="yw-sign locked yw-full"><b>${full.map(({ c }) => esc(c.shown || c.label)).join("・")}</b><span class="yw-st"><span class="yw-chip off">${mine ? YW_CHIP_DONE : YW_CHIP_FULL}</span></span></div>` : "";
     return `<div class="yw-signs">${signs}${merged}</div>${full.length ? `<p class="yw-legend">${mine ? YW_MINE_LINE : YW_FULL_LINE}</p>` : ""}`;
   }
 
@@ -265,7 +291,7 @@
     let box = document.getElementById("yw-pop");
     if (!card || S.ywHide) { if (box) box.remove(); S.ywSig = ""; return; }
     const art = S.main.art && S.main.art.src ? S.main.art.src : "";
-    const sig = [JSON.stringify(card), JSON.stringify(S.ywLast || []), S.ywWait || "", S.ywHelp ? 1 : 0, JSON.stringify(S.ywOpen || {}), art, S.ywMap ? 1 : 0].join("|");
+    const sig = [JSON.stringify(card), JSON.stringify(S.ywLast || []), S.ywWait || "", S.ywHelp ? 1 : 0, JSON.stringify(S.ywOpen || {}), art, S.ywMap ? 1 : 0, S.ywRep || 0].join("|");
     if (box && S.ywSig === sig) return;
     S.ywSig = sig;
     if (!box) { box = document.createElement("div"); box.id = "yw-pop"; box.className = "yw-wrap"; document.body.appendChild(box); }
@@ -354,9 +380,45 @@
     const leftHtml = `<div class="yw-left"><div class="n">${n}<small>${YW_MAP_ROW}</small></div><div class="t"><b>${n ? ywFill(YW_MAP_LEFT, { n }) : YW_MAP_FULL}</b>${
       n ? `<small>${mine ? YW_MAP_YOURS : YW_MAP_YOURS_DONE}</small>` : ""}</div></div>`;
     return `<div class="yw-card yw-map" role="dialog" aria-label="${esc(card.title)}"><div class="yw-top"><button class="btn ghost yw-map-back" data-act="yw-map">${YW_MAP_BACK}</button><small>${YW_MAP_CAP}</small></div>
-      <div class="yw-scr"><div class="yw-cd yw-map-open"><div class="ti"><b>${esc(card.title)}</b><small>${ywFill(YW_WALKERS, { n: Number(card.walkers) || 0 })}</small></div><p class="yw-hook">${esc(card.hook)}</p></div>
+      <div class="yw-scr">${ywVerdict(card.verdict)}<div class="yw-cd yw-map-open"><div class="ti"><b>${esc(card.title)}</b><small>${ywFill(YW_WALKERS, { n: Number(card.walkers) || 0 })}</small></div><p class="yw-hook">${esc(card.hook)}</p></div>
       <div class="yw-sec">${ywFill(YW_MAP_PATHS, { n: paths.length })}<small>${YW_MAP_SORT}</small></div>${cards}
       ${unw ? `<div class="yw-unw"><p class="h">${YW_MAP_UNW}</p>${unw}</div>` : ""}${leftHtml}</div></div>`;
+  }
+
+  // 定論框（設計 2.3，借甲：雙線框、楷書、左上實心朱印「定論」；底下一行兆頭的話）；還沒定論是「眾說」空心印＋還有幾天；無定論、季末未定一行灰字
+  function ywVerdict(v) {
+    if (!v) return "";
+    if (v.frame) return `<div class="yw-verdict"><span class="yw-seal solid">${YW_VERDICT}</span><p>${esc(v.frame)}</p>${v.omen ? `<small>${esc(v.omen)}</small>` : ""}</div>`;
+    const line = v.none || v.pending;
+    return line ? `<div class="yw-verdict pending"><span class="yw-seal">${YW_PENDING}</span><p>${esc(line)}</p></div>` : "";
+  }
+
+  // 按「讀不通」直接送；檢舉先問一次（用殼的 ask）。送 /api/yiwen/report，回來照 main 重畫（按過的鈕灰掉）
+  async function ywReportSend(el) {
+    const body = { node: Number(el.dataset.node) || 0, target: el.dataset.target || "scene", kind: el.dataset.kind || "unreadable" };
+    const go = async () => {
+      let r = null;
+      try { r = await api("/api/yiwen/report", body); } catch (e) { /* 沒看過、不在：api() 已經跳出那一句 */ }
+      if (r && r.main) applyMain(r.main);
+      yiwenSync();
+    };
+    if (body.kind === "abuse") ask(YW_REP_ASK, YW_REP_GO, go); else await go();
+  }
+
+  // 管理頁「異聞檢舉」（admin.js 的 adSecBody 叫它；只畫 html）：一處一筆，原文（遮了也給看）、幾個人、四顆動作與禁寫幾天
+  function yiwenAdminHtml(rows) {
+    return `<p class="muted">異聞檢舉（只看得到被檢舉的那一處）</p>${(rows || []).map((x) => {
+      const what = x.target === "words" ? `原話「${esc(x.words)}」` : (x.text || []).map((t) => esc(t)).join("<br>");
+      const where = `〈${esc(x.title)}〉${esc(x.place)}・第 ${x.season | 0} 季・${YW_STEPS[(x.depth | 0) - 1] || ""}`;
+      const node = Number(x.node) || 0;
+      return `<div class="yw-admin-row"><p><b>${esc(x.who)}</b> 寫的・${where}・${x.count | 0} 人檢舉${x.hidden ? "・已先遮" : ""}${x.muted ? "・禁寫中" : ""}</p>
+        <blockquote>${what}</blockquote>
+        <div class="row wrap"><button class="btn warn small" data-act="admin" data-op="${x.target === "words" ? "yiwen_remove_words" : "yiwen_remove_scene"}" data-node="${node}">下架</button>
+          <button class="btn small" data-act="admin" data-op="yiwen_keep" data-node="${node}" data-target="${esc(x.target)}">沒事</button>
+          <button class="btn warn small" data-act="admin" data-op="yiwen_remove_tale" data-tid="${Number(x["tale"]) || 0}">撤下整則</button>
+          ${[3, 7, 30].map((d) => `<button class="btn ghost small" data-act="admin" data-op="yiwen_mute" data-name="${esc(x.who)}" data-days="${d}">禁寫 ${d} 天</button>`).join("")}
+          ${x.muted ? `<button class="btn ghost small" data-act="admin" data-op="yiwen_mute" data-name="${esc(x.who)}" data-days="0">解開禁寫</button>` : ""}</div></div>`;
+    }).join("")}`;
   }
 
   // ── 尋異符那一條（設計 7.1：「帶著｜不帶」，亮著的是現在的選擇；手上有符、或選了帶著才畫，只在江湖頁、眼前沒有異聞時）──
@@ -415,11 +477,13 @@
         case "yw-open": { const n = Number(el.dataset.node) || 0; S.ywOpen = { ...(S.ywOpen || {}), [n]: !(S.ywOpen && S.ywOpen[n]) }; yiwenSync(); break; }
         case "yw-drop": ask(YW_DROP_ASK, YW_DROP, () => choose(document.querySelector('[data-act="yw-drop"]') || el, "yiwen:drop")); break;
         case "yw-map": S.ywMap = !S.ywMap; { const box = document.getElementById("yw-pop"); if (box) box.scrollTop = 0; } yiwenSync(); break;
+        case "yw-report": await ywReportSend(el); break;
+        case "yw-rep-more": { const n = Number(el.dataset.node) || 0; S.ywRep = S.ywRep === n ? 0 : n; S.ywSig = ""; yiwenSync(); break; }
         case "yw-seek": { const want = el.dataset.on === "1"; const seek = S.main && S.main.yiwen ? S.main.yiwen.seek : null;
           if (seek && !!seek.on !== want) await choose(el, want ? "yiwen:seek:on" : "yiwen:seek:off"); break; }
     } // yiwenClick
   } // yiwenClick
-  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-seek"]);
+  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-seek", "yw-report", "yw-rep-more"]);
   // 自己說的那一格送出
   async function yiwenForm(form, data) {
       if (form.id === "yw-say-form") {

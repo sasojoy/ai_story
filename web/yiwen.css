@@ -210,3 +210,19 @@
 .yw-seg { min-width: 52px; min-height: 44px; padding: 0 12px; border: 0; background: none; font: 700 14px var(--kai); color: var(--ink-2); cursor: pointer; }
 .yw-seg + .yw-seg { border-left: 1px solid var(--line); }
 .yw-seg.on { background: var(--accent); color: var(--accent-ink); }
+
+/* 異聞四（第 285 批）：定論框（雙線框、楷書、左上實心朱印）、每一幕底下的讀不通與檢舉、管理頁「異聞檢舉」 */
+.yw-verdict { position: relative; margin: 4px 0 14px; padding: 22px 16px 14px; border: 3px double var(--ink); border-radius: var(--radius); background: var(--card); }
+.yw-verdict .yw-seal { position: absolute; top: -12px; left: 12px; font-size: 14px; }
+.yw-verdict p { margin: 0; font: 17px/1.8 var(--kai); color: var(--ink); }
+.yw-verdict small { display: block; margin-top: 8px; font: 13px/1.5 var(--sans); color: var(--ink-2); }
+.yw-verdict.pending { border: 1px dashed var(--line); }
+.yw-verdict.pending p { font: 14px/1.6 var(--sans); color: var(--ink-2); }
+.yw-sum { font: 15px/1.7 var(--sans); color: var(--ink-2); border-left: 2px dashed var(--line); padding-left: 10px; }
+.yw-rep { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: -6px 0 10px; }
+.yw-rep-btn, .yw-rep-dots { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink-2); font: 13px var(--sans); cursor: pointer; }
+.yw-rep-btn:disabled { opacity: .55; cursor: default; }
+.yw-rep-dots { min-width: 44px; font-size: 18px; letter-spacing: .1em; }
+.yw-rep-more { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; margin: -8px 0 10px; border-top: 1px dashed var(--line); }
+.yw-admin-row { border-top: 1px solid var(--line); padding: 8px 0; }
+.yw-admin-row blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--line); font-family: var(--kai); }
