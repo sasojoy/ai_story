@@ -1139,8 +1139,10 @@ class YiwenScenario(PeersScenario):
         self.expect(self.card(who) is None and any(x in said for x in gone), "lapse：公開之後宿雁生的卡沒清掉、或紀錄沒有 gone 那一句")
 
 
-# 改一個字（selftest）：重走的擲骰反過來，乙永遠撞不到那一則，season21 trail 那一段抓到
-register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), ("if old and r_walk < t.rewalk_chance:", "if old and r_walk > t.rewalk_chance:")),
+# 改一個字（selftest）：第 295 批起改成「整則撤下之後卡還算數」（valid 拿掉 REMOVED），season21 takedown 那一段（撤下之後負笈生的卡還在）抓到。
+# 原本那一字（重走的擲骰反過來）每一段都跟著變，碰上第 295 批讀回來對的檢查（seek 段野地佔滿了還重走到別的則）mutant 那一趟丟例外，
+# selftest 的 _run_set 整個倒；改成一句只動到後面、全程跑得完的（單軌 run 實跑過：exit 0、第一個不同在 takedown）。
+register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), ('tale["status"] != rules.REMOVED', "True")),
                "season21",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
                        "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "identity", "jianghu", "legacy",
