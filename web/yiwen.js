@@ -76,6 +76,49 @@
   const YW_SEEK_NOTE = "手上 {n} 張・這一季還用得上 {left} 張"; // 待 joy 潤
   const YW_SEEK_HINT = "帶著出門，下一段探索必定撞見一件怪事；第一幕寫成才扣一張。"; // 待 joy 潤
   const YW_SEEK_CLOSED = "這一季已經撞不見新的怪事了，符留著。"; // 待 joy 潤
+  // 異聞四（第 285 批）：定論框、讀不通、檢舉
+  const YW_VERDICT = "定論"; // 待 joy 潤（定論框左上的實心朱印）
+  const YW_PENDING = "眾說"; // 待 joy 潤（還沒定論：空心朱印）
+  const YW_REP_UNREAD = "這一段讀不通"; // 待 joy 潤
+  const YW_REP_UNREAD_DONE = "已說讀不通"; // 待 joy 潤
+  const YW_REP_MORE = "檢舉"; // 待 joy 潤（「⋯」那一顆的說明字，給讀屏）
+  const YW_REP_SCENE = "檢舉這一段"; // 待 joy 潤
+  const YW_REP_WORDS = "檢舉這一句話"; // 待 joy 潤（玩家親口的那一句：第一步的答案、自己說的）
+  const YW_REP_DONE = "已檢舉"; // 待 joy 潤
+  const YW_REP_ASK = "檢舉這一處（罵人、洩漏別人的私事、冒充官方、色情）：管理者會看，幾個人檢舉就先遮起來。確定？"; // 待 joy 潤
+  const YW_REP_GO = "確定檢舉"; // 待 joy 潤
+  // 異聞錄（第 286 批；設計 2.4）：江湖史最上面一塊入口，點開蓋一整頁
+  const YW_BK_TITLE = "異聞錄"; // 待 joy 潤
+  const YW_BK_SUB = "這一季 {n} 則・定論 {m} 則"; // 待 joy 潤
+  const YW_BK_SUB_NONE = "這一季的怪事都記在這裡"; // 待 joy 潤
+  const YW_BK_EMPTY = "這一季還沒有人撞見怪事。四處探索，也許你就是第一個。"; // 待 joy 潤
+  const YW_BK_PAST_EMPTY = "那一季沒有留下異聞。"; // 待 joy 潤
+  const YW_BK_SEASON = "第 {n} 季"; // 待 joy 潤
+  const YW_BK_NOW = "這一季"; // 待 joy 潤
+  const YW_BK_CLOSE = "‹ 回去"; // 待 joy 潤
+  const YW_BK_BACK = "‹ 異聞錄"; // 待 joy 潤
+  const YW_BK_WALKERS = "{n} 人走過"; // 待 joy 潤
+  const YW_BK_REREAD = "重讀這一幕"; // 待 joy 潤
+  const YW_BK_FOLD = "收起來"; // 待 joy 潤
+  const YW_BK_MINE_NOTE = "朱色的是你走過的路，點一步可以重讀那一幕；別人的路只看得到做法。"; // 待 joy 潤
+  const YW_BK_PAST_NOTE = "只留定論與全圖"; // 待 joy 潤
+  const YW_BK_PAST_TALE = "往季只留定論與路，不留正文。"; // 待 joy 潤
+  const YW_BK_LOADING = "翻書中⋯"; // 待 joy 潤
+  const YW_BK_NEW = "新定論"; // 待 joy 潤（自己走過的那一則定論了、還沒點開看過）
+  const YW_BK_NOW_HEAD = "本季異聞"; // 待 joy 潤
+  const YW_BK_COUNT = "{n} 則現世・一季三十則"; // 待 joy 潤
+  const YW_BK_CAP = "一季三十則"; // 待 joy 潤
+  const YW_BK_SAID = "—— {who} 說的"; // 待 joy 潤（卡頂朱批的落款）
+  const YW_BK_WALKED = "你走過"; // 待 joy 潤
+  const YW_BK_OPEN = "未竟"; // 待 joy 潤（還沒有人走完）
+  const YW_BK_DAYS = "還有{n}天定論"; // 待 joy 潤
+  const YW_BK_TODAY = "今天之內定論"; // 待 joy 潤
+  const YW_BK_NOBODY_DONE = "還沒有人走完・{when}"; // 待 joy 潤
+  const YW_BK_UNSETTLED = "季末還沒定論"; // 待 joy 潤
+  const YW_BK_MAP = "看全圖"; // 待 joy 潤
+  const YW_BK_PAST = "往季"; // 待 joy 潤
+  const YW_BK_PAST_LINE = "{n} 則現世・{m} 則有定論"; // 待 joy 潤
+  const YW_BK_BACK_NOW = "‹ 回本季"; // 待 joy 潤
 
   function ywFill(text, slots) { // 一次換完：放進去的字不會再被當成空格換一次（玩家寫的 {who} 原樣留著）
     return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in slots ? String(slots[k]) : m));
@@ -102,9 +145,23 @@
   function yiwenScene(sc) {
     const echo = !sc.zhupi && sc.echo ? `<p class="yw-echo">${esc(sc.echo)}</p>` : "";
     const luck = sc.luck ? `<span class="yw-luck" aria-label="${esc(sc.luck)}">${esc(sc.luck)}</span>` : "";
-    const body = (sc.text || []).map((t) => `<p>${esc(t)}</p>`).join("");
+    const body = (sc.text || []).map((t) => `<p>${esc(t)}</p>`).join("") + (sc.summary ? `<p class="yw-sum">${esc(sc.summary)}</p>` : ""); // 讀不通到門檻：換梗概
     return `${echo}<div class="yw-book" data-node="${Number(sc.node) || 0}"><div class="yw-num">${ywAct(sc.depth)}</div>
-      <div class="yw-leaf${luck ? " yw-sealed" : ""}"><div class="yw-txt">${body}</div>${luck}</div>${sc.zhupi ? ywMargin(sc) : ""}</div>`;
+      <div class="yw-leaf${luck ? " yw-sealed" : ""}"><div class="yw-txt">${body}</div>${luck}</div>${sc.zhupi ? ywMargin(sc) : ""}</div>${ywReport(sc)}`;
+  }
+
+  // 每一幕底下（異聞四，設計 5.2、5.3）：一行「這一段讀不通」；「⋯」裡收著檢舉（這一段、玩家親口的那一句），不跟讀不通並排。按過的灰掉
+  function ywReport(sc) {
+    if (!sc.report) return "";
+    const n = Number(sc.node) || 0;
+    const done = new Set(sc.report.done || []);
+    const btn = (target, kind, label, doneLabel) => {
+      const was = done.has(`${target}:${kind}`);
+      return `<button class="yw-rep-btn" data-act="yw-report" data-node="${n}" data-target="${target}" data-kind="${kind}"${was ? " disabled" : ""}>${was ? doneLabel : label}</button>`;
+    };
+    const open = S.ywRep === n;
+    const more = open ? `<div class="yw-rep-more">${btn("scene", "abuse", YW_REP_SCENE, YW_REP_DONE)}${sc.report.words ? btn("words", "abuse", YW_REP_WORDS, YW_REP_DONE) : ""}</div>` : "";
+    return `<div class="yw-rep">${btn("scene", "unreadable", YW_REP_UNREAD, YW_REP_UNREAD_DONE)}<button class="yw-rep-dots" data-act="yw-rep-more" data-node="${n}" aria-expanded="${open}" aria-label="${YW_REP_MORE}">⋯</button></div>${more}`;
   }
 
   function ywFirstLine(sc) {
@@ -124,7 +181,8 @@
   // 一塊路牌：左邊做法（楷書），右邊一欄狀態
   function ywSign(card, c) {
     const typed = c.typed === true || c.i === "zhupi";
-    const label = typed ? `「${esc(c.label)}」<small>${ywFill(YW_TYPED_BY, { who: esc(c.by) })}</small>` : esc(c.label);
+    const shown = c.shown || c.label; // 被遮的原話：畫 removed 那一句，送出照舊送原來的那一句（data-label）
+    const label = typed ? `「${esc(shown)}」<small>${ywFill(YW_TYPED_BY, { who: esc(c.by) })}</small>` : esc(shown);
     let st, off = false;
     if (c.state === "walked") st = `<strong>${Number(c.steps) || 0}<small>${YW_FOOT}</small></strong>${ywFill(YW_WALKED_BY, { who: esc(c.by) })}`;
     else if (c.state === "free") st = `<span class="yw-chip free">${card.mark === "first" ? YW_CHIP_MINE : YW_CHIP_FREE}</span>${YW_NOBODY}`;
@@ -148,7 +206,7 @@
       return a.k - b.k;
     });
     const signs = rest.map(({ c }) => ywSign(card, c)).join("");
-    const merged = full.length ? `<div class="yw-sign locked yw-full"><b>${full.map(({ c }) => esc(c.label)).join("・")}</b><span class="yw-st"><span class="yw-chip off">${mine ? YW_CHIP_DONE : YW_CHIP_FULL}</span></span></div>` : "";
+    const merged = full.length ? `<div class="yw-sign locked yw-full"><b>${full.map(({ c }) => esc(c.shown || c.label)).join("・")}</b><span class="yw-st"><span class="yw-chip off">${mine ? YW_CHIP_DONE : YW_CHIP_FULL}</span></span></div>` : "";
     return `<div class="yw-signs">${signs}${merged}</div>${full.length ? `<p class="yw-legend">${mine ? YW_MINE_LINE : YW_FULL_LINE}</p>` : ""}`;
   }
 
@@ -265,7 +323,7 @@
     let box = document.getElementById("yw-pop");
     if (!card || S.ywHide) { if (box) box.remove(); S.ywSig = ""; return; }
     const art = S.main.art && S.main.art.src ? S.main.art.src : "";
-    const sig = [JSON.stringify(card), JSON.stringify(S.ywLast || []), S.ywWait || "", S.ywHelp ? 1 : 0, JSON.stringify(S.ywOpen || {}), art, S.ywMap ? 1 : 0].join("|");
+    const sig = [JSON.stringify(card), JSON.stringify(S.ywLast || []), S.ywWait || "", S.ywHelp ? 1 : 0, JSON.stringify(S.ywOpen || {}), art, S.ywMap ? 1 : 0, S.ywRep || 0].join("|");
     if (box && S.ywSig === sig) return;
     S.ywSig = sig;
     if (!box) { box = document.createElement("div"); box.id = "yw-pop"; box.className = "yw-wrap"; document.body.appendChild(box); }
@@ -354,9 +412,178 @@
     const leftHtml = `<div class="yw-left"><div class="n">${n}<small>${YW_MAP_ROW}</small></div><div class="t"><b>${n ? ywFill(YW_MAP_LEFT, { n }) : YW_MAP_FULL}</b>${
       n ? `<small>${mine ? YW_MAP_YOURS : YW_MAP_YOURS_DONE}</small>` : ""}</div></div>`;
     return `<div class="yw-card yw-map" role="dialog" aria-label="${esc(card.title)}"><div class="yw-top"><button class="btn ghost yw-map-back" data-act="yw-map">${YW_MAP_BACK}</button><small>${YW_MAP_CAP}</small></div>
-      <div class="yw-scr"><div class="yw-cd yw-map-open"><div class="ti"><b>${esc(card.title)}</b><small>${ywFill(YW_WALKERS, { n: Number(card.walkers) || 0 })}</small></div><p class="yw-hook">${esc(card.hook)}</p></div>
+      <div class="yw-scr">${ywVerdict(card.verdict)}<div class="yw-cd yw-map-open"><div class="ti"><b>${esc(card.title)}</b><small>${ywFill(YW_WALKERS, { n: Number(card.walkers) || 0 })}</small></div><p class="yw-hook">${esc(card.hook)}</p></div>
       <div class="yw-sec">${ywFill(YW_MAP_PATHS, { n: paths.length })}<small>${YW_MAP_SORT}</small></div>${cards}
       ${unw ? `<div class="yw-unw"><p class="h">${YW_MAP_UNW}</p>${unw}</div>` : ""}${leftHtml}</div></div>`;
+  }
+
+  // 定論框（設計 2.3，借甲：雙線框、楷書、左上實心朱印「定論」；底下一行兆頭的話）；還沒定論是「眾說」空心印＋還有幾天；無定論、季末未定一行灰字
+  function ywVerdict(v) {
+    if (!v) return "";
+    if (v.frame) return `<div class="yw-verdict"><span class="yw-seal solid">${YW_VERDICT}</span><p>${esc(v.frame)}</p>${v.omen ? `<small>${esc(v.omen)}</small>` : ""}</div>`;
+    const line = v.none || v.pending;
+    return line ? `<div class="yw-verdict pending"><span class="yw-seal">${YW_PENDING}</span><p>${esc(line)}</p></div>` : "";
+  }
+
+  // 按「讀不通」直接送；檢舉先問一次（用殼的 ask）。送 /api/yiwen/report，回來照 main 重畫（按過的鈕灰掉）
+  async function ywReportSend(el) {
+    const body = { node: Number(el.dataset.node) || 0, target: el.dataset.target || "scene", kind: el.dataset.kind || "unreadable" };
+    const go = async () => {
+      let r = null;
+      try { r = await api("/api/yiwen/report", body); } catch (e) { /* 沒看過、不在：api() 已經跳出那一句 */ }
+      if (r && r.main) applyMain(r.main);
+      yiwenSync();
+    };
+    if (body.kind === "abuse") ask(YW_REP_ASK, YW_REP_GO, go); else await go();
+  }
+
+  // 管理頁「異聞檢舉」（admin.js 的 adSecBody 叫它；只畫 html）：一處一筆，原文（遮了也給看）、幾個人、四顆動作與禁寫幾天
+  function yiwenAdminHtml(rows) {
+    return `<p class="muted">異聞檢舉（只看得到被檢舉的那一處）</p>${(rows || []).map((x) => {
+      const what = x.target === "words" ? `原話「${esc(x.words)}」` : (x.text || []).map((t) => esc(t)).join("<br>");
+      const where = `〈${esc(x.title)}〉${esc(x.place)}・第 ${x.season | 0} 季・${YW_STEPS[(x.depth | 0) - 1] || ""}`;
+      const node = Number(x.node) || 0;
+      return `<div class="yw-admin-row"><p><b>${esc(x.who)}</b> 寫的・${where}・${x.count | 0} 人檢舉${x.hidden ? "・已先遮" : ""}${x.muted ? "・禁寫中" : ""}</p>
+        <blockquote>${what}</blockquote>
+        <div class="row wrap"><button class="btn warn small" data-act="admin" data-op="${x.target === "words" ? "yiwen_remove_words" : "yiwen_remove_scene"}" data-node="${node}">下架</button>
+          <button class="btn small" data-act="admin" data-op="yiwen_keep" data-node="${node}" data-target="${esc(x.target)}">沒事</button>
+          <button class="btn warn small" data-act="admin" data-op="yiwen_remove_tale" data-tid="${Number(x["tale"]) || 0}">撤下整則</button>
+          ${[3, 7, 30].map((d) => `<button class="btn ghost small" data-act="admin" data-op="yiwen_mute" data-name="${esc(x.who)}" data-days="${d}">禁寫 ${d} 天</button>`).join("")}
+          ${x.muted ? `<button class="btn ghost small" data-act="admin" data-op="yiwen_mute" data-name="${esc(x.who)}" data-days="0">解開禁寫</button>` : ""}</div></div>`;
+    }).join("")}`;
+  }
+
+  // ── 異聞錄（第 286 批；設計 2.4）：一季一本，每一則一張卡（地點、開場、朱批、走過幾人、定論或還有幾天）；點進去是全圖，
+  // 自己走過的幾幕可以重讀（只有這一季）。資料走 GET /api/yiwen/book、/api/yiwen/tale/{tid}，不放進 /api/main。
+  // 紅點：main.yiwen.book.mine（自己走過、已經定論的那幾則）裡還沒點開過的；點開過的記在瀏覽器 tianxia.ywSeen（沒得存就每次都亮到點開為止）。
+  function ywSeen() {
+    try { return JSON.parse(localStorage.getItem("tianxia.ywSeen") || "[]") || []; } catch (e) { return S.ywSeenMem || []; }
+  }
+  function ywSaw(tid) {
+    const got = ywSeen();
+    if (got.includes(tid)) return;
+    const next = [...got, tid].slice(-200);
+    S.ywSeenMem = next;
+    try { localStorage.setItem("tianxia.ywSeen", JSON.stringify(next)); } catch (e) { /* 沒得存：記在這一頁 */ }
+  }
+  function ywFresh(tid) {
+    const b = S.main && S.main.yiwen ? S.main.yiwen.book : null;
+    return !!b && (b.mine || []).includes(tid) && !ywSeen().includes(tid);
+  }
+  function ywBookDot() {
+    const b = S.main && S.main.yiwen ? S.main.yiwen.book : null;
+    return !!b && (b.mine || []).some((t) => !ywSeen().includes(t));
+  }
+  if (typeof registerDot === "function") registerDot({ id: "yiwen-book", at: "news", sub: "chronicle", on: ywBookDot });
+
+  function ywBookSub(m) {
+    const b = m && m.yiwen ? m.yiwen.book : null;
+    return b && b.tales ? ywFill(YW_BK_SUB, { n: Number(b.tales) || 0, m: Number(b.settled) || 0 }) : YW_BK_SUB_NONE;
+  }
+  // 舊排法（web/app.js 的 pageNews 江湖史最上面）與見聞頁重排（web/jianwen.js 的匾那一排）各問一個
+  function yiwenBookEntryHtml(m) {
+    if (!m || !m.yiwen) return "";
+    return `<button class="card yw-entry" data-act="yw-book"><span class="yw-entry-seal" aria-hidden="true">${YW_MARK_FIRST}</span><span class="yw-entry-tx"><b>${YW_BK_TITLE}</b><small>${esc(ywBookSub(m))}</small></span>${dotHtml(ywBookDot())}<span class="yw-entry-go" aria-hidden="true">›</span></button>`;
+  }
+  function yiwenHallHtml(m) {
+    if (!m || !m.yiwen) return "";
+    return `<button class="jw-hall yw-hall" data-act="yw-book"><img src="/static/img/events/night.webp" alt=""><span class="plq">${YW_BK_TITLE}</span><span class="bd"><small>${esc(ywBookSub(m))}</small></span>${dotHtml(ywBookDot())}</button>`;
+  }
+
+  // 一則一張卡（照企劃者挑的甲版「朱批當頭」）：最上面發掘者那一句朱批、地點類型的小圓章、標題與地點、狀態小印（定論／眾說／未竟／你走過）、
+  // 開場一句；定論了整段定論框攤在卡上；最底下「走過 N 人・還有幾天定論」與「看全圖」
+  function ywBookCard(t) {
+    const fresh = ywFresh(Number(t.tid));
+    if (t.removed) return `<div class="yw-cd yw-bk-card off"><div class="yw-bk-hd"><span class="yw-bk-kind" aria-hidden="true">${esc(t.kind_word || "")}</span><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div></div><p class="yw-grey">${esc(t.removed_line || "")}</p></div>`;
+    const seal = t.verdict ? `<span class="yw-bk-st done">${YW_VERDICT}</span>` : t.mine ? `<span class="yw-bk-st">${YW_BK_WALKED}</span>`
+      : !t.complete ? `<span class="yw-bk-st">${YW_BK_OPEN}</span>` : `<span class="yw-bk-st">${YW_PENDING}</span>`;
+    const zp = t.zhupi ? `<p class="yw-bk-zp"><b>${esc(t.zhupi.words)}</b><small>${ywFill(YW_BK_SAID, { who: esc(t.zhupi.who) })}</small></p>` : "";
+    const days = t.verdict ? "" : t.unsettled ? YW_BK_UNSETTLED : !t.complete ? ywFill(YW_BK_NOBODY_DONE, { when: ywBookWhen(t) }) : ywBookWhen(t);
+    const foot = [Number(t.walkers) ? ywFill(YW_BK_WALKERS, { n: Number(t.walkers) || 0 }) : "", days].filter(Boolean).join("・");
+    return `<div class="yw-cd yw-bk-card${t.verdict ? " done" : ""}">${zp}
+      <div class="yw-bk-hd"><span class="yw-bk-kind" aria-hidden="true">${esc(t.kind_word || "")}</span><div class="ti"><b>${esc(t.title)}${fresh ? `<em class="yw-bk-new">${YW_BK_NEW}</em>` : ""}</b><small>${esc(t.place_name)}</small></div>${seal}</div>
+      <p class="yw-hook">${esc(t.hook)}</p>
+      ${t.verdict ? ywVerdict({ frame: t.verdict, omen: t.omen }) : ""}
+      <div class="yw-bk-foot"><small>${esc(foot)}</small><button class="btn ghost small" data-act="yw-book-tale" data-tid="${Number(t.tid) || 0}">${YW_BK_MAP}</button></div></div>`;
+  }
+  function ywBookWhen(t) { // 還有幾天定論（伺服器給 days_left；不到一天寫今天之內）
+    const d = Number(t.days_left);
+    return d >= 1 ? ywFill(YW_BK_DAYS, { n: d }) : YW_BK_TODAY;
+  }
+
+  function ywBookList(bk) {
+    const d = bk.data;
+    if (!d) return `<p class="yw-grey">${YW_BK_LOADING}</p>`;
+    const tales = [...(d.tales || [])].sort((a, b) => (a.verdict ? 1 : 0) - (b.verdict ? 1 : 0) || (Number(b.tid) || 0) - (Number(a.tid) || 0)); // 新撞見的在前、定論了的在後
+    const head = d.current ? `<div class="yw-sec">${YW_BK_NOW_HEAD}<small>${tales.length ? ywFill(YW_BK_COUNT, { n: tales.length }) : YW_BK_CAP}</small></div>`
+      : `<div class="yw-sec">${ywFill(YW_BK_SEASON, { n: Number(d.season) || 0 })}<small><button class="linkish" data-act="yw-book-season" data-season="">${YW_BK_BACK_NOW}</button></small></div>`;
+    const empty = `<div class="yw-bk-empty">${d.current ? YW_BK_EMPTY : YW_BK_PAST_EMPTY}</div>`;
+    const past = d.current && (d.past_brief || []).length ? `<div class="yw-sec">${YW_BK_PAST}<small>${YW_BK_PAST_NOTE}</small></div>${(d.past_brief || []).map((x) => `<button class="yw-cd yw-bk-past" data-act="yw-book-season" data-season="${Number(x.season) || 0}"><div class="ti"><b>${ywFill(YW_BK_SEASON, { n: Number(x.season) || 0 })}</b><small>${ywFill(YW_BK_PAST_LINE, { n: Number(x.tales) || 0, m: Number(x.settled) || 0 })}</small></div>${x.frame ? `<p class="yw-bk-past-v"><span class="yw-bk-st done">${YW_VERDICT}</span>${esc(x.frame)}</p>` : ""}</button>`).join("")}` : "";
+    return `${head}${tales.length ? tales.map(ywBookCard).join("") : empty}${past}`;
+  }
+
+  function ywBookTale(t) {
+    if (!t) return `<p class="yw-grey">${YW_BK_LOADING}</p>`;
+    if (t.removed) return `<div class="yw-cd"><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div><p class="yw-grey">${esc(t.removed_line || "")}</p></div>`;
+    const v = { frame: t.verdict_frame, omen: t.omen_line, none: t.none, pending: t.pending };
+    const paths = (t.tree && t.tree.paths) || [];
+    const read = S.ywBook.read || {};
+    const own = paths.some((p) => p.mine);
+    const rows = paths.map((p) => {
+      const steps = (p.steps || []).map((st, k) => {
+        const open = st.text && read[st.node];
+        const btn = st.text ? `<button class="yw-bk-stp${open ? " on" : ""}" data-act="yw-book-read" data-node="${Number(st.node) || 0}" aria-expanded="${!!open}">` : `<div class="yw-bk-stp">`;
+        const end = st.text ? "</button>" : "</div>";
+        const body = open ? `<div class="yw-bk-text">${(st.summary ? [st.summary] : st.text).map((x) => `<p>${esc(x)}</p>`).join("")}</div>` : "";
+        return `${btn}<span class="k">${YW_STEPS[k] || ""}</span><span class="t">${esc(st.label)}<small>${esc(st.by)}</small></span>${st.text ? `<span class="go">${open ? YW_BK_FOLD : YW_BK_REREAD}</span>` : ""}${end}${body}`;
+      }).join("");
+      return `<div class="yw-path${p.mine ? " me" : ""}">${p.mine ? `<span class="yw-path-tag">${YW_MAP_MINE}</span>` : ""}
+        <div class="yw-path-hd"><div class="x"><b>${esc(p.label)}</b><small>${ywFill(p.first ? YW_MAP_FIRST : YW_MAP_OPENED, { who: esc(p.by) })}</small></div><div class="fp">${Number(p.walkers) || 0}<small>${YW_FOOT}</small></div></div>
+        <div class="yw-chain">${steps}</div></div>`;
+    }).join("");
+    const note = S.ywBook.data && !S.ywBook.data.current ? YW_BK_PAST_TALE : own ? YW_BK_MINE_NOTE : "";
+    return `${ywVerdict(v)}<div class="yw-cd yw-map-open"><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div><p class="yw-hook">${esc(t.hook)}</p></div>
+      ${note ? `<p class="yw-grey">${note}</p>` : ""}
+      <div class="yw-sec">${ywFill(YW_MAP_PATHS, { n: paths.length })}<small>${YW_MAP_SORT}</small></div>${rows || `<p class="yw-grey">${YW_MAP_NONE}</p>`}`;
+  }
+
+  function ywBookSync() {
+    if (typeof document === "undefined" || !document.body) return;
+    let box = document.getElementById("yw-bk");
+    const bk = S.ywBook;
+    if (!bk || !bk.open) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement("div"); box.id = "yw-bk"; box.className = "yw-wrap"; document.body.appendChild(box); }
+    const inTale = bk.tid != null;
+    const top = inTale ? `<button class="btn ghost yw-map-back" data-act="yw-book-back">${YW_BK_BACK}</button><small>${esc(bk.one ? bk.one.title || "" : "")}</small>`
+      : `<button class="btn ghost yw-map-back" data-act="yw-book-close">${YW_BK_CLOSE}</button><small>${YW_BK_TITLE}</small>`;
+    box.innerHTML = `<div class="yw-card yw-bk" role="dialog" aria-label="${YW_BK_TITLE}"><div class="yw-top">${top}</div><div class="yw-scr">${inTale ? ywBookTale(bk.one) : ywBookList(bk)}</div></div>`;
+  }
+
+  async function ywBookLoad(season) {
+    S.ywBook = { open: true, season, data: null, tid: null, one: null, read: {} };
+    ywBookSync();
+    let d = null;
+    try { d = await api("/api/yiwen/book" + (season ? `?season=${Number(season)}` : "")); } catch (e) { d = null; }
+    if (!S.ywBook || !S.ywBook.open) return;
+    if (!d) { S.ywBook = null; ywBookSync(); return; }
+    S.ywBook.data = d;
+    ywBookSync();
+  }
+
+  async function ywBookOpenTale(tid) {
+    if (!S.ywBook) return;
+    S.ywBook.tid = tid; S.ywBook.one = null; S.ywBook.read = {};
+    ywBookSync();
+    let t = null;
+    try { t = await api(`/api/yiwen/tale/${Number(tid)}`); } catch (e) { t = null; }
+    if (!S.ywBook || S.ywBook.tid !== tid) return;
+    if (!t) { S.ywBook.tid = null; ywBookSync(); return; }
+    S.ywBook.one = t;
+    if (t.verdict_frame) ywSaw(tid);
+    ywBookSync();
+    if (typeof paintDots === "function") paintDots();
+    const box = document.getElementById("yw-bk");
+    if (box) box.scrollTop = 0;
   }
 
   // ── 尋異符那一條（設計 7.1：「帶著｜不帶」，亮著的是現在的選擇；手上有符、或選了帶著才畫，只在江湖頁、眼前沒有異聞時）──
@@ -415,11 +642,19 @@
         case "yw-open": { const n = Number(el.dataset.node) || 0; S.ywOpen = { ...(S.ywOpen || {}), [n]: !(S.ywOpen && S.ywOpen[n]) }; yiwenSync(); break; }
         case "yw-drop": ask(YW_DROP_ASK, YW_DROP, () => choose(document.querySelector('[data-act="yw-drop"]') || el, "yiwen:drop")); break;
         case "yw-map": S.ywMap = !S.ywMap; { const box = document.getElementById("yw-pop"); if (box) box.scrollTop = 0; } yiwenSync(); break;
+        case "yw-report": await ywReportSend(el); break;
+        case "yw-rep-more": { const n = Number(el.dataset.node) || 0; S.ywRep = S.ywRep === n ? 0 : n; S.ywSig = ""; yiwenSync(); break; }
+        case "yw-book": await ywBookLoad(null); break;
+        case "yw-book-season": await ywBookLoad(el.dataset.season ? Number(el.dataset.season) : null); break;
+        case "yw-book-tale": await ywBookOpenTale(Number(el.dataset.tid) || 0); break;
+        case "yw-book-back": if (S.ywBook) { S.ywBook.tid = null; S.ywBook.one = null; } ywBookSync(); break;
+        case "yw-book-close": S.ywBook = null; ywBookSync(); if (typeof render === "function") render(); break; // 紅點：江湖史那一塊重畫
+        case "yw-book-read": if (S.ywBook) { const n = Number(el.dataset.node) || 0; S.ywBook.read = { ...(S.ywBook.read || {}), [n]: !(S.ywBook.read || {})[n] }; } ywBookSync(); break;
         case "yw-seek": { const want = el.dataset.on === "1"; const seek = S.main && S.main.yiwen ? S.main.yiwen.seek : null;
           if (seek && !!seek.on !== want) await choose(el, want ? "yiwen:seek:on" : "yiwen:seek:off"); break; }
     } // yiwenClick
   } // yiwenClick
-  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-seek"]);
+  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-report", "yw-rep-more", "yw-book", "yw-book-season", "yw-book-tale", "yw-book-back", "yw-book-close", "yw-book-read", "yw-seek"]);
   // 自己說的那一格送出
   async function yiwenForm(form, data) {
       if (form.id === "yw-say-form") {

@@ -6,11 +6,20 @@
 //             strip (batch 272: no longer from the menu and the rules: see the end of yw_out);
 //   yw_walk   自己說 with words typed and not sent, one the word list refuses, the 等說書人 page (held, see below), the first act,
 //             自己說 held again and 停 on its waiting page, the second act it wrote, the line serve.py screens bad (once, then until
-//             the box is spent), the third act with the closing card, back to the game;
-//   yw_trail  the second account meets the same tale (a walked one: replayed, its 自己說 box greyed), its first act, put away.
+//             the box is spent), the third act with the closing card, its map of the paths (batch 288; one path) and back to the
+//             card, back to the game;
+//   yw_trail  the second account meets the same tale (a walked one: replayed; since #354 its 自己說 box is open, as everywhere
+//             nobody has walked on and nothing is closed to it), its first act, put away;
+//   branches  (batch 288, #354's paths) the second account opens a path of its own under the first act, puts it away, meets the
+//             tale again and stands where its own path splits off: the signs it may not open fold into one row (「你開過了」);
+//             walks its path to the end, the map with two paths; a third account opens one more path at the root, so the fourth
+//             finds the root full (「開滿」). serve.py sets branch_cap 2 in this round only: five people for one full tale is too long;
+//   seek      (batch 288) the first account buys a 尋異符 in the 萬寶閣 (on sale only while the tales are on, so only in this round),
+//             the strip on the 江湖 page, takes it along and meets a new tale at the foot of 嵩山 (a hill: the wilds have one opening,
+//             already found), puts it away and the strip still has the one (taken only when the first act is written).
 // The waiting page is gone in an instant on the dead port: serve.py holds writer.write_scene while the walk has hold['armed'], and the walk
 // releases it when the picture is taken (finally: a flow that throws must not leave a request hanging).
-import { CH, ACT, place, ACCOUNTS, accounts, quietNews } from "./common.mjs";
+import { CH, ACT, place, ACCOUNTS, accounts, quietNews, news } from "./common.mjs";
 
 export { ACCOUNTS };
 const BAD = "瞎說一通"; // serve.py YW_BAD_WORDS: the one line its fake screen calls bad
@@ -46,6 +55,40 @@ async function tripOut(c) {
   if (await c.ev(`!!document.querySelector('[data-act="outing-tap"]:not([disabled])')`)) await c.click(ACT("outing-tap"), { wait: 800 });
 }
 const SIGN = '#yw-pop [data-act="yw-step"]:not([disabled])';
+// batch 288: a sign nobody has walked that this one may still open (web/yiwen.js ywSign: state free), and the map's way back
+const FREE = '#yw-pop button.yw-sign:not([disabled]):has(.yw-chip.free)';
+const MAP_BACK = '#yw-pop .yw-map-back';
+const YES = '.ask [data-act="ask-yes"]';
+const freeLabel = (c) => c.ev(`(() => { const b = document.querySelector(${JSON.stringify(FREE + " b")}); return b ? b.textContent : ""; })()`);
+// the sign with this label (a walked one, by its words: the order on the page goes by footprints)
+async function pressLabel(c, label) {
+  const r = await c.ev(`(() => { const el = [...document.querySelectorAll('#yw-pop button.yw-sign:not([disabled])')].find((e) => { const b = e.querySelector("b"); return b && b.textContent === ${JSON.stringify(label)}; }); if (!el) return "missing"; el.click(); return "ok"; })()`);
+  c.report.steps.push(`yw: sign ${label} -> ${r}`);
+  return r;
+}
+// open a path of one's own: the first free sign, and wait for the act the storyteller (the dead port: stand-in lines) wrote
+async function openFree(c) {
+  const label = await freeLabel(c);
+  const r = await c.click(FREE);
+  if (r === "ok") await answered(c);
+  return r === "ok" ? label : "";
+}
+// 放下 asks first (web/yiwen.js yw-drop)
+async function dropTale(c) {
+  if (await c.click('#yw-pop [data-act="yw-drop"]') === "ok") await c.click(YES, { wait: 800 });
+}
+// the trip's card from an earlier trip, still up after a reload over the 江湖 page (web/outing.js outing-close): closed the way a player does
+async function closeTrip(c) {
+  if (await c.ev(`!!document.querySelector('[data-act="outing-close"]:not([disabled])')`)) await c.click(ACT("outing-close"));
+}
+// a new account past the prologue, standing in the 潁川 wilds on the 江湖 page
+async function newcomer(c, who, name) {
+  await c.api(who, "/api/choose", { id: "growth:balanced" });
+  await c.api(who, "/api/choose", { id: "choice:2" });
+  await place(c, name, "yingchuan_wilds");
+  await c.asPlayer(who);
+  await quietNews(c);
+}
 
 export const flows = [
   accounts,
@@ -122,6 +165,9 @@ export const flows = [
     await c.settle(300);
     await answered(c);
     await c.shoot("yw_close", { who: "p1" });
+    // batch 288: the map of the paths, only on the closing card (#354: not before the end, no spoilers); one path so far
+    await c.step(ACT("yw-map"), "yw_map_one", { who: "p1" });
+    await c.step(MAP_BACK, "yw_map_back", { who: "p1" });
     await c.step(`#yw-pop ${CH("yiwen:drop")}`, "yw_back", { who: "p1", wait: 800 });
   }],
   ["yw_trail", async (c) => {
@@ -132,4 +178,383 @@ export const flows = [
     await c.step(SIGN, "yw_trail_act1", { who: "p2", wait: 600 });
     await c.step(ACT("yw-hide"), "yw_trail_hidden", { who: "p2" });
   }],
+  ["branches", async (c) => {
+    // 白飛 stands at the first act: under it, 沈浪's second act and the signs nobody walked; one of them is a path of her own (#354)
+    await c.click(ACT("yw-show"));
+    const mine = await openFree(c);
+    c.log("branch", mine ? "opened" : "none");
+    if (!mine) return;
+    await c.shoot("yw_branch_act", { who: "p2" });
+    // put away (only what is in front of her: the walk is not done), and the next trip meets the same tale from the start
+    await dropTale(c);
+    await c.load("/");
+    await tripOut(c);
+    c.report.steps.push(`yw: first act -> ${await press(c, SIGN)}`);
+    await c.settle(600);
+    // under the first act: 沈浪's and her own, walked; the rest folded into one row, she has opened her one path here
+    if (await until(c, `!!document.querySelector("#yw-pop .yw-full")`)) await c.shoot("yw_mine", { who: "p2" });
+    if (await pressLabel(c, mine) !== "ok") return;
+    await c.settle(600);
+    await openFree(c); // under her own path nothing splits off: going on writes, no path opened
+    if (await until(c, `!!document.querySelector('#yw-pop [data-act="yw-map"]')`)) {
+      await c.step(ACT("yw-map"), "yw_map_two", { who: "p2" });
+      await c.click(MAP_BACK);
+    }
+    await c.click(`#yw-pop ${CH("yiwen:drop")}`, { wait: 800 });
+    // 新人甲 opens one more path at the start: two in the tale, branch_cap here (serve.py)
+    await newcomer(c, "p3", "新人甲");
+    await tripOut(c);
+    c.log("branch p3", (await openFree(c)) ? "opened" : "none");
+    // 新人乙 finds the start full: the two walked ones, the rest folded into one row
+    // 新人乙's first trip brings an insight (頓悟, sense:*) that takes the menu, so no tale is met (yiwen actions._can_meet): she answers
+    // it the way a player does (the first way; the naming that follows, 稍後), then goes out again; at most four rounds
+    await newcomer(c, "p4", "新人乙");
+    let pending = false;
+    for (let i = 0; i < 4; i++) {
+      if (!pending) await tripOut(c);
+      if (await c.ev(`!!document.querySelector("#yw-pop")`)) break;
+      const m = await c.api("p4", "/api/main");
+      const ids = ((m.json && m.json.options) || []).map((o) => o.id);
+      c.log("p4 no tale", JSON.stringify(ids));
+      const answer = ids.includes("sense:0") ? "sense:0" : ids.find((id) => id.startsWith("story:") && id.endsWith(":later"));
+      if (!answer) break;
+      await c.api("p4", "/api/choose", { id: answer });
+      await c.load("/");
+      await closeTrip(c);
+      const m2 = await c.api("p4", "/api/main");
+      pending = ((m2.json && m2.json.options) || []).some((o) => o.id === "sense:0" || (o.id.startsWith("story:") && o.id.endsWith(":later")));
+    }
+    if (await until(c, `!!document.querySelector("#yw-pop .yw-full")`)) await c.shoot("yw_full", { who: "p4" });
+    await c.click(ACT("yw-hide"));
+  }],
+  ["seek", async (c) => {
+    // 沈浪 buys a 尋異符 the way a player does (ingots as the mall walk gives them), on sale only while the tales are on
+    await c.leave();
+    await c.py(`out = stage.give_ingots(world, CLOCK['now'], ['沈浪'], 1000)`);
+    await place(c, "沈浪", "songshan_foot");
+    await c.asPlayer("p1");
+    // his trip from yw_out never ended (the tale took its menu), so its card stays up over the 江湖 page in every reload, the strip
+    // under it (web/outing.js outingSync). One plain trip here first, the way a player goes on: he has found his one free tale
+    // (free_per_player), so nothing is met; it ends and its card is closed
+    await tripOut(c);
+    if (await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled])')`, 10000)) await c.click(ACT("outing-close"));
+    const WARE = '[data-act="mall-pick"][data-id="yiwen_seek_1"]';
+    const open = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
+    await open();
+    const cats = (await c.ev(`[...document.querySelectorAll('[data-act="wb-cat"]')].map((e) => e.dataset.cat)`)) || [];
+    let found = false;
+    for (const k of cats) {
+      await open();
+      await c.click(`[data-act="wb-cat"][data-cat="${k}"]`);
+      if (await c.ev(`!!document.querySelector(${JSON.stringify(WARE)})`)) { found = true; break; }
+    }
+    c.log("seek ware", found ? "on sale" : "none");
+    if (!found) return;
+    await c.shoot("yw_mall_seek", { who: "p1" });
+    if (await c.click(WARE) === "ok") await c.click(YES, { wait: 800 });
+    await c.load("/");
+    await closeTrip(c);
+    // the strip on the 江湖 page (web/yiwen.js ywSeekSync), one in hand, not taken along yet
+    if (!(await until(c, `!!document.querySelector(".yw-seek")`))) return;
+    await c.shoot("yw_seek_strip", { who: "p1" });
+    c.log("seek strip after", await c.ev(`(() => { const e = document.querySelector(".yw-seek"); const p = e && e.previousElementSibling; return p ? (p.className || p.tagName) : "top"; })()`));
+    await c.step('[data-act="yw-seek"][data-on="1"]', "yw_seek_on", { who: "p1", wait: 600 });
+    await tripOut(c);
+    if (!(await until(c, `!!document.querySelector("#yw-pop")`))) return;
+    await c.shoot("yw_seek_meet", { who: "p1" });
+    // put away before a word is written: the opening goes back and the 符 is not spent. This trip does not end either (the tale took
+    // its menu), so its card is up again over the page: that is what he sees; the strip, 1 in hand and taken along, is under it
+    await dropTale(c);
+    await c.load("/");
+    await closeTrip(c);
+    if (await until(c, `!!document.querySelector(".yw-seek")`)) await c.shoot("yw_seek_kept", { who: "p1" });
+  }],
+  // batch 292 (#355): the book of tales, the reports under an act, the admin's list, and what the clock brings (a verdict, a claim given
+  // back). All after seek: the 31 scenes above are as they were. The clock moves only in the last flow
+  ["book", async (c) => {
+    // 沈浪's trip from seek still waits on its card over every page (the tale took its menu, then was put down), and an open page goes
+    // on by itself after a hold of real time (web/outing.js outingSync): it goes on once here with the page left, ends, and is closed
+    await c.leave();
+    await endTrip(c, "p1");
+    await c.asPlayer("p1");
+    await c.load("/");
+    await shutTrip(c);
+    if (!(await doorOf(c))) return;
+    await c.shoot("yw_book_door", { who: "p1" });
+    if (!(await bookOpen(c))) return;
+    await c.shoot("yw_book_hall", { who: "p1" });
+    const a = await firstAct(c);
+    if (!a) return;
+    if (!(await taleOpen(c, a.tid))) return;
+    await c.shoot("yw_book_tale", { who: "p1" });
+    if (!(await reread(c, a.node))) return;
+    await c.shoot("yw_book_read", { who: "p1" });
+    await bookClose(c);
+  }],
+  ["reports", async (c) => {
+    const a = await firstAct(c);
+    if (!a) return;
+    // 新人乙 stands at the start of 沈浪's tale (put away after yw_full): he walks 沈浪's first act, and under it is the row
+    await c.asPlayer("p4");
+    await c.load("/");
+    await closeTrip(c);
+    await c.click(ACT("yw-show"));
+    if (await pressLabel(c, a.label) !== "ok") return;
+    const MORE = `#yw-pop [data-act="yw-rep-more"][data-node="${a.node}"]`;
+    const REP = (kind) => `#yw-pop [data-act="yw-report"][data-node="${a.node}"][data-target="scene"][data-kind="${kind}"]`;
+    if (!(await until(c, `!!document.querySelector(${JSON.stringify(MORE)})`))) return;
+    await c.shoot("yw_rep_row", { who: "p4" });
+    await c.click(MORE);
+    if (!(await until(c, `!!document.querySelector(${JSON.stringify(REP("abuse"))})`))) return;
+    await c.shoot("yw_rep_dots", { who: "p4" });
+    await c.click(REP("unreadable"));
+    if (await until(c, `!!document.querySelector(${JSON.stringify(REP("unreadable") + "[disabled]")})`)) await c.shoot("yw_rep_unread", { who: "p4" });
+    await c.click(REP("abuse"));
+    if (!(await until(c, `!!document.querySelector(${JSON.stringify(YES)})`))) return;
+    await c.shoot("yw_rep_ask", { who: "p4" });
+    await c.click(YES, { wait: 600 });
+    if (await until(c, `!!document.querySelector(${JSON.stringify(REP("abuse") + "[disabled]")})`)) await c.shoot("yw_rep_done", { who: "p4" });
+    // he goes on along 沈浪's path to its end (walked: no new act is written), so that path has two footprints and the verdict in
+    // the last flow has one path ahead (a tie is 無定論); then he puts it down from the closing card, as 沈浪 did in yw_walk
+    for (const label of a.rest) {
+      if (await pressWalked(c, label) !== "ok") break;
+      await answered(c);
+    }
+    if (await until(c, `!!document.querySelector('#yw-pop [data-act="yw-map"]')`)) await c.click(`#yw-pop ${CH("yiwen:drop")}`, { wait: 800 });
+    // 新人甲 puts her own path down, meets the tale again and walks 沈浪's first act too: three who saw it
+    await c.asPlayer("p3");
+    await c.load("/");
+    await closeTrip(c);
+    if (!(await c.ev(`!!document.querySelector("#yw-pop")`))) await c.click(ACT("yw-show"));
+    await dropTale(c);
+    await c.load("/");
+    await closeTrip(c);
+    if (await meetAgain(c, "p3") && await pressLabel(c, a.label) === "ok") await until(c, `!!document.querySelector(${JSON.stringify(MORE)})`);
+    for (const w of ["p2", "p3"]) c.log("report", w, (await c.api(w, "/api/yiwen/report", { node: a.node, target: "scene", kind: "abuse" })).status);
+    // three reports: the act is covered until the admin looks. 白飛 walked it: what she reads in the book now (her trip from branches
+    // goes on to its end first, with the page left, as 沈浪's in book)
+    await c.leave();
+    await endTrip(c, "p2");
+    await c.asPlayer("p2");
+    await c.load("/");
+    await shutTrip(c);
+    if (await bookAt(c, a)) await c.shoot("yw_rep_hidden", { who: "p2" });
+    await bookClose(c);
+  }],
+  ["desk", async (c) => {
+    const a = await firstAct(c);
+    if (!a) return;
+    await c.asPlayer("admin");
+    await c.load("/admin");
+    await c.click('[data-act="ad-tab"][data-tab="yiwen"]');
+    if (!(await until(c, `!!document.querySelector(".yw-admin-row")`))) return;
+    await c.shoot("yw_admin_list", { who: "admin" });
+    if (await c.click(`.yw-admin-row [data-op="yiwen_keep"][data-node="${a.node}"]`) !== "ok") return;
+    await c.click(YES, { wait: 800 });
+    await until(c, `!document.querySelector(".yw-admin-row")`);
+    await c.shoot("yw_admin_kept", { who: "admin" });
+    await c.asPlayer("p2");
+    await c.load("/");
+    await shutTrip(c);
+    if (await bookAt(c, a)) await c.shoot("yw_rep_back", { who: "p2" });
+    await bookClose(c);
+  }],
+  ["pending", async (c) => {
+    // 新人甲 at the foot of 嵩山 (沈浪 gave its opening back in seek): finds a tale, writes its first act, puts it down: not done
+    await c.asPlayer("p3");
+    await c.load("/");
+    await closeTrip(c);
+    if (await c.ev(`!!document.querySelector("#yw-pop")`) || await c.ev(`!!document.querySelector('[data-act="yw-show"]')`)) {
+      if (!(await c.ev(`!!document.querySelector("#yw-pop")`))) await c.click(ACT("yw-show"));
+      await dropTale(c);
+    }
+    // one tale found a day with no 符 (free_daily_cap, the server's day): 沈浪 found his today, so the clock goes on to the next day first
+    await c.leave();
+    await nextDay(c);
+    await place(c, "新人甲", "songshan_foot");
+    await c.asPlayer("p3");
+    await c.load("/");
+    await closeTrip(c);
+    if (await meetAgain(c, "p3")) {
+      c.log("p3 found", await openFree(c) ? "an act" : "none");
+      await dropTale(c);
+    }
+    // 新人乙 puts 沈浪's tale down, goes deep into the hills, meets one and puts it away unwritten: his claim waits on the clock
+    await c.asPlayer("p4");
+    await c.load("/");
+    await closeTrip(c);
+    if (!(await c.ev(`!!document.querySelector("#yw-pop")`))) await c.click(ACT("yw-show"));
+    await dropTale(c);
+    await c.leave();
+    await endTrip(c, "p4");
+    await nextDay(c);
+    await place(c, "新人乙", "deep_mountain");
+    // a muster is on by now (the clock moved two days): his 江湖 page is the muster's and has no explore wheel, so the one stretch goes
+    // the way the wheel sends it (/api/do/outing {n: 1}); the tale he meets is put away on the page
+    const went = await c.api("p4", "/api/do/outing", { n: 1 });
+    const m4 = (await c.api("p4", "/api/main")).json;
+    c.report.steps.push(`yw: p4 out ${went.status}, tale ${JSON.stringify(!!(m4 && m4.yiwen && m4.yiwen.card))}`);
+    await c.asPlayer("p4");
+    await c.load("/");
+    await shutTrip(c);
+    if (await until(c, `!!document.querySelector('[data-act="yw-hide"]:not([disabled])')`, 5000)) await c.click(ACT("yw-hide"));
+    // 沈浪's book: his walked one and 新人甲's not done
+    await c.asPlayer("p1");
+    await c.load("/");
+    await shutTrip(c);
+    if (await doorOf(c) && await bookOpen(c)) await c.shoot("yw_book_open", { who: "p1" });
+    await bookClose(c);
+    // the admin walked none: past the prologue, the book says 眾說 on 沈浪's
+    await c.api("admin", "/api/choose", { id: "growth:balanced" });
+    await c.api("admin", "/api/choose", { id: "choice:2" });
+    await c.asPlayer("admin");
+    await c.load("/");
+    await quietNews(c);
+    await closeTrip(c);
+    if (await doorOf(c) && await bookOpen(c)) await c.shoot("yw_book_many", { who: "admin" });
+    await bookClose(c);
+  }],
+  ["verdict", async (c) => {
+    const a = await firstAct(c);
+    if (!a) return;
+    await c.leave();
+    // 沈浪's trip from seek still waits on its card (the tale took its menu, then was put down): an open page goes on by itself after
+    // a hold of real time (web/outing.js outingSync), so after the clock moves the card under the book drew one way or the other.
+    // He goes on once here, the trip ends, its card is closed
+    await endTrip(c, "p1");
+    // every act in this round is the storyteller's stand-in (the dead port), and a path with more than fallback_max_per_path of them
+    // does not count (yiwen rules.counts): no tale here could ever have a verdict. In memory, for this last flow only, the cap is the
+    // whole path, so 沈浪's path (two footprints: his and 新人乙's) is the verdict when the clock passes verdict_hours
+    c.log("cap", JSON.stringify(await c.py("from tianxia.features.yiwen import rules as R\nt = content.config.yiwen\nt.fallback_max_per_path = R.DEPTH\nout = t.fallback_max_per_path")));
+    const first = await hoursTo(c, "pending_hours");
+    c.log("ff", first, (await c.api("admin", "/api/do/fast_forward", { hours: first })).status);
+    // 新人乙's claim was given back: what he sees
+    // the line comes with the first sync after the clock moved (yiwen actions.on_sync "gone", written into his 江湖紀錄 under 異聞):
+    // the 見聞 page's 記 part. His trip (the stretch he met it on) is free to go on once the tale is gone: on, ended and closed first,
+    // with the page left, so no card waiting on a hold of real time sits over the sheet
+    await endTrip(c, "p4");
+    await c.asPlayer("p4");
+    await quietNews(c);
+    await shutTrip(c);
+    if (await news(c, "journal") === "ok" && await until(c, `!!document.querySelector(".jw-sheet") && document.querySelector(".jw-sheet").innerText.includes("散了")`, 8000)) await c.shoot("yw_gone", { who: "p4" });
+    await c.leave();
+    const rest = await hoursTo(c, "verdict_hours");
+    c.log("ff", rest, (await c.api("admin", "/api/do/fast_forward", { hours: rest })).status);
+    await c.asPlayer("p1");
+    await c.load("/");
+    await quietNews(c);
+    await shutTrip(c);
+    if (!(await doorOf(c))) return;
+    await c.shoot("yw_book_dot", { who: "p1" });
+    if (!(await bookOpen(c))) return;
+    await c.shoot("yw_book_done", { who: "p1" });
+    if (!(await taleOpen(c, a.tid))) return;
+    await c.shoot("yw_book_verdict", { who: "p1" });
+    await bookClose(c);
+    await c.load("/");
+    if (await doorOf(c)) await c.shoot("yw_book_dot_off", { who: "p1" });
+    // the admin takes 新人甲's tale down: the book keeps its title only
+    const b = (await c.api("p1", "/api/yiwen/book")).json;
+    const other = ((b && b.tales) || []).find((x) => Number(x.tid) !== a.tid);
+    if (!other) return;
+    await c.leave();
+    c.log("remove tale", (await c.api("admin", "/api/do/yiwen_remove_tale", { tid: other.tid })).status);
+    await c.load("/");
+    if (await doorOf(c) && await bookOpen(c)) await c.shoot("yw_book_removed", { who: "p1" });
+    await bookClose(c);
+  }],
 ];
+
+// ---- batch 292 helpers ----
+// a trip stopped on its card that may go on (main.outing.trip.can_go): go on the way the page does (/api/do/outing with no n), until it
+// ends or stops on something to choose; the page is left first, so nothing goes on by itself meanwhile
+// an ended trip's card comes up over the page a moment after the load: wait for it and close it. The browser keeps one 「closed」 trip
+// (web/outing.js OUTING_CLOSED_KEY, the last one closed by anyone in it), so a card one account closed comes back once another account
+// closes one; a plain closeTrip right after the load raced it (A against A, batch 292). Where no card comes, the wait is 3 s, both sides
+async function shutTrip(c) {
+  await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled])')`, 3000);
+  await closeTrip(c);
+}
+async function endTrip(c, who) {
+  for (let i = 0; i < 4; i++) {
+    const m = (await c.api(who, "/api/main")).json;
+    const t = m && m.outing && m.outing.trip;
+    // the ended trip's card asks for its 遊記 once it is up (web/outing.js outingDiary): asked here, so the card does not race it
+    if (t && t.end && !t.diary_done) c.log(who, "diary", (await c.api(who, "/api/do/outing_tale", {})).status);
+    if (!t || t.end || !t.can_go) { c.log(who, "trip", !t ? "none" : t.end ? "ended" : "stopped"); return; }
+    c.log(who, "trip on", (await c.api(who, "/api/do/outing", {})).status);
+  }
+}
+// the server's day turns (the clock a minute past one more day; the next sync catches the world up to it)
+const nextDay = (c) => c.py("CLOCK['now'] += 86460; out = 1");
+// the world hours fast_forward needs (it moves the world clock) until every claim the rule looks at is past `field` (pending_hours: only
+// the claims with no act; verdict_hours: all), read off the season's state and the settings, plus one; at least 1
+const hoursTo = async (c, field) => Number(await c.py(`import math
+from tianxia.features.yiwen import rules as R
+w = world.get_season()
+t = content.config.yiwen
+now = R.season_clock(w, content)
+ends = [x.at + getattr(t, '${field}') * R.HOUR for x in (w.yiwen.taken.values() if w.yiwen else []) if '${field}' != 'pending_hours' or x.tale == 0]
+out = math.ceil(max([0.0] + [e - now for e in ends]) * float(content.config.time_scale or 1) / 3600) + 1`)) || 1;
+// 沈浪's tale in the wilds (his walk, from the book): its id, his first act's node and the sign that leads there
+async function firstAct(c) {
+  const b = (await c.api("p1", "/api/yiwen/book")).json;
+  const t = ((b && b.tales) || []).find((x) => x.mine);
+  if (!t) { c.report.steps.push("yw: no tale of 沈浪's in the book"); return null; }
+  const v = (await c.api("p1", `/api/yiwen/tale/${Number(t.tid)}`)).json;
+  const p = ((v && v.tree && v.tree.paths) || []).find((x) => x.mine);
+  const st = p && (p.steps || [])[0];
+  if (!st) { c.report.steps.push("yw: no first act on 沈浪's path"); return null; }
+  return { tid: Number(t.tid), node: Number(st.node), label: String(st.label), rest: (p.steps || []).slice(1).map((x) => String(x.label)) };
+}
+// a walked sign by the words on it (a line someone typed is drawn in 「」 on the sign: web/yiwen.js ywSign)
+async function pressWalked(c, label) {
+  const r = await c.ev(`(() => { const want = ${JSON.stringify(label)}; const el = [...document.querySelectorAll('#yw-pop button.yw-sign:not([disabled])')].find((e) => { const b = e.querySelector("b"); return b && [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim().replace(/^「|」$/g, "") === want; }); if (!el) return "missing"; el.click(); return "ok"; })()`);
+  c.report.steps.push(`yw: walked sign ${label} -> ${r}`);
+  return r;
+}
+// the 見聞 page's 江湖史 part, with the book's plaque on it (web/jianwen.js jwSheetChronicle -> yiwenHallHtml)
+async function doorOf(c) {
+  if (await news(c, "chronicle") !== "ok") return false;
+  return until(c, `!!document.querySelector(".jw-sheet .yw-hall")`);
+}
+async function bookOpen(c) {
+  if (await c.click(".jw-sheet .yw-hall") !== "ok") return false;
+  return until(c, `!!document.querySelector("#yw-bk .yw-bk-card, #yw-bk .yw-bk-empty")`);
+}
+async function taleOpen(c, tid) {
+  if (await c.click(`#yw-bk [data-act="yw-book-tale"][data-tid="${tid}"]`) !== "ok") return false;
+  return until(c, `!!document.querySelector("#yw-bk .yw-chain, #yw-bk .yw-grey")`);
+}
+async function reread(c, node) {
+  if (await c.click(`#yw-bk [data-act="yw-book-read"][data-node="${node}"]`) !== "ok") return false;
+  return until(c, `!!document.querySelector("#yw-bk .yw-bk-text")`);
+}
+// the book, the tale, its first act read again
+async function bookAt(c, a) {
+  return (await doorOf(c)) && (await bookOpen(c)) && (await taleOpen(c, a.tid)) && reread(c, a.node);
+}
+async function bookClose(c) {
+  if (await c.ev(`!!document.querySelector('#yw-bk [data-act="yw-book-back"]')`)) await c.click('#yw-bk [data-act="yw-book-back"]');
+  if (await c.ev(`!!document.querySelector('#yw-bk [data-act="yw-book-close"]')`)) await c.click('#yw-bk [data-act="yw-book-close"]');
+}
+// out again until a tale comes up (an insight or a story first is answered the way a player does; at most four rounds), as branches does
+async function meetAgain(c, who) {
+  let pending = false;
+  for (let i = 0; i < 4; i++) {
+    if (!pending) await tripOut(c);
+    if (await until(c, `!!document.querySelector("#yw-pop")`, 3000)) return true;
+    const m = await c.api(who, "/api/main");
+    const ids = ((m.json && m.json.options) || []).map((o) => o.id);
+    const tr = m.json && m.json.outing && m.json.outing.trip;
+    c.report.steps.push(`yw: ${who} no tale: ${JSON.stringify(ids).slice(0, 200)} trip ${tr ? JSON.stringify([tr.end, tr.can_go]) : "none"} wheel ${await c.ev(`!!document.querySelector('[data-act="wheel"]')`)}`);
+    const answer = ids.includes("sense:0") ? "sense:0" : ids.find((id) => id.startsWith("story:") && id.endsWith(":later"));
+    if (!answer) { await c.load("/"); await closeTrip(c); pending = false; continue; }
+    await c.api(who, "/api/choose", { id: answer });
+    await c.load("/");
+    await closeTrip(c);
+    const m2 = await c.api(who, "/api/main");
+    pending = ((m2.json && m2.json.options) || []).some((o) => o.id === "sense:0" || (o.id.startsWith("story:") && o.id.endsWith(":later")));
+  }
+  return !!(await c.ev(`!!document.querySelector("#yw-pop")`));
+}

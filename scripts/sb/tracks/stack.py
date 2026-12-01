@@ -379,4 +379,4 @@ register_track("stack", StackScenario, (("tianxia/atlas.py", "tianxia/features/f
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "figure_acts", "gear", "guard", "jianghu", "jieyi", "looks", "map", "military",
                        "outlets", "peers", "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                       "travel", "zhuan", "zongmen"))
+                       "travel", "unfold", "zhuan", "zongmen"))

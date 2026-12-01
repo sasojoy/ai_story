@@ -316,4 +316,4 @@ register_track("aftermath", AftermathScenario, (("tianxia/core/combat.py", "tian
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "legacy", "looks",
                        "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "stamina_plays", "story", "tavern", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

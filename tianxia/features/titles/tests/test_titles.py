@@ -213,3 +213,17 @@ def test_codex_full_pages_counts_every_cell():
     b.people = [r["id"] for r in rows]
     assert "people" in view.full_pages(game)
     assert view.people(game)["got"] == view.people(game)["all"]
+
+
+def test_mandate_names_only_reads_this_seasons_mandate():
+    """第 286 批：受命於天只看這一季的天命那一筆（`e.season == number`）；歷史裡別季的天命排在後面也不算。比對軌守不到（要兩季的紀錄），由這一條守。"""
+    from types import SimpleNamespace as NS
+
+    history = [NS(kind="mandate", season=3, result="guanjun", holders={"a": "本季"}),
+               NS(kind="seal_move", season=3, result=None, holders={}),
+               NS(kind="mandate", season=2, result="guanjun", holders={"b": "上一季"})]
+    world = NS(get_season_number=lambda: 3, seal_state=lambda: NS(registry=NS(history=history)))
+    ctx = NS(state=NS(player=NS(faction="guanjun")), world=world)
+    assert actions.mandate_names(ctx) == ["本季"]
+    ctx.state.player.faction = "huangjin"
+    assert actions.mandate_names(ctx) == [], "這一季天命落在別軍，上一季的不補上"

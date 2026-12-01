@@ -11,6 +11,7 @@
  "guard": {"enabled": true},
  "craft": {"enabled": true},
  "horses": {"enabled": true},
+ "yiwen": {"enabled": true},
  "zongmen": {"enabled": true, "baima_on": true, "lulin_on": true, "songyang_on": true, "academy_on": true, "traitor_on": true},
  "jieyi": {"enabled": true},
  "mail": {"enabled": true},
@@ -28,5 +29,6 @@
  "tiepu": {"enabled": true},
  "wanbao": {"enabled": true},
  "lunjian": {"enabled": true},
+ "topup": {"enabled": true},
  "unfold": {"enabled": true},
  "identity": {"enabled": true, "ways": ["google"], "redirect_base": "https://tianxiadashi.com"}}

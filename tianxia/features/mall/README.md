@@ -42,3 +42,9 @@
 identity 開著時，被扣押的帳號（新綁不滿 `new_binding_hours`、只剩過期那一種的 `stale_hold_days`、管理者重設密碼之後的 `reset_hold_hours`）不能花元寶：
 `actions.purchase` 緊接在 `phone_ok` 那一行之後問核心 `identity_base.hold_reason(ctx, "mall_buy")`，有就回那一句、不扣元寶；`actions.view` 沒被手機那一句灰掉的，每一件 `can=False, why=那一句, max=0`。
 只問本人；假人、沒帳號、identity 關著一律不擋。沒有新路由、新欄位、新表；字在核心（`HOLD_NEW`、`HOLD_STALE`、`HOLD_RESET`）。測試 `tests/test_mall_hold.py`。另外要跑的：改 `core/identity_base.py` 時跑 `tests/core/test_identity_base.py`、四包的 `test_*_phone_gate.py` 與 mall、peers、looks 的 `test_*_hold.py`、admin 的 `test_admin_reset_hold.py`。
+
+## 比對軌與走查（元寶拆兩種，工具批第 289、291 批）
+
+- 比對軌 `abacus`（`scripts/sb/tracks/abacus.py`）前半多一段 `coins`（第 289 批）：貨架上月卡、墨影形象、回體丹三件的 `paid`、`can`、`why`、`split` 與兩種各剩；補發元寶（`coin` 寫 `paid`）、明寫送的、亂寫的（當送的）；補了元寶之後墨影形象買成、只扣元寶；送的扣到剩 50、再補 100 元寶買一件 100 的：先扣 50 送的、再扣 50 元寶，帳兩列。`buying` 裡墨影形象只收元寶、只有五銖的被擋；`refund` 退月卡時元寶退回元寶、回饋從送的扣回。`censer` 買月卡之前由管理者補發元寶（`coin: paid`）。兩軌的補發 `coin` 給了才寫進 body，沒給的 body 一字不變。#358 之後補發不寫種類、封測發的都是五銖，兩軌買月卡、買形象的段落曾經整串買不成而兩邊一樣不紅，所以開關打開之後要讀一次軌的輸出。
+- `abacus` 走不到的（照軌的類別說明）：列傳插畫白送（`ART_FREE`）；`zhuan_art` 買成（要第 3 週起，列傳一軌買過）；`rename` 成了之後 `GAMES` 換鍵看不出來；決戰還沒打完擋改名（只走奪璽單挑那一半）；退月卡時送的不夠扣回饋、改從退回的元寶抵；畫坊自建形象、市集與招式（走查那一半）。
+- 網頁走查 extra 回合商城段（第 291 批）：先拍只有五銖的頂上與灰的月卡（點下去說原因），再由管理者補發路由 `/api/do/mall_reissue` 發元寶（`coin: paid`、固定 `ref`——不給的話伺服器產亂數、兩邊的帳不一樣），拍兩個數的頂上，之後買月卡、自建形象、市集；`scripts/webqa/stage_lib.py` 的 `give_paid` 只給測試與路由被擋時的退路。

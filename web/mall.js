@@ -68,7 +68,7 @@
 
   // 交給 shopHtml 的那一份：招牌、掌櫃那一句（剛買成了的、買不了的原因蓋過平常那一句）、餘額（紀錄頁照紀錄那一份，其餘照貨架、還沒抓到照狀態列）
   function mallShop() {
-    const tab = S.mallTab === "log" || S.mallTab === "look" ? S.mallTab : "shelf";
+    const tab = S.mallTab === "log" || S.mallTab === "look" || S.mallTab === "topup" ? S.mallTab : "shelf"; // topup：儲值那一塊（topup.js）
     const d = tab === "log" ? S.mallLog : tab === "look" ? S.mallLooks : S.mallData;
     const say = S.mallSay;
     const balance = d && d.balance != null ? d.balance : S.mallData ? S.mallData.balance : ((S.main && S.main.mall) || {}).balance; // 形象那一頁沒有餘額：照貨架
@@ -81,10 +81,12 @@
   }
 
   function mallHtml(shop) {
-    const body = shop.tab === "log" ? mallLogHtml(S.mallLog) : shop.tab === "look" ? mallLooksHtml(S.mallLooks) : mallShelfHtml(S.mallData);
+    const topup = typeof topupOn === "function" && topupOn(); // 儲值包開著：多一格「儲值」，點了走 topup.js 的 topup-open
+    const body = shop.tab === "log" ? mallLogHtml(S.mallLog) : shop.tab === "look" ? mallLooksHtml(S.mallLooks) : shop.tab === "topup" && topup ? topupSheetHtml() : mallShelfHtml(S.mallData);
     const tabs = MALL_TABS.filter(([k]) => k !== "look" || (S.mallData && S.mallData.looks));
+    const topupTab = topup ? `<button class="shop-tab${shop.tab === "topup" ? " on" : ""}" data-act="topup-open">${esc(TOPUP_TITLE)}</button>` : "";
     return `<div class="shop-body mall-body"><div class="shop-col">${body}</div></div>
-      <nav class="shop-tabs">${tabs.map(([k, name]) => `<button class="shop-tab${shop.tab === k ? " on" : ""}" data-act="mall-tab" data-tab="${k}">${name}</button>`).join("")}</nav>`;
+      <nav class="shop-tabs">${tabs.map(([k, name]) => `<button class="shop-tab${shop.tab === k ? " on" : ""}" data-act="mall-tab" data-tab="${k}">${name}</button>`).join("")}${topupTab}</nav>`;
   }
 
   // 沒拿到資料：還在抓什麼都不畫（掌櫃那一句寫翻帳中），連不上畫一句與「再試一次」

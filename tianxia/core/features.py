@@ -904,7 +904,7 @@ class WorldHook:
 # next    sqlite_world.next_season 蓋上新的天機之後、挪開半夜之前                     (shared, content, now, old_season) -> None   不接
 # life    figure_life.tick 每一輪每一位對話人物（_maybe_rally 之前；core_world2）      (state, content, cid, turn) -> None          不接
 WORLD_ORDER: dict[str, tuple[str, ...]] = {
-    "step": ("bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "plans", "yuedan"),
+    "step": ("bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "plans", "yuedan", "yiwen"),  # yiwen：異聞的定論、兆頭、逾時收回（企劃者 2026-11-21「五處都可以」）
     "week": ("seats", "orders", "bounties", "stances"),
     "day": ("orders", "bounties", "stances"),
     "start": ("bounties",),
