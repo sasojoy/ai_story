@@ -214,5 +214,5 @@ class OathScenario(PeersScenario):
 register_track("oath", OathScenario, (("tianxia/features/jieyi/rules.py",), ("if mine is not None and len(mine.members) >= cfg.max_members:", "if mine is not None and len(mine.members) > cfg.max_members:")), "season21",
                covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore", "faction",
                        "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "looks", "military", "outlets", "peers",
-                       "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "zhuan",
-                       "zongmen"))
+                       "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

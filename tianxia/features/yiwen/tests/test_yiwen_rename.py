@@ -5,7 +5,7 @@ from tianxia.features.yiwen import store as yiwen_store
 
 def _node(st, tale, by):
     return st.add_node(tale=tale, parent=0, depth=1, pick="官軍", typed=False, by=by, shown="舊名", luck="good", text=["一段"],
-                       options=[], ledger=[], fallback=True, at=1.0, branch_cap=5, free_branches=2, can_pay=False, own=True)
+                       options=[], ledger=[], fallback=True, at=1.0, branch_cap=5, per_player=99)
 
 
 def test_rename_moves_keys_keeps_shown(tmp_path):

@@ -460,7 +460,7 @@ def test_c_invalid_tale_inside_lock(on, monkeypatch, client, how):
 def test_c_typed_locked_mid_b(on, monkeypatch, how):
     """守 C 的「自己說：w.tries >= typed_tries 或被禁寫」：A 開單時還寫得下去，B 中間這個人另外連送 typed_tries 次被審字擋掉的自己說
     （次數到了上限），或被禁寫（旁檔沒有寫 mute 的方法，異聞四才寫，這裡直接 INSERT）。C 回 locked、不寫、不給。站在第一步即可：
-    發掘者走自己的路，_writable 永遠為真，不會被它先擋。"""
+    發掘者走自己的路，底下還沒有幕（不算岔路），不會被岔路的名額先擋。"""
     t = server.CONTENT.config.yiwen
     monkeypatch.setattr(t, "luck_good", 0.0)
     inner = ["一隻會唱曲的貓", "一頭會寫字的牛", "一條會算命的狗", "一匹會作揖的馬"][:t.typed_tries]
@@ -486,24 +486,23 @@ def test_c_typed_locked_mid_b(on, monkeypatch, how):
     assert store_of(on).tale_by_opening(season, OPENING) is None and _stats() == seen["stats"]
 
 
-def test_c_other_pick_written_mid_b_locks(on, monkeypatch, client):
-    """守 C 的 not _writable：兩個後來的人站在發掘者停下的那一幕底下；柳岸生按第一顆，B 中間吳江月按了**第二顆**、寫成一幕。
-    別人的則、這一個節點底下已經有人走過別的做法（開岔路是異聞三）：C 回 locked、不多開一條、不給。同一顆的情形由
-    test_c_revalidates_season_switch_node[taken] 守（當重放、多回 taken）。"""
-    monkeypatch.setattr(server.CONTENT.config.yiwen, "luck_good", 0.0)
+@pytest.mark.parametrize("cap", ["mine", "full"])
+def test_c_other_pick_written_mid_b_recounts(on, monkeypatch, client, cap):
+    """守 C 的重數（異聞三，設計 2.2.5「同時開不同的路」）：兩個後來的人站在發掘者停下的那一幕底下；柳岸生按第一顆（A 看到底下還沒有幕：
+    接著寫、不算岔路），B 中間吳江月按了**第二顆**、寫成一幕。C 重數：柳岸生這一下變成開岔路——他自己的那一條已經用掉（per_player_branches 0）
+    回 mine_here、整則開滿了（branch_cap 0）回 full_paths；都不多開一條、不給。同一顆的情形由 test_c_revalidates_season_switch_node[taken] 守。"""
+    t = server.CONTENT.config.yiwen
+    monkeypatch.setattr(t, "luck_good", 0.0)
+    monkeypatch.setattr(t, "per_player_branches" if cap == "mine" else "branch_cap", 0)
     tale, first, me, rival = _first_scene_then_trail(on, client)
     stats = _stats("柳岸生")
     calls = _meanwhile(monkeypatch, lambda: server.act(rival, lambda g: actions.step(g, {"tale": tale, "opening": OPENING, "node": first, "pick": 1})))
     got = server.OUTLOCK_OPS["yiwen_step"](me, {"tale": tale, "opening": OPENING, "node": first, "pick": 0})
-    assert len(calls) == 1 and got == [rules.lines()["locked"][0]]
+    want = "mine_here" if cap == "mine" else "full_paths"
+    assert len(calls) == 1 and got == [rules.lines()[want][0]]
     kids = store_of(on).children(tale, first)
     assert len(kids) == 1 and kids[0]["by_shown"] == "吳江月"
-    w = open_characters().load("柳岸生").player.yiwen
-    assert w.node == first and w.own_from == -1 and w.tale == tale
     assert _stats("柳岸生") == stats
-
-
-# ── 第 253 批：writer._check 猜法那一步回 improper（當成檢查沒過：重問一次、還是 improper 存替身，不加 tries）──
 
 
 def test_improper_on_a_guess_counts_as_failed_check(on, monkeypatch):
