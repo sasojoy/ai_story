@@ -144,6 +144,10 @@ if YW:
         sys.exit(3)
     _yw = server.CONTENT.config.yiwen
     _yw.enabled, _yw.discover_chance, _yw.rewalk_chance = True, 1.0, 1.0
+    # batch 288: a tale full of paths (yw_full) takes branch_cap people each opening one; 5 is too long a walk, so 2 here. None of
+    # the first 20 scenes stands where this tells (a node with a child and two paths opened). A commit before #354 has no such field
+    if hasattr(_yw, "branch_cap"):
+        _yw.branch_cap = 2
     _write_scene = _yw_writer.write_scene
 
     def _held_write_scene(*a, **k):

@@ -6,8 +6,17 @@
 //             strip (batch 272: no longer from the menu and the rules: see the end of yw_out);
 //   yw_walk   自己說 with words typed and not sent, one the word list refuses, the 等說書人 page (held, see below), the first act,
 //             自己說 held again and 停 on its waiting page, the second act it wrote, the line serve.py screens bad (once, then until
-//             the box is spent), the third act with the closing card, back to the game;
-//   yw_trail  the second account meets the same tale (a walked one: replayed, its 自己說 box greyed), its first act, put away.
+//             the box is spent), the third act with the closing card, its map of the paths (batch 288; one path) and back to the
+//             card, back to the game;
+//   yw_trail  the second account meets the same tale (a walked one: replayed; since #354 its 自己說 box is open, as everywhere
+//             nobody has walked on and nothing is closed to it), its first act, put away;
+//   branches  (batch 288, #354's paths) the second account opens a path of its own under the first act, puts it away, meets the
+//             tale again and stands where its own path splits off: the signs it may not open fold into one row (「你開過了」);
+//             walks its path to the end, the map with two paths; a third account opens one more path at the root, so the fourth
+//             finds the root full (「開滿」). serve.py sets branch_cap 2 in this round only: five people for one full tale is too long;
+//   seek      (batch 288) the first account buys a 尋異符 in the 萬寶閣 (on sale only while the tales are on, so only in this round),
+//             the strip on the 江湖 page, takes it along and meets a new tale at the foot of 嵩山 (a hill: the wilds have one opening,
+//             already found), puts it away and the strip still has the one (taken only when the first act is written).
 // The waiting page is gone in an instant on the dead port: serve.py holds writer.write_scene while the walk has hold['armed'], and the walk
 // releases it when the picture is taken (finally: a flow that throws must not leave a request hanging).
 import { CH, ACT, place, ACCOUNTS, accounts, quietNews } from "./common.mjs";
