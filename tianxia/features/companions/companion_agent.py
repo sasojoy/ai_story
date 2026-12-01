@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, create_model, field_validator
 from tianxia import figure_life, seal_acts  # 共用規則層（璽效查詢，第 51 批）
 from tianxia import gender, renown, zh
 from tianxia import persona_rules as persona  # 共用規則層：人物性子（Joy 2026-11-06「可以」；包不准 import 包，本體在 tianxia/persona_rules.py）
-from tianxia import heroine_rules as heroines  # 共用規則層：女子與隱線（Joy 2026-11-06「開工」；本體在 tianxia/heroine_rules.py）
+from tianxia import heroine_rules as heroines  # 共用規則層：女子（Joy 2026-11-06「開工」；本體在 tianxia/heroine_rules.py）
 from tianxia.models import AFFINITY_TAG_DELTAS, DIALOGUE_TAGS, CharacterDef, Content  # noqa: F401
 from tianxia.ollama_client import OllamaClient
 from tianxia.state import GameState, TalkMemo
@@ -270,7 +270,7 @@ def build_system_prompt(
         f"{parley.prompt_lines(state, content, companion_id)}"  # NPC 智能 2.1：守約紀錄（答應幾件、做到幾件、食言、聽說的）
         f"{stances.prompt_lines(state, content, companion_id)}"  # 人物心意（減法季批 6）：他在拿的主意與要模型多填的 stance；關著是空的
         f"{persona.prompt_lines(state, content, companion_id)}"  # 人物性子（features/persona）：他如今的性子與要模型多填的 persona；關著是空的
-        f"{heroines.prompt_lines(state, content, companion_id)}"  # 女子（features/heroines）：故事之後、隱線走到哪、分寸；不是女子是空的
+        f"{heroines.prompt_lines(state, content, companion_id)}"  # 女子（features/heroines）：故事之後、分寸；不是女子是空的
         f"{era_str}"
         f"【此刻】{content.scenario.name}・{act_title}，第 {day} 天。\n"
         f"{past_str}"
