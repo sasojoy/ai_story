@@ -1550,3 +1550,34 @@ def test_stage_divine_originals_leaves_out_what_divine_owner_does(monkeypatch):
     # 沒有 titles 包的舊程式：照第 281 批的判斷
     monkeypatch.setattr(stage, "importlib", NS(import_module=lambda n: fs if n == "tianxia.forge_secrets" else (_ for _ in ()).throw(ImportError(n))))
     assert stage.divine_originals(NS(load=lambda n: NS(player=p)), None, "白飛") == ["兵:2", "兵:4"]
+
+
+# 第 291 批：元寶拆兩種（#358）之後 give_ingots 記的是五銖，月卡、自建形象、市集只收元寶。走查先走管理者補發（coin paid），
+# stage.give_paid 記的那一列要跟補發那條路寫的一樣：發五銖買不起月卡、發元寶買得起
+def test_stage_give_paid_writes_the_admin_reissue_line_and_buys_the_paid_card(content):
+    from test_mall import T0, _admin, _game, _rows
+
+    from tianxia.features.mall import actions as mall_actions
+    from tianxia.models import MallItem
+
+    stage = _load("stage_lib")
+    m = content.config.mall
+    m.enabled, m.two_coins = True, True
+    content.mall = {"card_30": MallItem(id="card_30", name="月卡", price=600, kind="card", coin="paid", effects={"card_days": 30})}
+    content.config.admins = ["管理者"]
+    player, other = _game(content), _game(content, "白飛")
+    admin = _admin(content)
+
+    def card(game):
+        return next(i for i in mall_actions.view(game)["items"] if i["id"] == "card_30")
+
+    stage.give_ingots(player.world, T0, ["沈浪"], 50000)
+    assert (card(player)["paid"], card(player)["can"]) == (True, False), "五銖買不了只收元寶的那一格"
+    stage.give_paid(player.world, T0, ["沈浪"], 600, admin="管理者", note="補儲值")
+    assert card(player)["can"] is True
+    mall_actions.admin_reissue(admin, "白飛", 600, "補儲值", "qa291route", coin="paid")
+    mine, route = _rows(player)[0], _rows(other)[0]
+    assert (mine.reason, mine.coin, mine.delta, mine.admin, mine.note) == (route.reason, route.coin, route.delta, route.admin, route.note) == (
+        "reissue", "paid", 600, "管理者", "補儲值")
+    assert mine.ref.startswith("admin:") and route.ref == "admin:qa291route"
+    assert card(other)["can"] is True
