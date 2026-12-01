@@ -1581,3 +1581,15 @@ def test_stage_give_paid_writes_the_admin_reissue_line_and_buys_the_paid_card(co
         "reissue", "paid", 600, "管理者", "補儲值")
     assert mine.ref.startswith("admin:") and route.ref == "admin:qa291route"
     assert card(other)["can"] is True
+
+
+# 第 291 批：#362 起 season21、week7 開著異聞，yw 以外的回合每次探索有機會撞見；serve.py 把兩個機率在記憶體設 0（yw 那一塊不動）
+def test_serve_turns_the_strange_tale_rolls_off_outside_the_yw_round():
+    text = (TOOL / "serve.py").read_text(encoding="utf-8")
+    head, rest = text.split('if not YW and getattr(server.CONTENT.config, "yiwen", None) is not None:', 1)
+    block = rest.split("\nif YW:", 1)[0]
+    assert '("discover_chance", "rewalk_chance")' in block and "0.0" in block and "hasattr(" in block
+    assert 'YW = os.environ.get("QA_ROUND") == "yw"' in head, "先定 YW 再問"
+    from tianxia.core.tuning.yiwen import YiwenTuning
+
+    assert {"discover_chance", "rewalk_chance"} <= set(YiwenTuning.model_fields)
