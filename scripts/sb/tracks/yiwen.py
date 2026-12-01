@@ -67,6 +67,13 @@ SEEK_DRAFTS = {
              "options": ["問船家為何不開", "看清燈罩上的字", "沿著河岸往下走"],
              "ledger": ["在場：你、收纜的船家", "你手上：無", "對方手上：纜繩", "未了：燈罩上寫的是什麼"]},
 }
+# 第 290 批 reports2 段：拂衣客重放甲的第一幕、在第二步自己說一句（SAID_OUT），第一次就合格（自己說寫成的那一幕，給檢舉原話用）。
+OUTSIDER_DRAFTS = {
+    (2, 1): {"text": ["你彎腰撿起那截斷箭，箭桿上纏著一圈褪了色的紅線。",
+                      "執旗的小兵看見斷箭，臉色一白，伸手要拿回去，又縮了手。"],
+             "options": ["把斷箭還給小兵", "問紅線是誰纏的", "揣進懷裡不作聲"],
+             "ledger": ["在場：你、執旗的小兵", "你手上：斷箭", "你知道：小兵認得這截箭", "未了：紅線是誰纏的"]},
+}
 _YIWEN_CLIENTS: dict[type, type] = {}
 
 
@@ -117,14 +124,36 @@ class YiwenScenario(PeersScenario):
     taken；商品下架之後手上的符、季中關開關。
     檢舉段（#355 異聞四，reports；接在 branches 後面、mine 前面：沈鐵衣還沒改名）：岔路段那一則的第一幕，柳如眉按讀不通、三個人檢舉這一段（到門檻先遮）、
     管理頁的「異聞檢舉」、管理者看過還原。
-    定論段（#355，verdict；排最後：它把時間快轉過定論的時刻）：世界那一格定論：全服的定論記號、甲的異聞錄、那一則的全圖。"""
+    定論段（#355，verdict；它把時間快轉過定論的時刻）：世界那一格定論：全服的定論記號、甲的異聞錄、那一則的全圖。
+    以下是第 290 批補的（#355 其餘的路；verdict 之前的段一步不動，omenprep 插在 verdict 前，其餘接在後面）：
+    兆頭段（omenprep）：四個新帳號投官軍、在野地重走甲那一條（重放 0、0、0）走完：定論那條路足跡五、官軍四比黃巾零＝兆頭給官軍；
+    負笈生在野地撞見另一句、看開場、一幕都不寫。印野地那一條戰線、甲的名望、全服佔著的開場。
+    定論段多印：戰線推力之後（推了 omen_push）、甲的名望之後與「異聞定論」那一則紀錄、負笈生過了 pending_hours（名額放回、gone 那一句）、兆頭的人那張卡的定論框。
+    檢舉二段（reports2）：甲第一幕的原話三人檢舉＝先遮（卡的 pick、朱批、重放的回聲換 removed；路牌的 label 照舊是原話）；
+    拂衣客重走、第二步自己說寫成一幕，他與顧長風（按 zhupi 重放）檢舉那一句（兩人，不到門檻）；不是自己說的第二步、不合法的 target／kind、
+    讀不通配 words 都 404；讀不通到門檻（三人、也過看過的人兩成）＝那一幕換梗概；別季那一則的幕 404。
+    管理者段（admin）：不是管理者打五個動作各一次（400 同一句）；禁寫（預設天數）→ 卡上自己說那一格 spent、自己說回 locked 那一句、管理頁 muted；
+    解禁 → open；再禁寫按一顆現成的照樣寫下去（禁寫只擋自己說）；禁寫找不到的人；下架一幕（乙開的那一條第一幕）、抹掉原話（拂衣客那一幕）、
+    看過沒事（甲第一幕的原話）、下架找不到的；之後印卡、全圖、異聞錄、管理頁。
+    往季段（past）：上一季的異聞錄（book?season=1）與那兩則的全圖；定論之後聽松客重走那一則走完，卡上的定論框。
+    撤下段（takedown；撤了那一則就沒了，排在後面）：負笈生重走停在第二步、管理者撤下整則；負笈生、柳如眉、顧長風下一次同步卡清掉、紀錄多 gone 那一句；
+    異聞錄與全圖只剩標題、對那一則的幕檢舉 404、撤下找不到的。
+    關著二段（closed2）：記憶體關掉開關，三條路由與五個管理者動作都 404（gate 先於登入），段尾開回。
+    第 290 批走不到的：讀不通到門檻之後還原（程式沒有這條路）；禁寫跨季（季鐘）；異聞錄列出別人還在寫的則、點進去 404（這一軌沒有走在半路的發掘者）；
+    原話的 abuse 自己說那一幕到門檻（看過那一幕的只有兩個人）；test 設定照舊撞不到異聞。"""
 
     LEAD, TRAIL, SCRIBE = "霜橋客", "柳岸生", "墨池翁"
     PLAYERS = {LEAD: None, TRAIL: None, SCRIBE: None}
     SAID_OK, SAID_BAD = "一個撐篙的啞巴", "罵他是個蠢貨"  # 說書人段：自己說的兩句（後一句假的審字判 bad）
     NEWBIE = "遠客"
     PHASES_FIRST = ["setup", "seat", "closed", "meet", "walk", "scribe"]
-    PHASES_SECOND = ["resume", "trail", "season", "relay", "branches", "reports", "mine", "tree", "seek", "verdict"]
+    PHASES_SECOND = ["resume", "trail", "season", "relay", "branches", "reports", "mine", "tree", "seek", "omenprep", "verdict",
+                     "reports2", "admin", "past", "takedown", "closed2"]  # 第 290 批：omenprep 插在 verdict 前，其餘接在後面
+    OMEN = ("鐵笛翁", "問渠生", "折柳郎", "聽潮叟")  # 第 290 批 omenprep：投官軍、重走甲那一條走完（定論那條路的足跡湊兩軍差）
+    PENDING = "負笈生"  # 第 290 批：在城鎮撞見、一幕都不寫（過了 pending_hours 名額放回）；takedown 段再重走、被整則撤下
+    OUTSIDER = "拂衣客"  # 第 290 批：重走時自己說寫成一幕；不是管理者時打管理者動作；被禁寫與解禁
+    SAID_OUT = "撿起地上的斷箭"  # 第 290 批 reports2：拂衣客第二步自己說的那一句（假的審字判 ok）
+    SAID_MUTED = "朝營門喊一聲"  # 第 290 批 admin：禁寫之後自己說的那一句（A 段就擋：locked）
     LATE = ("顧長風", "沈鐵衣", "柳如眉")  # 第 284 批岔路段才開帳號的三個人（開第二條、在第二步開第三條、整則開滿了）
     SAID_MINE = "回頭看一眼來時的路"  # 第 287 批 mine 段：開過一條的人在別處自己說（A 段就擋：mine_here）
     RENAMED = "寒汀叟"  # 第 287 批 tree 段：沈鐵衣用易名帖改成的名號（原創）
@@ -172,8 +201,8 @@ class YiwenScenario(PeersScenario):
     def switch(self, on: bool) -> None:
         t = self.c.config.yiwen
         t.enabled = on
-        t.discover_chance = 1.0 if on else 0.0002
-        t.rewalk_chance = 1.0 if on else 0.07
+        t.discover_chance = 1.0 if on else 0.0  # 第 290 批：關著放回開世界時的值（base.Scenario 壓成 0）
+        t.rewalk_chance = 1.0 if on else 0.0
         if on:
             self.world.mutate(lambda st: setattr(st.season, "yiwen_on", True))
 
@@ -658,6 +687,281 @@ class YiwenScenario(PeersScenario):
             emit(f"{self.LEAD} 那一則的全圖", self.call(self.LEAD, "GET", f"/api/yiwen/tale/{tid}")[1])
         self.yiwen_of(self.LATE[2], "定論之後")
         self.yiwen_of(self.LEAD, "定論之後")
+        # 第 290 批（加印，上面的行不動）：那一條戰線推力之後、甲的名望與江湖紀錄、待放回那個人同步、兆頭的人那一張卡
+        self.front_of("定論之後")
+        self.fame_of(self.LEAD, "定論之後")
+        from tianxia.features.yiwen import actions
+
+        state = self.chars.load(self.LEAD)
+        emit(f"{self.LEAD} 異聞定論的紀錄", [[e.title, list(e.lines)] for e in state.journal if e.title == actions.VERDICT_TITLE][:3])
+        self.main(self.PENDING)
+        self.journal_top(self.PENDING, "名額放回之後")
+        self.yiwen_of(self.PENDING, "名額放回之後")
+        self.taken_of("定論之後")
+        card = self.card(self.OMEN[0])
+        emit(f"{self.OMEN[0]} 定論之後的定論框", card.get("verdict") if card else None)
+
+    # ── 第 290 批：#355（異聞四）其餘的路——兆頭、待放回、檢舉的各種組合、管理者五個動作、往季、整則撤下、關著的 404 ──
+
+    def front_of(self, tag: str) -> None:
+        """野地那一條戰線的推力（兆頭 omen_push 推的那一條；只讀全服狀態）。"""
+        from tianxia import rules as core_rules
+
+        world = self.world.get_season()
+        line = core_rules.resolve_trend(self.c, world, "front", self.wild())
+        emit(f"{tag} 野地的戰線", [line, core_rules.world_trend_value(world, self.c, line) if line else None])
+
+    def fame_of(self, who: str, tag: str) -> None:
+        state = self.chars.load(who)
+        emit(f"{who} {tag}：名望", state.player.stats.get("fame", 0) if state is not None else None)
+
+    def journal_top(self, who: str, tag: str) -> None:
+        state = self.chars.load(who)
+        emit(f"{who} {tag}：最新三則紀錄", [[e.title, list(e.lines)] for e in state.journal[:3]] if state is not None else None)
+
+    def taken_of(self, tag: str) -> None:
+        yw = getattr(self.world.get_season(), "yiwen", None)
+        emit(f"{tag}：全服佔著的開場", sorted(yw.taken) if yw is not None else None)
+
+    def find_card(self, who: str) -> None:
+        """探索到撞見卡為止（最多四次；同 roam：先撞上別的事〔事件、有所感〕就照第一顆選掉、有所感順其自然，再探）。"""
+        for _ in range(4):
+            self.explore(who)
+            if self.card(who) is not None:
+                return
+            ids = self.ids(self.main(who))
+            for _ in range(6):
+                first = [i for i, o in ids.items() if i.startswith(("choice:", "sense:")) and o.get("enabled")]
+                if not first:
+                    break
+                ids = self.ids(self.choose(who, "sense:let" if "sense:let" in first else first[0]))
+
+    def brief(self, got) -> list:
+        """（狀態碼, 回話）只留狀態碼與那一句（message／detail）；完整的回應 call 已經印過。"""
+        status, data = got
+        return [status, (data.get("message") or data.get("detail") or data.get("error")) if isinstance(data, dict) else data]
+
+    def report_of(self, who: str, nid, target: str, kind: str) -> list:
+        return self.brief(self.call(who, "POST", "/api/yiwen/report", {"node": nid, "target": target, "kind": kind}))
+
+    def omenprep(self) -> None:
+        """兆頭與待放回（排在 verdict 前：定論在 verdict 快轉那一下）：四個人投官軍、在野地重走甲那一條（重放 0、0、0）走完，
+        定論那條路的足跡 1＋4、官軍 4 比黃巾 0（omen_min_steps 5、omen_margin 2）；負笈生在野地撞見另一句、看開場、一幕都不寫。
+        印那一條戰線推力之前、甲的名望之前、全服佔著的開場。"""
+        if not self.live():
+            return
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance, t.free_daily_cap, t.free_per_player)
+        guan = next((f for f in self.c.scenario.factions if f.id == "guan" and f.join_at), None)
+        try:
+            self.front_of("定論之前")
+            self.fame_of(self.LEAD, "定論之前")
+            t.discover_chance, t.rewalk_chance = 0.0, 1.0
+            for who in self.OMEN:
+                self.late_player(who)
+                self.main(who)
+                self.settle_choices(who)
+                if guan is not None and self.place(who, guan.join_at[0]):
+                    self.choose(who, "faction:guan")
+                    self.choose(who, "faction:confirm")
+                    self.settle_choices(who)
+                self.place(who, self.wild())
+                self.edit(who, lambda p: setattr(p.member, "level", 20))
+                self.find_card(who)
+                self.steps(who)
+                state = self.chars.load(who)
+                emit(f"{who} 陣營與走完", [state.player.faction, self.card(who).get("done") if self.card(who) else None])
+            t.discover_chance, t.rewalk_chance, t.free_daily_cap, t.free_per_player = 1.0, 0.0, 9, 9
+            who = self.PENDING
+            self.late_player(who)
+            self.main(who)
+            self.settle_choices(who)
+            here = self.wild()  # 城鎮每一段探索都先撞上事件（試過四次都撞不到）；野地那一則重走機率這裡是 0，撞的是野地另一句開場
+            self.place(who, here)
+            self.edit(who, lambda p: setattr(p.member, "level", 20))
+            emit(f"{who} 坐在", here)
+            self.find_card(who)
+            emit(f"{who} 看開場", self.brief(self.call(who, "POST", "/api/choose", {"id": "yiwen:open"})))
+            self.yiwen_of(who, "撞見")
+            self.taken_of("定論之前")
+        finally:
+            t.discover_chance, t.rewalk_chance, t.free_daily_cap, t.free_per_player = real
+
+    def reports2(self) -> None:
+        """檢舉的其餘組合（定論之後、這一季、那一則還在）：甲第一幕的原話（words）三個看過的人檢舉 → 遮原話（卡的 pick、朱批、路牌、重放的回話）；
+        拂衣客重走、在第二步自己說寫成一幕，他與顧長風（重放那一幕）檢舉原話（兩人，不到門檻）；不是自己說的第二步檢舉原話、不合法的 target／kind、
+        讀不通配原話都回 404；讀不通到門檻（三個人、也過看過的人兩成）→ 那一幕換梗概；別季那一則的幕檢舉回 404。"""
+        if not self.live():
+            return
+        import server
+        from tianxia.characters import name_key
+        from tianxia.features.yiwen import store
+
+        third, fifth, sixth = self.LATE
+        card = self.card(sixth)
+        if card is None or not card["scenes"]:
+            emit(f"{sixth} 沒有撞見卡", None)
+            return
+        nid = card["scenes"][0]["node"]
+        for who in (self.LEAD, fifth, sixth):
+            emit(f"{who} 檢舉原話", self.report_of(who, nid, "words", "abuse"))
+        self.scenes_of(sixth)
+        card = self.card(sixth)
+        emit(f"{sixth} 第一幕的朱批", [card["scenes"][0].get("pick"), card["scenes"][0].get("zhupi_text")] if card else None)
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance, server.screen_text)
+        t.discover_chance, t.rewalk_chance = 0.0, 1.0
+        server.screen_text = lambda game, text, kind: "ok"
+        who = self.OUTSIDER
+        try:
+            self.late_player(who)
+            self.main(who)
+            self.settle_choices(who)
+            self.place(who, self.wild())
+            self.edit(who, lambda p: setattr(p.member, "level", 20))
+            self.find_card(who)
+            card = self.card(who)
+            emit(f"{who} 第一步的路牌", [[c.get("label"), c.get("state"), c.get("shown")] for c in card["choices"]] if card else None)
+            self.steps(who, (0,))  # 重放甲的第一幕（回話裡的那一句）
+            self.say(who, self.SAID_OUT, 2, OUTSIDER_DRAFTS)
+        finally:
+            t.discover_chance, t.rewalk_chance, server.screen_text = real
+        w = self.chars.load(who).player.yiwen
+        typed = w.node if w is not None else None
+        side = store.store_of_world(self.world)
+        card = self.card(third)
+        if card is not None:
+            body = {"tale": card["tale"], "opening": card["opening"], "node": card["node"], "pick": "zhupi", "text": self.SAID_OUT}
+            emit(f"{third} 重放自己說的那一幕", self.press(third, body, None, None)[0])
+        for x in (who, third):
+            emit(f"{x} 檢舉自己說的原話", self.report_of(x, typed, "words", "abuse"))
+        self.scenes_of(who)
+        lead_second = next((n["id"] for n in side.children(int(card["tale"]), nid) if n["by"] == name_key(self.LEAD)), None) if card else None
+        emit(f"{self.LEAD} 第二步（不是自己說的）檢舉原話", self.report_of(self.LEAD, lead_second, "words", "abuse"))
+        emit(f"{self.LEAD} target 不合法", self.report_of(self.LEAD, nid, "x", "abuse"))
+        emit(f"{self.LEAD} kind 不合法", self.report_of(self.LEAD, nid, "scene", "x"))
+        emit(f"{self.LEAD} 讀不通配原話", self.report_of(self.LEAD, nid, "words", "unreadable"))
+        emit(f"{self.LEAD} 讀不通", self.report_of(self.LEAD, nid, "scene", "unreadable"))
+        self.scenes_of(sixth)
+        emit(f"{self.OMEN[0]} 讀不通", self.report_of(self.OMEN[0], nid, "scene", "unreadable"))
+        self.scenes_of(sixth)
+        emit("第一幕看過的人數", len(side.viewers(int(card["tale"]), nid)) if card else None)
+        _, past = self.call(self.LEAD, "GET", "/api/yiwen/book?season=1")
+        old = next((x.get("tid") for x in (past.get("tales") or [])), None) if isinstance(past, dict) else None
+        if old is not None:
+            _, view = self.call(self.LEAD, "GET", f"/api/yiwen/tale/{old}")
+            paths = view.get("tree", {}).get("paths", []) if isinstance(view, dict) else []
+            first = paths[0]["steps"][0]["node"] if paths and paths[0].get("steps") else None
+            emit(f"{self.LEAD} 別季那一則的第一幕檢舉", self.report_of(self.LEAD, first, "scene", "abuse"))
+
+    def admin(self) -> None:
+        """管理者五個動作：拂衣客不是管理者各打一次；禁寫拂衣客（預設天數）→ 卡上自己說那一格、自己說一句（擋）；解禁 → 那一格；
+        再禁寫 → 按一顆沒人走過的做法（不擋，同審查）；解禁；管理頁「異聞檢舉」前後。下架一幕（乙開的那一條第一幕）、抹掉原話（拂衣客自己說的那一幕）、
+        看過沒事（甲第一幕的原話），各印之後的卡、全圖、異聞錄。"""
+        if not self.live():
+            return
+        who = self.OUTSIDER
+        if who not in self.clients:  # 檢舉二段一開始就沒有撞見卡（test 設定撞不到異聞）：拂衣客沒開帳號
+            emit(f"{who} 沒有帳號", None)
+            return
+        card = self.card(who)
+        typed = card["scenes"][-1]["node"] if card and card["scenes"] else None
+        first = card["scenes"][0]["node"] if card and card["scenes"] else None
+        trail = self.card(self.TRAIL)
+        branch = trail["scenes"][0]["node"] if trail and trail["scenes"] else None
+        ops = (("yiwen_remove_scene", {"node": branch}), ("yiwen_remove_words", {"node": typed}), ("yiwen_remove_tale", {"tid": 0}),
+               ("yiwen_keep", {"node": first, "target": "words"}), ("yiwen_mute", {"name": self.LEAD}))
+        for op, body in ops:
+            emit(f"{who} 不是管理者 {op}", self.brief(self.call(who, "POST", f"/api/do/{op}", body)))
+        _, data = self.call(ADMIN, "GET", "/api/admin")
+        emit("管理頁 異聞檢舉（禁寫之前）", data.get("yiwen") if isinstance(data, dict) else None)
+        emit("禁寫", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_mute", {"name": who})))
+        card = self.signs(who, "禁寫之後")
+        self.say(who, self.SAID_MUTED)
+        _, data = self.call(ADMIN, "GET", "/api/admin")
+        emit("管理頁 異聞檢舉（禁寫之後）", data.get("yiwen") if isinstance(data, dict) else None)
+        emit("解禁", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_mute", {"name": who, "days": 0})))
+        self.signs(who, "解禁之後")
+        emit("再禁寫", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_mute", {"name": who, "days": 2})))
+        self.steps(who, (0,))  # 禁寫只擋自己說：按現成的照樣寫下去（同審查）
+        emit("解禁", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_mute", {"name": who, "days": 0})))
+        emit("禁寫找不到的人", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_mute", {"name": "無此人"})))
+        emit("下架一幕", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_remove_scene", {"node": branch})))
+        self.scenes_of(self.TRAIL)
+        emit("抹掉原話", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_remove_words", {"node": typed})))
+        self.scenes_of(who)
+        emit("看過沒事（原話）", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_keep", {"node": first, "target": "words"})))
+        self.scenes_of(self.LATE[2])
+        emit("下架一幕找不到的", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_remove_scene", {"node": 99999})))
+        _, data = self.call(ADMIN, "GET", "/api/admin")
+        emit("管理頁 異聞檢舉（處理之後）", data.get("yiwen") if isinstance(data, dict) else None)
+        card = self.card(who)
+        emit(f"{who} 全圖", card.get("tree") if card else None)
+        emit(f"{self.TRAIL} 異聞錄", self.call(self.TRAIL, "GET", "/api/yiwen/book")[1])
+
+    def past(self) -> None:
+        """往季：上一季的異聞錄（/api/yiwen/book?season=1）與那幾則的全圖；定論之後聽松客在野地重走那一則走完，卡上的定論框。"""
+        if not self.live():
+            return
+        _, book = self.call(self.LEAD, "GET", "/api/yiwen/book?season=1")
+        emit(f"{self.LEAD} 上一季的異聞錄", book)
+        for x in (book.get("tales") or []) if isinstance(book, dict) else []:
+            emit(f"上一季那一則 {x.get('tid')}", self.call(self.LEAD, "GET", f"/api/yiwen/tale/{x.get('tid')}")[1])
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance)
+        t.discover_chance, t.rewalk_chance = 0.0, 1.0
+        who = self.SEEKER
+        try:
+            self.place(who, self.wild())
+            self.find_card(who)
+            self.steps(who)
+            card = self.card(who)
+            emit(f"{who} 定論之後重走完的定論框", card.get("verdict") if card else None)
+        finally:
+            t.discover_chance, t.rewalk_chance = real
+
+    def takedown(self) -> None:
+        """整則撤下（排在後面：撤了那一則就沒了）：負笈生在野地重走那一則停在第一步；管理者撤下；負笈生、柳如眉、顧長風下一次同步（卡清掉、gone 那一句）；
+        異聞錄只剩標題、全圖只剩標題、對那一則的幕檢舉回 404。"""
+        if not self.live():
+            return
+        t = self.c.config.yiwen
+        real = (t.discover_chance, t.rewalk_chance)
+        t.discover_chance, t.rewalk_chance = 0.0, 1.0
+        who = self.PENDING
+        try:
+            self.place(who, self.wild())
+            self.find_card(who)
+            self.steps(who, (0,))
+        finally:
+            t.discover_chance, t.rewalk_chance = real
+        card = self.card(who)
+        tid = card["tale"] if card else None
+        nid = card["scenes"][0]["node"] if card and card["scenes"] else None
+        emit("撤下整則", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_remove_tale", {"tid": tid})))
+        for x in (who, self.LATE[2], self.LATE[0]):
+            self.yiwen_of(x, "撤下之後")
+            self.journal_top(x, "撤下之後")
+        emit(f"{self.LEAD} 撤下之後的異聞錄", self.call(self.LEAD, "GET", "/api/yiwen/book")[1])
+        emit(f"{self.LEAD} 撤下之後的那一則", self.call(self.LEAD, "GET", f"/api/yiwen/tale/{tid}")[1])
+        emit(f"{self.LEAD} 撤下之後檢舉", self.report_of(self.LEAD, nid, "scene", "abuse"))
+        emit("撤下找不到的", self.brief(self.call(ADMIN, "POST", "/api/do/yiwen_remove_tale", {"tid": 99999})))
+
+    def closed2(self) -> None:
+        """異聞在記憶體關著：三條路由與五個管理者動作（gate 先於登入），印狀態碼；段尾開回來。"""
+        if not self.live():
+            return
+        t = self.c.config.yiwen
+        t.enabled = False
+        try:
+            emit("關著 異聞錄", self.brief(self.call(self.LEAD, "GET", "/api/yiwen/book")))
+            emit("關著 那一則", self.brief(self.call(self.LEAD, "GET", "/api/yiwen/tale/1")))
+            emit("關著 檢舉", self.report_of(self.LEAD, 1, "scene", "abuse"))
+            for op, body in (("yiwen_remove_scene", {"node": 1}), ("yiwen_remove_words", {"node": 1}), ("yiwen_remove_tale", {"tid": 1}),
+                             ("yiwen_keep", {"node": 1, "target": "scene"}), ("yiwen_mute", {"name": self.OUTSIDER})):
+                emit(f"關著 {op}", self.brief(self.call(ADMIN, "POST", f"/api/do/{op}", body)))
+        finally:
+            t.enabled = True
 
 
 # 改一個字（selftest）：重走的擲骰反過來，乙永遠撞不到那一則，season21 trail 那一段抓到
