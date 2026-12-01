@@ -337,7 +337,7 @@ export const flows = [
     await endTrip(c, "p2");
     await c.asPlayer("p2");
     await c.load("/");
-    await closeTrip(c);
+    await shutTrip(c);
     if (await bookAt(c, a)) await c.shoot("yw_rep_hidden", { who: "p2" });
     await bookClose(c);
   }],
@@ -355,7 +355,7 @@ export const flows = [
     await c.shoot("yw_admin_kept", { who: "admin" });
     await c.asPlayer("p2");
     await c.load("/");
-    await closeTrip(c);
+    await shutTrip(c);
     if (await bookAt(c, a)) await c.shoot("yw_rep_back", { who: "p2" });
     await bookClose(c);
   }],
@@ -401,7 +401,7 @@ export const flows = [
     // 沈浪's book: his walked one and 新人甲's not done
     await c.asPlayer("p1");
     await c.load("/");
-    await closeTrip(c);
+    await shutTrip(c);
     if (await doorOf(c) && await bookOpen(c)) await c.shoot("yw_book_open", { who: "p1" });
     await bookClose(c);
     // the admin walked none: past the prologue, the book says 眾說 on 沈浪's
@@ -468,15 +468,19 @@ export const flows = [
 // ---- batch 292 helpers ----
 // a trip stopped on its card that may go on (main.outing.trip.can_go): go on the way the page does (/api/do/outing with no n), until it
 // ends or stops on something to choose; the page is left first, so nothing goes on by itself meanwhile
-// after endTrip: the ended trip's card comes up over the page a moment after the load; wait for it (or the explore wheel) and close it
+// an ended trip's card comes up over the page a moment after the load: wait for it and close it. The browser keeps one 「closed」 trip
+// (web/outing.js OUTING_CLOSED_KEY, the last one closed by anyone in it), so a card one account closed comes back once another account
+// closes one; a plain closeTrip right after the load raced it (A against A, batch 292). Where no card comes, the wait is 3 s, both sides
 async function shutTrip(c) {
-  await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled]), [data-act="wheel"][data-key="explore"]')`, 5000);
+  await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled])')`, 3000);
   await closeTrip(c);
 }
 async function endTrip(c, who) {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     const m = (await c.api(who, "/api/main")).json;
     const t = m && m.outing && m.outing.trip;
+    // the ended trip's card asks for its 遊記 once it is up (web/outing.js outingDiary): asked here, so the card does not race it
+    if (t && t.end && !t.diary_done) c.log(who, "diary", (await c.api(who, "/api/do/outing_tale", {})).status);
     if (!t || t.end || !t.can_go) { c.log(who, "trip", !t ? "none" : t.end ? "ended" : "stopped"); return; }
     c.log(who, "trip on", (await c.api(who, "/api/do/outing", {})).status);
   }
