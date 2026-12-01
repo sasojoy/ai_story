@@ -353,7 +353,7 @@ def test_validate_reads_no_new_field():
 
 
 # ── 8. 登入與開關 ──
-GATE_HOME = "路由第一行要有 gate，關著丟 404（照 tianxia/features/heroines/routes.py 的 api_adult 開頭）；不用登入的路由要寫理由"
+GATE_HOME = "路由第一行要有 gate，關著丟 404（照 tianxia/features/mail/routes.py 的 _gate）；不用登入的路由要寫理由"
 
 
 def flat_routes(app) -> list[tuple[str, object]]:
@@ -397,8 +397,6 @@ def switch_off(name: str, monkeypatch) -> None:
     config = server.CONTENT.config
     if name in ("mall", "looks"):
         monkeypatch.setattr(config.mall, "enabled", False)
-    elif name == "heroines":
-        monkeypatch.setattr(server.CONTENT, "heroines", {})
     elif name == "notify":
         monkeypatch.setattr(server, "WEB_PUSH", None)  # start_web_push 沒跑就是關著；同一個行程別的測試可能留著值
     elif name == "zhuan":
