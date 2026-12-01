@@ -269,7 +269,8 @@
     const chunks = now.split(/(?=<h4>)/).filter((c) => /<h4>/.test(c));
     const days = chunks.map((c) => ({ day: jwText((c.match(/<h4>([\s\S]*?)<\/h4>/) || ["", ""])[1]), html: (c.replace(/<h4>[\s\S]*?<\/h4>/, "").match(/<p>[\s\S]*?<\/p>/g) || []).map(jwEvRow).join("") }));
     const halls = [typeof lingyanEntryHtml === "function" && m.lingyan ? `<a class="jw-hall" href="/lingyan"><img src="/static/img/events/academy.webp" alt=""><span class="plq">凌煙閣</span><span class="bd"><small>一季一卷，冠絕當世者名垂於此</small></span></a>` : "", // 待 joy 潤
-      typeof lunjianHallHtml === "function" ? lunjianHallHtml(m) : ""].filter(Boolean); // 門派論劍的論劍壁：那一包做好了自己給一塊
+      typeof lunjianHallHtml === "function" ? lunjianHallHtml(m) : "", // 門派論劍的論劍壁：那一包做好了自己給一塊
+      typeof yiwenHallHtml === "function" ? yiwenHallHtml(m) : ""].filter(Boolean); // 異聞錄（web/yiwen.js，第 286 批）
     const tales = typeof taleIndexHtml === "function" ? taleIndexHtml(m.tales) : "";
     return `${halls.length ? `<div class="jw-halls${halls.length === 1 ? " one" : ""}">${halls.join("")}</div>` : ""}${shards}${tales ? `<div class="jw-tales">${tales}</div>` : ""}`
       + `${days.length ? `<div class="jw-sec"><h3>這一季</h3></div>${jwDays(days, "hist")}` : now ? `<div class="jw-card">${now}</div>` : ""}`

@@ -2,6 +2,9 @@
 同步時收拾不見了的那一則、換季清空。包只 import 核心、共用層與自己（不 import 探索包：讀 PlayerState.explore_seq 照玉璽包 seal_find 的前例，README 寫明）。"""
 from __future__ import annotations
 
+import logging
+import math
+
 from tianxia import materials  # 共用規則層（順的那一幕多給一個此地素材）
 from tianxia import prologue  # 共用規則層（序章裡不撞見）
 from tianxia import renown  # 共用規則層（發掘者走完的名望）
@@ -9,12 +12,15 @@ from tianxia import speech  # 共用規則層（自己說的字先 clean）
 from tianxia import rules as core_rules  # 核心（apply_effect、add_rumor）
 from tianxia.core import annal_base as annals  # 核心（行狀「首見異聞」）
 from tianxia.core import explore_base  # 核心（地點是六種裡的哪一種）
+from tianxia.characters import CharacterStore, name_key
 from tianxia.core.option import IDLE_MARK, Option
 from tianxia.models import Effect
-from tianxia.state import Rumor, YiwenClaim, YiwenWalk, YiwenWorld
+from tianxia.state import Rumor, YiwenClaim, YiwenSettled, YiwenWalk, YiwenWorld
 
 from . import rules
-from .store import Taken, store_of
+from .store import Taken, store_of, store_of_world
+
+_log = logging.getLogger(__name__)
 
 PREFIX = "yiwen"
 OPEN_LABEL = "回到異聞"  # 待 joy 潤（選單接管：標題讀不到時的備用字）
@@ -26,6 +32,27 @@ CHRONICLE = "{who}首見〈{title}〉"  # 待 joy 潤（江湖史那一行，具
 JOURNAL_TITLE = "異聞・{title}"  # 待 joy 潤（江湖紀錄的標題）
 GONE_TITLE = "異聞"  # 待 joy 潤（同步時那一則不見了：江湖紀錄的標題）
 SEEK_USED = "尋異符化成了灰。"  # 待 joy 潤（第一幕寫成、扣掉一張尋異符）
+# 異聞四（第 285 批）
+VERDICT_WALKERS = "{n}人走過這條路。"  # 待 joy 潤（定論框最後一句；設計 2.3）
+OMEN_NOTE = "這一帶的人都說，這是個好兆頭。"  # 待 joy 潤（定論框底下一行：給了邊才有；不寫數字）
+VERDICT_ANNAL = "〈{title}〉定論，此地從此照你說的傳"  # 待 joy 潤（行狀；定論那條路第一步的主人）
+VERDICT_CHRONICLE = "〈{title}〉定論：{answer}"  # 待 joy 潤（江湖史那一行，設計 6.1）
+VERDICT_TITLE = "異聞定論"  # 待 joy 潤（主人下次同步時那一則江湖紀錄的標題）
+VERDICT_FAME = "〈{title}〉定論，照的是你那一句「{answer}」。"  # 待 joy 潤（江湖紀錄那一句）
+DAYS_LEFT = "再過{n}天"  # 待 joy 潤（pending 那一句的 {days}）
+DAYS_SOON = "今天之內"  # 待 joy 潤（不到一天）
+ADMIN_TITLE = "異聞檢舉"  # 待 joy 潤（管理者處理之後寫進自己的江湖紀錄）
+ADMIN_ONLY = "（只有管理者能做。）"
+ADMIN_DONE = {  # 待 joy 潤（管理者按了之後的回話）
+    "scene": "這一幕遮起來了（結了 {n} 筆檢舉）。",
+    "words": "這一句原話抹掉了（結了 {n} 筆檢舉）。",
+    "tale": "〈{title}〉整則撤下了（結了 {n} 筆檢舉）；走在半路的人下次同步時放手。",
+    "keep": "看過沒事，還原了（結了 {n} 筆檢舉）；這一處之後再被檢舉也不會自動遮。",
+    "mute": "{name}這{days}天寫不了異聞（撞見照樣撞見，只能按現成的）。",
+    "unmute": "{name}又能寫異聞了。",
+    "none": "找不到這一處。",
+    "who": "找不到「{name}」這個人。",
+}
 
 
 def _t(ctx):
@@ -249,13 +276,59 @@ def drop(ctx) -> list[str]:
 
 
 def on_sync(ctx, elapsed: float) -> list[str]:
-    """眼前那一則不見了（旁檔不在、旁檔還原到比主檔舊、開場改版後不在內容檔、名額被收回）：清掉、回 gone 一句。異聞四再加定論名望。"""
-    w = ctx.state.player.yiwen
-    if w is None or not w.opening or not _on(ctx) or valid(ctx):
+    """眼前那一則不見了（旁檔不在、旁檔還原到比主檔舊、開場改版後不在內容檔、名額被收回、管理者整則撤下）：清掉、回 gone 一句（撤下的不給獎勵：
+    清掉之後什麼都按不到）。發掘者還沒走完、世界那一格已經照逾時公開（不再是 walking）：也清掉（評審焦點 4 的同一條路）。
+    異聞四：定論那條路第一步是自己的，補名望、行狀、江湖紀錄（一則一次，credited 記著；江湖史那一行世界那一格寫過了）。"""
+    if not _on(ctx):
         return []
+    _credit(ctx)
+    w = ctx.state.player.yiwen
+    if w is None or not w.opening:
+        return []
+    if valid(ctx):
+        if not (w.role == rules.FIND and w.tale and not _done(w)):
+            return []
+        row = store_of(ctx).tale(w.tale)
+        if row is None or row["status"] == rules.WALKING:
+            return []
     tale = w.tale
     _clear(w)
     return [_line(ctx, "gone", tale=tale)]
+
+
+def _credit(ctx) -> None:
+    """定論的名望在主人下次同步時補（設計 6.1：同分紅的寫法）。credited 記「看過的定論」：不是自己的也記，免得每次同步都讀旁檔。"""
+    yw = ctx.state.world.yiwen
+    if yw is None or not yw.settled:
+        return
+    w = ctx.state.player.yiwen
+    seen = set(w.credited) if w is not None else set()
+    due = [tid for tid in yw.settled if int(tid) not in seen]
+    if not due:
+        return
+    store = store_of(ctx)
+    if store is None:
+        return
+    s, t, key = ctx.state, _t(ctx), _key(ctx)
+    w = s.player.yiwen = s.player.yiwen or YiwenWalk()
+    for tid in due:
+        row = store.tale(int(tid))
+        if row is None or row["verdict_node"] is None:
+            if row is None or row["status"] == rules.SETTLED:
+                w.credited.append(int(tid))  # 無定論、或旁檔不在：記成看過
+            continue  # 快取還沒補寫（世界那一格下一步會補）：下次再看
+        w.credited.append(int(tid))
+        nodes = store.nodes(int(tid))
+        ids = rules.path_of(nodes, int(row["verdict_node"]))
+        first = next((n for n in nodes if ids and n["id"] == ids[0]), None)
+        if first is None or first["by"] != key:
+            continue
+        o = rules.openings().get(row["opening"], {})
+        title = o.get("title", "")
+        answer = _words(ctx, store, first)
+        lines = [VERDICT_FAME.format(title=title, answer=answer)] + renown.gain(s, ctx.content, "fame", t.verdict_fame)
+        annals.note(s, ctx.content, annals.DEED, VERDICT_ANNAL.format(title=title), 3, place=row["place"])
+        ctx._write(VERDICT_TITLE, lines)
 
 
 def on_season_start(ctx, old) -> None:
@@ -577,7 +650,20 @@ def _int(value) -> int:
 def status(ctx) -> dict:
     if not _on(ctx):
         return {}
-    return {"yiwen": {"card": card(ctx), "seek": seek_view(ctx)}}
+    return {"yiwen": {"card": card(ctx), "seek": seek_view(ctx), "book": book_brief(ctx)}}
+
+
+def book_brief(ctx) -> dict:
+    """異聞錄那一顆入口（第 286 批）：這一季幾則、定論了幾則；mine 是自己走過、已經定論的那幾則（畫面拿來亮紅點，看過記在瀏覽器）。
+    只讀世界那一格與旁檔，旁檔不在就是空的。"""
+    store = store_of(ctx)
+    now = _season(ctx)
+    yw = ctx.state.world.yiwen
+    settled = set(yw.settled) if yw is not None else set()
+    rows = store.tales(now) if store is not None else []
+    walked = {int(w["tale"]) for w in store.walks_of(_key(ctx), now)} if store is not None else set()
+    return {"tales": len(rows), "settled": sum(1 for r in rows if str(r["id"]) in settled),
+            "mine": sorted(t for t in walked if str(t) in settled)}
 
 
 def card(ctx) -> dict | None:
@@ -597,12 +683,15 @@ def card(ctx) -> dict | None:
         n = by_id[nid]
         mine = n["by"] == key
         zhupi = int(n["depth"]) == 1
-        words = n["pick"]
+        words = _words(ctx, store, n)
+        text, summary = _scene_text(ctx, n, o)
         scenes.append({
             "node": nid, "depth": int(n["depth"]), "pick": words, "who": n["by_shown"], "zhupi": zhupi,
             "zhupi_text": (SAID.format(words=words) if mine else _line(ctx, "zhupi", tale=w.tale, node=nid, who=n["by_shown"], words=words)) if zhupi else "",
             "echo": "" if mine else _line(ctx, "echo", tale=w.tale, node=nid, pick=words),
-            "luck": rules.LUCK_SEAL.get(n["luck"], ""), "text": list(n["text"]), "summary": "", "hidden": n["hidden"], "replay": not mine,
+            "luck": rules.LUCK_SEAL.get(n["luck"], ""), "text": text, "summary": summary, "hidden": n["hidden"], "replay": not mine,
+            # 異聞四：這一段讀不通、檢舉（看過的人才按得到：走到這一幕就是看過）；words：這一步有沒有玩家的原話可檢舉
+            "report": {"done": sorted(store.reported(nid, key)), "words": bool(n["typed"] or zhupi)},
         })
     here = by_id.get(w.node)
     depth = rules.depth_of(here)
@@ -618,12 +707,14 @@ def card(ctx) -> dict | None:
         for i, label in enumerate(labels):
             kid = kids.get(label)
             if kid is not None:
-                choices.append({"i": i, "label": label, "state": "walked", "by": kid["by_shown"], "steps": steps.get(kid["id"], 0)})
+                choices.append({"i": i, "label": label, "state": "walked", "by": kid["by_shown"], "steps": steps.get(kid["id"], 0),
+                                "shown": _words(ctx, store, kid)})
             else:
                 choices.append({"i": i, "label": label, "state": state, "by": "", "steps": 0})
         for label, kid in kids.items():  # 自己說寫成的那幾幕：各一塊路牌（送 pick "zhupi"＋那一句）
             if kid["typed"] and label not in labels:
-                choices.append({"i": "zhupi", "label": label, "state": "walked", "by": kid["by_shown"], "steps": steps.get(kid["id"], 0), "typed": True})
+                choices.append({"i": "zhupi", "label": label, "state": "walked", "by": kid["by_shown"], "steps": steps.get(kid["id"], 0), "typed": True,
+                                "shown": _words(ctx, store, kid)})
         if state in _CLOSED_LINE:
             typed_state = "locked"
         elif w.tries >= t.typed_tries or store.muted(key, _clock(ctx)):
@@ -639,7 +730,16 @@ def card(ctx) -> dict | None:
         "typed": {"state": typed_state, "max": t.typed_max, "tries_left": max(0, t.typed_tries - w.tries)},
         "done": done, "close": _line(ctx, "close", tale=w.tale, node=w.node) if done else "", "gains": "",
         "left": _left(ctx, nodes), "tree": _tree(ctx, nodes, steps, path, o) if done else None,  # 全圖只在走完的收尾卡上（不先劇透）
+        "verdict": _card_verdict(ctx, store, w) if done else None,  # 異聞四：全圖最上面的定論框（或「眾說・再過幾天」）
     }
+
+
+def _card_verdict(ctx, store, w: YiwenWalk) -> dict | None:
+    row = store.tale(w.tale) if w.tale else None
+    if row is None:
+        return None
+    yw = ctx.state.world.yiwen
+    return _verdict_view(ctx, store, row, _season(ctx), yw.settled.get(str(w.tale)) if yw is not None else None)
 
 
 def _left(ctx, nodes: list[dict]) -> dict:
@@ -653,7 +753,18 @@ def _left(ctx, nodes: list[dict]) -> dict:
 def _tree(ctx, nodes: list[dict], steps: dict, path: list[int], opening: dict) -> dict:
     """全圖（設計 2.3；丙版）：走到底的路、沒人走過的岔路（只有做法，不放正文）。"""
     store = store_of(ctx)
-    return rules.tree(nodes, steps, store.footprints(ctx.state.player.yiwen.tale), path, _key(ctx), list(opening.get("guesses", [])))
+    return _hide_tree(ctx, store, nodes, rules.tree(nodes, steps, store.footprints(ctx.state.player.yiwen.tale), path, _key(ctx),
+                                                     list(opening.get("guesses", []))))
+
+
+def _hide_tree(ctx, store, nodes: list[dict], tree: dict) -> dict:
+    """全圖上被遮的原話換 removed 那一句（異聞四）。"""
+    by_id = {n["id"]: n for n in nodes}
+    for p in tree["paths"]:
+        for st in p["steps"]:
+            st["label"] = _words(ctx, store, by_id[st["node"]])
+        p["label"] = p["steps"][-1]["label"] if p["steps"] else p["label"]
+    return tree
 
 
 # ── 尋異符（設計 7.1：「帶著尋異符｜不帶」那一條；選擇存在 YiwenWalk.seek_on）──
@@ -678,3 +789,397 @@ def set_seek(ctx, on: bool) -> list[str]:
     w = p.yiwen = p.yiwen or YiwenWalk()
     w.seek_on = on
     return [_line(ctx, "seek_on" if on else "seek_off")]
+
+
+# ── 異聞四（第 285 批）：定論、兆頭、逾時收回（世界那一格）──
+
+
+def _place_of(content, loc_id: str) -> str:
+    loc = content.locations.get(loc_id)
+    return loc.name if loc is not None else loc_id
+
+
+def _armies(content) -> tuple[str, ...]:
+    """給邊的兩軍：劇本裡有陣營目標（goals）的陣營（官軍、黃巾）；散人與沒有目標的陣營不算邊（設計 6.3 第 1 條）。"""
+    return tuple(f.id for f in content.scenario.factions if f.goals)
+
+
+def world_step(vehicle, content, world_store, step) -> None:
+    """WORLD_ORDER["step"] 那一格（設計 6.4；總計畫「異聞四」）：①撞見滿 verdict_hours 還沒定論的則定論、給兆頭；②撞見滿 pending_hours
+    還沒寫完的：一幕都沒有的放回開場的名額、有幕的公開。這一格跑在 catch_up_season 的全服交易裡：旁檔的錯一律吞掉記一行（不印誰）、
+    下一步再試，不准撤回全服補算；每一則各自一個 try。先讀後寫：決定只看全服狀態（settled、taken），旁檔的 settled／status 是快取、寫在最後。"""
+    try:
+        world = vehicle.world
+        if not rules.on(content, world) or world.yiwen is None:
+            return
+        store = store_of_world(world_store)
+        if store is None:
+            return
+        season = int(world_store.get_season_number())
+    except Exception:  # noqa: BLE001
+        _log.warning("異聞：世界那一格讀不到季或旁檔，下一步再試", exc_info=True)
+        return
+    t, yw, clock = content.config.yiwen, world.yiwen, rules.season_clock(world, content)
+    try:
+        tales = {int(x["id"]): x for x in store.tales(season)}
+    except Exception:  # noqa: BLE001
+        _log.warning("異聞：旁檔讀不到，下一步再試", exc_info=True)
+        tales = None
+    for opening, claim in list(yw.taken.items()):
+        try:
+            if claim.tale == 0:
+                if clock - claim.at >= t.pending_hours * rules.HOUR:
+                    del yw.taken[opening]  # 一幕都沒寫：放回這一句開場的名額（全服）
+                continue
+            if tales is None:
+                continue
+            row = tales.get(int(claim.tale))
+            if row is None or row["status"] == rules.REMOVED:
+                continue
+            if row["status"] == rules.WALKING and clock - claim.at >= t.pending_hours * rules.HOUR:
+                with _quiet("公開"):
+                    store.set_status(int(claim.tale), rules.OPEN)  # 有幕的照已寫的公開（旁檔；主交易撤回也無害，下一步條件照樣成立）
+            if str(claim.tale) not in yw.settled and clock - claim.at >= t.verdict_hours * rules.HOUR:
+                _settle(vehicle, content, store, row, claim, season, clock)
+        except Exception:  # noqa: BLE001
+            _log.warning("異聞：一則定論失敗，下一步再試", exc_info=True)
+
+
+class _quiet:
+    """旁檔的寫：失敗記一行就算了（決定時從不讀它）。"""
+
+    def __init__(self, what: str):
+        self.what = what
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, exc, tb):
+        if exc is not None and isinstance(exc, Exception):
+            _log.warning("異聞：旁檔寫「%s」失敗，略過", self.what, exc_info=(kind, exc, tb))
+            return True
+        return False
+
+
+def _settle(vehicle, content, store, row: dict, claim: YiwenClaim, season: int, clock: float) -> None:
+    """一則定論（設計 2.3、6.3）：讀旁檔（幕、足跡、陣營）→ 推線與記號（全服，中間不碰旁檔）→ 傳聞、江湖史 → 最後寫旁檔快取。"""
+    t, world = content.config.yiwen, vehicle.world
+    tid = int(row["id"])
+    nodes = store.nodes(tid)
+    feet = store.footprints(tid)
+    leaf = rules.verdict_leaf(nodes, feet, t.fallback_max_per_path)
+    sides = store.leaf_sides(tid, leaf) if leaf is not None else {}
+    o = rules.openings().get(row["opening"], {})
+    place = _place_of(content, row["place"])
+    thing = o.get("thing_word", "")
+    side = rules.omen_side(sides, _armies(content), t.omen_margin, t.omen_min_steps) if leaf is not None else ""
+    answer = ""
+    if leaf is not None:
+        by_id = {n["id"]: n for n in nodes}
+        first = by_id[rules.path_of(nodes, leaf)[0]]
+        answer = _removed_or(first, "words", first["pick"], season, tid)
+    if side:
+        line = core_rules.resolve_trend(content, world, "front", row["place"])
+        if line is not None:
+            goals = next((f.goals for f in content.scenario.factions if f.id == side), {})
+            direction = core_rules.resolve_goals(content, world, goals).get(line, 0)
+            if direction:
+                core_rules.change_trend(vehicle, content, line, direction * t.omen_push)
+    world.yiwen.settled[str(tid)] = YiwenSettled(at=clock, side=side)  # 緊接著推線：推了就一定記了、記了就不會再推
+    table = rules.lines()
+    if leaf is None:
+        rumor = rules.fill(rules.pick_line(table, "no_verdict", season=season, tale=tid, node=0), place=place, thing=thing)
+    elif side:
+        rumor = rules.fill(rules.pick_line(table, "omen", season=season, tale=tid, node=leaf), place=place, thing=thing, answer=answer)
+    else:
+        rumor = rules.fill(rules.pick_line(table, "omen_none", season=season, tale=tid, node=leaf), place=place, thing=thing)
+    core_rules.add_rumor(vehicle, rumor, row["place"], content=content, layer="local", named=False)
+    if leaf is not None:
+        world.chronicle.append(Rumor(time=world.time, text=VERDICT_CHRONICLE.format(title=o.get("title", ""), answer=answer)))
+    with _quiet("定論"):
+        store.settle(tid, node=leaf, side=side, at=clock)
+
+
+def _removed_or(node: dict, target: str, words: str, season: int, tid: int) -> str:
+    """這一處被遮（檢舉到門檻、管理者下架）：換 removed 那一句（不替他猜一個最接近的，設計 3.4）。"""
+    if target in str(node.get("hidden") or "").split():
+        return rules.pick_line(rules.lines(), "removed", season=season, tale=tid, node=node["id"])
+    return words
+
+
+def _words(ctx, store, node: dict) -> str:
+    return _removed_or(node, "words", node["pick"], _season(ctx), int(node["tale"]))
+
+
+def _scene_text(ctx, node: dict, opening: dict) -> tuple[list[str], str]:
+    """一幕畫出來的正文與梗概：遮起來的換 removed，讀不通到門檻的換 summary（不刪原文，旁檔留著）。"""
+    marks = set(str(node.get("hidden") or "").split())
+    tid, nid = int(node["tale"]), node["id"]
+    if "scene" in marks:
+        return [_line(ctx, "removed", tale=tid, node=nid)], ""
+    if "unreadable" in marks:
+        words = _words(ctx, store_of(ctx), node)
+        return [], _line(ctx, "summary", tale=tid, node=nid, who=node["by_shown"], pick=words, thing=opening.get("thing_word", ""))
+    return list(node["text"]), ""
+
+
+def _verdict_view(ctx, store, row: dict, season: int, settled: YiwenSettled | None) -> dict:
+    """定論框那一塊（全圖最上面、異聞錄的卡）：frame（定論了才有）、omen（給了邊才有）、pending（還沒到時間）、unsettled（季末未定）。"""
+    tid = int(row["id"])
+    o = rules.openings().get(row["opening"], {})
+    place, thing = _place_of(ctx.content, row["place"]), o.get("thing_word", "")
+    out = {"frame": None, "omen": None, "pending": None, "unsettled": False, "none": None}
+    done = settled is not None or row["status"] == rules.SETTLED
+    if done:
+        leaf = row["verdict_node"]
+        if leaf is None and settled is not None:  # 快取還沒補：照全服的記號在，現算一次葉子（只給畫面看）
+            leaf = rules.verdict_leaf(store.nodes(tid), store.footprints(tid), _t(ctx).fallback_max_per_path)
+        if leaf is None:
+            out["none"] = _line(ctx, "no_verdict", tale=tid, node=0, place=place, thing=thing)
+            return out
+        nodes = store.nodes(tid)
+        by_id = {n["id"]: n for n in nodes}
+        ids = rules.path_of(nodes, int(leaf))
+        first = by_id.get(ids[0]) if ids else None
+        if first is None:
+            return out
+        n = store.footprints(tid).get(int(leaf), 0)
+        frame = _line(ctx, "verdict", tale=tid, node=int(leaf), place=place, place_word=o.get("place_word", ""), thing=thing,
+                      answer=_words(ctx, store, first), who=first["by_shown"], n=rules.zh_number(n))
+        out["frame"] = frame + VERDICT_WALKERS.format(n=rules.zh_number(n))
+        side = settled.side if settled is not None else (row["verdict_side"] or "")
+        out["omen"] = OMEN_NOTE if side else None
+        out["leaf"] = int(leaf)
+        return out
+    if season != _season(ctx) or bool(ctx.state.world.ended):
+        out["unsettled"] = True
+        out["pending"] = _line(ctx, "unsettled", tale=tid, node=0)
+        return out
+    yw = ctx.state.world.yiwen
+    claim = yw.taken.get(row["opening"]) if yw is not None else None
+    at = claim.at if claim is not None else float(row["discovered_at"])
+    left = at + _t(ctx).verdict_hours * rules.HOUR - _clock(ctx)
+    days = math.ceil(left / rules.DAY) if left > 0 else 0
+    out["days_left"] = days
+    out["pending"] = _line(ctx, "pending", tale=tid, node=0, days=DAYS_LEFT.format(n=rules.zh_number(days)) if days >= 1 and left >= rules.DAY else DAYS_SOON)
+    return out
+
+
+# ── 讀不通、檢舉（設計 5.2、5.3）──
+
+REPORT_TARGETS = ("scene", "words")
+REPORT_KINDS = ("unreadable", "abuse")
+
+
+def report(ctx, nid: int, target: str, kind: str) -> list[str] | None:
+    """按「這一段讀不通」（scene／unreadable）或「檢舉」（scene 或 words／abuse）。只有看過這一幕的人按得到，一人一處一種一次，按了什麼都不給。
+    回 None＝找不到（沒看過、不是這一季、不在）：路由回 404 同一句。"""
+    if not _on(ctx) or target not in REPORT_TARGETS or kind not in REPORT_KINDS or (kind == "unreadable" and target != "scene"):
+        return None
+    store = store_of(ctx)
+    node = store.node(nid) if store is not None else None
+    if node is None:
+        return None
+    row = store.tale(int(node["tale"]))
+    key = _key(ctx)
+    if row is None or int(row["season"]) != _season(ctx) or row["status"] == rules.REMOVED or key not in store.viewers(int(row["id"]), nid):
+        return None
+    if target == "words" and not (node["typed"] or int(node["depth"]) == 1):
+        return None  # 原話只有第一步的答案與自己說的那幾句
+    t = _t(ctx)
+    store.report(tale=int(row["id"]), node=nid, target=target, kind=kind, by=key, at=_clock(ctx))
+    marks = store.marks(nid)
+    n = store.report_count(nid, target, kind)
+    if kind == "unreadable":
+        if n >= t.unreadable_reports and n >= len(store.viewers(int(row["id"]), nid)) * t.unreadable_share:
+            store.set_marks(nid, add=("unreadable",))
+    elif n >= t.abuse_hide_reports and f"keep:{target}" not in marks:
+        store.set_marks(nid, add=(target,))  # 先遮起來，等管理者看
+    return [_line(ctx, "reported", tale=int(row["id"]), node=nid)]
+
+
+# ── 管理者（管理頁「異聞檢舉」）──
+
+
+def admin_reports(ctx) -> list[dict]:
+    """還沒處理的檢舉，一處一筆：哪一則、哪一幕、原文（遮了也給管理者看）、幾個人、遮了沒、寫的人現在禁不禁寫。"""
+    if not ctx.is_admin() or not _on(ctx):
+        return []
+    store = store_of(ctx)
+    if store is None:
+        return []
+    out = []
+    clock = _clock(ctx)
+    for r in store.open_reports():
+        node = store.node(int(r["node"]))
+        row = store.tale(int(r["tale"]))
+        if node is None or row is None:
+            continue
+        o = rules.openings().get(row["opening"], {})
+        out.append({"node": node["id"], "tale": row["id"], "target": r["target"], "count": int(r["n"]), "title": o.get("title", ""),
+                    "place": _place_of(ctx.content, row["place"]), "season": int(row["season"]), "depth": int(node["depth"]),
+                    "who": node["by_shown"], "words": node["pick"], "text": list(node["text"]),
+                    "hidden": r["target"] in set(str(node["hidden"] or "").split()), "removed": row["status"] == rules.REMOVED,
+                    "muted": store.muted(node["by"], clock)})
+    return out
+
+
+def _admin_note(ctx, lines: list[str]) -> list[str]:
+    ctx._write(ADMIN_TITLE, lines)  # 都寫管理者的江湖紀錄（設計 5.3）
+    return lines
+
+
+def admin_remove(ctx, nid: int, target: str) -> list[str]:
+    if not ctx.is_admin():
+        return [ADMIN_ONLY]
+    store = store_of(ctx)
+    if store is None or target not in REPORT_TARGETS or store.node(nid) is None:
+        return [ADMIN_DONE["none"]]
+    store.set_marks(nid, add=(target,), drop=(f"keep:{target}",))
+    n = store.resolve(nid, target, "remove")
+    return _admin_note(ctx, [ADMIN_DONE[target].format(n=n)])
+
+
+def admin_remove_tale(ctx, tid: int) -> list[str]:
+    """下架整則：不再撞得見、異聞錄只留標題；走在半路的人下次同步時放手（valid 看 REMOVED）；兆頭已給的不收回。"""
+    if not ctx.is_admin():
+        return [ADMIN_ONLY]
+    store = store_of(ctx)
+    row = store.tale(tid) if store is not None else None
+    if row is None:
+        return [ADMIN_DONE["none"]]
+    store.set_status(tid, rules.REMOVED)
+    n = store.resolve_tale(tid, "remove")
+    title = rules.openings().get(row["opening"], {}).get("title", "")
+    return _admin_note(ctx, [ADMIN_DONE["tale"].format(title=title, n=n)])
+
+
+def admin_keep(ctx, nid: int, target: str) -> list[str]:
+    if not ctx.is_admin():
+        return [ADMIN_ONLY]
+    store = store_of(ctx)
+    if store is None or target not in REPORT_TARGETS or store.node(nid) is None:
+        return [ADMIN_DONE["none"]]
+    store.set_marks(nid, add=(f"keep:{target}",), drop=(target,))
+    n = store.resolve(nid, target, "keep")
+    return _admin_note(ctx, [ADMIN_DONE["keep"].format(n=n)])
+
+
+def admin_mute(ctx, name: str, days: float | None) -> list[str]:
+    """禁某人寫異聞 days 天（季鐘；None 照 mute_days_default，0 是解開）：撞見照樣撞見，自己說與開岔路灰掉。"""
+    if not ctx.is_admin():
+        return [ADMIN_ONLY]
+    store = store_of(ctx)
+    if store is None:
+        return [ADMIN_DONE["none"]]
+    try:
+        target = CharacterStore(ctx.world.db).load(name)
+    except Exception:  # noqa: BLE001  讀不懂的舊存檔：當作找不到
+        target = None
+    if target is None:
+        return [ADMIN_DONE["who"].format(name=name)]
+    key, shown = name_key(target.player.name), target.player.name
+    days = _t(ctx).mute_days_default if days is None else float(days)
+    if days <= 0:
+        store.unmute(key)
+        return _admin_note(ctx, [ADMIN_DONE["unmute"].format(name=shown)])
+    store.mute(key, _clock(ctx) + days * rules.DAY, by=_key(ctx), at=_clock(ctx))
+    return _admin_note(ctx, [ADMIN_DONE["mute"].format(name=shown, days=rules.zh_number(int(days)) if days == int(days) else days)])
+
+
+# ── 異聞錄（/api/yiwen/book、/api/yiwen/tale/{tid}；設計 2.4）──
+
+
+def _card_path(ctx, store, row: dict, view: dict) -> int | None:
+    """卡上那一條（朱批與定論只取算數的路，設計 4.5）：定論那條；沒定論取足跡最多而且算數的那條；都不算數是 None。"""
+    if view.get("leaf") is not None:
+        return int(view["leaf"])
+    tid = int(row["id"])
+    return rules.verdict_leaf(store.nodes(tid), store.footprints(tid), _t(ctx).fallback_max_per_path)
+
+
+def book(ctx, season: int | None = None) -> dict | None:
+    """這一季（或往季）的每一則一張卡：標題、地點、開場那一句、朱批（算數的那條路第一步）、走過幾人、定論或還有幾天、季末未定、撤下。
+    卡上不放任何一幕的正文（正文只在全圖裡、只給自己走過的）。"""
+    if not _on(ctx):
+        return None
+    store = store_of(ctx)
+    now = _season(ctx)
+    season = now if season is None else int(season)
+    out = {"season": season, "current": season == now, "tales": [], "past": [x for x in (store.seasons() if store else []) if x < now]}
+    if store is None:
+        return out
+    yw = ctx.state.world.yiwen
+    walked = {int(w["tale"]) for w in store.walks_of(_key(ctx), season)}
+    out["past_brief"] = [_past_brief(ctx, store, x) for x in sorted(out["past"], reverse=True)]
+    for row in store.tales(season):
+        tid = int(row["id"])
+        o = rules.openings().get(row["opening"], {})
+        card_out = {"tid": tid, "title": o.get("title", ""), "place_name": _place_of(ctx.content, row["place"]),
+                    "kind_word": rules.KINDS.get(_kind(ctx, row["place"]), ""), "removed": row["status"] == rules.REMOVED}
+        if card_out["removed"]:
+            card_out["removed_line"] = _line(ctx, "tale_removed", tale=tid, node=0)
+            out["tales"].append(card_out)
+            continue
+        settled = yw.settled.get(str(tid)) if (yw is not None and season == now) else None
+        view = _verdict_view(ctx, store, row, season, settled)
+        leaf = _card_path(ctx, store, row, view)
+        zhupi = None
+        if leaf is not None:
+            nodes = store.nodes(tid)
+            ids = rules.path_of(nodes, leaf)
+            first = next((n for n in nodes if n["id"] == ids[0]), None)
+            if first is not None:
+                zhupi = {"who": first["by_shown"], "words": _words(ctx, store, first)}
+        card_out.update({"hook": o.get("hook", ""), "zhupi": zhupi, "walkers": sum(store.footprints(tid).values()), "mine": tid in walked,
+                         "complete": leaf is not None,
+                         "verdict": view["frame"], "none": view["none"], "omen": view["omen"], "pending": view["pending"],
+                         "days_left": view.get("days_left"), "unsettled": view["unsettled"]})
+        out["tales"].append(card_out)
+    return out
+
+
+def _past_brief(ctx, store, season: int) -> dict:
+    """往季那一列（第 286 批，照畫面甲版）：幾則現世、幾則有定論、第一則定論的框（沒有就空）。"""
+    rows = [r for r in store.tales(season) if r["status"] != rules.REMOVED]
+    done = [r for r in rows if r["status"] == rules.SETTLED and r["verdict_node"] is not None]
+    frame = _verdict_view(ctx, store, done[0], season, None)["frame"] if done else None
+    return {"season": season, "tales": len(rows), "settled": len(done), "frame": frame}
+
+
+def tale_view(ctx, tid: int) -> dict | None:
+    """點進一則：定論框與全圖；這一季、自己走過的那幾幕才給正文（設計 2.4；評審 8）。往季只有定論框與全圖。撤下的只有標題。None＝找不到。"""
+    if not _on(ctx):
+        return None
+    store = store_of(ctx)
+    row = store.tale(int(tid)) if store is not None else None
+    if row is None or row["status"] == rules.WALKING and row["discoverer"] != _key(ctx):
+        return None
+    o = rules.openings().get(row["opening"], {})
+    out = {"tid": int(row["id"]), "title": o.get("title", ""), "place_name": _place_of(ctx.content, row["place"]),
+           "season": int(row["season"]), "removed": row["status"] == rules.REMOVED}
+    if out["removed"]:
+        out["removed_line"] = _line(ctx, "tale_removed", tale=int(row["id"]), node=0)
+        return out
+    season, now, key = int(row["season"]), _season(ctx), _key(ctx)
+    yw = ctx.state.world.yiwen
+    view = _verdict_view(ctx, store, row, season, yw.settled.get(str(row["id"])) if (yw is not None and season == now) else None)
+    nodes = store.nodes(int(row["id"]))
+    walk = store.walk(int(row["id"]), key) if season == now else None
+    mine = list(walk["path"]) if walk is not None else []
+    tree = _hide_tree(ctx, store, nodes, rules.tree(nodes, store.steps(int(row["id"])), store.footprints(int(row["id"])), mine, key,
+                                                  list(o.get("guesses", []))))
+    by_id = {n["id"]: n for n in nodes}
+    for p in tree["paths"]:
+        for st in p["steps"]:
+            if st["node"] in mine:
+                text, summary = _scene_text(ctx, by_id[st["node"]], o)
+                st["text"], st["summary"] = text, summary
+    leaf = _card_path(ctx, store, row, view)
+    zhupi = None
+    if leaf is not None:
+        first = by_id.get(rules.path_of(nodes, leaf)[0])
+        zhupi = {"who": first["by_shown"], "words": _words(ctx, store, first)} if first else None
+    out.update({"hook": o.get("hook", ""), "zhupi": zhupi, "verdict_frame": view["frame"], "none": view["none"], "omen_line": view["omen"],
+                "pending": view["pending"], "unsettled": view["unsettled"], "tree": tree})
+    return out

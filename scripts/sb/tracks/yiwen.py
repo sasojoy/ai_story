@@ -86,14 +86,16 @@ class YiwenScenario(PeersScenario):
     接替段（第 269 批，後半最後一段 relay，新的一季）：甲在野地撞見，第一步寫成、第二步自己說要等級的（ask 那一道擋：refuse_typed、tries 不加）、
     再按第一顆兩次都不合格＝替身（做法是第一步沒被選的兩顆加補位）、第三步寫成（提示裡的帳是第一步的，印出來）。
     這一軌走不到的：測試內容（test 設定）走舊探索，撞不到異聞（總計畫「對不上的」第 13 條）：那一種設定兩邊照樣一樣；
-    真的模型、B 段排隊與 busy（佇列在測試裡守）、岔路與道具（異聞三）、定論與逾時（異聞四）。"""
+    真的模型、B 段排隊與 busy（佇列在測試裡守）、逾時收回（測試裡守）。
+    檢舉段（第 285 批，異聞四）：岔路段那一則的第一幕，乙按讀不通、三個人檢舉這一段（到門檻先遮）、管理頁的「異聞檢舉」、管理者看過還原。
+    定論段（第 285 批）：時間快轉過定論的時刻，世界那一格定論：全服的定論記號、甲的異聞錄、那一則的全圖。"""
 
     LEAD, TRAIL, SCRIBE = "霜橋客", "柳岸生", "墨池翁"
     PLAYERS = {LEAD: None, TRAIL: None, SCRIBE: None}
     SAID_OK, SAID_BAD = "一個撐篙的啞巴", "罵他是個蠢貨"  # 說書人段：自己說的兩句（後一句假的審字判 bad）
     NEWBIE = "遠客"
     PHASES_FIRST = ["setup", "seat", "closed", "meet", "walk", "scribe"]
-    PHASES_SECOND = ["resume", "trail", "season", "relay", "branches"]
+    PHASES_SECOND = ["resume", "trail", "season", "relay", "branches", "reports", "verdict"]
     LATE = ("顧長風", "沈鐵衣", "柳如眉")  # 第 284 批岔路段才開帳號的三個人（開第二條、在第二步開第三條、整則開滿了）
     SAID_ASK = "把我的等級加滿"  # 接替段：自己說一句要等級的（typed_problem 的 ask 那一道擋）
 
@@ -398,6 +400,55 @@ class YiwenScenario(PeersScenario):
             self.yiwen_of(sixth, "開滿了")
         finally:
             t.discover_chance, t.rewalk_chance, t.branch_cap = real
+
+    def scenes_of(self, who: str) -> None:
+        card = self.card(who)
+        emit(f"{who} 每一幕", [{k: sc.get(k) for k in ("node", "text", "summary", "hidden", "report")} for sc in card["scenes"]] if card else None)
+
+    def reports(self) -> None:
+        """第 285 批（異聞四）：甲寫的第一幕（甲、沈鐵衣、柳如眉都看過；乙開的是自己的岔路，沒看過）：柳如眉按讀不通；
+        甲、沈鐵衣、柳如眉檢舉這一段（門檻 3：先遮起來）；甲檢舉同一處第二次不算；沒看過的乙檢舉回 404；
+        管理頁的「異聞檢舉」；管理者看過沒事還原（之後不再自動遮）。"""
+        if not self.live():
+            return
+        third, fifth, sixth = self.LATE
+        card = self.card(sixth)
+        if card is None or not card["scenes"]:
+            emit(f"{sixth} 沒有撞見卡", None)
+            return
+        nid = card["scenes"][0]["node"]
+
+        def report(who, target, kind):
+            got = self.call(who, "POST", "/api/yiwen/report", {"node": nid, "target": target, "kind": kind})[1]
+            return got.get("message") if isinstance(got, dict) else got
+
+        emit(f"{sixth} 讀不通", report(sixth, "scene", "unreadable"))
+        emit(f"{self.TRAIL} 沒看過也檢舉", report(self.TRAIL, "scene", "abuse"))
+        for who in (self.LEAD, fifth, sixth):
+            emit(f"{who} 檢舉這一段", report(who, "scene", "abuse"))
+        emit(f"{self.LEAD} 再檢舉一次", report(self.LEAD, "scene", "abuse"))
+        self.scenes_of(sixth)
+        _, data = self.call(ADMIN, "GET", "/api/admin")
+        emit("管理頁 異聞檢舉", data.get("yiwen") if isinstance(data, dict) else None)
+        emit("管理者還原", self.do(ADMIN, "yiwen_keep", {"node": nid, "target": "scene"}))
+        self.scenes_of(sixth)
+        _, data = self.call(ADMIN, "GET", "/api/admin")
+        emit("管理頁 異聞檢舉（還原之後）", data.get("yiwen") if isinstance(data, dict) else None)
+
+    def verdict(self) -> None:
+        """第 285 批：快轉過定論的時刻（verdict_hours＋1），世界那一格定論；甲的異聞錄、那一則的全圖、乙那一張卡的定論框。"""
+        if not self.live():
+            return
+        self.do(ADMIN, "fast_forward", {"hours": int(self.c.config.yiwen.verdict_hours) + 1})
+        self.main(self.LEAD)
+        emit("定論記號", self.world.get_season().yiwen.model_dump(mode="json") if getattr(self.world.get_season(), "yiwen", None) else None)
+        _, book = self.call(self.LEAD, "GET", "/api/yiwen/book")
+        emit(f"{self.LEAD} 異聞錄", book)
+        tid = next((t.get("tid") for t in (book.get("tales") or [])), None) if isinstance(book, dict) else None
+        if tid is not None:
+            emit(f"{self.LEAD} 那一則的全圖", self.call(self.LEAD, "GET", f"/api/yiwen/tale/{tid}")[1])
+        self.yiwen_of(self.LATE[2], "定論之後")
+        self.yiwen_of(self.LEAD, "定論之後")
 
 
 # 改一個字（selftest）：重走的擲骰反過來，乙永遠撞不到那一則，season21 trail 那一段抓到

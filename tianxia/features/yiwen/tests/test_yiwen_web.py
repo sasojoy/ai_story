@@ -12,7 +12,7 @@ import webharness
 
 pytestmark = pytest.mark.skipif(webharness.NODE is None, reason="沒有 node，前端畫面測試略過")
 NAMES_START = 'wholeApp(["S", '
-DRIVER = PROLOGUE_DRIVER.replace(NAMES_START, 'wholeApp(["S", "yiwenCard", "yiwenScene", "yiwenClose", "yiwenWait", "yiwenTrack", "ywSigns", "ywSayBox", "yiwenForm", "ywStep", "yiwenMap", "yiwenSeek", ')
+DRIVER = PROLOGUE_DRIVER.replace(NAMES_START, 'wholeApp(["S", "yiwenCard", "yiwenScene", "yiwenClose", "yiwenWait", "yiwenTrack", "ywSigns", "ywSayBox", "yiwenForm", "ywStep", "yiwenMap", "yiwenSeek", "yiwenAdminHtml", "ywVerdict", "yiwenBookEntryHtml", "yiwenHallHtml", "ywBookCard", "ywBookList", "ywBookTale", "ywBookDot", ')
 BAD = '<img src=x onerror="alert(1)">&\'"{who}'
 
 
@@ -310,3 +310,112 @@ def test_seek_strip_only_with_charm():
     assert re.search(r'class="yw-seg on" data-act="yw-seek" data-on="1"', on) and 'data-on="0" aria-pressed="false"' in on
     off = run(f"return H.yiwenSeek({_js({'have': 1, 'on': False, 'left': 0, 'closed': True})});")
     assert re.search(r'class="yw-seg on" data-act="yw-seek" data-on="0"', off) and "撞不見新的怪事" in off
+
+
+# ── 異聞四（第 285 批）：定論框、讀不通與檢舉、管理頁清單 ──
+
+
+def test_verdict_frame_double_line_and_seal():
+    v = {"frame": "汝南荒野山道霧裡的身影，原是「官軍」。——陸三刀說的，此地從此這麼傳。五人走過這條路。", "omen": "這一帶的人都說，這是個好兆頭。",
+         "pending": None, "none": None, "unsettled": False}
+    html = run(f"return H.yiwenMap({_js(_card(done=True, tree=_tree(), left={'branches': 1, 'mine': 1}, verdict=v))});")
+    assert 'class="yw-verdict"' in html and "yw-seal solid" in html and "定論" in html and "好兆頭" in html
+    pending = run(f"return H.ywVerdict({_js({'frame': None, 'pending': '此地眾說紛紜。再過兩天，足跡最多的那條路成為定論。'})});")
+    assert "yw-verdict pending" in pending and "眾說" in pending and "再過兩天" in pending
+    bad = run(f"return H.ywVerdict({_js({'frame': BAD})});")
+    assert "<img" not in bad and "&lt;img" in bad
+
+
+def test_scene_report_row_and_more():
+    sc = _scene(report={"done": [], "words": True})
+    html = run(f"return H.yiwenScene({_js(sc)});")
+    assert "這一段讀不通" in html and 'data-kind="unreadable"' in html and "檢舉這一段" not in html  # 檢舉收在「⋯」裡
+    opened = run(f"return H.yiwenScene({_js(sc)});", S={"ywRep": 7})
+    assert "檢舉這一段" in opened and "檢舉這一句話" in opened
+    done = run(f"return H.yiwenScene({_js(_scene(report={'done': ['scene:unreadable'], 'words': False}))});", S={"ywRep": 7})
+    assert "已說讀不通" in done and "disabled" in done and "檢舉這一句話" not in done
+    assert "讀不通" not in run(f"return H.yiwenScene({_js(_scene())});")  # 等待頁那種沒有 report 的不畫
+
+
+def test_summary_replaces_text():
+    html = run(f"return H.yiwenScene({_js(_scene(text=[], summary='有人在這裡選了「官軍」，身影的事從此多了一種說法。'))});")
+    assert 'class="yw-sum"' in html and "多了一種說法" in html
+
+
+def test_hidden_words_on_sign_send_original():
+    choices = [{"i": "zhupi", "label": "原來那句", "shown": "此處字跡漫漶，看不清了。", "state": "walked", "by": "乙", "steps": 1, "typed": True}]
+    html = run(f"return H.ywSigns({_js(_card(choices=choices))});")
+    assert "此處字跡漫漶" in html and 'data-label="原來那句"' in html and "「原來那句」" not in html
+
+
+def test_admin_list_draws_and_escapes():
+    rows = [{"node": 9, "tale": 3, "target": "words", "count": 3, "title": "霧裡的身影", "place": "汝南荒野", "season": 2, "depth": 1,
+             "who": BAD, "words": BAD, "text": [BAD], "hidden": True, "removed": False, "muted": True}]
+    html = run(f"return H.yiwenAdminHtml({_js(rows)});")
+    assert "<img" not in html and "&lt;img" in html
+    assert 'data-op="yiwen_remove_words"' in html and 'data-op="yiwen_keep"' in html and 'data-op="yiwen_remove_tale"' in html
+    assert 'data-tid="3"' in html and "解開禁寫" in html and "已先遮" in html
+
+
+# ── 異聞錄（第 286 批）──
+
+def _tale_card(**over):
+    t = {"tid": 3, "title": "霧裡的身影", "place_name": "潁川郊野", "kind_word": "野", "removed": False, "hook": "前面濃霧瀰漫⋯",
+         "zhupi": {"who": "陸三刀", "words": "一隻會背兵法的鵝"}, "walkers": 4, "verdict": None, "none": None, "omen": None,
+         "pending": "此地眾說紛紜。再過兩天，足跡最多的那條路成為定論。", "days_left": 2, "unsettled": False}
+    t.update(over)
+    return t
+
+
+def test_book_entry_only_when_yiwen_runs_and_dot_for_fresh_verdict():
+    assert run("return H.yiwenBookEntryHtml({});") == ""
+    m = {"yiwen": {"card": None, "seek": None, "book": {"tales": 3, "settled": 1, "mine": [3]}}}
+    html = run(f"return H.yiwenBookEntryHtml(H.S.main) + '|' + H.ywBookDot();", S={"main": m})
+    assert "異聞錄" in html and "這一季 3 則・定論 1 則" in html and 'data-act="yw-book"' in html
+    assert 'class="dot"' in html and html.endswith("|true")
+    hall = run(f"return H.yiwenHallHtml(H.S.main);", S={"main": m})
+    assert 'class="jw-hall yw-hall"' in hall and 'data-act="yw-book"' in hall
+    none = {"yiwen": {"card": None, "seek": None, "book": {"tales": 0, "settled": 0, "mine": []}}}
+    html = run(f"return H.yiwenBookEntryHtml(H.S.main) + '|' + H.ywBookDot();", S={"main": none})
+    assert "這一季的怪事都記在這裡" in html and 'class="dot"' not in html and html.endswith("|false")
+
+
+def test_book_card_pending_verdict_removed_and_escapes():
+    pend = run(f"return H.ywBookCard({_js(_tale_card(complete=True, mine=False))});")
+    assert "眾說" in pend and "還有2天定論" in pend and 'data-act="yw-book-tale" data-tid="3"' in pend and "4 人走過" in pend
+    assert "一隻會背兵法的鵝" in pend and "—— 陸三刀 說的" in pend and "yw-verdict" not in pend
+    assert "未竟" in run(f"return H.ywBookCard({_js(_tale_card(complete=False))});")
+    assert "你走過" in run(f"return H.ywBookCard({_js(_tale_card(complete=True, mine=True))});")
+    done = run(f"return H.ywBookCard({_js(_tale_card(verdict='潁川郊野的人都說⋯', pending=None, complete=True))});")
+    assert "yw-verdict" in done and "潁川郊野的人都說" in done and "還有" not in done
+    gone = run(f"return H.ywBookCard({_js(_tale_card(removed=True, removed_line='此則已撤。'))});")
+    assert "此則已撤。" in gone and "yw-book-tale" not in gone and "前面濃霧" not in gone
+    bad = run(f"return H.ywBookCard({_js(_tale_card(zhupi={'who': BAD, 'words': BAD}, title=BAD))});")
+    assert "<img" not in bad and "&lt;img" in bad
+
+
+def test_book_list_empty_order_and_past_seasons():
+    now = run(f"return H.ywBookList({_js({'data': {'season': 2, 'current': True, 'tales': [], 'past': [], 'past_brief': []}})});")
+    assert "這一季還沒有人撞見怪事。四處探索" in now and "往季" not in now
+    tales = [_tale_card(tid=1, title="甲則", verdict="定了", pending=None), _tale_card(tid=2, title="乙則")]
+    brief = [{"season": 1, "tales": 26, "settled": 19, "frame": "破祠壁上的泥臉⋯"}]
+    many = run(f"return H.ywBookList({_js({'data': {'season': 2, 'current': True, 'tales': tales, 'past': [1], 'past_brief': brief}})});")
+    assert many.index("乙則") < many.index("甲則")  # 定論了的排後面
+    assert "2 則現世" in many and 'data-act="yw-book-season" data-season="1"' in many and "26 則現世・19 則有定論" in many and "破祠壁上的泥臉" in many
+    past = run(f"return H.ywBookList({_js({'data': {'season': 1, 'current': False, 'tales': [], 'past': []}})});")
+    assert "那一季沒有留下異聞。" in past and "回本季" in past
+
+
+def test_book_tale_reread_only_my_steps():
+    tale = {"tid": 3, "title": "霧裡的身影", "place_name": "潁川郊野", "season": 2, "removed": False, "hook": "前面濃霧瀰漫⋯",
+            "verdict_frame": "潁川郊野的人都說⋯", "omen_line": None, "none": None, "pending": None, "unsettled": False,
+            "tree": {"paths": [
+                {"leaf": 3, "label": "跟牠拜把子", "by": "陸三刀", "own": True, "first": True, "walkers": 2, "mine": True,
+                 "steps": [{"node": 1, "depth": 1, "label": "一隻鵝", "by": "陸三刀", "typed": True, "steps": 2, "text": ["那鵝昂起頭。"], "summary": ""}]},
+                {"leaf": 6, "label": "悄悄走開", "by": "陸小滿", "own": False, "first": False, "walkers": 1, "mine": False,
+                 "steps": [{"node": 4, "depth": 1, "label": "黃巾", "by": "陸小滿", "typed": False, "steps": 1}]}], "unwalked": []}}
+    closed = run(f"return H.ywBookTale({_js(tale)});", S={"ywBook": {'open': True, 'data': {'current': True}, 'read': {}}})
+    assert "定論" in closed and 'data-act="yw-book-read" data-node="1"' in closed and 'data-node="4"' not in closed
+    assert "那鵝昂起頭" not in closed and "重讀這一幕" in closed and "朱色的是你走過的路" in closed
+    opened = run(f"return H.ywBookTale({_js(tale)});", S={"ywBook": {'open': True, 'data': {'current': True}, 'read': {'1': True}}})
+    assert "那鵝昂起頭" in opened and "收起來" in opened

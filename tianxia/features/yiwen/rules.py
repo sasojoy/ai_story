@@ -37,6 +37,7 @@ LINE_GROUPS: dict[str, int] = {
     "fallback_options": 3, "close": 3, "verdict": 3, "no_verdict": 2, "pending": 1, "omen": 3, "omen_none": 2, "discover_rumor": 2,
     "busy": 2, "refuse_typed": 3, "taken": 1, "full_paths": 1, "full": 1, "removed": 2, "gone": 1, "drop": 1, "locked": 1,
     "full_here": 1, "mine_here": 1, "paid_retry": 1, "seek_none": 1, "seek_on": 1, "seek_off": 1,  # 異聞三（第 284 批）
+    "reported": 1, "unsettled": 1, "tale_removed": 1,  # 異聞四（第 285 批）
 }
 # 每組的填空（驗證：只能用這幾個、填得進去）
 LINE_SLOTS: dict[str, set[str]] = {
@@ -129,6 +130,45 @@ def counts(path: list[int], nodes: list[dict], cap: int) -> bool:
     """一條路算不算數：替身超過 fallback_max_per_path 幕的不算（不能成為定論、不露正文；異聞四用）。"""
     by_id = {n["id"]: n for n in nodes}
     return sum(1 for nid in path if by_id.get(nid, {}).get("fallback")) <= cap
+
+
+def verdict_leaf(nodes: list[dict], footprints: dict[int, int], cap: int) -> int | None:
+    """定論那一條路的葉子（設計 2.3；評審焦點 5）：走到第三步、算數（rules.counts）的葉子裡足跡最多的，同數照開路早的（created_at、id）；
+    沒有一條走完而且算數的路回 None（無定論）。"""
+    by_id = {n["id"]: n for n in nodes}
+    best = []
+    for leaf in leaves(nodes):
+        ids = path_of(nodes, leaf)
+        if len(ids) < DEPTH or not footprints.get(leaf) or not counts(ids, nodes, cap):
+            continue
+        opener = next((by_id[nid] for nid in ids if by_id[nid]["branch"]), by_id[ids[0]])
+        best.append((-int(footprints[leaf]), float(opener["created_at"]), leaf))
+    return min(best)[2] if best else None
+
+
+def omen_side(sides: dict[str, int], armies: tuple[str, ...], margin: int, least: int) -> str:
+    """定論那條路上兩軍的足跡誰多給誰（設計 6.3 第 1 條）：差不到 margin、或那條路的足跡少於 least 回 ""（沒有一邊拿到）。
+    散人與其他陣營的足跡只算總數、不算邊。"""
+    if sum(sides.values()) < least or len(armies) < 2:
+        return ""
+    ranked = sorted(((int(sides.get(a, 0)), a) for a in armies), reverse=True)
+    return ranked[0][1] if ranked[0][0] - ranked[1][0] >= margin else ""
+
+
+def zh_number(n: int) -> str:
+    """足跡數寫成中文數字（定論框的 {n}；句子裡不出現阿拉伯數字）。"""
+    digits = "零一二三四五六七八九"
+    n = max(0, int(n))
+    if n < 10:
+        return digits[n]
+    if n < 100:
+        tens, ones = divmod(n, 10)
+        return ("" if tens == 1 else digits[tens]) + "十" + (digits[ones] if ones else "")
+    if n < 1000:
+        hund, rest = divmod(n, 100)
+        tail = "" if rest == 0 else ("零" + digits[rest] if rest < 10 else ("一" + zh_number(rest) if rest < 20 else zh_number(rest)))
+        return digits[hund] + "百" + tail
+    return "千餘"
 
 
 def depth_of(node: dict | None) -> int:
