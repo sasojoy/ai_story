@@ -80,7 +80,7 @@
 - 入口：見聞頁「江湖史」最上面一塊（舊排法 `web/app.js` 的 `pageNews` 問 `yiwenBookEntryHtml`，見聞頁重排 `web/jianwen.js` 的匾那一排問 `yiwenHallHtml`，都是 `typeof` 掛鉤，跟凌煙閣、論劍壁同一個做法）。字是 `main.yiwen.book`（`actions.book_brief`：這一季幾則、定論幾則、`mine`＝自己走過、已經定論的那幾則）。
 - 點開蓋一整頁 `#yw-bk`（不放進 `/api/main`，走 `GET /api/yiwen/book[?season=]`、`/api/yiwen/tale/{tid}`）：一季一本，每則一張卡（地點、開場、朱批、走過幾人、定論或眾說還有幾天、撤下只留標題）；往季有季別的籤。點進一則是定論框＋全圖，自己走過的幾步可以「重讀這一幕」（只有這一季；往季只留定論與路）。
 - 紅點：`registerDot({ at: "news", sub: "chronicle" })`，`mine` 裡還沒點開看過定論的那幾則；看過的記在瀏覽器 `tianxia.ywSeen`（存不了就這一頁記著）。
-- 開場：`content/yiwen_openings.json` 滿三十句（前五句設計 3.1 樣例，後二十五句雲端草擬、全部待 joy 潤）；六種地點各三句以上，`check_content` 不再警告。
+- 開場：`content/yiwen_openings.json` 滿三十句（前五句設計 3.1 樣例，後二十五句雲端草擬、Joy 2026-12-01「照用」定稿）；六種地點各三句以上，`check_content` 不再警告。
 - 測試：`test_yiwen_web.py` 多四條（入口與紅點、卡、季別與空的、重讀只有自己走過的）、`test_yiwen_reports.py::test_book_brief_counts_and_marks_my_settled_tales`、`test_yiwen_content.py::test_real_content_files_pass` 改成沒有警告。
 
 ## 欄位與旁檔
@@ -89,7 +89,7 @@
 - `WorldState.yiwen_on: bool`（QUIET）、`WorldState.yiwen: YiwenWorld | None`（QUIET、None 起家、第一次要寫才建：名額 `taken`、每天的數 `free_day`／`free_today`、定論記號 `settled`〔異聞四〕）。關著的季、沒人撞見的季存檔一個鍵都不多。
 - 旁檔 `<db stem>-yiwen.sqlite`（`store.py`；表 tales、nodes、walks、reports、mutes〔後兩張第 285 批起寫〕）：第一次真的要寫才建（第 251 批：發掘者說了第一步、開則那一下；沒人撞見過、撞見了還沒走第一步都沒有這個檔，關著一個檔都不建）；讀的時候檔不在當成空、不建；寫過之後檔被刪，下一次寫重建表。`scripts/backup_db.py` 的 `SIDE_FILES`、`scripts/sb/harness.py::_wipe_db` 都帶它。記憶體世界（沒有資料庫）異聞不開。
 - 撤回後接回（第 251 批）：旁檔不跟主交易同一筆。發掘者第一步寫進旁檔（開則＋第一幕）之後主交易撤回（存檔失敗、行程被砍），存檔的 `w.tale` 回到 0、旁檔卻留著那一則 `walking`：再按時 `actions._reattach` 照旁檔那一列（同季、同開場、發掘者是自己的鍵、沒被拿掉）接回——`w.tale` 指回去，已在旁檔的幕走重放（不重寫、不另開一則，獎勵照 `paid_scenes` 一幕一次、給重放的量），世界名額那一格有就補上 `tale`、沒有就補記一格，不重複記；之後照常走完、那一列補上 `finished_at`。那一則是別人的，照舊「有人比你先一步」。
-- 內容檔包自己讀（`rules.FILES`）：`content/yiwen_openings.json`（三十句，第 286 批滿；全部待 joy 潤）、`content/yiwen_lines.json`（3.3 的模板句，加 `gone`、`drop`、`locked`）。測試內容十八句在 `tests/data/yiwen_openings.json`（不放 `tests/content/`），`yiwen_kit.use_test_lines` 換。
+- 內容檔包自己讀（`rules.FILES`）：`content/yiwen_openings.json`（三十句，第 286 批滿；Joy 2026-12-01 定稿）、`content/yiwen_lines.json`（3.3 的模板句，加 `gone`、`drop`、`locked`）。測試內容十八句在 `tests/data/yiwen_openings.json`（不放 `tests/content/`），`yiwen_kit.use_test_lines` 換。
 
 ## 讀別包的欄位
 

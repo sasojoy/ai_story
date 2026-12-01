@@ -1,5 +1,5 @@
 {
-  "_note": "異聞的開場（前五句是設計 3.1 的樣例，後二十五句第 286 批雲端草擬，一季三十則）。全部待 joy 潤。kinds 是探索的六種地點：town temple ford wild hill camp。",
+  "_note": "異聞的開場（前五句是設計 3.1 的樣例，後二十五句第 286 批雲端草擬，一季三十則）。Joy 2026-12-01「照用」定稿。kinds 是探索的六種地點：town temple ford wild hill camp。",
   "openings": [
     {"id": "fog_figure", "title": "霧裡的身影", "kinds": ["wild", "hill"], "hook": "前面濃霧瀰漫，隱約看到一個身影⋯",
      "guesses": ["官軍", "黃巾", "迷路的老人"], "place_word": "山道霧裡", "thing_word": "身影", "frame": ""},
