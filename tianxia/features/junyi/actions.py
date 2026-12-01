@@ -348,7 +348,7 @@ def speak_request(ctx, text: str, form_arg: str = "") -> judge.SpeakRequest | li
     fig = ctx.content.figures[sd["host"]]
     ch = ctx.content.characters.get(fig.character) if fig.character else None
     return judge.SpeakRequest(
-        meeting=m["id"], side=side_of(ctx) or "", host=fig.name, host_desc=(getattr(ch, "situation", "") or getattr(ch, "desc", "") or "")[:80],
+        meeting=m["id"], side=side_of(ctx) or "", host=fig.name, host_desc=(sd.get("host_desc") or getattr(ch, "desc", "") or "")[:80],  # 開會那一刻的處境寫在內容檔（人物表的 situation 寫到他後來的戰功，主公會未卜先知）
         venue=sd["venue"], ask=sd["ask"], roads=tuple((d.id, d.name, d.hint) for d in _roads(ctx, sd)),
         keys=dict(sd.get("keys", {})), speaker=ctx.state.player.name, text=text,
         form=rules.form_text(placed) if placed else "", fixed=fixed, form_words=_form_words(sd, placed) if placed else "")

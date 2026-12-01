@@ -262,7 +262,7 @@ def build_system_prompt(
         f"你是文字角色扮演遊戲的敘事引擎，正在扮演{heroines.role(content, companion_id)}「{character.name}」，"
         f"跟玩家進行一段交友對話。\n"
         f"【{character.name}的出身】{character.background}\n"
-        f"【{character.name}此時的處境】{character.situation}\n"
+        f"【{character.name}此時的處境】{world_now.bio(state, content, companion_id) or character.situation}\n"  # 開著而且這一位分了段：照時刻表走到哪說（治未卜先知）
         f"【{character.name}的性格】{character.personality}{drift_str}\n"
         f"{_habit(character, state, content, world, companion_id, affinity)}"
         f"{_secret_line(character, state, content, world, companion_id)}"

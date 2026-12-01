@@ -299,7 +299,10 @@ def request(state: GameState, content: Content) -> LetterNote | None:
     if letter is None or letter.written:
         return None
     ch = content.characters.get(letter.sender)
-    persona = "；".join(x for x in ((ch.personality if ch else ""), (ch.situation if ch else "")) if x)
+    from . import world_now  # noqa: PLC0415  包內；人物此刻的處境（開著而且分了段才換，治未卜先知）
+
+    situation = (world_now.bio(state, content, letter.sender) or ch.situation) if ch else ""
+    persona = "；".join(x for x in ((ch.personality if ch else ""), situation) if x)
     errand = errands.by_letter(state, letter.id) if letter.kind == "託付" and letter.task is None else None
     task = bounty_base.how(content, letter.task, state) if letter.task else errands.task_text(content, errand) if errand else ""
     return LetterNote(

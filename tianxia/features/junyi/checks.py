@@ -8,7 +8,7 @@ from . import rules
 
 
 def _texts(sd: dict) -> list[tuple[str, str]]:
-    out = [(k, sd.get(k, "")) for k in ("venue", "call", "call_note", "ask", "none_label", "leave_label")]
+    out = [(k, sd.get(k, "")) for k in ("venue", "call", "call_note", "ask", "none_label", "leave_label", "host_desc")]
     out += [("outside.who", sd.get("outside", {}).get("who", "")), ("outside.line", sd.get("outside", {}).get("line", ""))]
     for i, c in enumerate(sd.get("colleagues", [])):
         out += [(f"colleagues[{i}].{k}", c.get(k, "")) for k in ("name", "role", "line")]

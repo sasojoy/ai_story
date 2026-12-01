@@ -5,6 +5,10 @@
 開關 Config.figure_life.world_now（預設關）：關著是空字串，送出去的提示一個字都不變。"""
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
+
 from tianxia import chapters, figures, rules, timetable  # 共用規則層
 from tianxia.models import Content
 from tianxia.state import GameState
@@ -19,6 +23,27 @@ TAIL = (
     "{name}的生平簡介寫到他後來的戰功與結局，那些此刻都還沒發生：除了上面「剛過去的事」，還沒發生的勝仗、斬獲、官位都不可當成已經發生的事提起，"
     "給玩家的選項裡也不可以。）\n"
 )
+
+
+BIOS = Path(__file__).resolve().parent / "content" / "now_bios.json"  # 包自己讀：人物「此時的處境」照時刻表走到哪分幾段
+
+
+@lru_cache(maxsize=1)
+def _bios() -> dict:
+    return json.loads(BIOS.read_text(encoding="utf-8")).get("bios", {})
+
+
+def bio(state: GameState, content: Content, cid: str) -> str:
+    """他此刻的處境（治未卜先知：人物表的 situation 寫的是他這一季的一生，剛出兵就會說出後來的戰功）。
+    照時刻表走到哪挑一段：第一段「until 那一件還沒發生」的；都發生了用最後一段。這一位沒寫、開關關著是空字串（照舊用 situation）。
+    每一段只寫到那時候為止人人知道的事，不寫那一件的結果（結果在這一季可能跟史書不一樣）。"""
+    if not on(content):
+        return ""
+    for stage in _bios().get(cid, []):
+        until = stage.get("until")
+        if not until or until not in state.world.timeline:
+            return stage["text"]
+    return ""
 
 
 def on(content: Content) -> bool:

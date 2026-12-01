@@ -60,3 +60,31 @@ def test_someone_who_is_not_a_figure_still_hears_the_news(game):
     cid = next(c for c in game.content.characters if c not in {f.character for f in game.content.figures.values()})
     lines = world_now.prompt_lines(game.state, game.content, cid)
     assert "眼前要來的事" in lines and "眼裡的戰局" not in lines
+
+
+def test_his_situation_follows_the_timetable_so_he_cannot_know_later_feats(game):
+    whole = game.content.characters["huangfusong"].situation
+    assert "連戰連捷" in whole and whole in _prompt(game, "huangfusong")  # 關著：照舊是他這一季的一生
+    game.content.config.figure_life.world_now = True
+    assert world_now.bio(game.state, game.content, "huangfusong").startswith("任北地太守")  # 朝廷還沒出兵
+    game.state.world.timeline["court_mobilizes"] = TimelineResult(key="fixed", time=game.state.world.time, text="朝廷拜將。")
+    now = world_now.bio(game.state, game.content, "huangfusong")
+    prompt = _prompt(game, "huangfusong")
+    assert now.startswith("拜左中郎將") and "駐軍長社" in now and f"此時的處境】{now}" in prompt
+    assert "連戰連捷" not in prompt and "火攻" not in prompt and "擊斬" not in prompt
+    game.state.world.timeline["changshe_fire"] = TimelineResult(key="guan", time=game.state.world.time, text="長社一戰。")
+    assert "對過陣" in world_now.bio(game.state, game.content, "huangfusong")  # 打完了：不寫誰贏（這一季可能跟史書不一樣）
+    assert world_now.bio(game.state, game.content, "hejin") == "" and game.content.characters["hejin"].situation in _prompt(game, "hejin")  # 沒分段的照舊
+
+
+def test_the_staged_situations_pass_their_check():
+    from tianxia.features.companions import checks
+
+    content = real_content("week7")
+    problems = []
+    checks.check_now_bios(content, lambda ok, msg: problems.append(msg) if not ok else None)
+    assert problems == []
+    assert {"huangfusong", "luzhi", "zhujun", "sunjian", "dongzhuo"} <= set(world_now._bios())
+    beats = {e.id for e in content.timetable}
+    for cid, stages in world_now._bios().items():  # 驗證在對不上的時刻表會整份跳過：正式內容這裡守每一個都對得上
+        assert cid in content.characters and all(s["until"] in beats for s in stages[:-1]), cid
