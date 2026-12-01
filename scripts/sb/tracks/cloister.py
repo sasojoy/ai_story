@@ -68,7 +68,9 @@ class CloisterScenario(Clocked):
                A1: None, A2: None, A3: None, OUTSIDER: None}
     NEWBIE = "山門客"
     PHASES_FIRST = ["setup", "seat", "closed", "hall", "half"]
-    PHASES_SECOND = ["resume", "temple", "hall2", "season", "gone", "machines"]
+    PHASES_SECOND = ["resume", "temple", "hall2", "academy", "official", "closed2", "tomb", "season", "tomb2", "gone", "machines"]
+    SWORD = "鏽鐔劍"
+    OFFICIAL_BILL = "cq_official"
 
     def tune(self) -> None:
         cfg = self.c.config
@@ -292,6 +294,198 @@ class CloisterScenario(Clocked):
             self.press(self.L1, mats[0])
         self.bag(self.L1, "挑過素材")
         self.card(self.OUTSIDER, self.L2)
+
+    def first_id(self, who: str, prefix: str) -> str:
+        """選單上第一顆 prefix 開頭的選項 id（沒有就是 prefix 本身：按下去引擎擋掉，兩邊一樣）。"""
+        hits = [i for i in self.ids(self.main(who)) if i.startswith(prefix)]
+        emit(f"{who} 選單上 {prefix} 開頭的", hits)
+        return hits[0] if hits else prefix
+
+    def academy(self) -> None:
+        if not self.ready():
+            return
+        school = self.c.sects[ACADEMY].location
+        for who, side in ((self.A1, "guan"), (self.A2, "keep"), (self.A3, "keep"), (self.ASKER, "keep"), (self.OUTSIDER, "keep")):
+            self.place(who, school, side)
+        self.edit(self.OUTSIDER, lambda p: setattr(p, "joined_at", self.world.get_season().time))  # 新手期：從加入那一刻算（理由見計畫）
+        self.card(self.A2, self.OUTSIDER)  # 新手：只有褒的那幾顆
+        self.card(self.A1, self.A2)  # 同門：只有貶的那幾顆
+        self.peer(self.A1, self.A2, "qingyi", "仁義可風")  # 同門互褒：擋
+        self.card(self.A1, self.ASKER)
+        self.peer(self.A1, self.ASKER, "qingyi", "見利忘義")
+        self.card(self.A1, self.ASKER)  # 今天發過議了
+        self.book("發議之後")
+        sid = self.first_id(self.A2, "zongmen:second:")
+        data = self.do(self.A2, "zongmen_second", {"id": sid.rpartition(":")[2]})
+        emit(f"{self.A2} 附議（路由）的回話", data.get("message") if isinstance(data, dict) else data)
+        self.look(self.A3, "附議之前")
+        self.press(self.A3, self.first_id(self.A3, "zongmen:second:"))
+        self.book("上榜之後")
+        self.main(self.ASKER)
+        self.bag(self.ASKER, "上榜之後同步")
+        self.card(self.A2, self.ASKER)  # 名號那一行的清議
+        self.look(self.ASKER, "書院裡")
+        self.press(self.ASKER, self.first_id(self.ASKER, "zongmen:debate:"))
+        self.bag(self.ASKER, "來辯之後")
+        self.look(self.ASKER, "辯過之後")
+        self.main(self.A1)
+        self.bag(self.A1, "來辯之後同步")
+        for who in (self.A1, self.A2, self.A3):
+            self.look(who, "上書之前")
+            self.press(who, "zongmen:petition")
+        self.book("上書之後")
+        hall = self.c.sects[LULIN].location
+        self.place(self.OUTSIDER, hall)
+        self.look(self.OUTSIDER, "上書湊滿之後寨外")
+        # 有辱斯文：素卷生（官軍）在荒野截殺過路生（黃巾）
+        for who in (self.A1, self.T2):
+            self.place(who, WILDS)
+        self.peer(self.A1, self.T2, "raid", "")
+        self.bag(self.A1, "截殺之後")
+        self.place(self.A1, school)
+        self.card(self.A1, self.ASKER)
+        data = self.do(self.A1, "zongmen_second", {"id": "1"})
+        emit(f"{self.A1} 有辱斯文時附議的回話", data.get("message") if isinstance(data, dict) else data)
+        self.card(self.A3, self.A1)  # 名號那一行的小印
+
+    def official(self) -> None:
+        """通官：黑旗郎（官軍）到潁川書院（城鎮類才有懸賞榜；青旗寨沒有）揭一張官府那一邊的單（單直接寫進季上的榜，理由見計畫），
+        公庫多一半賞銀；回寨裡看選單（三面旗的好處沒有他的份）。"""
+        if not self.ready():
+            return
+        from tianxia.state import Bounty
+
+        hall = self.c.sects[LULIN].location
+        self.place(self.L1, self.c.sects[ACADEMY].location, "guan")
+        far = self.world.get_season().time + 30 * 86400.0
+        bill = Bounty(id=self.OFFICIAL_BILL, kind="scout", faction="guan", week=1, expires=far, silver=600, deeds=1, quota=2, location=WILDS)
+
+        def fn(s) -> None:
+            s.bounties[:] = [b for b in s.bounties if b.id != bill.id] + [bill]
+
+        self.world.mutate_season(fn)
+        self.book("揭單之前")
+        main = self.choose(self.L1, "act:bounties")
+        row = self.ids(main).get(f"bounty:take:{self.OFFICIAL_BILL}")
+        emit(f"{self.L1} 榜上那一張", [row.get("label"), row.get("enabled"), row.get("confirm")] if row else None)
+        self.press(self.L1, f"bounty:take:{self.OFFICIAL_BILL}")
+        self.choose(self.L1, "bounty:back")
+        self.bag(self.L1, "通官之後")
+        self.book("通官之後")
+        self.place(self.L1, hall)
+        self.look(self.L1, "通官之後")
+        self.card(self.OUTSIDER, self.L1)
+
+    def closed2(self) -> None:
+        """小開關各關一次（段尾放回）：baima_on 關時卡上沒有點化；traitor_on 關時硬闖下山的確認句；songyang_on 在 tomb 那一段關。"""
+        if not self.ready():
+            return
+        z = self.c.config.zongmen
+        for who in (self.M1, self.T1):
+            self.place(who, WILDS)
+        self.card(self.M1, self.T1)
+        baima, traitor = z.baima_on, z.traitor_on
+        z.baima_on = False
+        try:
+            self.card(self.M1, self.T1)
+        finally:
+            z.baima_on = baima
+        hall = self.c.sects[LULIN].location
+        self.place(self.L1, hall)
+        for on in (True, False):
+            z.traitor_on = on
+            try:
+                row = self.ids(self.main(self.L1)).get(f"zongmen:leave:{LULIN}")
+                emit(f"traitor_on={on} {self.L1} 硬闖下山那一顆", [row.get("label"), row.get("confirm")] if row else None)
+            finally:
+                z.traitor_on = traitor
+
+    def tomb_ends(self) -> tuple[float, float]:
+        """（tomb.window_open 當季末的那一刻, 這一季真的收季的那一刻 calendar.nominal_end）。"""
+        from tianxia import calendar
+        from tianxia import rules as game_rules
+        from tianxia.world_state import season_length_days
+
+        w = self.world.get_season()
+        return season_length_days(w, self.c) * game_rules.day_seconds(self.c, w), calendar.nominal_end(self.c, w)
+
+    def tomb(self) -> None:
+        """劍塚：葬鋒客手上一把中品兵器直接寫（理由見計畫）；窗口外看選單；tomb.window_open 拿季長×一天當季末、比真的收季（照開季錨點的
+        calendar.nominal_end）晚，這一軌的時鐘下窗口整段落在收季之後（印兩者差幾秒，見 report）：記憶體裡把 tomb_days 拉長那一段差距
+        （段內放回），快轉到真的季末前 tomb_days 天；問鋒客發切磋、葬鋒客婉拒（怯戰）；過了怯戰葬劍；問鋒客沒帖按問劍（擋）、買帖、
+        問劍兩次（第二次今天問過）。songyang_on 關一次看選單。"""
+        if not self.ready():
+            return
+        z = self.c.config.zongmen
+        days = z.tomb_days
+        formula, nominal = self.tomb_ends()
+        emit("季末：window_open 算的減真的收季（世界秒）", formula - nominal)
+        z.tomb_days = float(days) + max(0.0, formula - nominal) / self.zdays(1.0)
+        try:
+            self.tomb_steps(nominal - self.zdays(float(days)))
+        finally:
+            z.tomb_days = days
+
+    def tomb_steps(self, start: float) -> None:
+        from tianxia import weapons
+        from tianxia.models import WEAPON_KINDS
+
+        cell = self.c.sects[SONGYANG].location
+        for who in (self.S1, self.ASKER):
+            self.place(who, cell)
+        with self.world.action_lock():
+            state = self.chars.load(self.S1)
+            state.player.weapon = weapons.new_weapon(state, name=self.SWORD, kind=WEAPON_KINDS[0], attribute="剛", tier=1, quality="中品")
+            self.chars.save(state)
+        self.edit(self.ASKER, lambda p: p.stats.update({"silver": 600}))
+        self.look(self.S1, "窗口之前")
+        self.forward(start - float(self.world.get_season().time), "到季末葬劍的那幾天")
+        for who in (self.S1, self.ASKER):
+            self.place(who, cell)
+        self.look(self.S1, "窗口裡")
+        self.peer(self.ASKER, self.S1, "spar", "invite")
+        self.press(self.S1, self.first_id(self.S1, "invite:no:"))
+        self.look(self.S1, "怯戰之後")
+        self.card(self.ASKER, self.S1)
+        self.forward(self.zdays(float(self.c.config.zongmen.coward_days)), "過怯戰")
+        for who in (self.S1, self.ASKER):
+            self.place(who, cell)
+        self.look(self.S1, "怯戰過後")
+        self.press(self.S1, "zongmen:bury")
+        self.bag(self.S1, "葬劍之後")
+        self.book("葬劍之後")
+        self.look(self.ASKER, "沒帖")
+        self.press(self.ASKER, "zongmen:ask:1")
+        self.press(self.ASKER, "zongmen:ticket")
+        self.look(self.ASKER, "買了帖")
+        self.press(self.ASKER, self.first_id(self.ASKER, "zongmen:ask:"))
+        self.bag(self.ASKER, "問劍之後")
+        for who in (self.S1, self.ASKER):
+            p = self.chars.load(who).player
+            emit(f"{who} 手上與庫裡的兵器", [[w.name, w.quality, w.tempers] for w in [p.weapon, *p.rack] if w is not None and w.slot == "weapon"])
+        self.look(self.ASKER, "問過劍")
+        self.book("問劍之後")
+        z = self.c.config.zongmen
+        on = z.songyang_on
+        z.songyang_on = False
+        try:
+            self.look(self.S1, "劍廬關著")
+            self.look(self.ASKER, "劍廬關著")
+        finally:
+            z.songyang_on = on
+
+    def tomb2(self) -> None:
+        """換季之後：劍塚照留；葬鋒客同步領欠的賞（劍被取走的話）；問鋒客再到劍廬看。"""
+        if not self.ready():
+            return
+        self.book("換季之後的劍塚")
+        cell = self.c.sects[SONGYANG].location
+        for who in (self.S1, self.ASKER):
+            self.main(who)  # 先過換季那一下（開季把人送回起點），再擺到劍廬
+            self.place(who, cell)
+        self.bag(self.S1, "新的一季")
+        self.look(self.S1, "新的一季")
+        self.look(self.ASKER, "新的一季")
 
     def season(self) -> None:
         if not self.ready():
