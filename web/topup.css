@@ -1,0 +1,30 @@
+/* 儲值（功能包 topup；web/topup.js）。只在 main.topup 開著時畫：萬寶閣錢袋旁的「＋儲值」與拉起的那一塊。
+   萬寶閣是漆黑描金的鋪子（mall.css、wanbao.css），淺色深色都是這個樣子；這裡照用那一套的金與米色。 */
+.tpu-add { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #d9a441; background: linear-gradient(#f0cf7a, #d9a441);
+  color: #3a1d08; font: 700 14px var(--kai, serif); cursor: pointer; white-space: nowrap; }
+.mb-top .tpu-add { margin-left: 0; }
+.tpu-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.tpu-pack { display: grid; gap: 6px; justify-items: center; min-height: 92px; padding: 12px 10px; border-radius: 10px; border: 1px solid #6b4a2e;
+  background: rgba(0,0,0,.3); color: #f2e5c6; font: inherit; cursor: pointer; }
+.tpu-pack.on { box-shadow: 0 0 0 2px #f0cf7a, 0 6px 14px rgba(0,0,0,.35); }
+.tpu-got { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.tpu-got b { font: 700 22px var(--kai, serif); color: #f0cf7a; }
+.tpu-got small { width: 100%; text-align: center; font: 400 12px var(--kai, serif); color: #cdb58c; }
+.tpu-amt { min-height: 30px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px; background: rgba(240,207,122,.14);
+  font: 700 14px var(--sans, sans-serif); color: #f2e5c6; }
+.tpu-ask { margin: 0 0 16px; padding: 12px; border-radius: 10px; border: 1px solid #d9a441; background: rgba(0,0,0,.35); }
+.tpu-ask p { margin: 0 0 10px; font: 400 15px/1.6 var(--kai, serif); color: #f2e5c6; }
+.tpu-ask b { color: #f0cf7a; }
+.tpu-ask .mb-btn { min-height: 44px; }
+.tpu-say { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid #d9a441; border-radius: 0 8px 8px 0; background: rgba(0,0,0,.25);
+  font: 400 14px/1.6 var(--kai, serif); color: #f2e5c6; }
+.tpu-say.no { border-left-color: #e0574a; }
+.tpu-say.ok { border-left-color: #7fbf7a; }
+.tpu-sandbox { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; border: 1px dashed #cdb58c; font: 400 13px/1.5 var(--sans, sans-serif); color: #cdb58c; }
+.tpu-h { margin: 6px 0 8px; font: 700 15px var(--kai, serif); color: #f0cf7a; }
+.tpu-os { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tpu-o { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,.22);
+  font: 400 13px/1.5 var(--sans, sans-serif); color: #f2e5c6; }
+.tpu-o b { font-weight: 700; }
+.tpu-o.tpu-paid b { color: #9fd59a; }
+.tpu-o.tpu-failed b, .tpu-o.tpu-refunded b { color: #ffb9a6; }

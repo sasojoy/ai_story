@@ -34,7 +34,8 @@
     const purse = c
       ? `<button class="mb-purse" data-act="mall-tab" data-tab="log" aria-label="元寶 ${c.paid | 0}，${esc(giftName(c))} ${c.gift | 0}，看紀錄"><span>${ingotSvg()}${c.paid | 0}<small>元寶</small></span><span>${giftSvg()}${c.gift | 0}<small>${esc(giftName(c))}</small></span></button>`
       : `<button class="mb-purse" data-act="mall-tab" data-tab="log" aria-label="元寶 ${shop.balance | 0}，看紀錄"><span>${ingotSvg()}${shop.balance | 0}<small>元寶</small></span></button>`;
-    return `<div class="mb-top"><button class="mb-out" data-act="wb-out">‹ 出店</button>${purse}</div>`;
+    const topup = typeof topupBtnHtml === "function" ? topupBtnHtml() : ""; // 儲值包開著：錢袋旁邊多一顆「＋儲值」
+    return `<div class="mb-top"><button class="mb-out" data-act="wb-out">‹ 出店</button>${purse}${topup}</div>`;
   }
 
   function wbHeroHtml(shop) {
@@ -131,6 +132,7 @@
     const d = S.mallData, coins = shop.coins;
     if (shop.tab === "log") return wbSheetHtml(shop, "log", "紀錄", MALL_SAY.log, `<div class="mall-body">${mallLogHtml(S.mallLog)}</div>`);
     if (shop.tab === "look") return wbSheetHtml(shop, "look", "形象", MALL_SAY.look, `<div class="mall-body">${mallLooksHtml(S.mallLooks)}</div>`);
+    if (shop.tab === "topup" && typeof topupSheetHtml === "function") return wbSheetHtml(shop, "topup", TOPUP_TITLE, TOPUP_SUB, topupSheetHtml());
     const k = S.wbCat && d && WB_CATS[S.wbCat] ? S.wbCat : null;
     if (k) {
       const list = d.items.filter((it) => it.kind !== "look" && mallCat(it) === k);
