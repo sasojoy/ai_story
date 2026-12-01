@@ -385,6 +385,7 @@
   "web/support.js",
   "web/terms.js",
   "web/titles.js",
+  "web/topup.js",
   "web/travel.js",
   "web/unfold.js",
   "web/wanbao.js",

@@ -1593,3 +1593,25 @@ def test_serve_turns_the_strange_tale_rolls_off_outside_the_yw_round():
     from tianxia.core.tuning.yiwen import YiwenTuning
 
     assert {"discover_chance", "rewalk_chance"} <= set(YiwenTuning.model_fields)
+
+
+# 第 297 批：extra 回合拍儲值。serve.py 在第一個請求之前換掉金鑰檔（KEY_FILE）、換 token 的那一支（_post_json）與單號的亂數
+# （rules.secrets），用 signature 簽付款通知；名字搬家時這一條先紅（打不到假的就可能連外、讀到真金鑰）。driver.mjs 擋 xsolla.com
+def test_serve_fakes_xsolla_and_the_key_file_before_the_first_request(tmp_path):
+    text = (TOOL / "serve.py").read_text(encoding="utf-8")
+    block = text.split("# Batch 297:", 1)[1].split("from fastapi import", 1)[0]
+    for line in ("_tu_xsolla._post_json = _tu_post_json", "_tu_rules.secrets = types.SimpleNamespace(", "_tu_keys.KEY_FILE = pathlib.Path(path)",
+                 "_tu_xsolla.signature(raw, TOPUP['secret'])", 'os.environ.get("QA_ROUND") == "extra"', "sys.exit(3)"):
+        assert line in block, line
+    assert text.index("# Batch 297:") < text.index("server.main("), "換在伺服器起來之前"
+    from tianxia.features.topup import keys, routes, rules, xsolla
+
+    assert hasattr(keys, "KEY_FILE") and hasattr(rules, "secrets") and callable(rules.credited) and callable(routes.orders)
+    assert callable(xsolla._post_json) and issubclass(xsolla.XsollaError, Exception)
+    assert re.fullmatch(r"[0-9a-f]{40}", xsolla.signature(b"x", "y"))
+    fake = tmp_path / "qa-payment.json"
+    fake.write_text(json.dumps({"xsolla": {"merchant_id": 100001, "project_id": 200002, "api_key": "qa-api-key", "webhook_secret": "qa-webhook-secret"}}), encoding="utf-8")
+    assert keys.read(fake) == {"merchant_id": 100001, "project_id": 200002, "api_key": "qa-api-key", "webhook_secret": "qa-webhook-secret"}, "假金鑰檔的格式還對"
+    assert keys.read(tmp_path / "no-payment.json") is None
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8")
+    assert '{ urlPattern: "*xsolla.com*" }' in driver and 'cdp("Fetch.failRequest"' in driver and "MAP *.xsolla.com ~NOTFOUND" in driver
