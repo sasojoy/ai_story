@@ -861,6 +861,9 @@ class YiwenScenario(PeersScenario):
         if not self.live():
             return
         who = self.OUTSIDER
+        if who not in self.clients:  # 檢舉二段一開始就沒有撞見卡（test 設定撞不到異聞）：拂衣客沒開帳號
+            emit(f"{who} 沒有帳號", None)
+            return
         card = self.card(who)
         typed = card["scenes"][-1]["node"] if card and card["scenes"] else None
         first = card["scenes"][0]["node"] if card and card["scenes"] else None
