@@ -1515,8 +1515,17 @@ def test_stage_mate_asks_the_real_recruits_checks(monkeypatch):
     asked.clear()
     assert stage.mate(chars, NS(characters=figures, config=NS(cap=3, on=False, closed=False)), world, "沈浪") == "guanyu"
     assert asked == []
-    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
-    assert "stage.mate(chars, content, world, '沈浪', why=w)" in text and 'c.log("mate", "none")' in text and "c.report.facts.mate_closed = true" in text
+    # 第 288 批：檢查丟例外也放回這一季以前的 st.world、不存檔（取代第 285 批對 main.mjs 原文比字串的那一行）
+    owners.clear()
+    saved.clear()
+
+    def boom(state, content, world, cid):
+        raise RuntimeError("檢查壞了")
+
+    monkeypatch.setattr(roster, "recruit_problem", boom)
+    with pytest.raises(RuntimeError):
+        stage.mate(chars, content, world, "沈浪")
+    assert st.world == "存檔上的" and saved == [] and owners == {}
 
 
 def test_stage_divine_originals_leaves_out_what_divine_owner_does(monkeypatch):

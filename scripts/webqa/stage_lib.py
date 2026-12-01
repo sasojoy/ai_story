@@ -209,12 +209,15 @@ def mate(chars, content, world, name, cid="guanyu", why=None):
             return k
         # the checks read the season off the state, as Game.sync puts it there (arms_fit); put back before anything else runs
         saved = getattr(st, "world", None)
-        if hasattr(world, "get_season"):
+        swapped = hasattr(world, "get_season")
+        if swapped:
             st.world = world.get_season()
-        problem = roster.recruit_problem(st, content, world, k) if gated else None
-        closed = hasattr(roster, "historical_closed") and roster.historical_closed(st, content, k)
-        if hasattr(world, "get_season"):
-            st.world = saved
+        try:  # batch 288: put back even when a check raises
+            problem = roster.recruit_problem(st, content, world, k) if gated else None
+            closed = hasattr(roster, "historical_closed") and roster.historical_closed(st, content, k)
+        finally:
+            if swapped:
+                st.world = saved
         if problem is not None:  # side or 門下 full: the next one; full refuses every one, so the loop ends in None
             why.append(f"refused {k}")
             continue
