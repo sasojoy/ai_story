@@ -1,5 +1,5 @@
-"""異聞的鎖外工作（手冊 G10）。只在殼建鎖外工作時才 import（__init__ 的掛鉤裡面才 from . import routes）；不 import 網頁框架。
-殼的東西一律照 shell.<名字> 當下讀。
+"""異聞的鎖外工作與路由（手冊 G10）。只在殼建鎖外工作時才 import（__init__ 的掛鉤裡面才 from . import routes）（第 285 批起也掛路由，照書信包在檔頭 import fastapi）。
+殼的東西一律照 shell.<名字> 當下讀。第 285 批起也掛異聞四的三條路由（router，同書信包）。
 
 - /api/do/yiwen_step {tale, opening, node, pick, text, pay}：撞見卡上按一顆（第 252 批起三段式，照 features/guard/routes.py 的 guard_say；
   請求與回應的鍵跟異聞一一樣）。
@@ -13,8 +13,10 @@
 關著的時候回空清單（不進鎖、不動帳）。"""
 from __future__ import annotations
 
+from fastapi import APIRouter, Body, HTTPException, Request
+
 from tianxia import speech
-from tianxia.core.features import Outlock
+from tianxia.core.features import AdminTool, Outlock
 from tianxia.core.services import not_while_preparing
 
 from . import actions, rules, writer
@@ -55,3 +57,67 @@ def yiwen_step(shell, game, b: dict) -> list[str]:
         draft = shell.model_call(game, lambda: writer.write_scene(lambda: shell.within_budget(game.client, left()), req, t, left, game.content),
                                  fallback=None, left=left(), busy=busy)
     return shell.act(game, not_while_preparing(lambda g: g._log(actions.apply_step(g, req, draft, screened))))
+
+
+# ── 異聞四（第 285 批）：異聞錄、全圖、回報三條路由與管理者工具（手冊 G10；同書信包）──
+# GET  /api/yiwen/book?season=：異聞錄（這一季或往季；actions.book）
+# GET  /api/yiwen/tale/{tid}：一則的定論框與全圖（自己走過的幕才有正文；actions.tale_view）
+# POST /api/yiwen/report {node, target, kind}：這一段讀不通（scene／unreadable）、檢舉（scene 或 words／abuse）；沒看過那一幕 404 同一句
+# 管理者工具（管理頁「異聞檢舉」）：yiwen_remove_scene、yiwen_remove_words {node}、yiwen_remove_tale {tid}、yiwen_keep {node, target}、
+#   yiwen_mute {name, days}。關著一律 404（先於登入）；開著沒登入 401（殼的 _game）。
+
+
+def _gate(shell):
+    def gate() -> None:
+        if shell.CONTENT.config.yiwen.enabled:
+            return
+        raise HTTPException(404)
+    return gate
+
+
+def admin_tools(shell) -> dict:
+    gate = _gate(shell)
+
+    def days(b):
+        raw = b.get("days")
+        return None if raw in (None, "") else shell._int(raw, 0)
+    return {
+        "yiwen_remove_scene": AdminTool(gate, lambda g, b: actions.admin_remove(g, shell._int(b.get("node"), 0), "scene")),
+        "yiwen_remove_words": AdminTool(gate, lambda g, b: actions.admin_remove(g, shell._int(b.get("node"), 0), "words")),
+        "yiwen_remove_tale": AdminTool(gate, lambda g, b: actions.admin_remove_tale(g, shell._int(b.get("tid"), 0))),
+        "yiwen_keep": AdminTool(gate, lambda g, b: actions.admin_keep(g, shell._int(b.get("node"), 0), str(b.get("target", "")))),
+        "yiwen_mute": AdminTool(gate, lambda g, b: actions.admin_mute(g, str(b.get("name", ""))[:40], days(b))),
+    }
+
+
+def router(shell):
+    r = APIRouter()
+    gate = _gate(shell)
+
+    def found(view):
+        if view is None:
+            raise HTTPException(404)
+        return view
+
+    @r.get("/api/yiwen/book")
+    def api_yiwen_book(request: Request, season: int | None = None):
+        gate()
+        game = shell._game(request)
+        return found(shell.look(game, lambda g: actions.book(g, season)))
+
+    @r.get("/api/yiwen/tale/{tid}")
+    def api_yiwen_tale(tid: int, request: Request):
+        gate()
+        game = shell._game(request)
+        return found(shell.look(game, lambda g: actions.tale_view(g, tid)))
+
+    @r.post("/api/yiwen/report")
+    def api_yiwen_report(request: Request, body: dict = Body(default={})):
+        gate()
+        game = shell._game(request)
+        got = shell.act(game, lambda g: actions.report(g, shell._int(body.get("node"), 0), str(body.get("target", "")), str(body.get("kind", ""))) or [])
+        if not got:
+            raise HTTPException(404)
+        return {"ok": True, "message": shell.joined(got), "main": shell.look(game, shell.main_view)}
+
+    return r

@@ -4,7 +4,7 @@
 （眼前那一則畫不出來：選單不接管、下一次同步清掉，見 actions.valid）。鍵一律是 ctx._mall_owner()（名號的 casefold）；
 易名帖改名時由核心 core/renames 叫 rename 換掉（*_shown 不動：照說話那一刻）。
 
-表（總計畫「異聞一」那一張）：tales（一則）、nodes（一幕）、walks（誰走過哪一則）、reports、mutes（異聞四才寫，這一批只建表）。
+表（總計畫「異聞一」那一張）：tales（一則）、nodes（一幕）、walks（誰走過哪一則）、reports（讀不通與檢舉）、mutes（禁寫）；後兩張第 285 批（異聞四）起寫。
 """
 from __future__ import annotations
 
@@ -144,6 +144,10 @@ class YiwenStore:
         """這一季這一句開場的那一則（UNIQUE(season, opening)，最多一列）；第 251 批撤回後接回用。"""
         return self._one("SELECT * FROM tales WHERE season = ? AND opening = ?", (season, opening))
 
+    def seasons(self) -> list[int]:
+        """旁檔裡有則的季（異聞錄的「往季」）。"""
+        return [int(r["season"]) for r in self._read("SELECT DISTINCT season FROM tales ORDER BY season DESC")]
+
     def walking(self, season: int) -> list[dict]:
         return self._read("SELECT * FROM tales WHERE season = ? AND status = 'walking' ORDER BY id", (season,))
 
@@ -243,12 +247,84 @@ class YiwenStore:
                 out[nid] = out.get(nid, 0) + 1
         return out
 
-    # ── 禁寫（第 252 批先接讀法；寫的管理者動作是異聞四）──
+    def leaf_sides(self, tid: int, leaf: int) -> dict[str, int]:
+        """走完而且停在 leaf 的人，照走完那一刻的陣營分（walks.side；散人是空字串）。定論給邊用（異聞四）。"""
+        out: dict[str, int] = {}
+        for row in self._read("SELECT path, side FROM walks WHERE tale = ? AND finished_at IS NOT NULL", (tid,)):
+            if row["path"] and row["path"][-1] == leaf:
+                out[row["side"]] = out.get(row["side"], 0) + 1
+        return out
+
+    def viewers(self, tid: int, nid: int) -> set[str]:
+        """看過這一幕的人（走到過這一幕：walks.path 裡有它；走完、沒走完都算）。「讀不通」的比例與誰按得到都照它（異聞四）。"""
+        return {row["account"] for row in self._read("SELECT account, path FROM walks WHERE tale = ?", (tid,)) if nid in (row["path"] or [])}
+
+    def walks_of(self, account: str, season: int) -> list[dict]:
+        """這個人這一季的每一趟（異聞錄：自己走過的幕才露正文）。"""
+        return self._read("SELECT * FROM walks WHERE account = ? AND season = ?", (account, season))
+
+    # ── 回報與遮（異聞四；設計 5.2、5.3）──
+    # nodes.hidden 是空白隔開的記號：unreadable（讀不通到門檻，那一幕放梗概）、scene（那一幕遮起來）、words（那一步的原話遮起來）、
+    # keep:scene／keep:words（管理者按過「沒事」：之後同一處的檢舉不再自動遮）。原文一律留著，管理者「沒事」就還原。
+
+    def report(self, *, tale: int, node: int, target: str, kind: str, by: str, at: float) -> bool:
+        """記一筆（一人一處一種只算一次）；新記的回 True。"""
+        self._ensure()
+        with contextlib.closing(self._conn()) as conn, conn:
+            cur = conn.execute("INSERT OR IGNORE INTO reports (tale, node, target, kind, by, at) VALUES (?, ?, ?, ?, ?, ?)",
+                               (tale, node, target, kind, by, at))
+            return cur.rowcount > 0
+
+    def report_count(self, node: int, target: str, kind: str) -> int:
+        row = self._one("SELECT COUNT(*) AS n FROM reports WHERE node = ? AND target = ? AND kind = ?", (node, target, kind))
+        return int(row["n"]) if row else 0
+
+    def reported(self, node: int, by: str) -> set[str]:
+        """這個人在這一幕按過哪幾種（"scene:unreadable"、"words:abuse"……；畫面把按過的鈕灰掉）。"""
+        return {f"{r['target']}:{r['kind']}" for r in self._read("SELECT target, kind FROM reports WHERE node = ? AND by = ?", (node, by))}
+
+    def marks(self, nid: int) -> set[str]:
+        row = self._one("SELECT hidden FROM nodes WHERE id = ?", (nid,))
+        return set(str(row["hidden"] or "").split()) if row else set()
+
+    def set_marks(self, nid: int, add: tuple[str, ...] = (), drop: tuple[str, ...] = ()) -> None:
+        self._ensure()
+        with contextlib.closing(self._conn()) as conn, conn:
+            row = conn.execute("SELECT hidden FROM nodes WHERE id = ?", (nid,)).fetchone()
+            if row is None:
+                return
+            marks = (set(str(row["hidden"] or "").split()) | set(add)) - set(drop)
+            conn.execute("UPDATE nodes SET hidden = ? WHERE id = ?", (" ".join(sorted(marks)), nid))
+
+    def open_reports(self) -> list[dict]:
+        """還沒處理的檢舉（kind abuse；讀不通不進管理頁），一處（幕／原話）一筆，新的在前。"""
+        rows = self._read("SELECT node, target, tale, COUNT(*) AS n, MAX(at) AS last FROM reports WHERE kind = 'abuse' AND resolved = '' "
+                          "GROUP BY node, target ORDER BY last DESC")
+        return rows
+
+    def resolve(self, node: int, target: str, how: str) -> int:
+        """這一處的檢舉結掉（how：remove／keep）；回結了幾筆。"""
+        return self._write("UPDATE reports SET resolved = ? WHERE node = ? AND target = ? AND resolved = ''", (how, node, target))
+
+    def resolve_tale(self, tale: int, how: str) -> int:
+        return self._write("UPDATE reports SET resolved = ? WHERE tale = ? AND resolved = ''", (how, tale))
+
+    # ── 禁寫（第 252 批先接讀法；異聞四起管理者寫）──
 
     def muted(self, account: str, now: float) -> bool:
         """這個鍵現在被禁寫（mutes.until 在 now 之後）：自己說灰掉、猜法照走。只讀；檔不在當成沒有。now 是季鐘。"""
+        return self.muted_until(account, now) is not None
+
+    def muted_until(self, account: str, now: float) -> float | None:
         row = self._one("SELECT until FROM mutes WHERE account = ?", (account,))
-        return row is not None and float(row["until"]) > float(now)
+        return float(row["until"]) if row is not None and float(row["until"]) > float(now) else None
+
+    def mute(self, account: str, until: float, *, by: str, at: float) -> None:
+        self._write("INSERT INTO mutes (account, until, by, at) VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT(account) DO UPDATE SET until = excluded.until, by = excluded.by, at = excluded.at", (account, until, by, at))
+
+    def unmute(self, account: str) -> None:
+        self._write("DELETE FROM mutes WHERE account = ?", (account,))
 
     # ── 易名帖 ──
 

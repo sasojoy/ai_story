@@ -566,7 +566,7 @@ class Worldly(Feature):
 def test_the_world_order_is_the_table_in_the_plan():
     """順序就是行為：每一個位置的格照換成掛鉤之前的呼叫順序（計畫 1.4），一格不挪。改這張表先過 PM。"""
     assert features_core.WORLD_ORDER == {
-        "step": ("bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "plans", "yuedan"),
+        "step": ("bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "plans", "yuedan", "yiwen"),
         "week": ("seats", "orders", "bounties", "stances"),
         "day": ("orders", "bounties", "stances"),
         "start": ("bounties",),
@@ -610,7 +610,7 @@ def test_the_world_layer_calls_its_slots_in_the_table_order(monkeypatch):
 
     pkg = Worldly([WorldHook("step", "yuedan", note("pkg", "yuedan", None)), WorldHook("step", "feast", note("pkg", "feast", None))])
     monkeypatch.setattr(registry, "FEATURES", [pkg])
-    core = {slot: note("core", slot, [slot]) for slot in features_core.WORLD_ORDER["step"] if slot not in ("feast", "yuedan", "plans")}
+    core = {slot: note("core", slot, [slot]) for slot in features_core.WORLD_ORDER["step"] if slot not in ("feast", "yuedan", "plans", "yiwen")}
     got = features_core.world_run("step", core, "v", "c", "w", 1.0)
     assert [slot for _, slot, _ in calls] == ["bounties", "figures.recover", "figures.revive", "seal_acts", "figure_life", "feast", "yuedan"]
     assert [owner for owner, _, _ in calls] == ["core"] * 5 + ["pkg", "pkg"] and all(args == ("v", "c", "w", 1.0) for _, _, args in calls)
