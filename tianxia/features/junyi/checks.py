@@ -14,6 +14,7 @@ def _texts(sd: dict) -> list[tuple[str, str]]:
         out += [(f"colleagues[{i}].{k}", c.get(k, "")) for k in ("name", "role", "line")]
     out += [(f"replies.{k}", v) for k, v in sd.get("replies", {}).items()]
     out += [(f"decide.{k}", v) for k, v in sd.get("decide", {}).items()]
+    out += [(f"after.{k}", v) for k, v in sd.get("after", {}).items()]
     return out
 
 
@@ -43,8 +44,12 @@ def check_content(content, need) -> None:
             need(set(sd.get("replies", {})) == set(roads) | {""}, f"{w}：replies 要每一路各一句、加一句無異議（空鍵）")
             need(set(sd.get("decide", {})) == set(roads), f"{w}：decide 要每一路各一句")
             need(set(sd.get("keys", {})) <= set(roads), f"{w}：keys 的鍵要是他的心意")
+            need(set(sd.get("after", {})) <= set(roads), f"{w}：after 的鍵要是他的心意")
             table = sd.get("table")
-            if table:  # 會議桌（有才驗）：兵符、位置、每一路的陣
+            if table:
+                art = rules.HERE.parents[2] / "web" / "img" / "junyi" / f"map-{table.get('map', '')}.webp"
+                need(art.exists(), f"{w}.table.map：沒有這張輿圖（web/img/junyi/map-<名字>.webp）")
+                need(all(len(n) == 3 and 0 <= float(n[1]) <= 100 and 0 <= float(n[2]) <= 100 for n in table.get("names", [])), f"{w}.table.names：每一筆是〔字、左、上〕，位置 0～100")  # 會議桌（有才驗）：兵符、位置、每一路的陣
                 toks = [t.get("id") for t in table.get("tokens", [])]
                 spots = [x.get("id") for x in table.get("spots", [])]
                 need(len(toks) == len(set(toks)) and bool(toks), f"{w}.table.tokens：空的或 id 重複")

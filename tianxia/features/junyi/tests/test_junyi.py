@@ -357,3 +357,17 @@ def test_the_speak_route_takes_a_formation_alone_without_the_model(game):
     lines = routes.junyi_speak(_Shell(), game, {"text": "  ", "form": "zhong=camp,qi=wall"})
     assert "中軍在營前壕壘" in "".join(lines)
     assert game.state.world.junyi.seats["changshe|guan"].tally == {"jianshou": game.content.config.junyi.weight_form}
+
+
+def test_the_record_says_what_to_do_after_and_being_named_moves_your_seat_up(game):
+    _into_window(game)
+    assert actions.rank(game, "guan") == 0
+    game.choose("junyi:go")
+    card = actions.status(game)["junyi"]["card"]
+    assert card["rank"] == 0 and card["table"]["map"] == "changshe" and all(c["face"] for c in card["colleagues"])
+    game.choose("junyi:back:jianshou")
+    game.sync(_beat(game) - 3600.0)
+    card = actions.status(game)["junyi"]["card"]
+    todo = rules.meetings()[0]["sides"]["guan"]["after"]["jianshou"]
+    assert actions.AFTER.format(todo=todo) in card["record"]["lines"]
+    assert actions.rank(game, "guan") == 1 and card["rank"] == 1 and actions.rank(game, "huang") == 0  # 被點了名：下一場往前坐

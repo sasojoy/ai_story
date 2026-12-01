@@ -38,7 +38,6 @@
   const JY_RECORD = "議事錄"; // 待 joy 潤
   const JY_STAMP = "定策"; // 待 joy 潤
   const JY_T_ME = "你"; // 待 joy 潤：末座那一席
-  const JY_T_SEAT = "末座"; // 待 joy 潤
   const JY_FORM_OF = "{who}的陣"; // 待 joy 潤：桌邊的小牌
   const JY_FORM_MINE = "你的陣"; // 待 joy 潤
   const JY_FORM_FINAL = "{host}定的陣"; // 待 joy 潤
@@ -50,8 +49,7 @@
   const JY_TEXT_PH = "想多說一句也行，可以不寫"; // 待 joy 潤
   const JY_T_CLEAR = "收回重擺"; // 待 joy 潤
   const JY_TABLE_HINT = "點座位聽他說話、看他擺的陣。{host}會看你的陣，多說一句說到他心裡，份量更重。一場會只能獻一次策。"; // 待 joy 潤
-  const JY_T_MAP = [["黃巾草營", 50, 23], ["長社", 67, 46], ["潁水", 82, 65]]; // 待 joy 潤：輿圖上的字（字、左、上，百分比）
-  const JY_T_FACES = ["ma", "du", "chen", "qian", "heisan", "laodao", "zhou", "laoqin"]; // 有小像的同僚（web/img/junyi/man-<id>.webp）；沒有的照舊一個字
+  const JY_T_RANKS = ["末座", "次席", "上席"]; // 待 joy 潤：座次（被議事錄點過名的人下一場往前坐）
 
   const jyCard = (m) => (m && m.junyi && m.junyi.card) || null;
   const jyOpt = (m, id) => ((m && m.options) || []).find((o) => o.id === id);
@@ -131,9 +129,9 @@
   const jyFormText = (placed) => Object.keys(placed).sort().map((k) => `${k}=${placed[k]}`).join(",");
   const jyRoadName = (c, id) => ((c.roads || []).find((r) => r.id === id) || {}).name || "";
 
-  function jyMapHtml() { // 桌上那張輿圖：長社一帶，上北下南（主機畫的水墨圖）。草營在北、城在中、官軍營在西、潁水橫在南、鄉里在水南。兩軍看的是同一張
-    const names = JY_T_MAP.map(([text, x, y]) => `<em style="left:${x}%;top:${y}%">${esc(text)}</em>`).join("");
-    return `<img class="jy-map" src="/static/img/junyi/map-changshe.webp" alt="" decoding="async"><div class="jy-names" aria-hidden="true">${names}</div>`;
+  function jyMapHtml(t) { // 桌上那張輿圖：長社一帶，上北下南（主機畫的水墨圖）。草營在北、城在中、官軍營在西、潁水橫在南、鄉里在水南。兩軍看的是同一張
+    const names = (t.names || []).map(([text, x, y]) => `<em style="left:${Number(x)}%;top:${Number(y)}%">${esc(text)}</em>`).join("");
+    return `<img class="jy-map" src="/static/img/junyi/map-${esc(t.map)}.webp" alt="" decoding="async"><div class="jy-names" aria-hidden="true">${names}</div>`;
   }
 
   function jyTokHtml(t, cls) { // 一枚兵符（官軍是漆木方符、黃巾是石子：樣式照 .jy-tent 的 data-side）
@@ -150,19 +148,19 @@
       if (!opts.live) return `<span class="jy-spot${tok ? " has" : ""}" ${pos}>${inner}${label}</span>`;
       return `<button type="button" class="jy-spot${tok ? " has" : ""}${opts.hand ? " can" : ""}" ${pos} data-act="jy-spot" data-spot="${esc(sp.id)}" aria-label="${esc(sp.name)}${tok ? `：${esc(tok.name)}` : ""}">${inner}${label}</button>`;
     }).join("");
-    return `<div class="jy-table"><span class="jy-rod top"></span><div class="jy-scroll">${jyMapHtml()}${spots}${opts.stamp ? `<span class="jy-stamp jy-table-stamp">${JY_STAMP}</span>` : ""}</div><span class="jy-rod low"></span>${opts.plate ? `<span class="jy-plate">${esc(opts.plate)}</span>` : ""}</div>`;
+    return `<div class="jy-table"><span class="jy-rod top"></span><div class="jy-scroll">${jyMapHtml(t)}${spots}${opts.stamp ? `<span class="jy-stamp jy-table-stamp">${JY_STAMP}</span>` : ""}</div><span class="jy-rod low"></span>${opts.plate ? `<span class="jy-plate">${esc(opts.plate)}</span>` : ""}</div>`;
   }
 
-  function jySeatHtml(c, st, who, glyph, name, cls) {
+  function jySeatHtml(c, st, who, glyph, name, cls, pic) {
     const on = st.who === who;
     const face = who === "host" ? `<img src="/static/img/figures/${esc(c.host_id)}.webp" alt="" decoding="async">`
-      : JY_T_FACES.includes(who) ? `<img src="/static/img/junyi/man-${esc(who)}.webp" alt="" decoding="async">` : `<b>${esc(glyph)}</b>`;
+      : pic ? `<img src="/static/img/junyi/man-${esc(who)}.webp" alt="" decoding="async">` : `<b>${esc(glyph)}</b>`;
     return `<button type="button" class="jy-seat ${cls}${on ? " on" : ""}" data-act="jy-seat" data-who="${esc(who)}" aria-pressed="${on}"><span class="jy-face">${face}</span><small>${esc(name)}</small></button>`;
   }
 
   function jyRoomHtml(c, st, mode) { // 圍桌那一景。mode："live" 還能開口、"said" 開過口、"done" 散了會
     const men = c.colleagues || [], t = c.table;
-    const man = (i) => (men[i] ? jySeatHtml(c, st, men[i].id, String(men[i].role).slice(0, 1), String(men[i].name).length > 4 ? men[i].role : men[i].name, "man") : "");
+    const man = (i) => (men[i] ? jySeatHtml(c, st, men[i].id, String(men[i].role).slice(0, 1), String(men[i].name).length > 4 ? men[i].role : men[i].name, "man", men[i].face) : "");
     const sel = men.find((x) => x.id === st.who);
     let shown, opts;
     if (mode === "done") {
@@ -180,7 +178,7 @@
         <div class="jy-side">${man(0)}${man(2)}</div>
         ${jyTableHtml(c, shown, opts)}
         <div class="jy-side">${man(1)}${man(3)}</div>
-        <div class="jy-near">${jySeatHtml(c, st, "me", JY_T_ME, JY_T_SEAT, "me")}${mode === "live" ? jyPicksHtml(c, st) : ""}</div>
+        <div class="jy-near">${jySeatHtml(c, st, "me", JY_T_ME, JY_T_RANKS[Number(c.rank) || 0], c.rank ? "me up" : "me")}${mode === "live" ? jyPicksHtml(c, st) : ""}</div>
       </div>`;
   }
 

@@ -11,6 +11,8 @@
 玩家自己寫的那一句不存、不公開；全服那一份在 WorldState.junyi。包只 import 核心、共用層與自己。"""
 from __future__ import annotations
 
+import functools
+
 from tianxia import figures  # 共用層（主公此刻在不在場）
 from tianxia import prologue  # 共用層（序章裡不算）
 from tianxia import rules as core_rules  # 核心（add_rumor、add_chronicle）
@@ -49,6 +51,7 @@ RECORD_HEAD = "{venue}議畢。{host}定了：{decide}"  # 待 joy 潤
 RECORD_NAMES = "採{names}之議。"  # 待 joy 潤
 MINE_IN = "你的話，{host}聽進去了。"  # 待 joy 潤
 MINE_OUT = "你主張的是「{mine}」，這一回沒有用上。"  # 待 joy 潤
+AFTER = "會後：{todo}"  # 待 joy 潤：議事錄多的一行（會後待辦）
 HIST_SAME = "史書上，{host}走的也是這一步。"  # 待 joy 潤
 HIST_DIFF = "史書上，{host}走的是「{hist}」。這一回不一樣了。"  # 待 joy 潤
 CHRONICLE = "{host}{venue}議事，定策「{road}」{names}。"  # 待 joy 潤（江湖史）
@@ -189,10 +192,27 @@ def record_lines(ctx, m: dict, sd: dict, seat: JunyiSeat) -> list[str]:
             lines.append(MINE_IN.format(host=host))
         else:
             lines.append(MINE_OUT.format(mine=_road_name(ctx, sd, said[0])))
+    todo = sd.get("after", {}).get(seat.decided, "")
+    if todo and key in seat.inside:  # 會後待辦：定了那一路之後，到過會的人去做什麼（只是一句指路，不另記帳）
+        lines.append(AFTER.format(todo=todo))
     hist = sd.get("history", "")
     if hist:
         lines.append(HIST_SAME.format(host=host) if hist == seat.decided else HIST_DIFF.format(host=host, hist=_road_name(ctx, sd, hist)))
     return lines
+
+
+def rank(ctx, side: str) -> int:
+    """座次：這一季在自己這一邊開過的會裡，被議事錄點過幾次名（0 末座、1 次席、2 以上上席；只是坐哪裡，不加份量）。"""
+    w, key = ctx.state.world, _key(ctx)
+    if w.junyi is None:
+        return 0
+    return sum(1 for k, seat in w.junyi.seats.items() if k.endswith(f"|{side}") and seat.decided and key in seat.adopted)
+
+
+@functools.lru_cache(maxsize=None)
+def _face(cid: str) -> bool:
+    """這位同僚有沒有畫好的小像（web/img/junyi/man-<id>.webp）；沒有的畫面照舊寫一個字。"""
+    return (rules.HERE.parents[2] / "web" / "img" / "junyi" / f"man-{cid}.webp").exists()
 
 
 def on_sync(ctx) -> None:
@@ -425,6 +445,7 @@ def status(ctx) -> dict:
         "call": sd["call"], "call_note": sd["call_note"],
         "closes": ctx.stamp(times[1]) if times else "",
         "inside": inside, "away": seat is not None and key in seat.away,
+        "rank": min(rank(ctx, side), 2),
         "roads": [{"id": d.id, "name": d.name, "hint": d.hint} for d in _roads(ctx, sd)],
         "mine": {"road": said[0], "name": _road_name(ctx, sd, said[0]) if said[0] else "", "how": said[2],
                  "form": rules.parse_form(_table(sd), said[4]) if len(said) > 4 else None} if said else None,
@@ -434,7 +455,8 @@ def status(ctx) -> dict:
     if inside:
         card["outside"] = sd["outside"]
         card["ask"] = sd["ask"]
-        card["colleagues"] = [{"id": c["id"], "name": c["name"], "role": c["role"], "line": c["line"], "road": c.get("stance", "")} for c in sd["colleagues"]]
+        card["colleagues"] = [{"id": c["id"], "name": c["name"], "role": c["role"], "line": c["line"], "road": c.get("stance", ""), "face": _face(c["id"])}
+                              for c in sd["colleagues"]]
         if said:
             card["reply"] = (said[3] if len(said) > 3 else "") or sd["replies"][said[0]]
     if phase == "decided" and seat is not None and seat.decided:
