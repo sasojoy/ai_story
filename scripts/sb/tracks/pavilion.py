@@ -19,12 +19,15 @@ class PavilionScenario(ZhuanScenario):
     兩份把登入差的那一顆〔回江湖／入江湖，爭此一席〕換成同一個記號之後相同不相同）；hall.hall 讀同一個世界算出來的卷（每一格的名號、印、評曰、第幾次上閣）與季在不在跑。
     關著段（setup 先在記憶體裡把開關關掉）：main 沒有 lingyan、/lingyan 兩種都 404。開著段（記憶體裡打開，兩個行程都開）：季在跑、閣是空的。
     擺事蹟：韓照影投靠、貢獻直接擺到排得上論功（理由：同 zhuan 一軌 seed，一兩次出陣攢不到 min_contribution，出陣的勝負要擲骰）；蘇折枝在起點上擂台報名（排第一）、
-    擂台那一格記成贏過一場（理由：一場要好幾回合的出招與擲骰，bout 一軌守；收季只排打過的人）；名望、善名、惡名經 renown.gain 直接記（探索給不給要擲骰）。
+    擂台那一格照 arena_rules.note_result 記成贏過一場（勝場、連勝、最長連勝一起；理由：一場要好幾回合的出招與擲骰，bout 一軌守；收季只排打過的人）；名望、善名、惡名經 renown.gain 直接記（探索給不給要擲骰）。
     收季：第 1 卷（擂台天下第一、論功第一、名人、善人、惡人、武學榜第一）。前半停在「收了季、韓照影的傳寫好（模型擋著，規則版）還沒公開」。
     後半第一件事無條件重新登入：韓照影公開分享（那一格多評曰與「讀列傳」的連結）→ 開下一季（第 1 卷不變）→ 祁望川再記名望、收第二季（第 2 卷在前、第 1 卷照舊、
     第二次上閣的那幾格；韓照影換季後是散人〔陣營跟季走〕，第二季沒有論功）→ 開關關掉再讀一次（404）、打開。
     這一軌走不到的：絕學首成（要練成絕學，arts 一軌守）、決戰首功（要開打一場決戰，battle 一軌守）、宗師榜第一（季末那一行有沒有照實印）；
-    四勝利關著的季的論功（測試內容 test 設定：沒有陣營，照實印）；真的擂台對打（bout 一軌守）。
+    四勝利關著的季的論功（測試內容 test 設定：沒有陣營，照實印）；真的擂台對打（bout 一軌守）；
+    「天下第一門」那一格（要收了季的論劍榜第一：tourney 一軌換季之後那一段讀 hall.hall 與 /lingyan 守，第 284 批）；
+    hall._boards 同一張榜第二行的去重（`m["label"] in seen`：江湖史的榜單行只有 world.end_season 收季時一張榜寫一行，
+    同一季收第二次在開頭 `if w.ended` 就回了，經公開路由擺不出同一季同一張榜兩行；包的 test_lingyan.py 也沒有一條測它，第 284 批量過）。
     假人：跟真人一樣排、一樣上閣（看不出來），這一軌沒有假人段；包的 test_lingyan.py 守。"""
 
     MERIT, ARENA, FAME = "韓照影", "蘇折枝", "祁望川"
@@ -108,16 +111,18 @@ class PavilionScenario(ZhuanScenario):
         self.hall("擺了事蹟、季在跑")
 
     def renown(self) -> None:
-        """名望、善名、惡名直接記（renown.gain，同事件給的那一條；理由：探索撞到哪一則事件給不給名望要擲骰）；擂台那一格記成守過一場、贏了
-        （理由：擂台一場要好幾回合的出招與擲骰，bout 一軌守；收季只排打過至少一場的人）。"""
+        """名望、善名、惡名直接記（renown.gain，同事件給的那一條；理由：探索撞到哪一則事件給不給名望要擲骰）；擂台那一格照 arena_rules.note_result 記成贏了一場
+        （勝場、連勝、最長連勝一起，第 284 批；理由：擂台一場要好幾回合的出招與擲骰，bout 一軌守；收季只排打過至少一場的人）。"""
         from tianxia import renown
 
         for who, key, n in ((self.FAME, "fame", 40), (self.ARENA, "good", 20), (self.NEWBIE, "evil", 20)):
             self.edit_state(who, lambda s, key=key, n=n: renown.gain(s, self.c, key, n))
 
         def fn(w) -> None:
+            from tianxia.features.bout import arena_rules
+
             for e in w.arena.values():
-                e.wins += 1  # bouts 是 wins＋losses＋draws
+                arena_rules.note_result(e, 1.0)  # 第 284 批：照真打贏一場記（wins、streak、best_streak 一起；bouts 是 wins＋losses＋draws）
         self.world.mutate_season(fn)
         p = {who: self.chars.load(who).player for who in (self.FAME, self.ARENA, self.NEWBIE)}
         emit("名望、善名、惡名", {who: [x.stats.get(k, 0) for k in ("fame", "good", "evil")] for who, x in p.items()})
