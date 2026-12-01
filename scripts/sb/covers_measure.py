@@ -25,7 +25,7 @@ verify --bots 改一句之後每個座位 base／head 各跑一次，harness.pic
 量完記得刪 <out> 底下的 *.txt 與 tmp/（一軌輸出約 1 MB）。
 第 283 批：measure 另外對 features/ 底下的函式記走到的行（json 多 "lines"，一軌約大一半，慢約 1%；第 286 批起預設記，--no-lines 時一個位元組不變）；
 analyze <資料夾> --blind 走另一條路（不寫 covers.json）：共同組裡的包函式，至少一軌走到、ALWAYS 一軌都沒走到的行，分 a（走到的軌全挑得到）、
-b（有的挑得到有的挑不到）、c（一條都挑不到），照檔裡登記的 covers（harness.pick_tracks）算，是併補之前的原貌；寫 blind.json、blind.md。
+b（有的挑得到有的挑不到）、c（一條都挑不到），照檔裡登記的 covers（harness.pick_tracks）算（write 之前跑就是這一次併補之前的原貌）；寫 blind.json、blind.md。
 限制有兩半：走不到一定看不出，走到了不一定看得出——ALWAYS 走到卻看不出的行量不到，只能靠 verify 抽；
 沒有任何一軌走到的行不在這張表裡——那是軌的洞，不是挑法的洞（例：合了 #353 之前 heroines `status`、support `_who`，是第 284 批替 easel 加了一段才冒出來的）。
 """
@@ -476,7 +476,7 @@ def analyze_blind(folder: Path, threshold: float, b_per_pkg: int = 5) -> int:
     text = [f"# 共同組的盲行（門檻 {threshold:.0%}，ALWAYS {','.join(harness.ALWAYS_TRACKS)}）", "",
             "共同組裡的包函式，至少一軌走到、ALWAYS 一軌都沒走到的行。走到不等於看得出：這是上界的反面，ALWAYS 走到了卻看不出的行量不到。"
             "沒有任何一軌走到的行不在這張表裡——那是軌的洞，不是挑法的洞（例：合了 #353 之前 heroines `status`、support `_who`，"
-            "是第 284 批替 easel 加了一段才冒出來的）。這張表照檔裡登記的 covers 挑，是 analyze 行級併補之前的原貌。", "",
+            "是第 284 批替 easel 加了一段才冒出來的）。這張表照檔裡登記的 covers（harness.pick_tracks）挑；write 之前跑，就是這一次行級併補之前的原貌。", "",
             "| 設定 | 類 | 包 | 函式 | 行 |", "|---|---|---|---|---|"]
     for profile in by_profile:
         for c in "abc":
