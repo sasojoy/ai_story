@@ -479,6 +479,12 @@ v:v_lj_help
 v:v_lj_drawn
 v:v_lj_fought
 v:v_lj_bout
+v:v_lj_wall_empty
+v:v_lj_board
+v:v_lingyan_first
+v:v_lj_crown
+v:v_xk_sect_crown
+v:v_lj_crown_other
 c:smoke_jianghu
 c:smoke_jianghu_strip
 c:smoke_practice
