@@ -23,8 +23,23 @@ def _roll(name: str, sect_id: str) -> float:
     return int.from_bytes(digest[:8], "big") / 2**64
 
 
+# 四門獨門玩法（Joy 2026-11-30「四個都做！」）：假人照同一套規則做——寨裡的上繳、分贓、偶爾上供；外人照雜湊攻寨；門派給的四階挑第一樣；受戒期滿一半還俗
+LIFE_SCORES = {"give": (22.0, 0.5), "share": (30.0, 1.0), "tribute": (15.0, 0.3), "siege": (18.0, 0.4), "return": (25.0, 0.5),
+               "bury": (24.0, 0.6), "ask": (16.0, 0.3), "second": (20.0, 0.5), "petition": (18.0, 0.5), "debate": (20.0, 0.6)}  # 第二批：葬劍、問劍、附議、上書、來辯（試劍帖不買）
+CLAIM_SCORE = 30.0
+
+
 def score(ctx: Game, option: Option) -> float | None:
     verb, _, rest = option.id.partition(":")[2].partition(":")
+    if verb in LIFE_SCORES and option.enabled:
+        value, share = LIFE_SCORES[verb]
+        day = int(ctx.state.world.time // 86400)
+        return value if _roll(ctx.state.player.name, f"{verb}|{day}") < share else None
+    if verb == "claim":
+        from . import life  # noqa: PLC0415
+
+        mats = life.claim_mats(ctx.content)
+        return CLAIM_SCORE if mats and rest == mats[0] else None
     if verb == "join":
         return JOIN_SCORE if _roll(ctx.state.player.name, rest) < JOIN_SHARE else None
     if verb == "try" and option.enabled:

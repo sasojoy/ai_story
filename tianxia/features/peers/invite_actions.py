@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from tianxia import journal
 from tianxia.characters import CharacterStore
 from tianxia.core import identity_base  # 綁手機才能答應切磋、論武（帳號與客服第 205 批；核心，phone_gate 預設關）
+from tianxia.core import zongmen_base  # 嵩陽劍廬的門規：婉拒切磋是怯戰
 from tianxia.core.option import Option
 from tianxia.journal import Draft
 
@@ -59,7 +60,8 @@ def options(ctx) -> list[Option]:
             opts.append(Option(id=f"invite:yes:{inv.id}", enabled=False, label=f"答應{inv.sender}的{what}（在對方的玩家卡上挑你要出的）"))
         else:
             opts.append(ctx._cost_option(f"invite:yes:{inv.id}", f"答應{inv.sender}的{what}", c.config.action_cost["train"]))
-        opts.append(Option(id=f"invite:no:{inv.id}", label=f"婉拒{inv.sender}的{what}"))
+        warn = zongmen_base.vow_warning(ctx.state, ctx.content, "decline") if inv.kind == "spar" else ""
+        opts.append(Option(id=f"invite:no:{inv.id}", label=f"婉拒{inv.sender}的{what}", confirm=warn))
     for inv in invites.outgoing(s.world, p.name):
         if inv.kind in ("greet", "mingtie"):
             continue  # 打招呼、名帖不用收回：等回禮、回帖，沒回就過去了
@@ -112,7 +114,8 @@ def answer_invite(
     if verb == "no":
         other._write(f"{s.player.name}婉拒了{what}", [f"{s.player.name}拱手婉拒了你的邀請。"])
         ctx._outcome("婉拒", f"你婉拒了{inv.sender}的{what}。")
-        return [f"你婉拒了{inv.sender}的{what}。"]
+        # 嵩陽劍廬的門規：有人遞劍不接是怯戰（Joy 2026-11-30「門規是做了會受處罰 不是不能做」）
+        return [f"你婉拒了{inv.sender}的{what}。"] + (zongmen_base.breach(ctx, "decline") if inv.kind == "spar" else [])
     if inv.kind == "travel":
         return ctx._join(inv, other)
     if inv.kind == "mingtie":

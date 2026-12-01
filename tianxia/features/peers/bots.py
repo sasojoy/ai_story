@@ -17,6 +17,8 @@ from tianxia import bot_base
 from tianxia import leaderboard  # 共用規則層（賽季榜單：名帖頭銜的榜單名次）
 from tianxia.state import BotProfile, Invite
 
+from tianxia.core import zongmen_base
+
 from . import actions, invites, mingtie_actions, raid_actions, social
 from . import mingtie as mingtie
 
@@ -159,7 +161,9 @@ def _raid(game: Game, rng: random.Random) -> list[str] | None:
     targets = [name for name, odds in raid_actions.targets(game) if odds in RAID_ODDS]
     if not targets or rng.random() >= RAID_CHANCE:
         return None
-    return actions.peer_act(game, targets[0], "raid")
+    # 白馬寺的人（門派四門獨門玩法）一律按「點化」：不破戒（不擲骰，不改到其他行為的亂數）
+    params = {"arg": "spare"} if zongmen_base.sparing(game.state, game.content) else None
+    return actions.peer_act(game, targets[0], "raid", params)
 
 
 def _answer_discuss(game: Game, rng: random.Random, slot: bot_base.NamingSlot | None) -> list[str] | None:

@@ -6,6 +6,7 @@ page 是店面那一頁的組法（Feature.shop_view 轉交；core/features.shop
 """
 from __future__ import annotations
 
+from tianxia.core import zongmen_base  # 青旗寨的門規「不通官府」：揭之前多問一句
 from tianxia.core.shop_base import line_text
 from tianxia.models import Content
 from tianxia.state import GameState
@@ -80,6 +81,8 @@ def board_view(state: GameState, content: Content, world: WorldStateStore) -> di
         else:
             problem = bounties.take_problem(state, content, b, world)
             note["action"] = {"id": f"bounty:take:{b.id}", "verb": "take", "enabled": problem is None, "why": problem}
+            if ask := zongmen_base.take_warning(state, content, b):  # 青旗寨的門規（不犯門規不寫這一鍵，小開關關著時一個字都不變）
+                note["action"]["confirm"] = ask
         ranked.append((rank, order, note))
     hand_in = []
     if picked is not None:

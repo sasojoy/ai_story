@@ -32,17 +32,17 @@ def _match(a: str, b: str, tiers: list[str], winner: str) -> LunjianMatch:
 
 
 def _world() -> LunjianWorld:
-    """三週：白馬寺 2 勝 1 和（5 分）、南華觀 2 勝 1 負（4 分、單挑多）、嵩陽 1 勝 1 和 1 負（3 分）。"""
+    """三週：白馬寺 2 勝 1 和（5 分）、青旗寨 2 勝 1 負（4 分、單挑多）、嵩陽 1 勝 1 和 1 負（3 分）。"""
     return LunjianWorld(weeks=[
         LunjianWeek(week=1, drawn=True, fought=True, matches=[
-            _match("baima", "nanhua", ["險勝", "險勝", "落敗"], "a"),
+            _match("baima", "lulin", ["險勝", "險勝", "落敗"], "a"),
             _match("songyang", "", ["大勝", "大勝", "險勝"], "a")]),
         LunjianWeek(week=2, drawn=True, fought=True, matches=[
             _match("baima", "songyang", ["僵持", "險勝", "落敗"], ""),
-            _match("nanhua", "", ["大勝", "大勝", "大勝"], "a")]),
+            _match("lulin", "", ["大勝", "大勝", "大勝"], "a")]),
         LunjianWeek(week=3, drawn=True, fought=True, matches=[
             _match("baima", "", ["險勝", "落敗", "大勝"], "a"),
-            _match("nanhua", "songyang", ["大勝", "險勝", "落敗"], "a")]),
+            _match("lulin", "songyang", ["大勝", "險勝", "落敗"], "a")]),
         LunjianWeek(week=4),  # 還沒打的不算
     ])
 
@@ -50,7 +50,7 @@ def _world() -> LunjianWorld:
 def test_the_board_counts_points_then_bout_wins_and_skips_the_guests():
     rows = lunjian_base.standings(_world())
     assert [(r.sect, r.won, r.drawn, r.lost, r.points) for r in rows] == [
-        ("baima", 2, 1, 0, 5), ("nanhua", 2, 0, 1, 4), ("songyang", 1, 1, 1, 3)]
+        ("baima", 2, 1, 0, 5), ("lulin", 2, 0, 1, 4), ("songyang", 1, 1, 1, 3)]
     assert rows[0].fighters == {"baima0": 3, "baima1": 3}  # 師兄不算
     a = LunjianWorld(weeks=[LunjianWeek(week=1, fought=True, matches=[
         _match("x", "", ["險勝", "險勝", "落敗"], "a"), _match("y", "", ["大勝", "大勝", "大勝"], "a")])])
@@ -78,7 +78,7 @@ def test_the_last_champion_wears_the_gold_seal_all_season(monkeypatch):
     view = actions.status(game)["lunjian"]
     assert view["crown"] == {"seal": "天下第一門", "sect": "白馬寺", "mine": True, "note": "第一季門派論劍第一"}
     assert any("天下第一門" in r.text for r in game.state.world.rumors)
-    game.state.player.sect = "nanhua"
+    game.state.player.sect = "lulin"
     assert actions.status(game)["lunjian"]["crown"]["mine"] is False
 
 
@@ -88,7 +88,7 @@ def test_the_first_season_has_no_crown_and_the_board_marks_mine():
     assert actions.status(game)["lunjian"]["crown"] is None
     game.state.world.lunjian.weeks = _world().weeks
     board = actions.status(game)["lunjian"]["board"]
-    assert [r["sect"] for r in board["rows"]] == ["白馬寺", "南華觀", "嵩陽劍廬"]
+    assert [r["sect"] for r in board["rows"]] == ["白馬寺", "青旗寨", "嵩陽劍廬"]
     assert board["rows"][0]["mine"] and not board["rows"][0]["first"]  # 還沒收季：不標第一
     game.state.world.ended = True
     assert actions.status(game)["lunjian"]["board"]["rows"][0]["first"]
@@ -106,7 +106,7 @@ def test_the_wall_paints_each_weekly_winner_and_crowns_the_season():
     season = WorldState(lunjian=_world(), ended=True)
     b = wall.band(3, season, content, actions.GUEST_SECT)
     assert [(p.week, p.sect, p.score) for p in b.panels] == [
-        (1, "baima", "二比一"), (1, "songyang", "三比〇"), (2, "nanhua", "三比〇"), (3, "baima", "二比一"), (3, "nanhua", "二比一")]
+        (1, "baima", "二比一"), (1, "songyang", "三比〇"), (2, "lulin", "三比〇"), (3, "baima", "二比一"), (3, "lulin", "二比一")]
     assert b.panels[1].foe == actions.GUEST_SECT and b.panels[0].fighters[-1] == ("baima師兄", True)
     assert b.first == "白馬寺" and not b.live
     html = wall_html.page([b])

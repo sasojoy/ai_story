@@ -604,6 +604,23 @@ class LunjianWorld(BaseModel):
     crown: str = Field("", json_schema_extra=QUIET)  # 上一季論劍榜第一的門派 id：這一整季全門戴金印「天下第一門」（沒有是空的）
 
 
+class ZongmenBag(BaseModel):
+    """門派四門獨門玩法（features/zongmen；Joy 2026-11-30「四個都做！」）身上那一份：門規罰到幾時、叛徒、受戒、還能挑幾份四階。
+    時刻都是這一季的世界秒（換季時 zongmen 包只帶 picks 過去）。"""
+
+    vows: dict[str, float] = Field(default_factory=dict)  # 犯了門規罰到這一刻：破戒、有辱斯文、通官、怯戰
+    traitor: str = ""  # 叛出的那一門 id（名帖上掛叛徒、原門派的人截殺他不受冷卻）
+    traitor_until: float = 0.0
+    ordained_until: float = 0.0  # 被白馬寺強行度化：受戒到這一刻才能還俗
+    origin: str = ""  # 被度化之前是哪一門（空的是散人；還俗回去）
+    picks: int = 0  # 門派給的、還沒挑的第四階素材
+    shared_season: int = 0  # 青旗寨分贓領過的那一季
+    spare: str = ""  # 這一下截殺按的是「點化」：對手的名號鍵（截殺那一下寫、事件 raid_win 讀了就清）
+    verdict: str = ""  # 潁川書院清議上榜、印在名帖上的那一句四字評（第二批）；空的是沒有
+    verdict_praise: bool = True  # 褒的（墨字）還是貶的（朱字）
+    verdict_until: float = 0.0  # 印到這一刻（世界秒）
+
+
 class LunjianBag(BaseModel):
     """門派論劍（features/lunjian）贏來、還沒用的東西：跟著帳號走、換季照帶（PlayerState.lunjian）。"""
 
@@ -1483,6 +1500,8 @@ class PlayerState(BaseModel):
     unfold: UnfoldBook | None = Field(None, json_schema_extra=QUIET)
     # 門派論劍（tianxia/features/lunjian）：贏來還沒用的四階、禮匣與朱印。跟著帳號走、換季照帶；None 的時候不寫進存檔（QUIET_DEFAULTS）
     lunjian: LunjianBag | None = Field(None, json_schema_extra=QUIET)
+    # 門派四門獨門玩法（tianxia/features/zongmen；Joy 2026-11-30「四個都做！」）：門規的罰、叛徒、受戒、門派給的四階。None 的時候不寫進存檔
+    zongmen: ZongmenBag | None = Field(None, json_schema_extra=QUIET)
     # 稱號與官職（tianxia/features/titles）：自己挑的那一個（名號 id；""＝自動戴最高檔）、此刻戴著的（{"id", "name", "grade"}，
     # 包在同步時寫；名帖、玩家卡、決戰快照、榜單只讀這一格）。都在 QUIET_DEFAULTS：開關關著存檔一個鍵都不多；角色每季重來
     titles_pin: str = Field("", json_schema_extra=QUIET)

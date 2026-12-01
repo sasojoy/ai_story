@@ -20,7 +20,7 @@ def _drawn(game, mine: int = 2, theirs: int = 3):
     for i in range(mine):
         w.entries[f"同門{i}"] = seat(f"同門{i}", "baima", me.kit.power * 0.5, key=f"tm{i}")
     for i in range(theirs):
-        w.entries[f"對面{i}"] = seat(f"對面{i}", "nanhua", me.kit.power, key=f"dm{i}")
+        w.entries[f"對面{i}"] = seat(f"對面{i}", "songyang", me.kit.power, key=f"dm{i}")
     to(game, actions.draw_at(game, actions._week(game)) + 1)
     actions.on_sync(game)
     return _week(game)

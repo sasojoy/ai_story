@@ -1298,7 +1298,8 @@ def _fx_leave_sect(r: EffectRun) -> list[str]:
     p = r.state.player
     msgs: list[str] = []
     if effect.leave_sect and p.sect:
-        msgs.append(f"你叛出了{content.sects[p.sect].name}。")
+        if p.sect in content.sects:  # 拿掉的門派（Joy 2026-11-30）沒有名字可寫
+            msgs.append(f"你叛出了{content.sects[p.sect].name}。")
         p.flags.add(f"叛出:{p.sect}")
         p.sect = None
     return msgs
