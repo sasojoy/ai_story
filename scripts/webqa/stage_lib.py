@@ -209,12 +209,15 @@ def mate(chars, content, world, name, cid="guanyu", why=None):
             return k
         # the checks read the season off the state, as Game.sync puts it there (arms_fit); put back before anything else runs
         saved = getattr(st, "world", None)
-        if hasattr(world, "get_season"):
+        swapped = hasattr(world, "get_season")
+        if swapped:
             st.world = world.get_season()
-        problem = roster.recruit_problem(st, content, world, k) if gated else None
-        closed = hasattr(roster, "historical_closed") and roster.historical_closed(st, content, k)
-        if hasattr(world, "get_season"):
-            st.world = saved
+        try:  # batch 288: put back even when a check raises
+            problem = roster.recruit_problem(st, content, world, k) if gated else None
+            closed = hasattr(roster, "historical_closed") and roster.historical_closed(st, content, k)
+        finally:
+            if swapped:
+                st.world = saved
         if problem is not None:  # side or 門下 full: the next one; full refuses every one, so the loop ends in None
             why.append(f"refused {k}")
             continue
@@ -258,6 +261,18 @@ def give_ingots(world, now, names, amount):
     w = _wallet(world)
     for n in names:
         w.post(_owner(n), amount, "grant", f"qa-{n}-{now}", time=now)
+    return True
+
+
+def give_paid(world, now, names, amount, admin="QAadmin", note="qa 補儲值", ref="qa291paid"):
+    """Batch 291: 元寶 (paid), the kind only top-ups bring. give_ingots posts a grant, which with mall.two_coins on (#358, week7 and
+    season21) is 五銖 (gift), and the month card, a custom look and the look market take 元寶 only. The walk first asks the admin route
+    /api/do/mall_reissue with coin paid (extra.mjs mall_buy); this is the same line mall.rules.adjust writes for it (reason reissue,
+    ref admin:<ref>, the admin's name, the note, coin paid), for the tests and for a commit whose route turns the walk's admin away:
+    a value the game makes itself, an admin pressing 補發 and picking 元寶. One ref a name, fixed: refs are unique in the ledger."""
+    w = _wallet(world)
+    for i, n in enumerate(names):
+        w.post(_owner(n), amount, "reissue", f"admin:{ref}-{i}", time=now, admin=admin, note=note, coin="paid")
     return True
 
 

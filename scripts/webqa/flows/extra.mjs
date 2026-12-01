@@ -156,11 +156,37 @@ export const flows = [
   ["mall_buy", async (c) => {
     await c.leave();
     await c.py(`out = stage.give_ingots(world, CLOCK['now'], ['沈浪', '白飛'], 50000)`);
-    await c.py(`out = stage.look_order(world, content, '沈浪', '待撤青衫', CLOCK['now'])`);
     await c.asPlayer("p1");
     const open = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
     await open();
     await c.shoot("ml_shop", { who: "p1" });
+    // batch 291: with mall.two_coins on (#358, week7 and season21) give_ingots is 五銖 (gift) and the month card, a custom look and the
+    // look market take 元寶 (paid) only. First the grey month card with only 五銖 (tapped, the shopkeeper says why); on a commit where
+    // it is not grey (no two coins) it is not shot, one line in the steps
+    await open();
+    await c.click('[data-act="wb-cat"][data-cat="card"]');
+    const OFF = '.mb-sheet .mb-ware.off[data-act="mall-pick"][data-id="card_30"]';
+    if (await c.ev(`!!document.querySelector(${JSON.stringify(OFF)})`)) await c.step(OFF, "ml_paid_off", { who: "p1" });
+    else c.report.steps.push("mall_buy: the month card is not grey with only 五銖 here, ml_paid_off not shot");
+    // then 元寶 the way the game gives them before payments: the admin's 補發 with 元寶 picked (mall_reissue coin paid), a fixed ref
+    // (the server makes a random one when none is sent). Turned away (an admin session the identity package does not take): the same
+    // ledger line written directly (stage.give_paid)
+    await c.leave();
+    const paid = [];
+    for (const [i, n] of [["0", "沈浪"], ["1", "白飛"]]) {
+      const r = await c.api("admin", "/api/do/mall_reissue", { name: n, amount: 50000, note: "qa 補儲值", ref: `qa291paid-${i}`, coin: "paid" });
+      const msg = (r.json && r.json.message) || "";
+      c.log("reissue", n, r.status, msg.slice(0, 12));
+      if (r.status !== 200 || !msg || msg.startsWith("（")) paid.push(n);
+    }
+    if (paid.length) {
+      c.report.steps.push(`mall_buy: the admin route did not give 元寶 to ${paid.length}, written directly`);
+      await c.py(`out = stage.give_paid(world, CLOCK['now'], ${JSON.stringify(paid)}, 50000, ref='qa291direct')`);
+    }
+    await c.py(`out = stage.look_order(world, content, '沈浪', '待撤青衫', CLOCK['now'])`);
+    await c.asPlayer("p1");
+    await open();
+    await c.shoot("ml_two_purse", { who: "p1" });
     // batch 275: the 萬寶閣 redo (web/wanbao.js): the wares are drawn only in a kind pulled up (wb-cat); the month card first (its 領今天的份
     // is then the 眼下 card's gold button), else the first kind with a ware that can be bought
     const WARE = '.mb-sheet .mb-ware[data-act="mall-pick"]:not(.off)';

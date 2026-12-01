@@ -152,4 +152,4 @@ register_track("garnet", GarnetScenario, (("tianxia/seal_acts.py",), ("坐鎮期
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "feast", "figure_acts", "gear", "guard", "identity", "jieyi", "looks", "mail",
                        "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
-                       "tavern", "territory_acts", "titles", "travel", "zhuan"))
+                       "support", "tavern", "territory_acts", "titles", "travel", "yiwen", "zhuan", "zongmen"))
