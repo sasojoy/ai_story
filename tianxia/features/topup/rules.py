@@ -1,6 +1,6 @@
 """儲值的規則：開不開、面額、單號、入帳（純函式與資料庫；不讀時鐘、不連網路）。
 
-入帳只有一條路 credit()：藍新的付款通知、付完回到網站、管理者補入帳都走它。元寶記在遊戲資料庫的帳本（核心 wallet），
+入帳只有一條路 credit()：Xsolla 的付款 webhook、之後的管理者補入帳都走它。元寶記在遊戲資料庫的帳本（核心 wallet），
 原因 topup、編號 topup:<單號>（表上 UNIQUE：同一張單入第二次什麼都不寫），多送的那一份編號 topup:<單號>:bonus。
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ def on(content) -> bool:
 
 def ready(content, path=None) -> dict | None:
     """開著而且金鑰讀得到：回金鑰；不然 None。"""
-    return keyfile.read(content.config.topup.sandbox, path) if on(content) else None
+    return keyfile.read(path) if on(content) else None
 
 
 def packs(content) -> list[dict]:
@@ -36,7 +36,7 @@ def pack(content, pack_id: str) -> dict | None:
 
 
 def new_order_no(now: float) -> str:
-    """T＋時間（十六進位）＋8 個亂數字：英數、20 字內（藍新上限 30），照時間排得出先後、猜不到別人的單。"""
+    """T＋時間（十六進位）＋8 個亂數字：英數、20 字內，照時間排得出先後、猜不到別人的單。"""
     return f"T{int(now):x}{secrets.token_hex(4)}"
 
 

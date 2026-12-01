@@ -1,4 +1,4 @@
-"""儲值（功能包；開發規範手冊 3.2）：玩家用真錢買元寶，金流商是藍新（NewebPay）。這一包做什麼、導覽在哪一節：README.md。
+"""儲值（功能包；開發規範手冊 3.2）：玩家用真錢買元寶，金流商是 Xsolla（Pay Station）。這一包做什麼、導覽在哪一節：README.md。
 
 沒有選項、沒有 PlayerState 欄位：訂單記在 <db>-topup.sqlite 小檔（store.py），元寶記在遊戲資料庫的帳本（核心 wallet，原因 topup）。
 只接 status（main.topup：萬寶閣要不要畫「儲值」那一頁）、routes、web 三樣。開關 Config.topup.enabled 預設關，也要商城開著。

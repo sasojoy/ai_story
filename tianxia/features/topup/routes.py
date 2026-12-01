@@ -1,34 +1,33 @@
 """儲值的路由（殼掛的；只在殼掛的時候才 import，引擎與假人不載入 fastapi）。殼的東西照 shell.<名字> 當下讀，時鐘照 shell.time。
 
+金流商是 Xsolla（Pay Station；Joy 2026-12-01「改成用Xsolla好了」）。
 玩家（要登入、要有角色）：
 - GET /api/topup：萬寶閣「儲值」那一頁：開了沒（金鑰讀得到）、面額、自己最近的單。
-- POST /api/topup/order {pack}：開一張單，回瀏覽器要送去藍新的那張表 {order_no, action, fields}；網頁照它組表單送出（整頁換到藍新）。
-- GET /api/topup/order/{order_no}：自己的一張單現在怎樣（付完回來、ATM 取號回來的那一頁輪它）。
-藍新打回來的（不用登入：tests/core/shell_tables.NO_LOGIN_ROUTES 寫了理由；靠 TradeSha 認是藍新、靠單號認是哪一張）：
-- POST /topup/notify：付款結果通知（藍新的伺服器打的）。成功就入帳；回 200 純文字。
-- POST /topup/return：付完、刷卡失敗，瀏覽器被藍新送回來。成功也入帳（通知慢到或沒到時，回來那一下就先入；帳本編號不重複，不會入兩次）；
-  轉到 /?topup=<單號>。這一下是從藍新的網域 POST 過來的，瀏覽器不帶 SameSite=Lax 的登入 cookie，所以不能要登入。
-- POST /topup/customer：ATM 取了號（還沒轉帳），瀏覽器被送回來；記下轉帳帳號與期限，轉到 /?topup=<單號>。
-都不拿行動鎖、不叫模型：入帳只寫帳本（核心 wallet 自己開交易）。開關關著（或商城關著）一律 404，先於登入。
-測試環境（Config.topup.sandbox）只有管理者開得了單：刷測試卡不扣真錢，不准拿來印元寶。
+- POST /api/topup/order {pack}：開一張單、跟 Xsolla 換一張付款 token，回 {order_no, url}；網頁整頁換到那個網址（Xsolla 的付款頁）。
+  付完 Xsolla 把瀏覽器送回 /?topup=<單號>（return_url，GET，網頁輪下一條）。
+- GET /api/topup/order/{order_no}：自己的一張單現在怎樣。
+Xsolla 打回來的（不用登入：tests/core/shell_tables.NO_LOGIN_ROUTES 寫了理由；靠簽章認是 Xsolla、靠單號認是哪一張）：
+- POST /topup/xsolla：webhook。user_validation（這個玩家在不在）、payment／order_paid（付好了：比金額、入帳）、refund／order_canceled（記成退款，
+  元寶先不扣：記 log 等人工，下一批做）；其他種類回 204 不做事。
+換 token 要連網路：不拿行動鎖、不叫模型；入帳只寫帳本（核心 wallet 自己開交易）。開關關著（或商城關著）一律 404，先於登入。
+測試環境（Config.topup.sandbox）只有管理者開得了單：刷測試卡不扣真錢，不准拿來印元寶。測試付款（dry_run）不准入正式的單。
 """
 from __future__ import annotations
 
-import datetime as dt
+import json
 import logging
 
 from fastapi import APIRouter, Body, HTTPException, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.responses import JSONResponse, Response
 
-from . import newebpay, rules
-from .store import CREATED, FAILED, PAID, WAITING, OrderStore
+from . import rules, xsolla
+from .store import CREATED, FAILED, PAID, REFUNDED, OrderStore
 
-TAIPEI = dt.timezone(dt.timedelta(hours=8))
-DESC = "天下大勢 元寶 {coins}"  # 藍新付款頁與信用卡帳單上看得到的品名（50 字內）；待 joy 潤
 NOT_READY = "儲值還沒開放，請稍候。"  # 待 joy 潤
-TOO_MANY = "你還有好幾張沒付完的單，先付完或等一下再開新的。"  # 待 joy 潤
+TOO_MANY = "你還有好幾張沒付完的單，等一下再開新的。"  # 待 joy 潤
 SANDBOX_ONLY_ADMIN = "儲值還在測試，暫時只有管理者能用。"  # 待 joy 潤
 NO_PACK = "沒有這種面額。"  # 待 joy 潤
+NO_LINK = "付款頁暫時連不上，請稍後再試。"  # 待 joy 潤
 _log = logging.getLogger(__name__)
 
 
@@ -47,8 +46,8 @@ def _gate(shell) -> None:
 
 
 def _view(order: dict) -> dict:
-    """給玩家看的一張單（不給 account_id 與藍新的交易序號以外的內部欄位）。"""
-    return {k: order.get(k) for k in ("order_no", "pack", "amt", "coins", "bonus", "state", "created_at", "paid_at", "pay_type", "atm", "sandbox")}
+    """給玩家看的一張單（不給 account_id、交易序號這些內部欄位）。"""
+    return {k: order.get(k) for k in ("order_no", "pack", "amt", "coins", "bonus", "state", "created_at", "paid_at", "pay_type", "sandbox")}
 
 
 def _account_id(shell, request: Request) -> int:
@@ -59,46 +58,81 @@ def _account_id(shell, request: Request) -> int:
     return aid
 
 
-def settle(shell, form: dict, at: float) -> tuple[dict | None, str]:
-    """藍新打回來的表 → (這張單, 結果)。結果："credited"、"already"、"no_owner"、"waiting"（ATM 取號）、"failed"、
-    "bad"（簽章對不上、單號不認得、金額不對）。三條回來的路都走這裡，入帳只經 rules.credit。"""
-    keys = rules.ready(shell.CONTENT)
-    if keys is None:
-        return None, "bad"
+def _user_id(account_id: int) -> str:
+    """給 Xsolla 的玩家編號：帳號編號（不給名號：名號會改、也不想送出去）。"""
+    return f"a{int(account_id)}"
+
+
+def _account_of(user_id) -> int | None:
+    text = str(user_id or "")
+    return int(text[1:]) if text.startswith("a") and text[1:].isdigit() else None
+
+
+def _bad(code: str, message: str) -> JSONResponse:
+    return JSONResponse(xsolla.error(code, message), status_code=400)
+
+
+def _order_no(note: dict) -> str:
+    tx = note.get("transaction") if isinstance(note.get("transaction"), dict) else {}
+    custom = note.get("custom_parameters") if isinstance(note.get("custom_parameters"), dict) else {}
+    return str(tx.get("external_id") or custom.get("order_no") or "")[:40]
+
+
+def _amount_ok(note: dict, order: dict) -> bool:
+    """purchase.checkout 寫了金額就要等於這張單的新台幣金額（簽章已經驗過；這一道擋自己這邊的設定錯）。沒寫就不擋。"""
+    purchase = note.get("purchase") if isinstance(note.get("purchase"), dict) else {}
+    checkout = purchase.get("checkout") if isinstance(purchase.get("checkout"), dict) else None
+    if not checkout:
+        return True
     try:
-        got = newebpay.parse_result(form, keys)
-    except newebpay.BadSignature as e:
-        _log.warning("topup: rejected a callback (%s)", e)
-        return None, "bad"
-    res = got["result"]
-    store = orders(shell)
-    order = store.get(str(res.get("MerchantOrderNo") or ""))
-    if order is None:
-        _log.warning("topup: callback for an unknown order %r", res.get("MerchantOrderNo"))
-        return None, "bad"
-    try:
-        amt = int(res.get("Amt"))
+        amount = float(checkout.get("amount"))
     except (TypeError, ValueError):
-        amt = -1
-    if amt != int(order["amt"]):
-        _log.warning("topup: amount mismatch on %s (%r != %s)", order["order_no"], res.get("Amt"), order["amt"])
-        return order, "bad"
-    trade_no, pay_type = str(res.get("TradeNo") or "") or None, str(res.get("PaymentType") or "") or None
-    if got["status"] != "SUCCESS":
-        if order["state"] != PAID:
-            store.mark(order["order_no"], FAILED, at, trade_no=trade_no, pay_type=pay_type, message=got["message"][:200])
-        return store.get(order["order_no"]), "failed"
-    if res.get("CodeNo") and not res.get("PayTime"):  # ATM 取號：給了轉帳帳號、還沒付
-        atm = {"bank": str(res.get("BankCode") or ""), "account": str(res.get("CodeNo") or ""), "expire": str(res.get("ExpireDate") or "")}
-        if order["state"] in (CREATED, WAITING):
-            store.mark(order["order_no"], WAITING, at, trade_no=trade_no, pay_type=pay_type, atm=atm)
-        return store.get(order["order_no"]), "waiting"
+        return False
+    return str(checkout.get("currency") or "TWD").upper() == "TWD" and abs(amount - int(order["amt"])) < 0.005
+
+
+def settle(shell, note: dict, at: float) -> tuple[int, dict | None]:
+    """一則簽章已經驗過的 webhook → (HTTP 狀態碼, 錯誤 body 或 None)。入帳只經 rules.credit。"""
+    kind = str(note.get("notification_type") or "")
+    user = note.get("user") if isinstance(note.get("user"), dict) else {}
+    aid = _account_of(user.get("id"))
+    if kind == "user_validation":
+        if aid is None or rules.owner_of(shell.open_database(), aid) is None:
+            return 400, xsolla.error("INVALID_USER", "Invalid user")
+        return 204, None
+    if kind not in ("payment", "order_paid", "refund", "order_canceled"):
+        return 204, None
+    store = orders(shell)
+    order = store.get(_order_no(note))
+    if order is None:
+        _log.warning("topup: webhook %s for an unknown order %r", kind, _order_no(note))
+        return 400, xsolla.error("INCORRECT_INVOICE", "Unknown order")
+    if aid is not None and aid != order["account_id"]:
+        _log.warning("topup: webhook %s for %s names another user", kind, order["order_no"])
+        return 400, xsolla.error("INVALID_USER", "Invalid user")
+    tx = note.get("transaction") if isinstance(note.get("transaction"), dict) else {}
+    trade_no = str(tx.get("id") or "") or None
+    if kind in ("refund", "order_canceled"):
+        if order["state"] == PAID:
+            store.mark(order["order_no"], REFUNDED, at, trade_no=trade_no, message="Xsolla 退款，元寶還沒扣回")
+            _log.warning("topup: order %s refunded by Xsolla; take the coins back by hand", order["order_no"])
+        elif order["state"] == CREATED:
+            store.mark(order["order_no"], FAILED, at, trade_no=trade_no)
+        return 204, None
+    if not _amount_ok(note, order):
+        _log.warning("topup: amount mismatch on %s: %r", order["order_no"], note.get("purchase"))
+        return 400, xsolla.error("INCORRECT_AMOUNT", "Amount mismatch")
+    if tx.get("dry_run") and not order["sandbox"]:
+        _log.warning("topup: test payment for a live order %s", order["order_no"])
+        return 400, xsolla.error("INVALID_PARAMETER", "Test payment for a live order")
+    if order["state"] == REFUNDED:
+        return 204, None
     outcome = rules.credit(shell.open_database(), order, at)
-    store.mark(order["order_no"], PAID, at, trade_no=trade_no, pay_type=pay_type,
+    store.mark(order["order_no"], PAID, at, trade_no=trade_no, pay_type=str(tx.get("payment_method_name") or "")[:40] or None,
                message="帳號沒有角色，元寶還沒入" if outcome == "no_owner" else None)
     if outcome == "no_owner":
         _log.warning("topup: order %s paid but the account has no character; credit it by hand", order["order_no"])
-    return store.get(order["order_no"]), outcome
+    return 204, None
 
 
 def router(shell) -> APIRouter:
@@ -129,17 +163,19 @@ def router(shell) -> APIRouter:
             raise shell.GameError(NO_PACK)
         now = shell.time.time()
         store = orders(shell)
-        if store.open_count(aid, now - cfg.expire_days * 86400) >= cfg.open_orders_max:
+        if store.open_count(aid, now - cfg.open_hours * 3600) >= cfg.open_orders_max:
             raise shell.GameError(TOO_MANY)
         order_no = rules.new_order_no(now)
         store.create(order_no, aid, pack, cfg.bonus_coin, cfg.sandbox, now)
-        base = shell.public_base(request)
-        expire = (dt.datetime.fromtimestamp(now, TAIPEI) + dt.timedelta(days=cfg.expire_days)).strftime("%Y%m%d")
-        form = newebpay.checkout_form(
-            keys, sandbox=cfg.sandbox, order_no=order_no, amt=pack["amt"], desc=DESC.format(coins=pack["coins"] + pack["bonus"]), now=now,
-            notify_url=f"{base}/topup/notify", return_url=f"{base}/topup/return", customer_url=f"{base}/topup/customer",
-            back_url=f"{base}/?topup={order_no}", methods=list(cfg.methods), expire_date=expire)
-        return {"order_no": order_no, **form}
+        body = xsolla.token_body(keys, sandbox=cfg.sandbox, order_no=order_no, user_id=_user_id(aid), amt=pack["amt"],
+                                 return_url=f"{shell.public_base(request)}/?topup={order_no}")
+        try:
+            token = xsolla.create_token(keys, body)
+        except xsolla.XsollaError as e:
+            _log.warning("topup: token for %s failed: %s", order_no, e)
+            store.mark(order_no, FAILED, now, message="換不到付款 token")
+            raise shell.GameError(NO_LINK) from e
+        return {"order_no": order_no, "url": xsolla.pay_url(token, cfg.sandbox)}
 
     @r.get("/api/topup/order/{order_no}")
     def api_topup_order_status(order_no: str, request: Request):
@@ -150,27 +186,20 @@ def router(shell) -> APIRouter:
             raise HTTPException(404)
         return _view(order)
 
-    async def _form(request: Request) -> dict:
-        return newebpay.read_form(await request.body())
-
-    @r.post("/topup/notify")
-    async def topup_notify(request: Request):
+    @r.post("/topup/xsolla")
+    async def topup_xsolla(request: Request):
         _gate(shell)
-        _order, outcome = settle(shell, await _form(request), shell.time.time())
-        if outcome == "bad":
-            raise HTTPException(400)
-        return PlainTextResponse("OK")
-
-    @r.post("/topup/return")
-    async def topup_return(request: Request):
-        _gate(shell)
-        order, _outcome = settle(shell, await _form(request), shell.time.time())
-        return RedirectResponse(f"/?topup={order['order_no'] if order else 'bad'}", status_code=303)
-
-    @r.post("/topup/customer")
-    async def topup_customer(request: Request):
-        _gate(shell)
-        order, _outcome = settle(shell, await _form(request), shell.time.time())
-        return RedirectResponse(f"/?topup={order['order_no'] if order else 'bad'}", status_code=303)
+        keys = rules.ready(shell.CONTENT)
+        raw = await request.body()
+        if keys is None or not xsolla.signed(raw, request.headers.get("authorization"), keys["webhook_secret"]):
+            return _bad("INVALID_SIGNATURE", "Invalid signature")
+        try:
+            note = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return _bad("INVALID_PARAMETER", "Bad JSON")
+        if not isinstance(note, dict):
+            return _bad("INVALID_PARAMETER", "Bad JSON")
+        status, err = settle(shell, note, shell.time.time())
+        return JSONResponse(err, status_code=status) if err else Response(status_code=status)
 
     return r

@@ -9,12 +9,11 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import sqlite3
 from pathlib import Path
 
-CREATED, WAITING, PAID, FAILED = "created", "waiting", "paid", "failed"  # 開了單／ATM 取了號等轉帳／付好入帳／付款失敗
-STATES = (CREATED, WAITING, PAID, FAILED)
+CREATED, PAID, FAILED, REFUNDED = "created", "paid", "failed", "refunded"  # 開了單／付好入帳／付款失敗／付了又被退款（Xsolla 的 refund）
+STATES = (CREATED, PAID, FAILED, REFUNDED)
 
 
 class OrderStore:
@@ -26,7 +25,7 @@ class OrderStore:
                 "CREATE TABLE IF NOT EXISTS orders (order_no TEXT PRIMARY KEY, account_id INTEGER NOT NULL, pack TEXT NOT NULL, "
                 "amt INTEGER NOT NULL, coins INTEGER NOT NULL, bonus INTEGER NOT NULL, bonus_coin TEXT NOT NULL, "
                 "sandbox INTEGER NOT NULL, state TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL, "
-                "trade_no TEXT, pay_type TEXT, paid_at REAL, atm TEXT, message TEXT)")
+                "trade_no TEXT, pay_type TEXT, paid_at REAL, message TEXT)")
             conn.execute("CREATE INDEX IF NOT EXISTS orders_by_account ON orders (account_id, created_at)")
 
     def _conn(self) -> sqlite3.Connection:
@@ -39,7 +38,6 @@ class OrderStore:
         if row is None:
             return None
         d = dict(row)
-        d["atm"] = json.loads(d["atm"]) if d.get("atm") else None
         d["sandbox"] = bool(d["sandbox"])
         return d
 
@@ -66,20 +64,20 @@ class OrderStore:
             return [self._out(r) for r in conn.execute("SELECT * FROM orders ORDER BY created_at DESC LIMIT ?", (int(limit),))]
 
     def open_count(self, account_id: int, since: float) -> int:
-        """還掛著的單：剛開的（since 之後開的）與 ATM 取了號還沒轉的。"""
+        """還掛著的單：since 之後開的、還沒付的。"""
         with contextlib.closing(self._conn()) as conn:
             return conn.execute(
-                "SELECT COUNT(*) FROM orders WHERE account_id = ? AND state IN (?, ?) AND created_at >= ?",
-                (int(account_id), CREATED, WAITING, since)).fetchone()[0]
+                "SELECT COUNT(*) FROM orders WHERE account_id = ? AND state = ? AND created_at >= ?",
+                (int(account_id), CREATED, since)).fetchone()[0]
 
     def mark(self, order_no: str, state: str, at: float, *, trade_no: str | None = None, pay_type: str | None = None,
-             atm: dict | None = None, message: str | None = None) -> None:
-        """改狀態；付好了（paid）的單不會再被改回別的（晚到的失敗通知、重送的取號都不動它）。"""
+             message: str | None = None) -> None:
+        """改狀態；付好了（paid）的單只會再變成退款（refunded），晚到的失敗通知不動它；退款了的單不再變。"""
         if state not in STATES:
             raise ValueError(f"不認得的狀態：{state}")
         with contextlib.closing(self._conn()) as conn, conn:
             conn.execute(
                 "UPDATE orders SET state = ?, updated_at = ?, trade_no = COALESCE(?, trade_no), pay_type = COALESCE(?, pay_type), "
-                "paid_at = CASE WHEN ? = 'paid' THEN ? ELSE paid_at END, atm = COALESCE(?, atm), message = COALESCE(?, message) "
-                "WHERE order_no = ? AND state != 'paid'",
-                (state, at, trade_no, pay_type, state, at, json.dumps(atm, ensure_ascii=False) if atm else None, message, order_no))
+                "paid_at = CASE WHEN ? = 'paid' THEN ? ELSE paid_at END, message = COALESCE(?, message) "
+                "WHERE order_no = ? AND state != 'refunded' AND (state != 'paid' OR ? = 'refunded')",
+                (state, at, trade_no, pay_type, state, at, message, order_no, state))
