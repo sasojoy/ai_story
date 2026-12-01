@@ -275,6 +275,7 @@ NO_LOGIN_ROUTES = {
     ("GET", "/api/topup"): "topup：Config.topup.enabled（與商城）關著 404，連登入都不問（同 /api/events）；開著沒登入 401",
     ("POST", "/api/topup/order"): "topup：同上",
     ("GET", "/api/topup/order/{order_no}"): "topup：同上",
+    ("POST", "/api/admin/topup"): "topup：同上（管理者看儲值單；開著沒登入 401、不是管理者 403）",
     # 先於登入擋掉：沒登入也不是 401，但碰不到資料
     ("POST", "/api/mall/rename"): "先驗名號（空名 400），給了名號才問登入",
     ("GET", "/api/push"): "_web_push：沒開推送 404，開了要登入",

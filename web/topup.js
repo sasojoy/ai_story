@@ -148,3 +148,47 @@
     } // topupClick
   } // topupClick
   registerClicks(topupClick, ["topup-open", "topup-pick", "topup-cancel", "topup-go"]);
+
+  // 管理頁「商城」那一組底下的儲值單（第二批）：最近的單、誰、多少、狀態、有沒有入帳；付了錢卻沒入的按「補入帳」（原因必填、先問一次）。
+  // 畫在 mall.js 的 mallAdminHtml 底下（typeof 掛鉤）；按「看儲值單」才去拿（POST /api/admin/topup）。字待 joy 潤
+  function topupAdminHtml() {
+    if (!topupOn()) return "";
+    const rows = S.adTopup;
+    const line = (o) => `<li class="tpu-ad-o"><span><b>${esc(o.owner || "（沒有角色）")}</b>・${o.amt | 0} 元・${(o.coins | 0) + (o.bonus | 0)} 元寶${o.sandbox ? "・測試" : ""}</span>
+      <span class="muted">${esc(o.order_no)}・${esc(TOPUP_STATE[o.state] || o.state)}${o.credited ? "・已入帳" : ""}${o.message ? `・${esc(o.message)}` : ""}</span>
+      ${!o.credited && o.state !== "refunded" ? `<button class="btn small" data-act="topup-ad-credit" data-no="${esc(o.order_no)}">補入帳</button>` : ""}</li>`;
+    return `<p class="muted">儲值單（付了錢卻沒入帳的，先到 Xsolla 後台確認真的付了，再按「補入帳」）</p>
+      <div class="row wrap"><button class="btn small" data-act="topup-ad-load">看儲值單</button><input class="input" id="ad-topup-note" placeholder="補入帳的原因（必填）" aria-label="補入帳的原因" maxlength="100"></div>
+      ${S.adTopupMsg ? `<p class="form-msg${S.adTopupOk ? " ok" : ""}" role="alert">${esc(S.adTopupMsg)}</p>` : ""}
+      ${rows ? (rows.length ? `<ul class="tpu-ad-os">${rows.map(line).join("")}</ul>` : '<p class="muted">還沒有任何一張單。</p>') : ""}`;
+  }
+
+  async function topupAdminLoad() {
+    const r = await api("/api/admin/topup", {});
+    S.adTopup = (r && r.orders) || [];
+  }
+
+  function topupAdminCredit(no) {
+    const note = String((document.getElementById("ad-topup-note") || {}).value || "").trim();
+    if (!note) { S.adTopupMsg = "先填原因：會寫在單上。"; S.adTopupOk = false; renderKeepingSheet(); return; }
+    ask(`替單 ${no} 補入帳（原因：${note}）。確定這張單在 Xsolla 那邊真的付了？`, "確定補入帳", async () => {
+      await busy(async () => {
+        const r = await api("/api/do/topup_credit", { order_no: no, note });
+        if (r.main) setMain(r.main);
+        const text = (r.message || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        S.adTopupMsg = text || "已完成。";
+        S.adTopupOk = !text.startsWith("（");
+        await topupAdminLoad();
+        if (S.adminPage) S.adResult = { text: S.adTopupMsg, ok: S.adTopupOk };
+        renderKeepingSheet();
+      });
+    });
+  }
+
+  async function topupAdminClick(act, el, ev) {
+    switch (act) {
+        case "topup-ad-load": await busy(async () => { S.adTopupMsg = ""; await topupAdminLoad(); renderKeepingSheet(); }); break;
+        case "topup-ad-credit": topupAdminCredit(el.dataset.no); break;
+    } // topupAdminClick
+  } // topupAdminClick
+  registerClicks(topupAdminClick, ["topup-ad-load", "topup-ad-credit"]);
