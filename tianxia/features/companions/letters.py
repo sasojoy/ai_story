@@ -361,6 +361,8 @@ def write(client, note: LetterNote) -> str:
     elif note.kind == "託付":  # 開局第一分鐘（opening.py）：初到江湖的人，他在城門口開口託第一件事
         what = (f"{note.hero}剛到潁川、還沒投靠任何一方，他看中了這個生面孔，開口託{note.hero}一件事：{note.task}"
                 "（事情要寫進信裡，可以換成他的說法；順口說一句為什麼託給一個生面孔）")
+        if note.about:  # 開局把新人帶進第一件大事（guide 包的 opening 在 world_now 開著時記的那一帶）
+            what += f"；眼下{note.about}一帶大戰在即，信裡帶一句這一趟為什麼急（不要預言勝負）"
     elif note.kind == "邀宴":
         what = f"他在{note.about}設宴，寫信邀{note.hero}來赴宴（地點要寫進信裡）"
     elif note.kind == "道謝":

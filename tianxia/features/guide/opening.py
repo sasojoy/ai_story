@@ -12,7 +12,7 @@
 旗標建的角色照舊直接站在起點、什麼都不端出。只有這一包的 actions（engine 的委派）、content 與測試 import 它。"""
 from __future__ import annotations
 
-from tianxia import calendar, gender, prologue, rules  # 核心、共用規則層
+from tianxia import calendar, gender, prologue, rules, timetable  # 核心、共用規則層
 from tianxia.core import bounty_base
 from tianxia.calendar import DAY
 from tianxia.models import Content, OpeningSender
@@ -20,6 +20,20 @@ from tianxia.state import Bounty, GameState, Letter
 
 KIND = "託付"  # 開局那一封信的種類（Letter.kind；信卡左上的小籤）
 GATE = "先聽完城門口這一段、挑了路，再領今天的份。"  # 三選一還沒選就按簽到（同草廬的 checkin.HUT）
+
+
+BEAT_LINE = "{where}一帶大戰在即，這一趟耽擱不得。"  # 待 joy 潤：開局那封信多的一句
+
+
+def beat_where(state: GameState, content: Content) -> str:
+    """開局把新人帶進第一件大事（Joy 2026-12-01 提案戊）：人物知道天下事開著（Config.figure_life.world_now）時，時刻表上下一件
+    在某條戰線上的大事是哪一帶（大勢線的名字）。關著、沒有時刻表、沒有這種大事是空字串。只讀。"""
+    tuning = content.config.figure_life
+    if not (tuning.enabled and tuning.world_now and content.timetable):
+        return ""
+    w = state.world
+    front = next((e.front for e in timetable.events(w, content) if e.id not in w.timeline and e.front), None)
+    return next((t.name for t in content.scenario.trends if front and t.id == front), "")
 
 
 def on(content: Content, world) -> bool:
@@ -74,7 +88,10 @@ def deliver(state: GameState, content: Content) -> list[str]:
     )
     end = content.locations[o.end].name
     text = who.text.format(hero=gender.hero(p), end=end)
-    p.letters.append(Letter(id=p.letter_seq, kind=KIND, sender=who.figure, at=w.time, text=text, task=task))
+    where = beat_where(state, content)
+    if where:  # 開局把新人帶進第一件大事（world_now 開著才有）：信裡多一句眼前那一仗，鎖外重寫時也帶著（Letter.about）
+        text += BEAT_LINE.format(where=where)
+    p.letters.append(Letter(id=p.letter_seq, kind=KIND, sender=who.figure, at=w.time, about=where, text=text, task=task))
     return [o.arrived.format(who=bounty_base.issuer(content, task), end=end)]
 
 
