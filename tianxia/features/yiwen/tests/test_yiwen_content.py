@@ -57,9 +57,9 @@ def test_lines_groups_counts_and_slots(content):
 
 
 def test_real_content_files_pass(content):
-    """正式檔（五句樣例）照檔驗：只警告句數不夠，沒有硬擋。"""
+    """正式檔照檔驗：第 286 批起滿三十句、六種地點各三句以上，錯誤與警告都沒有。"""
     errors, warns = checks.check(content, checks.load(rules.FILES["openings"]), rules.lines())
-    assert errors == [] and warns
+    assert errors == [] and warns == []
 
 
 def test_broken_end_is_checked(content):

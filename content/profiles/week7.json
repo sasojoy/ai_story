@@ -17,6 +17,7 @@
  "guard": {"enabled": true},
  "craft": {"enabled": true},
  "horses": {"enabled": true},
+ "yiwen": {"enabled": true},
  "zongmen": {"enabled": true, "baima_on": true, "lulin_on": true, "songyang_on": true, "academy_on": true, "traitor_on": true},
  "jieyi": {"enabled": true},
  "mail": {"enabled": true},
