@@ -14,12 +14,13 @@ from __future__ import annotations
 from tianxia import figures  # 共用層（主公此刻在不在場）
 from tianxia import prologue  # 共用層（序章裡不算）
 from tianxia import rules as core_rules  # 核心（add_rumor、add_chronicle）
+from tianxia import speech  # 共用層（字表與字數）
 from tianxia import stance_world  # 共用層（人物心意的世界那一半）
 from tianxia import timetable  # 共用層（那件大事什麼時候發生）
 from tianxia.core.option import Option
 from tianxia.state import JunyiSeat, JunyiWorld
 
-from . import rules
+from . import judge, rules
 
 # 給玩家看的字（待 joy 潤）
 TITLE = "{title}"  # 待 joy 潤（江湖紀錄的標題）
@@ -36,6 +37,9 @@ BACKED = "你起身說：「{who}說得是。」"  # 待 joy 潤
 SPOKE = "你起身，把想好的話說了。"  # 待 joy 潤（自己獻策；那一句不存）
 GONE = "會已經散了。"  # 待 joy 潤
 ONCE = "這一場你已經開過口了。"  # 待 joy 潤
+EMPTY = "你張了張口，一時沒想好要說什麼。"  # 待 joy 潤（獻策是空的）
+UNHEARD = "帳裡人聲嘈雜，{host}沒聽清你的話。換個說法，或附議一位同僚。"  # 待 joy 潤（模型叫不動、關鍵字也歸不了：不記）
+HOST_SAYS = "{host}：「{reply}」"  # 待 joy 潤（模型替主公回的那一句）
 RECORD_TITLE = "{title}・議事錄"  # 待 joy 潤
 RECORD_HEAD = "{venue}議畢。{host}定了：{decide}"  # 待 joy 潤
 RECORD_NAMES = "採{names}之議。"  # 待 joy 潤
@@ -265,21 +269,57 @@ def can_speak(ctx) -> tuple[dict, dict, JunyiSeat] | None:
     return m, sd, seat
 
 
-def speak(ctx, sid: str, bonus: float) -> list[str]:
-    """自己獻策那一句歸好了（鎖外模型歸的路與說服力；歸不進三路的當無異議）：引擎夾過再加份量。句子本身不存。"""
+def speak(ctx, sid: str, bonus: float, reply: str = "") -> list[str]:
+    """自己獻策那一句歸好了（鎖外模型歸的路與說服力；歸不進三路的當無異議）：引擎夾過再加份量。句子本身不存。
+    reply：模型替主公回的那一句（洗過的）；空的照內容檔那一句。"""
     cur = can_speak(ctx)
     if cur is None:
         return [GONE]
     m, sd, seat = cur
     t = _t(ctx)
+    said = HOST_SAYS.format(host=_host_name(ctx, sd), reply=reply) if reply else ""
     if sid not in [d.id for d in _roads(ctx, sd)]:
         _say(ctx, seat, "", 0.0, rules.NONE)
-        lines = [SPOKE, sd["replies"][""]]
+        lines = [SPOKE, said or sd["replies"][""]]
     else:
         _say(ctx, seat, sid, float(t.weight_speak) + rules.clamp_bonus(t, bonus), rules.SPEAK)
-        lines = [SPOKE, sd["replies"][sid]]
+        lines = [SPOKE, said or sd["replies"][sid]]
     ctx._save_season()
     return lines
+
+
+def speak_request(ctx, text: str) -> judge.SpeakRequest | list[str]:
+    """獻策的 A 段（鎖內、只讀）：能開口、有寫字、過字表與字數才開單；不行回一句話。"""
+    cur = can_speak(ctx)
+    if cur is None:
+        return [GONE]
+    m, sd, _ = cur
+    text = " ".join(str(text or "").split())
+    if not text:
+        return [EMPTY]
+    problem = speech.word_problem(text, ctx.content, speech.MOTTO, int(_t(ctx).speak_max))
+    if problem:
+        return [problem]
+    fig = ctx.content.figures[sd["host"]]
+    ch = ctx.content.characters.get(fig.character) if fig.character else None
+    return judge.SpeakRequest(
+        meeting=m["id"], side=side_of(ctx) or "", host=fig.name, host_desc=(getattr(ch, "situation", "") or getattr(ch, "desc", "") or "")[:80],
+        venue=sd["venue"], ask=sd["ask"], roads=tuple((d.id, d.name, d.hint) for d in _roads(ctx, sd)),
+        keys=dict(sd.get("keys", {})), speaker=ctx.state.player.name, text=text)
+
+
+def apply_speak(ctx, req: judge.SpeakRequest, judged: judge.Judged | None) -> list[str]:
+    """獻策的 C 段（鎖內、重驗再記）：模型判好的照它（說服力引擎再夾）；叫不動照關鍵字歸；關鍵字也歸不了就不記，請他換個說法。"""
+    settle(ctx)
+    cur = can_speak(ctx)
+    if cur is None or cur[0]["id"] != req.meeting or side_of(ctx) != req.side:
+        return [GONE]
+    judged = judged or judge.by_keys(req)
+    if judged is None:
+        return [UNHEARD.format(host=req.host)]
+    t = _t(ctx)
+    bonus = float(t.speak_bonus_max) * judged.score / judge.SCORE_MAX
+    return speak(ctx, judged.road, bonus, judged.reply)
 
 
 def act(ctx, arg: str) -> list[str]:

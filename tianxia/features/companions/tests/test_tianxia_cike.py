@@ -39,7 +39,9 @@ def test_on_tells_next_beat_his_line_and_the_players_chapter(game):
     game.content.config.figure_life.world_now = True
     lines = world_now.prompt_lines(game.state, game.content, "huangfusong")
     assert lines.startswith(world_now.HEAD) and lines in _prompt(game, "huangfusong")
-    assert "眼前要來的事：就在今明，朝廷那邊將有大動靜" in lines and "朝廷出兵" not in lines  # 還沒發生的事不寫標題（不未卜先知）
+    # 先說他守的那一帶要來的事、再說天下最近的那一件；還沒發生的事不寫標題（不未卜先知）
+    assert "眼前要來的事：一兩日內，潁川汝南一帶局勢將有大變（就在皇甫嵩守的這一帶）；另外：就在今明，朝廷那邊將有大動靜" in lines
+    assert "朝廷出兵" not in lines and "此刻都還沒發生" in lines
     assert "皇甫嵩眼裡的戰局：" in lines and "一帶" in lines
     assert "玩家近來為「投軍長社」這件事正在奔走" in lines and "波才大敗朱儁" not in lines
     assert not re.search(r"\d", lines)  # 數字一個都不給

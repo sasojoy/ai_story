@@ -16,3 +16,5 @@ class JunyiTuning(BaseModel):
     speak_bonus_max: float = 1.5
     weight_bot: float = 0.5  # 補位的人附議的份量（人少的服會也開得成，又不蓋過真人）
     names_max: int = 3  # 議事錄點名幾位
+    speak_max: int = 60  # 自己獻策最多幾個字
+    speak_budget_seconds: float = 40.0  # 獻策那一句等模型最久幾秒（從開單算起）；等不到照關鍵字歸

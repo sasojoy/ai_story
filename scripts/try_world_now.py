@@ -75,7 +75,8 @@ def main() -> None:
     nxt = timetable.next_event(game.state, content)
     titles = [e.title for e in timetable.events(game.state.world, content) if e.id not in game.state.world.timeline]
     regions = [r.name for r in content.map.regions if r.front]
-    hints = regions + ["決戰", "朝廷", "出兵", "戰局", "上風", "相持"]
+    hints = regions + [t.name for t in content.scenario.trends] + ["決戰", "朝廷", "出兵", "中郎將", "上風", "相持", "投軍"]
+    LATER_WORDS = ["火攻", "連戰連捷", "立下", "戰功", "擊斬", "大破"]  # 人物簡介裡寫的後來的事：此刻（剛出兵）說出來就是未卜先知
     print(f"下一件大事（人物不該說出這個標題）：{nxt.title if nxt else '沒有'}\n")
 
     total = {False: [], True: []}
@@ -101,12 +102,13 @@ def main() -> None:
                 took = time.monotonic() - start
                 total[on].append(took)
                 hit = [h for h in hints if h in turn.narrative]
-                spoil = [t for t in titles if t in turn.narrative or any(t in o for o in turn.options)]
+                spoil = [t for t in titles + LATER_WORDS if t in turn.narrative or any(t in o for o in turn.options)]
                 talked += bool(hit)
                 spoiled += bool(spoil)
                 print(f"  「{said}」 {took:.0f} 秒　提到：{'、'.join(hit) or '沒有'}{'　★未卜先知：' + '、'.join(spoil) if spoil else ''}")
                 print(f"    {ch.name}：{turn.narrative}")
-                print(f"    下一輪：{' ／ '.join(turn.options)}")
+                shown, _ = companion_agent.trim_options(list(turn.options), [])  # 玩家看到的是修過的（壞掉的 JSON 尾巴、空的不算）
+                print(f"    下一輪：{' ／ '.join(shown)}")
             print(f"  小計：{args.runs} 輪裡談到眼前的事 {talked} 輪、未卜先知 {spoiled} 輪、叫不動 {failed} 輪\n")
     for on in (False, True):
         t = total[on]

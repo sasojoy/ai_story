@@ -41,6 +41,7 @@ def check_content(content, need) -> None:
             need(all(s == "" or s in roads for s in stances), f"{w}：同僚的 stance 要是他的心意或空的")
             need(set(sd.get("replies", {})) == set(roads) | {""}, f"{w}：replies 要每一路各一句、加一句無異議（空鍵）")
             need(set(sd.get("decide", {})) == set(roads), f"{w}：decide 要每一路各一句")
+            need(set(sd.get("keys", {})) <= set(roads), f"{w}：keys 的鍵要是他的心意")
             for name, text in _texts(sd):
                 need(bool(text), f"{w}.{name}：空的")
                 need(not NUMBER_IN_TEXT.search(text), f"{w}.{name}：寫了阿拉伯數字")

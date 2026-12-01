@@ -14,7 +14,11 @@ SOON = ((0.5, "就在今明"), (2.0, "一兩日內"), (5.0, "數日之內"))
 LATER = "再過些時日"
 COURT = "朝廷那邊將有大動靜"  # 不在哪一條戰線上的事（朝廷出兵、盧植下獄）
 LAST_CHARS = 70  # 上一件大事的公告只取開頭這麼多字（公告全文很長）
-TAIL = "（這些是眼前人人都在議論的事。{name}可以站在自己的立場自然談起，不必每句都提；不要預言結果，不要說「大事」「戰線」這種旁觀者的說法。）\n"
+TAIL = (
+    "（這些是眼前人人都在議論的事。{name}可以站在自己的立場自然談起，不必每句都提；不要預言結果，不要說「大事」「戰線」這種旁觀者的說法。"
+    "{name}的生平簡介寫到他後來的戰功與結局，那些此刻都還沒發生：除了上面「剛過去的事」，還沒發生的勝仗、斬獲、官位都不可當成已經發生的事提起，"
+    "給玩家的選項裡也不可以。）\n"
+)
 
 
 def on(content: Content) -> bool:
@@ -26,7 +30,8 @@ def _soon(days: float) -> str:
 
 
 def _region(content: Content, front: str | None) -> str:
-    return next((r.name for r in content.map.regions if front and r.front == front), "")
+    """這條戰線叫什麼（大勢線的名字：潁川汝南、南陽、冀州）。同一條線上有好幾個大區（冀州線有幽州、冀州），不拿大區的名字。"""
+    return next((t.name for t in content.scenario.trends if front and t.id == front), "")
 
 
 def _lean(state: GameState, content: Content, fid: str) -> str:
@@ -57,14 +62,20 @@ def prompt_lines(state: GameState, content: Content, cid: str) -> str:
         text = w.timeline[last.id].text.replace("\n", "")
         facts.append(f"剛過去的事：「{last.title}」——{text[:LAST_CHARS]}{'……' if len(text) > LAST_CHARS else ''}")
     fid = figures.of_character(content, cid)
-    nxt = timetable.next_event(state, content)
-    if nxt is not None and nxt.kind != "finale":
+    mine = figures.line_of(state, content, fid) if fid is not None else None
+    # 先說他自己守的那一帶要來的事，再說天下最近的那一件（同一件只說一次）
+    coming = [e for e in ((timetable.next_event_on(state, content, mine) if mine else None), timetable.next_event(state, content)) if e is not None]
+    told: list[str] = []
+    for nxt in coming:
+        if nxt.kind == "finale" or nxt.id in told:
+            continue
+        told.append(nxt.id)
         days = (timetable.when(state, content, nxt) - w.time) / 86400
-        near = fid is not None and nxt.front is not None and nxt.front == figures.line_of(state, content, fid)
+        near = mine is not None and nxt.front == mine
         # 還沒發生的事不寫標題：標題多半就是史書上的結果（「波才大敗朱儁」「張角病逝」），人物不該未卜先知
         where = _region(content, nxt.front)
         what = (f"{where}一帶兩軍就要決戰" if nxt.kind == "showdown" else f"{where}一帶局勢將有大變") if where else COURT
-        facts.append(f"眼前要來的事：{_soon(days)}，{what}{f'（就在{name}守的這一帶）' if near else ''}")
+        facts.append(f"{'眼前要來的事' if len(told) == 1 else '另外'}：{_soon(days)}，{what}{f'（就在{name}守的這一帶）' if near else ''}")
     if fid is not None:
         lean = _lean(state, content, fid)
         if lean:

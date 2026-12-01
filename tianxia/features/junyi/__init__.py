@@ -3,6 +3,7 @@
 - rules.py：純規則（內容檔、開帳與散會的時刻、散會定哪一路、議事錄點名誰）。
 - actions.py：赴會、告假、附議、無異議（junyi:go、junyi:skip、junyi:back:<路>、junyi:none）、自己獻策歸好之後記一筆（speak）、
   散會定策（誰先同步誰定）、議事錄、畫面那一份（main.junyi）。
+- judge.py：自己獻策的那一句請模型扮主公聽（歸路、說服力、回一句；鎖外）。routes.py：/api/do/junyi_speak 三段式。
 - bots.py：補位的人照公開行動赴會、附議。checks.py：內容檔的驗證。
 新寫給玩家看的字標「待 joy 潤」。
 """
@@ -48,6 +49,11 @@ class JunyiFeature(Feature):
         from . import bots  # noqa: PLC0415
 
         return bots.score(ctx, option)
+
+    def outlock(self, shell):
+        from . import routes  # noqa: PLC0415
+
+        return routes.outlock(shell)
 
     def check_content(self, content, need) -> None:
         from . import checks  # noqa: PLC0415
