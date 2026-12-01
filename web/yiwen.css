@@ -226,3 +226,35 @@
 .yw-rep-more { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; margin: -8px 0 10px; border-top: 1px dashed var(--line); }
 .yw-admin-row { border-top: 1px solid var(--line); padding: 8px 0; }
 .yw-admin-row blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--line); font-family: var(--kai); }
+
+/* ── 異聞錄（第 286 批）：江湖史最上面的入口、蓋一整頁的錄 ── */
+.yw-entry { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.yw-entry-seal { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); font: 700 13px/1.1 var(--kai); letter-spacing: 0.1em; writing-mode: vertical-rl; }
+.yw-entry-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.yw-entry-tx b { font: 700 17px/1.4 var(--kai); letter-spacing: 0.08em; }
+.yw-entry-tx small { font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
+.yw-entry-go { flex: none; font-size: 20px; color: var(--ink-2); }
+.yw-entry .dot, .yw-hall .dot { position: absolute; top: 8px; right: 8px; }
+.jw-hall.yw-hall { cursor: pointer; font: inherit; width: 100%; }
+.yw-bk-seg { display: flex; gap: 6px; overflow-x: auto; }
+.yw-bk-seg button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font: 500 14px var(--sans); }
+.yw-bk-seg button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.yw-bk-card { width: 100%; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.yw-bk-card.off { opacity: 0.7; cursor: default; }
+.yw-bk-card .ti, .yw-bk .yw-cd .ti { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.yw-bk-card .ti b, .yw-bk .yw-cd .ti b { font: 700 18px/1.4 var(--kai); letter-spacing: 0.06em; }
+.yw-bk-card .ti small, .yw-bk .yw-cd .ti small { font: 400 12px/1.4 var(--sans); color: var(--ink-2); text-align: right; }
+.yw-bk-new { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--accent); border-radius: 4px; color: var(--accent); font: 500 11px/1.4 var(--sans); font-style: normal; letter-spacing: 0; vertical-align: middle; }
+.yw-bk-zp { font: 400 14px/1.6 var(--kai); color: var(--accent); }
+.yw-bk-zp b { font-weight: 700; }
+.yw-bk-zp small { margin-left: 6px; font: 400 12px var(--sans); color: var(--ink-2); }
+.yw-bk-line { display: flex; align-items: flex-start; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font: 400 13px/1.6 var(--sans); color: var(--ink-2); }
+.yw-bk-st { flex: none; padding: 0 6px; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent); font: 700 12px/1.6 var(--kai); }
+.yw-bk-st.done { background: var(--accent); color: var(--accent-ink); }
+.yw-bk-stp { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; text-align: left; background: none; border: 0; font: inherit; color: var(--ink); }
+button.yw-bk-stp { cursor: pointer; }
+.yw-bk-stp .k { flex: none; font: 400 12px var(--sans); color: var(--ink-2); }
+.yw-bk-stp .t { flex: 1; min-width: 0; font: 400 15px/1.5 var(--kai); }
+.yw-bk-stp .t small { margin-left: 6px; font: 400 12px var(--sans); color: var(--ink-2); }
+.yw-bk-stp .go { flex: none; font: 500 12px var(--sans); color: var(--accent); }
+.yw-bk-text { margin: 0 0 8px 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--paper); font: 400 15px/1.9 var(--kai); display: flex; flex-direction: column; gap: 6px; }

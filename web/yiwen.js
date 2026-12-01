@@ -87,6 +87,23 @@
   const YW_REP_DONE = "已檢舉"; // 待 joy 潤
   const YW_REP_ASK = "檢舉這一處（罵人、洩漏別人的私事、冒充官方、色情）：管理者會看，幾個人檢舉就先遮起來。確定？"; // 待 joy 潤
   const YW_REP_GO = "確定檢舉"; // 待 joy 潤
+  // 異聞錄（第 286 批；設計 2.4）：江湖史最上面一塊入口，點開蓋一整頁
+  const YW_BK_TITLE = "異聞錄"; // 待 joy 潤
+  const YW_BK_SUB = "這一季 {n} 則・定論 {m} 則"; // 待 joy 潤
+  const YW_BK_SUB_NONE = "這一季的怪事都記在這裡"; // 待 joy 潤
+  const YW_BK_EMPTY = "這一季還沒有人撞見怪事。"; // 待 joy 潤
+  const YW_BK_PAST_EMPTY = "那一季沒有留下異聞。"; // 待 joy 潤
+  const YW_BK_SEASON = "第 {n} 季"; // 待 joy 潤
+  const YW_BK_NOW = "這一季"; // 待 joy 潤
+  const YW_BK_CLOSE = "‹ 回去"; // 待 joy 潤
+  const YW_BK_BACK = "‹ 異聞錄"; // 待 joy 潤
+  const YW_BK_WALKERS = "{n} 人走過"; // 待 joy 潤
+  const YW_BK_REREAD = "重讀這一幕"; // 待 joy 潤
+  const YW_BK_FOLD = "收起來"; // 待 joy 潤
+  const YW_BK_MINE_NOTE = "朱色的是你走過的路，點一步可以重讀那一幕；別人的路只看得到做法。"; // 待 joy 潤
+  const YW_BK_PAST_NOTE = "往季只留定論與路，不留正文。"; // 待 joy 潤
+  const YW_BK_LOADING = "翻書中⋯"; // 待 joy 潤
+  const YW_BK_NEW = "新定論"; // 待 joy 潤（自己走過的那一則定論了、還沒點開看過）
 
   function ywFill(text, slots) { // 一次換完：放進去的字不會再被當成空格換一次（玩家寫的 {who} 原樣留著）
     return String(text).replace(/\{(\w+)\}/g, (m, k) => (k in slots ? String(slots[k]) : m));
@@ -421,6 +438,131 @@
     }).join("")}`;
   }
 
+  // ── 異聞錄（第 286 批；設計 2.4）：一季一本，每一則一張卡（地點、開場、朱批、走過幾人、定論或還有幾天）；點進去是全圖，
+  // 自己走過的幾幕可以重讀（只有這一季）。資料走 GET /api/yiwen/book、/api/yiwen/tale/{tid}，不放進 /api/main。
+  // 紅點：main.yiwen.book.mine（自己走過、已經定論的那幾則）裡還沒點開過的；點開過的記在瀏覽器 tianxia.ywSeen（沒得存就每次都亮到點開為止）。
+  function ywSeen() {
+    try { return JSON.parse(localStorage.getItem("tianxia.ywSeen") || "[]") || []; } catch (e) { return S.ywSeenMem || []; }
+  }
+  function ywSaw(tid) {
+    const got = ywSeen();
+    if (got.includes(tid)) return;
+    const next = [...got, tid].slice(-200);
+    S.ywSeenMem = next;
+    try { localStorage.setItem("tianxia.ywSeen", JSON.stringify(next)); } catch (e) { /* 沒得存：記在這一頁 */ }
+  }
+  function ywFresh(tid) {
+    const b = S.main && S.main.yiwen ? S.main.yiwen.book : null;
+    return !!b && (b.mine || []).includes(tid) && !ywSeen().includes(tid);
+  }
+  function ywBookDot() {
+    const b = S.main && S.main.yiwen ? S.main.yiwen.book : null;
+    return !!b && (b.mine || []).some((t) => !ywSeen().includes(t));
+  }
+  if (typeof registerDot === "function") registerDot({ id: "yiwen-book", at: "news", sub: "chronicle", on: ywBookDot });
+
+  function ywBookSub(m) {
+    const b = m && m.yiwen ? m.yiwen.book : null;
+    return b && b.tales ? ywFill(YW_BK_SUB, { n: Number(b.tales) || 0, m: Number(b.settled) || 0 }) : YW_BK_SUB_NONE;
+  }
+  // 舊排法（web/app.js 的 pageNews 江湖史最上面）與見聞頁重排（web/jianwen.js 的匾那一排）各問一個
+  function yiwenBookEntryHtml(m) {
+    if (!m || !m.yiwen) return "";
+    return `<button class="card yw-entry" data-act="yw-book"><span class="yw-entry-seal" aria-hidden="true">${YW_MARK_FIRST}</span><span class="yw-entry-tx"><b>${YW_BK_TITLE}</b><small>${esc(ywBookSub(m))}</small></span>${dotHtml(ywBookDot())}<span class="yw-entry-go" aria-hidden="true">›</span></button>`;
+  }
+  function yiwenHallHtml(m) {
+    if (!m || !m.yiwen) return "";
+    return `<button class="jw-hall yw-hall" data-act="yw-book"><img src="/static/img/events/night.webp" alt=""><span class="plq">${YW_BK_TITLE}</span><span class="bd"><small>${esc(ywBookSub(m))}</small></span>${dotHtml(ywBookDot())}</button>`;
+  }
+
+  function ywBookCard(t) {
+    const fresh = ywFresh(Number(t.tid));
+    if (t.removed) return `<div class="yw-cd yw-bk-card off"><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div><p class="yw-grey">${esc(t.removed_line || "")}</p></div>`;
+    const state = t.verdict ? `<span class="yw-bk-st done">${YW_VERDICT}</span>` : `<span class="yw-bk-st">${YW_PENDING}</span>`;
+    const line = t.verdict || t.none || t.pending || "";
+    return `<button class="yw-cd yw-bk-card" data-act="yw-book-tale" data-tid="${Number(t.tid) || 0}">
+      <div class="ti"><b>${esc(t.title)}${fresh ? `<em class="yw-bk-new">${YW_BK_NEW}</em>` : ""}</b><small>${esc(t.place_name)}・${esc(t.kind_word || "")}・${ywFill(YW_BK_WALKERS, { n: Number(t.walkers) || 0 })}</small></div>
+      <p class="yw-hook">${esc(t.hook)}</p>
+      ${t.zhupi ? `<p class="yw-bk-zp">${ywFill(YW_ZP_THEIRS, {})}「<b>${esc(t.zhupi.words)}</b>」<small>${esc(t.zhupi.who)}</small></p>` : ""}
+      ${line ? `<div class="yw-bk-line">${state}<span>${esc(line)}</span></div>` : ""}</button>`;
+  }
+
+  function ywBookList(bk) {
+    const d = bk.data;
+    if (!d) return `<p class="yw-grey">${YW_BK_LOADING}</p>`;
+    const seasons = [...(d.past || []), ...(d.current ? [d.season] : [])];
+    const tabs = seasons.length > 1 || !d.current ? `<div class="seg yw-bk-seg" role="tablist">${[...(d.past || []), "now"].map((x) => {
+      const on = x === "now" ? d.current : x === d.season && !d.current;
+      return `<button role="tab" aria-selected="${on}" class="${on ? "on" : ""}" data-act="yw-book-season" data-season="${x === "now" ? "" : Number(x)}">${x === "now" ? YW_BK_NOW : ywFill(YW_BK_SEASON, { n: Number(x) })}</button>`;
+    }).join("")}</div>` : "";
+    const cards = (d.tales || []).map(ywBookCard).join("");
+    return `${tabs}${cards || `<p class="yw-grey">${d.current ? YW_BK_EMPTY : YW_BK_PAST_EMPTY}</p>`}`;
+  }
+
+  function ywBookTale(t) {
+    if (!t) return `<p class="yw-grey">${YW_BK_LOADING}</p>`;
+    if (t.removed) return `<div class="yw-cd"><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div><p class="yw-grey">${esc(t.removed_line || "")}</p></div>`;
+    const v = { frame: t.verdict_frame, omen: t.omen_line, none: t.none, pending: t.pending };
+    const paths = (t.tree && t.tree.paths) || [];
+    const read = S.ywBook.read || {};
+    const own = paths.some((p) => p.mine);
+    const rows = paths.map((p) => {
+      const steps = (p.steps || []).map((st, k) => {
+        const open = st.text && read[st.node];
+        const btn = st.text ? `<button class="yw-bk-stp${open ? " on" : ""}" data-act="yw-book-read" data-node="${Number(st.node) || 0}" aria-expanded="${!!open}">` : `<div class="yw-bk-stp">`;
+        const end = st.text ? "</button>" : "</div>";
+        const body = open ? `<div class="yw-bk-text">${(st.summary ? [st.summary] : st.text).map((x) => `<p>${esc(x)}</p>`).join("")}</div>` : "";
+        return `${btn}<span class="k">${YW_STEPS[k] || ""}</span><span class="t">${esc(st.label)}<small>${esc(st.by)}</small></span>${st.text ? `<span class="go">${open ? YW_BK_FOLD : YW_BK_REREAD}</span>` : ""}${end}${body}`;
+      }).join("");
+      return `<div class="yw-path${p.mine ? " me" : ""}">${p.mine ? `<span class="yw-path-tag">${YW_MAP_MINE}</span>` : ""}
+        <div class="yw-path-hd"><div class="x"><b>${esc(p.label)}</b><small>${ywFill(p.first ? YW_MAP_FIRST : YW_MAP_OPENED, { who: esc(p.by) })}</small></div><div class="fp">${Number(p.walkers) || 0}<small>${YW_FOOT}</small></div></div>
+        <div class="yw-chain">${steps}</div></div>`;
+    }).join("");
+    const note = S.ywBook.data && !S.ywBook.data.current ? YW_BK_PAST_NOTE : own ? YW_BK_MINE_NOTE : "";
+    return `${ywVerdict(v)}<div class="yw-cd yw-map-open"><div class="ti"><b>${esc(t.title)}</b><small>${esc(t.place_name)}</small></div><p class="yw-hook">${esc(t.hook)}</p></div>
+      ${note ? `<p class="yw-grey">${note}</p>` : ""}
+      <div class="yw-sec">${ywFill(YW_MAP_PATHS, { n: paths.length })}<small>${YW_MAP_SORT}</small></div>${rows || `<p class="yw-grey">${YW_MAP_NONE}</p>`}`;
+  }
+
+  function ywBookSync() {
+    if (typeof document === "undefined" || !document.body) return;
+    let box = document.getElementById("yw-bk");
+    const bk = S.ywBook;
+    if (!bk || !bk.open) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement("div"); box.id = "yw-bk"; box.className = "yw-wrap"; document.body.appendChild(box); }
+    const inTale = bk.tid != null;
+    const top = inTale ? `<button class="btn ghost yw-map-back" data-act="yw-book-back">${YW_BK_BACK}</button><small>${esc(bk.tale ? bk.tale.title || "" : "")}</small>`
+      : `<button class="btn ghost yw-map-back" data-act="yw-book-close">${YW_BK_CLOSE}</button><small>${YW_BK_TITLE}</small>`;
+    box.innerHTML = `<div class="yw-card yw-bk" role="dialog" aria-label="${YW_BK_TITLE}"><div class="yw-top">${top}</div><div class="yw-scr">${inTale ? ywBookTale(bk.tale) : ywBookList(bk)}</div></div>`;
+  }
+
+  async function ywBookLoad(season) {
+    S.ywBook = { open: true, season, data: null, tid: null, tale: null, read: {} };
+    ywBookSync();
+    let d = null;
+    try { d = await api("/api/yiwen/book" + (season ? `?season=${Number(season)}` : "")); } catch (e) { d = null; }
+    if (!S.ywBook || !S.ywBook.open) return;
+    if (!d) { S.ywBook = null; ywBookSync(); return; }
+    S.ywBook.data = d;
+    ywBookSync();
+  }
+
+  async function ywBookOpenTale(tid) {
+    if (!S.ywBook) return;
+    S.ywBook.tid = tid; S.ywBook.tale = null; S.ywBook.read = {};
+    ywBookSync();
+    let t = null;
+    try { t = await api(`/api/yiwen/tale/${Number(tid)}`); } catch (e) { t = null; }
+    if (!S.ywBook || S.ywBook.tid !== tid) return;
+    if (!t) { S.ywBook.tid = null; ywBookSync(); return; }
+    S.ywBook.tale = t;
+    if (t.verdict_frame) ywSaw(tid);
+    ywBookSync();
+    if (typeof paintDots === "function") paintDots();
+    const box = document.getElementById("yw-bk");
+    if (box) box.scrollTop = 0;
+  }
+
   // ── 尋異符那一條（設計 7.1：「帶著｜不帶」，亮著的是現在的選擇；手上有符、或選了帶著才畫，只在江湖頁、眼前沒有異聞時）──
   function yiwenSeek(seek) {
     if (!seek) return "";
@@ -479,11 +621,17 @@
         case "yw-map": S.ywMap = !S.ywMap; { const box = document.getElementById("yw-pop"); if (box) box.scrollTop = 0; } yiwenSync(); break;
         case "yw-report": await ywReportSend(el); break;
         case "yw-rep-more": { const n = Number(el.dataset.node) || 0; S.ywRep = S.ywRep === n ? 0 : n; S.ywSig = ""; yiwenSync(); break; }
+        case "yw-book": await ywBookLoad(null); break;
+        case "yw-book-season": await ywBookLoad(el.dataset.season ? Number(el.dataset.season) : null); break;
+        case "yw-book-tale": await ywBookOpenTale(Number(el.dataset.tid) || 0); break;
+        case "yw-book-back": if (S.ywBook) { S.ywBook.tid = null; S.ywBook.tale = null; } ywBookSync(); break;
+        case "yw-book-close": S.ywBook = null; ywBookSync(); if (typeof render === "function") render(); break; // 紅點：江湖史那一塊重畫
+        case "yw-book-read": if (S.ywBook) { const n = Number(el.dataset.node) || 0; S.ywBook.read = { ...(S.ywBook.read || {}), [n]: !(S.ywBook.read || {})[n] }; } ywBookSync(); break;
         case "yw-seek": { const want = el.dataset.on === "1"; const seek = S.main && S.main.yiwen ? S.main.yiwen.seek : null;
           if (seek && !!seek.on !== want) await choose(el, want ? "yiwen:seek:on" : "yiwen:seek:off"); break; }
     } // yiwenClick
   } // yiwenClick
-  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-report", "yw-rep-more", "yw-seek"]);
+  registerClicks(yiwenClick, ["yw-step", "yw-stop", "yw-hide", "yw-show", "yw-help", "yw-open", "yw-drop", "yw-map", "yw-report", "yw-rep-more", "yw-book", "yw-book-season", "yw-book-tale", "yw-book-back", "yw-book-close", "yw-book-read", "yw-seek"]);
   // 自己說的那一格送出
   async function yiwenForm(form, data) {
       if (form.id === "yw-say-form") {

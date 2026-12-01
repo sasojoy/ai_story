@@ -191,6 +191,18 @@ def test_player_words_with_braces_are_literal_in_verdict(on, monkeypatch):
     assert "{who}的{n}" in frame
 
 
+def test_book_brief_counts_and_marks_my_settled_tales(on):
+    """第 286 批：main.yiwen.book 是異聞錄那一顆入口的字與紅點（自己走過、已經定論的那幾則）。"""
+    brief = actions.status(on)["yiwen"]["book"]
+    assert brief == {"tales": 1, "settled": 0, "mine": []}
+    on.content.config.yiwen.fallback_max_per_path = 3
+    on.state.world.time += on.content.config.yiwen.verdict_hours * rules.HOUR * float(on.content.config.time_scale or 1.0)
+    actions.world_step(on.state, on.content, on.world, 1.0)
+    assert actions.status(on)["yiwen"]["book"] == {"tales": 1, "settled": 1, "mine": [tid(on)]}
+    other = walker(on, "丁")  # 沒走過的人：數得到，紅點不亮
+    assert actions.status(other)["yiwen"]["book"] == {"tales": 1, "settled": 1, "mine": []}
+
+
 # ── 路由 ──
 
 

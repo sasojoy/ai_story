@@ -650,7 +650,20 @@ def _int(value) -> int:
 def status(ctx) -> dict:
     if not _on(ctx):
         return {}
-    return {"yiwen": {"card": card(ctx), "seek": seek_view(ctx)}}
+    return {"yiwen": {"card": card(ctx), "seek": seek_view(ctx), "book": book_brief(ctx)}}
+
+
+def book_brief(ctx) -> dict:
+    """異聞錄那一顆入口（第 286 批）：這一季幾則、定論了幾則；mine 是自己走過、已經定論的那幾則（畫面拿來亮紅點，看過記在瀏覽器）。
+    只讀世界那一格與旁檔，旁檔不在就是空的。"""
+    store = store_of(ctx)
+    now = _season(ctx)
+    yw = ctx.state.world.yiwen
+    settled = set(yw.settled) if yw is not None else set()
+    rows = store.tales(now) if store is not None else []
+    walked = {int(w["tale"]) for w in store.walks_of(_key(ctx), now)} if store is not None else set()
+    return {"tales": len(rows), "settled": sum(1 for r in rows if str(r["id"]) in settled),
+            "mine": sorted(t for t in walked if str(t) in settled)}
 
 
 def card(ctx) -> dict | None:
