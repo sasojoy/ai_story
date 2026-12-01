@@ -214,4 +214,4 @@ register_track("vista", VistaScenario, (("tianxia/engine.py", "tianxia/features/
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "feast", "figure_acts", "gear", "guard", "jianghu", "jieyi", "looks", "map",
                        "military", "outlets", "peers", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                       "travel", "zhuan", "zongmen"))
+                       "travel", "unfold", "zhuan", "zongmen"))

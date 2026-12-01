@@ -197,4 +197,4 @@ register_track("carve", CarveScenario, (("tianxia/engine.py", "tianxia/features/
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "figure_acts", "gear", "guard", "horses", "identity", "jieyi", "looks", "mail",
                        "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
-                       "tavern", "territory_acts", "travel", "yiwen", "zhuan", "zongmen"))
+                       "support", "tavern", "territory_acts", "titles", "travel", "yiwen", "zhuan", "zongmen"))

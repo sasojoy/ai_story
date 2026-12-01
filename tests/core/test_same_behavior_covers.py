@@ -282,3 +282,92 @@ def test_analyze_blind_does_not_write_covers(measure_tool, sb, tmp_path, capsys)
     assert not (tmp_path / "covers.json").exists()
     assert (tmp_path / "blind.json").exists() and (tmp_path / "blind.md").exists()
     assert "`_gift:112`：120（sprout）" in capsys.readouterr().out
+
+
+def test_line_merges_only_adds_the_package_for_b_and_c_lines(measure_tool):
+    """第 286 批：共同組的包函式，ALWAYS 沒走到的行、走到它而 covers 沒有那一包的軌才併；a 行不動、ALWAYS 走到的行不算、不在包裡的不算。"""
+    g, core = "features/u/c.py:_gift:112", "core/x.py:g:1"
+    season = {"battle": _lrow({g: [113, 117], core: [2]}),
+              "sprout": _lrow({g: [113, 117, 120], core: [2, 3]}),
+              "picked": _lrow({g: [113, 121, 122], core: [2]}),
+              "other": _lrow({g: [113, 117, 122], core: [2]})}
+    covers = {"battle": ["z"], "sprout": ["w"], "picked": ["u"], "other": ["w"]}
+    merged, why = measure_tool.line_merges({"season21": season}, covers, 0.75, ("battle",))
+    assert merged == {"battle": ["z"], "sprout": ["u", "w"], "picked": ["u"], "other": ["u", "w"]}, "120（c）併進 sprout、122（b）併進 other；121（a）不動；117 是 ALWAYS 走到的"
+    assert why == {"other": {"u": ["season21 features/u/c.py:122（_gift:112）"]}, "sprout": {"u": ["season21 features/u/c.py:120（_gift:112）"]}}
+    pick = lambda p: {"battle"} | {t for t, v in merged.items() if p in v}  # noqa: E731
+    assert [r["cls"] for r in measure_tool.blind_lines({"season21": season}, 0.75, ("battle",), pick)] == ["a", "a", "a"], "補完是固定點"
+    assert covers == {"battle": ["z"], "sprout": ["w"], "picked": ["u"], "other": ["w"]}, "傳進去的 covers 不改"
+
+
+def test_line_merges_takes_each_profile_and_unions(measure_tool):
+    """共同組照設定算：一行在 season21 是盲行、在 test 那個函式不在共同組，就只照 season21 併；三設定併進同一個 covers。"""
+    g = "features/u/c.py:_gift:112"
+    season = {"battle": _lrow({g: [113]}), "sprout": _lrow({g: [113, 120]})}
+    test = {"battle": _lrow({g: [113]}), "sprout": _lrow({}), "vista": _lrow({}), "loom": _lrow({g: [113, 130]})}
+    week = {"battle": _lrow({g: [113]}), "loom": _lrow({g: [113, 140]})}
+    merged, why = measure_tool.line_merges({"season21": season, "test": test, "week7": week}, {"battle": [], "sprout": [], "vista": [], "loom": []}, 0.9, ("battle",))
+    assert merged == {"battle": [], "loom": ["u"], "sprout": ["u"], "vista": []}
+    assert why == {"loom": {"u": ["week7 features/u/c.py:140（_gift:112）"]}, "sprout": {"u": ["season21 features/u/c.py:120（_gift:112）"]}}, "test 那一設定 _gift 不在共同組，130 不算"
+
+
+def _write_rows(folder, profile: str, rows: dict[str, dict]) -> None:
+    (folder / profile).mkdir(parents=True, exist_ok=True)
+    for t, r in rows.items():
+        (folder / profile / f"{t}.json").write_text(json.dumps(r), encoding="utf-8")
+
+
+def _analyze_root(tmp_path):
+    root = tmp_path / "root"
+    (root / "tianxia" / "features" / "u").mkdir(parents=True)
+    (root / "tianxia" / "features" / "u" / "__init__.py").write_text("", encoding="utf-8")
+    return root
+
+
+def test_analyze_merges_lines_and_writes_them_apart(measure_tool, sb, monkeypatch, tmp_path, capsys):
+    """第 286 批：併補的條目另寫 covers_lines.json，covers.json 的格式不變。"""
+    g = "features/u/c.py:_gift:112"
+    monkeypatch.setattr(sb, "ALWAYS_TRACKS", ("battle",))
+    folder = tmp_path / "cov"
+    _write_rows(folder, "season21", {"battle": _lrow({g: [113]}), "sprout": _lrow({g: [113, 120]})})
+    assert measure_tool.analyze(folder, _analyze_root(tmp_path), 0.5) == 0
+    assert json.loads((folder / "covers.json").read_text(encoding="utf-8")) == {"battle": [], "sprout": ["u"]}
+    assert json.loads((folder / "covers_lines.json").read_text(encoding="utf-8")) == {"sprout": {"u": ["season21 features/u/c.py:120（_gift:112）"]}}
+    assert "1 包併進 1 軌" in capsys.readouterr().out
+
+
+def test_analyze_without_lines_fails_loudly_unless_asked(measure_tool, sb, monkeypatch, tmp_path, capsys):
+    """第 286 批：有軌的 json 沒有 lines 回 6、不寫 covers.json；明確帶 --no-lines（lines=False）才照舊函式級。"""
+    g = "features/u/c.py:_gift:112"
+    monkeypatch.setattr(sb, "ALWAYS_TRACKS", ("battle",))
+    folder = tmp_path / "cov"
+    _write_rows(folder, "season21", {"battle": _lrow({g: [113]}), "sprout": _row(g, "features/u/c.py:only:9")})
+    root = _analyze_root(tmp_path)
+    assert measure_tool.analyze(folder, root, 0.6) == measure_tool.EXIT_NO_LINES == 6
+    assert not (folder / "covers.json").exists() and not (folder / "covers_lines.json").exists()
+    assert "season21 1 軌 sprout" in capsys.readouterr().out
+    assert measure_tool.analyze(folder, root, 0.6, lines=False) == 0, "only:9 只有一軌碰到，不在共同組（門檻 60%）"
+    assert json.loads((folder / "covers.json").read_text(encoding="utf-8")) == {"battle": [], "sprout": ["u"]}
+    assert not (folder / "covers_lines.json").exists()
+
+
+def test_analyze_stops_when_the_fixed_point_breaks(measure_tool, sb, monkeypatch, tmp_path, capsys):
+    g = "features/u/c.py:_gift:112"
+    monkeypatch.setattr(sb, "ALWAYS_TRACKS", ("battle",))
+    monkeypatch.setattr(measure_tool, "line_merges", lambda by_profile, covers, threshold, always: (covers, {}))
+    folder = tmp_path / "cov"
+    _write_rows(folder, "season21", {"battle": _lrow({g: [113]}), "sprout": _lrow({g: [113, 120]})})
+    assert measure_tool.analyze(folder, _analyze_root(tmp_path), 0.5) == measure_tool.EXIT_FIXED_POINT == 7
+    assert not (folder / "covers.json").exists()
+    assert "c features/u/c.py:120（_gift:112）走到 sprout" in capsys.readouterr().out
+
+
+def test_measure_records_lines_by_default(measure_tool, monkeypatch):
+    """第 286 批：measure 預設記行；--lines 是同義，--no-lines 才不記。"""
+    got = []
+    monkeypatch.setattr(measure_tool, "measure", lambda *a: got.append(a[-1]) or 0)
+    monkeypatch.setattr(measure_tool.sys, "stdout", measure_tool.sys.stdout)  # main 會把 stdout 包成 UTF-8：測完放回
+    monkeypatch.setattr(measure_tool.io, "TextIOWrapper", lambda *a, **k: measure_tool.sys.stdout)  # 不要包住 pytest 的擷取（被回收時會關掉它）
+    for flags, want in (([], True), (["--lines"], True), (["--no-lines"], False)):
+        assert measure_tool.main(["measure", "--out", "x", "--tracks", "sprout", *flags]) == 0
+        assert got.pop() is want

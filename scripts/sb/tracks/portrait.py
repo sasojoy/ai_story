@@ -190,8 +190,8 @@ register_track("portrait", PortraitScenario, (("tianxia/features/socialize/intro
                                               ('"who": row.get("who", "")', '"who": row.get("who", "？")')), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "legacy",
-                       "lunjian", "mall", "military", "outlets", "peers", "seal", "seclusion", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "zhuan", "zongmen"))
+                       "lunjian", "mall", "military", "outlets", "peers", "persona", "seal", "seclusion", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "zhuan", "zongmen"))
 register_track("zhuanframe", ZhuanFrameScenario, (("tianxia/features/zhuan/routes.py", "server.py"), ('"哪一季？"', '"哪一季?"')), "season21",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "explore", "faction", "gear", "guard",
                        "looks", "mall", "socialize", "sortie", "unfold", "yiwen", "zhuan"))

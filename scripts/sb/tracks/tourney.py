@@ -457,6 +457,16 @@ class TourneyScenario(Clocked):
             if any(self.moves_of(who) > 0 for who in self.GIFTED):
                 return
         emit("第二季兩週都沒開出絕招動畫", None)
+        # 第 287 批：開不出就讓這一軌倒（兩邊都倒＝紅得明白），不再安靜地少掉 studio 那一段。重挑名號的算法（計畫第 287 批第四節）：
+        # t = Config.lunjian、key = characters.name_key(名號)，要
+        #   lunjian.rules.open_box(t.box, rules.roll("匣", key, 1, 0))[0] == "move" 而且
+        #   lunjian.rules.open_box(t.top_box, rules.roll("匣", key, 1, 1))[0] == "move"
+        # （同 lunjian.actions._open 的種子：名號＋開過幾個，b.count 先加一才擲，所以第一個匣是 1），兩個都要：拿到的不管是普通匣還是頂匣、
+        # 第一個開的都是絕招動畫（這兩個名號 761693f40 的預設表量過：頂匣(1,1)、普通匣(1,0) 都是 move，普通匣(2,0) 不是）；
+        # 挑到的再 git grep 整個 repo 不撞名，換掉 GIFTED。
+        line = "挽燈郎、攜舟客開不出絕招動畫：匣表或種子變了，要重挑名號（怎麼挑見計畫第 287 批第四節、tourney.giftweek 的註）"
+        emit(line, None)
+        raise RuntimeError(line)
 
     def studio_view(self, who: str, tag: str) -> None:
         """畫坊那一側：GET /api/looks 的 moves.free、main.lunjian.moves、錢包餘額與帳本筆數、每一張絕招單（價錢、是不是論劍的免費一次、狀態、退了沒）。"""
