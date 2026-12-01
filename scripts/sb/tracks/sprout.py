@@ -183,7 +183,8 @@ class SproutScenario(PeersScenario):
 
     def climb(self) -> None:
         """第 284 批：開關開著時才來的新角色沐晴川（新的一本）略過教學、選路，之後在城門口跟柏簷生切磋（POST /api/peer/act spar，柏簷生按選單上的
-        invite:yes:<編號> 答應），一場給雙方各 Config.spar.exp（8）經驗、同一對一天最多 per_pair_day（2）場：兩場 16 經驗剛好升到 2 級（再升要 20）。
+        invite:yes:<編號> 答應），一場給雙方各 Config.spar.exp（8）經驗、同一對一天最多 per_pair_day（2）場：1 級升 2 級要 10（level_exp(10) × 等級），
+    第一場 8 經驗還差 2（輸出 [1, 8, 0]），第二場累積 16 升到 2 級、剩 6（輸出 [2, 6, 0]），再升要 20（第 287 批照輸出改寫）。
         不用探索與出陣：探索撞上的單挑打贏了一次給好幾級（量過：1 級直接跳 3 級），2 級那一刻就看不到了。
         五項屬性的季（season21、week7）升到 2 級不給點：hero:attrs 那一格靠的是 rules.reached 的 `_level(state) >= 2` 那一支，每一場印等級、經驗、未配的點，最後印 hide 少了哪幾格。"""
         who = self.CLIMBER
