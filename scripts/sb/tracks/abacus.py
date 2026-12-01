@@ -23,7 +23,8 @@ class AbacusScenario(Scenario):
     （本來就不到 50 不扣）、補 100 元寶買一件 100 的：先扣 50 送的、再扣 50 元寶，帳兩列；card 月卡買成（只扣元寶）、當場回饋與今天的份記送的、看帳；early_name 舊程式就改了名；half 停在寫到一半：硯田生買下一件、回應沒收到，易安客手上一張舊程式賣的帖，
     月卡明天的份還沒領，遲歸人還沒輪到過自己（封測發放沒發）。
     後半（新程式）：resume 重新登入、舊程式買好的編號重送（already）、新程式發封測元寶（week7）、舊程式改的名照新名號讀；claim 隔天領；refund 硯田生每一筆逐一退
-    （回體丹用掉的不追、月卡元寶退回元寶、少天數、回饋從送的扣回、墨影形象元寶退回元寶、形象收回）與退不了的幾種；revoke 扣回與扣不了的幾種、管理者與本人看帳、
+    （回體丹用掉的不追、月卡元寶退回元寶、少天數、墨影形象元寶退回元寶、形象收回）與退不了的幾種；元寶拆兩種的季輪到月卡那一筆之前先把五銖扣到回饋的三分之一，
+    退月卡時送的不夠扣回饋、改從退回的元寶抵（第 294 批；讀回帳上元寶那一列，沒有就 raise），退完把五銖補回原來的量；revoke 扣回與扣不了的幾種、管理者與本人看帳、
     把新手扣到 0 再買（一件的元寶不夠）、扣元寶那一種；
     rename 舊程式賣的帖由新程式用：沒帖、空的、太長、看不見的字元、同名、有人用、保留的名號（經 server.name_taken）、撞內容的 id、管理者、奪璽單挑還沒打完、改成、
     沒帖了；direct 不經路由直接叫包：rename_left、entry、view、records 與不給 taken 的 rename_self（actions 自己查角色表與 reserved_names：三國名人、管理者、內容人物、
@@ -33,7 +34,7 @@ class AbacusScenario(Scenario):
 
     這一軌走不到的：列傳插畫白送（ART_FREE：要休季得第一階；散人不賣 ART_NO_SIDE 有走到）；zhuan_art 買成（要第 3 週起，列傳一軌買過）；rename 成了之後
     GAMES 換鍵看不出來（begin() 每一步清空 GAMES，那兩行有跑、下一步用不到）；決戰還沒打完擋改名（只走奪璽單挑那一半，兩者同一句判斷）；
-    退月卡時送的不夠扣回饋、改從退回的元寶抵（硯田生送的一直夠）；畫坊自建形象、市集與招式（look_order、look_market、move_*，走查那一半）。"""
+    畫坊自建形象、市集與招式（look_order、look_market、move_*，走查那一半）。"""
 
     PLAYERS = {"硯田生": "guan", "易安客": "huang", "守拙叟": "guan"}
     NEWBIE = "寒窗客"
@@ -247,6 +248,9 @@ class AbacusScenario(Scenario):
         bought = self.purchases(self.BUYER)
         emit("硯田生 買過的", [[x.item, x.price, x.refunded] for x in bought])
         for i, x in enumerate(bought):
+            if x.item == "card_30" and x.refunded is None and int(x.data.get("card_rebate", 0)) and self.c.config.mall.two_coins:
+                self.rebate_from_paid(x, i)
+                continue
             self.do(ADMIN, "mall_refund", {"name": self.BUYER, "id": x.id, "note": f"算盤 {i}"})
         first = bought[0].id if bought else 1
         self.do(ADMIN, "mall_refund", {"name": self.BUYER, "id": first, "note": "算盤"})
@@ -255,6 +259,28 @@ class AbacusScenario(Scenario):
         self.do(self.NAMER, "mall_refund", {"name": self.BUYER, "id": first, "note": "算盤"})
         self.do(ADMIN, "mall_refund", {"name": "查無此人", "id": first, "note": "算盤"})
         self.call(self.BUYER, "GET", "/api/mall/records")
+
+    def rebate_from_paid(self, x, i: int) -> None:
+        """第 294 批：退月卡時送的不夠扣當場回饋、改從退回的元寶抵（mall/rules.py refund 那一支）。輪到月卡那一筆才做（迴圈前面幾筆退款會把五銖退回來）：
+        先把五銖扣到回饋的三分之一（mall_revoke，送的那一種），退完讀回帳上 refund:rebate:<編號> 記元寶的那一列（元寶抵的那一份），沒有就 raise；
+        再用 mall_reissue 把扣掉的五銖補回同一個數（後面 revoke 段還要從他身上扣、期待成了）。"""
+        from tianxia.characters import name_key
+        from tianxia.wallet import Wallet
+
+        rebate = int(x.data["card_rebate"])
+        gift = self.wallet_of(self.BUYER, "gift")
+        cut = max(0, gift - rebate // 3)
+        emit("硯田生 輪到月卡之前（五銖、回饋、扣掉）", [gift, rebate, cut])
+        if cut:
+            self.do(ADMIN, "mall_revoke", {"name": self.BUYER, "amount": cut, "note": "算盤", "ref": "abacus-v-rebate", "coin": "gift"})
+        paid_before = self.wallet_of(self.BUYER, "paid")
+        self.do(ADMIN, "mall_refund", {"name": self.BUYER, "id": x.id, "note": f"算盤 {i}"})
+        rows = [[r.ref, r.coin, r.delta] for r in Wallet(self.world.db).ledger(name_key(self.BUYER)) if r.ref.startswith(f"refund:rebate:{x.id}")]
+        emit("硯田生 月卡回饋扣回的帳", [sorted(rows), self.wallet_of(self.BUYER, "gift"), self.wallet_of(self.BUYER, "paid") - paid_before])
+        if not any(coin == "paid" and delta < 0 for _ref, coin, delta in rows):
+            raise RuntimeError(f"abacus refund：退月卡（購買 {x.id}）沒走到從元寶抵回饋的那一支：{rows}")
+        if cut:
+            self.reissue(self.BUYER, cut, "abacus-g-rebate", coin="gift")
 
     def revoke(self) -> None:
         """扣回：成了、扣不了那麼多、沒寫原因、同一個編號、不是管理者；管理者看帳、本人看帳。"""
