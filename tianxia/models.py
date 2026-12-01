@@ -3197,6 +3197,9 @@ class FigureLifeTuning(_Strict):
     # 風聞：一位人物對一個人最多記幾條（舊的先丟）、對話提示最多帶幾條
     hearsay_keep: int = Field(default=5, ge=1)
     hearsay_prompt: int = Field(default=3, ge=0)
+    # 人物知道天下事（Joy 2026-12-01；features/companions/world_now.py）：對話提示多一段【天下此刻】（剛過去與要來的大事、他那條線偏向誰、
+    # 玩家手上那一回）。預設關：關著送出去的提示一個字都不變；打開前先在主機用真模型量一輪
+    world_now: bool = False
     # 情誼照表動：打退他的盟友、打退他的仇敵、替他的陣營在決戰立功、截殺他陣營的人（一件事一位人物只算一次）
     ally_beaten: int = -5
     foe_beaten: int = 3
