@@ -3328,6 +3328,36 @@ WAVES["AW"] = dict(
 )
 
 
+AW2_BASE = "4ed3bc41607fd70228289d834c49065f23a171ea"
+
+
+def b289():
+    plan = "docs/superpowers/plans/2026-12-01-工具批-第289批.md"
+    return batch(289, "工具批第 289 批：元寶拆兩種打開之後（Joy #358），比對軌與走查裡「只收元寶」的那幾段照新規矩走", "core_shared", "dev/tools-coins-289", plan, "8751～8760", [
+        "- **這一批只動工具**：`scripts/sb/tracks/`（必要時 `scripts/sb/base.py` 的共用幫手）、`scripts/webqa/`（`stage_lib.py`、`flows/*.mjs`、`coverage.json`；`must_reach.txt` 只加不減）、`tests/web/test_webqa.py` 檔尾、`tests/core/test_same_behavior_covers.py`（需要才動）、計畫檔。`tianxia/` 底下的程式、`web/`、`content/`、`server.py`、設定覆寫檔、`docs/superpowers/pm-workflows/` 一個字不動——**Joy 的包行為一個字不改**；看到不對的寫進回報的 report 給 PM。",
+        "- 基準 `" + AW2_BASE[:9] + "`（`wave/AW`：AW 波三批加 develop `83913028b`，含 Joy 12/01 下午的 #349 門派四門獨門玩法與 #358）。**不要再合 develop**。每做完一段就提交並推上自己的分支（提交訊息英文、不帶 BOM）。",
+        "- **發生了什麼**：#358 在 `content/profiles/week7.json`、`season21.json` 打開 `mall.two_coins`。開著時 `mall.json` 裡 `coin: \"paid\"` 的商品（月卡 `card_30`、官方形象 `look_*`、自建形象 `look_order`、市集 `look_market`、招式 `move_basic`／`move_order`；照檔數一次）只收元寶（儲值得來的；`core/services.paid_only`），其餘商品兩種都收、先扣五銖；管理者補發 `mall_reissue` 不帶 `coin` 就是送的那一種（五銖；`mall/actions.admin_reissue(..., coin=\"gift\")`，路由 `mall/routes.py` 的 `_coin`）；封測發放也是五銖。規矩在 `docs/guide/商城.md`「元寶與五銖」與 `tianxia/features/mall/tests/test_mall_two_coins.py`，**先讀**。"
+        "主機這邊的工具沒跟上（PM 12/01 晚上派的唯讀審查對程式讀出來的，都還沒實跑確認——**你的第一件事就是實跑確認**）：(a) 比對軌 `abacus`（守商城每一條路的那一軌）用 `mall_reissue` 發錢再買 `look_moying`、`card_30`：season21、week7 現在買不成，後面領月卡、退款、扣回那幾段是空走；`censer` 的「買了月卡」那一段同樣；(b) 走查 `stage_lib.give_ingots` 用 `grant` 發的是五銖，extra 回合 `mall_buy` 那一段的 `look_order`（自建形象下單）回 `pid None`，`ml_make`、`ml_withdraw_ask`、`ml_withdrawn`、`ml_sell_form`、`ml_listed`、`ml_p2_market`、`ml_market_ask`、`ml_market_bought`、`ml_look_wear` 這幾個必到景很可能拍不到或拍到的是空的；月卡那一格是灰的，流程會退到別類。"
+        "**AW 波的閘門（12/01 20:42 開，base `83913028b`、head `4ed3bc416`）PM 會把結果放在 `C:\\Ray\\專案\\天下大勢\\.local\\wave_gate\\4ed3bc41\\`（`result.json`、`web.txt`、`compare.txt`；只讀）**——先讀它：走查哪一回合哪幾景沒到、比對有沒有紅。",
+        "- **①盤點（寫進計畫，不超過 100 行）**：每一軌（`git grep -n \"mall/buy\\|mall_reissue\\|look_order\\|order_move\\|market\" scripts/sb`）與每一回合走查（`git grep -n \"give_ingots\\|look_order\\|mall-pick\\|market-buy\" scripts/webqa`）裡買東西的每一處：買的是哪一樣、是不是只收元寶的、season21／week7／test 三種設定下現在各回什麼（**實跑那一軌的 `run`、讀輸出**；test 設定 `two_coins` 關著，照舊）。列成表：哪幾處現在買不成、後面連帶空走的是哪幾段。別漏了不經商城頁的（畫坊 `looks` 的下單與市集、論劍禮匣開出的免費絕招動畫不花錢所以不受影響——照程式確認）。",
+        "- **②比對軌**：`abacus`、`censer`（與盤點到的其他軌）改成照新規矩走——要買只收元寶的東西，先用管理者補發**元寶**（`mall_reissue` 帶 `coin`，值照 `mall/routes.py` 的 `_coin` 認的寫；這是公開的管理者工具，不是直接寫狀態）。`abacus` 要守的新東西各走一格：用五銖買只收元寶的（被擋，印出那一句與 `can`）、補了元寶之後買成、兩種都收的商品先扣五銖（五銖不夠時怎麼扣，照程式擺一格）、月卡當場回的與每天領的是哪一種、退月卡時先從哪一種扣回（`docs/guide/商城.md` 寫的那幾句各對一格）、管理者頁（`/api/admin/mall`）兩種餘額。"
+        "**三種設定都要走得通**：test 設定 `two_coins` 關著，帶 `coin` 的補發照程式會怎樣就印怎樣，不要為了它分岔（真的要分岔就讀 `/api/mall` 回的東西決定、不讀設定）。舊段的步數與順序能不動就不動；改了的在計畫寫「第一個不同的行是哪一行、為什麼」。每一軌改完：`selftest`（三設定：跑兩次一樣、前半接後半一樣、改一個字抓得到）；各挑兩句規則做 mutation（單軌 `run` 逐行比）：「只收元寶」那一道判斷、先扣五銖的順序——要紅。",
+        "- **③走查**：`stage_lib` 補一個發元寶的幫手（或 `give_ingots` 多一個參數）：帳要跟管理者補發元寶那條路寫出來的一樣（讀 `admin_reissue` 怎麼記，照它；在計畫寫理由——走查沒有管理者登入的那幾段照現成 `give_ingots` 的做法直接記帳是 AT 波第 7 條准的「玩得出來的值」）。`flows/extra.mjs` 的 `mall_buy` 那一段：需要元寶的地方發元寶，讓上面那幾個必到景照舊拍到真的東西（月卡買成、領今天的份、自建形象下單與撤回、上架、對方買走、穿上）；**另加一景**：只有五銖的人看到的只收元寶那一格（灰的、寫了原因；名字不用 `ml_` 以外的新前綴，進 `must_reach.txt`）。別的回合（main 的商城與萬寶閣、v 的畫坊、x、yw 的尋異符）照盤點的結果：受影響的修、不受影響的不動。"
+        "然後 extra 回合 A 對 A 三次（必到全到、REAL 0、三次景數一樣）、動到 `stage_lib.py` 所以 main 回合 A 對 A 一次；其他有改到 flow 的回合各一次。`coverage.py build/check`。`tests/web/test_webqa.py` 全綠（`give_ingots` 有測試的話跟著補一條對行為的）。",
+        "- **④covers**：軌改完用第 286 批的工具重量一次（`covers_measure.py measure` → `analyze`（結束碼要 0）→ `write`），`git diff` 只該動到 `covers=`；差列進回報。",
+        "- **不做的**（下一個工具批的事，別順手做）：門派四門玩法的軌與景；商城在新錢袋畫法下別的新景；`howto` 那一句「撥 N 元寶」對不上的字（Joy 的包，列進 report）。",
+        "- **環境**：模型網址 127.0.0.1:9，絕不連 11434；只用給你的埠；臨時腳本設 `TIANXIA_DB` 到你自己的暫存夾；不讀、不寫任何 `.local/` 檔（上面點名的閘門結果夾只讀除外）；輸出與計畫裡不寫本機使用者資料夾的路徑、不寫任何一處分得出誰是假人的字。要跑重的東西之前先列行程（命令列裡有 `selftest.py`、`gate.py`、`covers_measure`、`same_behavior`、`wave_gate` 的），有別人的在跑就等；你自己的暫存夾名字帶批號，不刪別人的夾，不碰 `%TEMP%\\tianxia-wave-*`。分離啟動的長工作交回前要確定跑完了或整棵關掉了。暫存的大檔做完刪掉。時間上限 6 小時；到了把做好的推上去、交，沒做完的寫 leftovers。",
+    ] + AK_ENV, custom=True)
+
+
+WAVES["AW2"] = dict(
+    round2=True,
+    extra_lenses=[],
+    lines=[dict(name="工具跟上元寶拆兩種", batches=[b289])],
+    merge_port=8761, fix_port=8762,
+)
+
+
 def leftovers_for(path):
     """上一波每一批回報的 leftovers，有寫到批號的歸給那一批（一句可以歸給好幾批）。"""
     out = {}
