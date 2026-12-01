@@ -1,11 +1,16 @@
 """各軌 covers 的量法（測試流程優化第 109 批；第 107 批的一次性腳本改成可重跑的工具）。
 
-  python scripts/sb/covers_measure.py measure [<根>] --out <資料夾> [--profiles season21,week7,test] [--jobs 4] [--tracks a,b]
+  python scripts/sb/covers_measure.py measure [<根>] --out <資料夾> [--profiles season21,week7,test] [--jobs 4] [--tracks a,b] [--no-lines]
       每軌每設定一個子行程（PYTHONHASHSEED=0，TIANXIA_DB、--tmp、--db 都在 --out 底下），sys.monitoring 的 PY_START 從 Scenario.run 開始記
       <根>/tianxia/ 底下（不含 tests/）被叫到的函式（檔:qualname:首行），audit hook 記讀到的 <根>/web/ 檔；寫 <out>/<設定>/<軌>.json。
-  python scripts/sb/covers_measure.py analyze <資料夾> [--root <根>] [--threshold 0.9]
+      第 286 批起預設也記行（見下面第 283 批那一段）；--no-lines 不記，json 與第 283 批之前逐位元組一樣；--lines 留著當同義。
+  python scripts/sb/covers_measure.py analyze <資料夾> [--root <根>] [--threshold 0.9] [--no-lines]
       共同組照設定各算一次（同一設定裡被 ≥ 門檻比例的軌碰到的函式）；每軌 covers＝各設定扣掉共同組後碰到的包的聯集 ∪ 讀到的 web/<包>.js|css 的包。
-      印分佈表，寫 <資料夾>/covers.json；共同組裡 ALWAYS_TRACKS（同一設定）一軌都沒碰到的包函式不是 0 就結束碼 1（共同組的改動只靠 ALWAYS 抓）。
+      第 286 批起再併行級（line_merges）：共同組的包函式裡 ALWAYS 一軌都沒走到、而走到它的軌 covers 沒有那一包的行（--blind 的 b、c），
+      把那一包併進走到它的每一軌（三設定聯集）；併補的條目另寫 <資料夾>/covers_lines.json（{軌: {包: ["<設定> <檔>:<行>（<函式>）"]}}）。
+      印分佈表與併補表，寫 <資料夾>/covers.json；結束碼 0 好；1 共同組裡 ALWAYS_TRACKS（同一設定）一軌都沒碰到的包函式不是 0（共同組的改動只靠 ALWAYS 抓）；
+      6 有軌的 json 沒有 lines（不寫 covers.json；measure 預設就記，重量一次，或明確帶 --no-lines 照舊只算函式級）；
+      7 併補之後重算盲行，b、c 還不是 0（固定點破了；不寫 covers.json，印剩下的行）。--no-lines：不要求 lines、不併補，輸出與 covers.json 跟第 286 批之前逐位元組一樣。
   python scripts/sb/covers_measure.py write <資料夾>
       照 covers.json 改寫 scripts/sb/base.py 與 scripts/sb/tracks/*.py 每一處 register_track 的 covers=（有就取代、沒有就加；CRLF 照原樣）。
   python scripts/sb/covers_measure.py verify [<根>] --out <資料夾> --mutate <檔> <舊> <新> --covers <包> [--profiles season21] [--jobs 4]
@@ -18,9 +23,11 @@
 （座位不參與算共同組），寫進 covers.json 的 bots:<座位>；write 連 register_bots 的 covers= 一起改（--seats-only 只改座位）；
 verify --bots 改一句之後每個座位 base／head 各跑一次，harness.pick_seats 挑到的要紅、沒挑到的不准紅。
 量完記得刪 <out> 底下的 *.txt 與 tmp/（一軌輸出約 1 MB）。
-第 283 批：measure --lines 另外對 features/ 底下的函式記走到的行（json 多 "lines"，一軌約大一半，慢約 1%；不帶時一個位元組不變）；
+第 283 批：measure 另外對 features/ 底下的函式記走到的行（json 多 "lines"，一軌約大一半，慢約 1%；第 286 批起預設記，--no-lines 時一個位元組不變）；
 analyze <資料夾> --blind 走另一條路（不寫 covers.json）：共同組裡的包函式，至少一軌走到、ALWAYS 一軌都沒走到的行，分 a（走到的軌全挑得到）、
-b（有的挑得到有的挑不到）、c（一條都挑不到），寫 blind.json、blind.md。限制：走不到一定看不出，走到了不一定看得出——ALWAYS 走到卻看不出的行量不到，只能靠 verify 抽。
+b（有的挑得到有的挑不到）、c（一條都挑不到），照檔裡登記的 covers（harness.pick_tracks）算，是併補之前的原貌；寫 blind.json、blind.md。
+限制有兩半：走不到一定看不出，走到了不一定看得出——ALWAYS 走到卻看不出的行量不到，只能靠 verify 抽；
+沒有任何一軌走到的行不在這張表裡——那是軌的洞，不是挑法的洞（例：合了 #353 之前 heroines `status`、support `_who`，是第 284 批替 easel 加了一段才冒出來的）。
 """
 from __future__ import annotations
 
@@ -112,7 +119,8 @@ def blind_lines(by_profile: dict[str, dict[str, dict]], threshold: float, always
     pick(包) → 那一包 --changed 挑到的軌（analyze --blind 傳 harness.pick_tracks([包])）。每一行：走到的軌 T、挑到的 P；
     a＝T 全在 P 裡、c＝T 跟 P 沒有交集（改了那一行 --changed 的閘門可能整個看不到）、b＝其他。
     回的列照設定、走到的軌數（少的前）、包、檔、行排；seats 只供參考（座位不算共同組、不進分類）。
-    限制：這是上界的反面——走不到一定看不出，走到了不一定看得出；ALWAYS 走到了卻看不出的行（例：第 280 批的 _gift 第 117 行）量不到。"""
+    限制：這是上界的反面——走不到一定看不出，走到了不一定看得出；ALWAYS 走到了卻看不出的行（例：第 280 批的 _gift 第 117 行）量不到。
+    另一半：沒有任何一軌走到的行不在這張表裡——那是軌的洞，不是挑法的洞（例：合了 #353 之前 heroines status、support _who，第 284 批替 easel 加了一段才冒出來）。"""
     out = []
     picks: dict[str, set[str]] = {}
     for profile, rows in sorted(by_profile.items()):
@@ -159,6 +167,29 @@ def blind_summary(rows: list[dict]) -> dict[str, dict[str, tuple[int, int, int]]
                             sum(1 for k, v in fn_cls.items() if k[0] == profile and v == c),
                             sum(1 for r in rows if r["profile"] == profile and r["cls"] == c)] for c in "abc"}
     return {p: {c: tuple(v) for c, v in d.items()} for p, d in out.items()}
+
+
+def line_merges(by_profile: dict[str, dict[str, dict]], covers: dict[str, list[str]], threshold: float, always) -> tuple[dict[str, list[str]], dict[str, dict[str, list[str]]]]:
+    """第 286 批：行級併補。每個設定的共同組包函式，扣掉同一設定 ALWAYS 走到的行，剩下的每一行、走到它的每一軌，
+    covers[軌] 沒有那一包就把那一包併進去（＝blind_lines 的 b、c 行；a 行與 ALWAYS 走到的行不動）。三設定取聯集＝同一個 covers。
+    回（併好的 covers，{軌: {包: ["<設定> <檔>:<行>（<函式>）", …]}}）；第二個只放原本 covers 沒有、因為行才併進來的。要每一軌都有 lines。"""
+    merged = {t: set(v) for t, v in covers.items()}
+    why: dict[str, dict[str, list[str]]] = {}
+    for profile, rows in sorted(by_profile.items()):
+        for f in sorted(common_set(rows, threshold)):
+            pkg = package_of(f)
+            if not pkg:
+                continue
+            hit_always = set().union(*(set(rows[t]["lines"].get(f, ())) for t in always if t in rows))
+            file, fn = f.split(":", 1)
+            for t, r in sorted(rows.items()):
+                if pkg in covers.get(t, ()):
+                    continue
+                for line in sorted(set(r["lines"].get(f, ())) - hit_always):
+                    merged.setdefault(t, set()).add(pkg)
+                    why.setdefault(t, {}).setdefault(pkg, []).append(f"{profile} {file}:{line}（{fn}）")
+    return ({t: sorted(v) for t, v in sorted(merged.items())},
+            {t: {p: why[t][p] for p in sorted(why[t])} for t in sorted(why)})
 
 
 # ── measure ──
@@ -288,9 +319,9 @@ def _seat_profiles(only: str) -> dict[str, tuple[str, ...]]:
     return {s: harness.BOT_SEATS[s][0] for s in want}
 
 
-def measure(root: Path, out: Path, profiles: list[str], jobs: int, only: str = "", seats_only: str | None = None, lines: bool = False) -> int:
+def measure(root: Path, out: Path, profiles: list[str], jobs: int, only: str = "", seats_only: str | None = None, lines: bool = True) -> int:
     """only（--tracks）給了只量那幾軌、不量座位（照舊）；seats_only（--seats）給了只量那幾個座位（同一設定軌的那一份要已經量好，共同組靠它）；
-    兩個都沒給：全部的軌加上全部的座位（第 112 批）。lines（--lines，第 283 批）只傳給子行程，印的不變。"""
+    兩個都沒給：全部的軌加上全部的座位（第 112 批）。lines（第 283 批；第 286 批起預設 True，--no-lines 才 False）只傳給子行程，印的不變。"""
     tracks = [] if seats_only is not None and not only else _track_names(only)
     seats = _seat_profiles(seats_only or "") if (seats_only is not None or not only) else {}
     tmp = out / "tmp"
@@ -345,11 +376,28 @@ def _packages(root: Path) -> set[str]:
     return {p.name for p in (root / "tianxia" / "features").iterdir() if p.is_dir() and (p / "__init__.py").exists()}
 
 
-def analyze(folder: Path, root: Path, threshold: float) -> int:
+ANALYZE_EXIT_TABLE = ("結束碼（第 286 批）：0 好；1 共同組裡 ALWAYS_TRACKS 一軌都沒碰到的包函式不是 0（ALWAYS 不變量破了，covers.json 照寫）；"
+                      "6 有軌的 json 沒有 lines（不寫 covers.json；measure 預設就記，重量一次，或明確帶 --no-lines 照舊只算函式級）；"
+                      "7 行級併補之後重算盲行，b、c 還不是 0（固定點破了；不寫 covers.json，印剩下的行）。同時成立先 6、7（不寫檔）才 1。")
+EXIT_NO_LINES = 6
+EXIT_FIXED_POINT = 7
+
+
+def analyze(folder: Path, root: Path, threshold: float, lines: bool = True) -> int:
+    """lines=False（--no-lines）：第 286 批之前那一條路，逐位元組一樣。lines=True：先查每一軌都有 lines（沒有回 6），
+    函式級 covers 算完再 line_merges 併行級、重算盲行（不是 0 回 7），寫 covers.json 與 covers_lines.json。結束碼見 ANALYZE_EXIT_TABLE。"""
     sys.path.insert(0, str(SCRIPTS))
     from sb import harness  # noqa: E402
 
     by_profile = _load(folder)
+    if lines:
+        lacking = {p: sorted(t for t, r in rows.items() if "lines" not in r) for p, rows in by_profile.items()}
+        lacking = {p: ts for p, ts in lacking.items() if ts}
+        if lacking:
+            print("這些軌的量測沒有 lines（行級併補要每一軌都有）：" + "；".join(f"{p} {len(ts)} 軌 {','.join(ts)}" for p, ts in lacking.items()))
+            print(f"重量：python scripts/sb/covers_measure.py measure --out {folder}（第 286 批起預設就記行）；"
+                  f"要照舊只算函式級，明確帶 analyze {folder} --no-lines。沒寫 covers.json。")
+            return EXIT_NO_LINES
     packages = _packages(root)
     print("設定：" + "、".join(f"{p} {len(r)} 軌" for p, r in by_profile.items()) + f"；包 {len(packages)} 個")
     print("| 門檻 | 共同組函式（其中包裡的，各設定） | 每軌包數中位數／最少／最多 | 共同組裡 ALWAYS 沒碰到的包函式 |")
@@ -363,6 +411,32 @@ def analyze(folder: Path, root: Path, threshold: float) -> int:
     covers = track_covers(by_profile, packages, threshold)
     per_pkg = Counter(p for v in covers.values() for p in v)
     print(f"\n門檻 {threshold:.0%} 每包幾軌碰到（共 {len(covers)} 軌）：" + " ".join(f"{p}:{per_pkg.get(p, 0)}" for p in sorted(packages)))
+    why: dict[str, dict[str, list[str]]] = {}
+    if lines:
+        before = covers
+        covers, why = line_merges(by_profile, before, threshold, harness.ALWAYS_TRACKS)
+        added: dict[str, list[str]] = {}
+        for t, got in why.items():
+            for p in got:
+                added.setdefault(p, []).append(t)
+        print(f"\n行級併補（第 286 批）：{len(added)} 包併進 {len(why)} 軌，共 {sum(len(v) for v in added.values())} 筆（包, 軌）")
+        if added:
+            print("| 包 | 多幾軌 | 併進的軌 | 挑到幾軌（補之前→之後） |")
+            print("|---|---|---|---|")
+
+            def picked(cov: dict[str, list[str]], p: str) -> int:
+                return len(set(harness.ALWAYS_TRACKS) | {t for t, v in cov.items() if p in v})
+
+            for p in sorted(added):
+                print(f"| {p} | {len(added[p])} | {','.join(sorted(added[p]))} | {picked(before, p)}→{picked(covers, p)} |")
+        merged = covers  # 用這一次併好的挑（不是 harness.pick_tracks：那是檔裡登記的、write 之前是舊的）
+        left = [r for r in blind_lines(by_profile, threshold, harness.ALWAYS_TRACKS,
+                                       lambda p: set(harness.ALWAYS_TRACKS) | {t for t, v in merged.items() if p in v}) if r["cls"] != "a"]
+        if left:
+            print(f"併補之後還有 b／c 行 {len(left)} 行（固定點破了，沒寫 covers.json）：")
+            for r in left[:40]:
+                print(f"  {r['profile']} {r['cls']} {r['file']}:{r['line']}（{r['fn']}）走到 {','.join(r['tracks'])}｜挑到 {','.join(r['picked_in']) or '無'}")
+            return EXIT_FIXED_POINT
     empty = [t for t, v in covers.items() if not v]
     if empty:
         print(f"covers 是空的軌：{empty}（write 會拒絕）")
@@ -375,6 +449,8 @@ def analyze(folder: Path, root: Path, threshold: float) -> int:
             print(f"covers 是空的座位：{[s for s, v in seats.items() if not v]}（write 會拒絕）")
     covers.update({f"bots:{s}": v for s, v in seats.items()})
     (folder / "covers.json").write_text(json.dumps(covers, ensure_ascii=False, indent=1), encoding="utf-8")
+    if lines:
+        (folder / "covers_lines.json").write_text(json.dumps(why, ensure_ascii=False, indent=1), encoding="utf-8")
     gaps = always_gaps(by_profile, threshold, harness.ALWAYS_TRACKS)
     if gaps:
         print(f"共同組裡 ALWAYS 沒碰到的包函式 {len(gaps)} 個（改到它們的話沒有一軌挑得到）：", gaps[:20])
@@ -398,7 +474,9 @@ def analyze_blind(folder: Path, threshold: float, b_per_pkg: int = 5) -> int:
     rows = blind_lines(by_profile, threshold, harness.ALWAYS_TRACKS, lambda p: harness.pick_tracks([p]), _load(folder, seats=True))
     summary = blind_summary(rows)
     text = [f"# 共同組的盲行（門檻 {threshold:.0%}，ALWAYS {','.join(harness.ALWAYS_TRACKS)}）", "",
-            "共同組裡的包函式，至少一軌走到、ALWAYS 一軌都沒走到的行。走到不等於看得出：這是上界的反面，ALWAYS 走到了卻看不出的行量不到。", "",
+            "共同組裡的包函式，至少一軌走到、ALWAYS 一軌都沒走到的行。走到不等於看得出：這是上界的反面，ALWAYS 走到了卻看不出的行量不到。"
+            "沒有任何一軌走到的行不在這張表裡——那是軌的洞，不是挑法的洞（例：合了 #353 之前 heroines `status`、support `_who`，"
+            "是第 284 批替 easel 加了一段才冒出來的）。這張表照檔裡登記的 covers 挑，是 analyze 行級併補之前的原貌。", "",
             "| 設定 | 類 | 包 | 函式 | 行 |", "|---|---|---|---|---|"]
     for profile in by_profile:
         for c in "abc":
@@ -637,11 +715,14 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--jobs", type=int, default=4)
     m.add_argument("--tracks", default="")
     m.add_argument("--seats", default=None, help="第 112 批：只量這幾個假人座位（逗號隔開；同一設定軌的那一份要已經量好）")
-    m.add_argument("--lines", action="store_true", help="第 283 批：features/ 底下的函式另記走到的行（analyze --blind 要）")
-    n = sub.add_parser("analyze")
+    m.add_argument("--lines", dest="lines", action="store_true", default=True,
+                   help="第 283 批：features/ 底下的函式另記走到的行（analyze 與 analyze --blind 要）；第 286 批起是預設，留著當同義")
+    m.add_argument("--no-lines", dest="lines", action="store_false", help="第 286 批：不記行（json 與第 283 批之前逐位元組一樣；analyze 要帶 --no-lines 才吃）")
+    n = sub.add_parser("analyze", epilog=ANALYZE_EXIT_TABLE)
     n.add_argument("folder")
     n.add_argument("--root", default=str(REPO))
     n.add_argument("--threshold", type=float, default=THRESHOLD)
+    n.add_argument("--no-lines", dest="lines", action="store_false", help="第 286 批：照舊只算函式級、不併行級（不要求 lines；輸出與 covers.json 跟第 286 批之前逐位元組一樣）")
     n.add_argument("--blind", action="store_true", help="第 283 批：只列共同組裡 ALWAYS 沒走到的行（要 measure --lines 的量測；不寫 covers.json）")
     w = sub.add_parser("write")
     w.add_argument("folder")
@@ -660,7 +741,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "analyze":
         if a.blind:
             return analyze_blind(Path(a.folder).resolve(), a.threshold)
-        return analyze(Path(a.folder).resolve(), Path(a.root).resolve(), a.threshold)
+        return analyze(Path(a.folder).resolve(), Path(a.root).resolve(), a.threshold, a.lines)
     if a.cmd == "write":
         return write(Path(a.folder).resolve(), a.seats_only)
     if a.bots:
