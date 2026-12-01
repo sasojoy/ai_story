@@ -234,7 +234,7 @@
 .yw-entry-tx b { font: 700 17px/1.4 var(--kai); letter-spacing: 0.08em; }
 .yw-entry-tx small { font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
 .yw-entry-go { flex: none; font-size: 20px; color: var(--ink-2); }
-.yw-entry .dot, .yw-hall .dot { position: absolute; top: 8px; right: 8px; }
+.yw-entry .dot, .yw-hall .dot { position: absolute; top: 8px; right: 8px; z-index: 2; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--card); }
 .jw-hall.yw-hall { cursor: pointer; font: inherit; width: 100%; }
 .yw-bk-card { color: var(--ink); }
 .yw-bk-card.off { opacity: 0.7; }
