@@ -163,3 +163,38 @@
 .jy-read-road { padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; font: 400 15px/1.7 var(--kai); color: var(--ink); }
 .jy-read-road strong { margin: 0 4px; padding: 0 6px; border: 1.5px solid var(--accent); border-radius: 4px; color: var(--accent); font-weight: 700; letter-spacing: .12em; }
 .jy-box > small { font: 400 13px/1.6 var(--sans); color: var(--ink-2); }
+
+/* ── 主機畫的圖（Joy 2026-12-02「會議的那頁的一切包含圖我希望更精緻 你可以交給我的主機來畫」；web/img/junyi/）──
+   帳內場景鋪底（官軍中軍帳、黃巾壇前，都是夜景）、桌面、桌上輿圖、兵符、同僚小像。圖在上、原本畫的在下：圖沒到之前看到的是原本那一景。 */
+.jy-tent { padding-top: 16px; border-color: var(--jy-drape-2);
+  background: linear-gradient(rgba(16, 10, 5, .10), rgba(16, 10, 5, .28)), url("/static/img/junyi/tent-guan.webp") center / cover no-repeat, linear-gradient(var(--jy-mat), var(--jy-mat-2)); }
+.jy-tent[data-side="bocai"] { background: linear-gradient(rgba(16, 10, 5, .10), rgba(16, 10, 5, .28)), url("/static/img/junyi/tent-huang.webp") center / cover no-repeat, linear-gradient(var(--jy-mat), var(--jy-mat-2)); }
+.jy-canopy { display: none; }
+.jy-seat > small { box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+.jy-seat.me > small { background: rgba(20, 14, 8, .62); color: #f3e6c8; }
+.jy-face > img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.jy-seat.man .jy-face { overflow: hidden; background: #e9dcc0; border-color: #2a211a; box-shadow: 0 2px 5px rgba(0, 0, 0, .5), 0 0 0 2px rgba(240, 207, 124, .55); }
+.jy-seat.man.on .jy-face { box-shadow: 0 4px 8px rgba(0, 0, 0, .5), 0 0 0 3px var(--accent); }
+.jy-seat.host .jy-face { box-shadow: 0 3px 8px rgba(0, 0, 0, .55), 0 0 0 2px #1a1410, 0 0 0 4px var(--gold); }
+.jy-seat.me .jy-face { background: radial-gradient(circle at 35% 28%, #f3e6c8, #d9c9a6); box-shadow: 0 2px 5px rgba(0, 0, 0, .5), inset 0 0 0 3px #f3e6c8, inset 0 0 0 4px var(--gold); }
+.jy-seat.me .jy-face > b { color: #7a4a16; }
+.jy-table { padding: 7% 6%; border-radius: 6px; background: url("/static/img/junyi/table-guan.webp") center / 100% 100% no-repeat, linear-gradient(180deg, var(--jy-wood-3), var(--jy-wood) 18%, var(--jy-wood) 82%, var(--jy-wood-2)); box-shadow: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)); }
+.jy-tent[data-side="bocai"] .jy-table { background: url("/static/img/junyi/table-huang.webp") center / 100% 100% no-repeat, linear-gradient(180deg, var(--jy-wood-3), var(--jy-wood) 18%, var(--jy-wood) 82%, var(--jy-wood-2)); }
+.jy-rod.top { top: calc(7% - 5px); } .jy-rod.low { bottom: calc(7% - 5px); }
+.jy-rod { left: 4%; right: 4%; }
+.jy-map { object-fit: cover; }
+.jy-names > em { position: absolute; transform: translate(-50%, -50%); font: 700 10px/1 var(--kai); font-style: normal; letter-spacing: .18em; color: rgba(47, 38, 27, .72); white-space: nowrap; pointer-events: none; }
+/* 兵符換成畫的：官軍漆木方符（朱、墨、黃），黃巾石子（纏黃布的、灰的、白的） */
+.jy-tok, .jy-tok-qi, .jy-tok-liang,
+.jy-tent[data-side="bocai"] .jy-tok, .jy-box[data-side="bocai"] .jy-tok, .jy-tent[data-side="bocai"] .jy-tok-qi, .jy-box[data-side="bocai"] .jy-tok-qi, .jy-tent[data-side="bocai"] .jy-tok-liang, .jy-box[data-side="bocai"] .jy-tok-liang {
+  width: 38px; height: 38px; border-radius: 0; box-shadow: none; background: center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(20, 12, 5, .55)); }
+.jy-tok { background-image: url("/static/img/junyi/tok-guan-zhong.webp"); }
+.jy-tok-qi { background-image: url("/static/img/junyi/tok-guan-qi.webp"); }
+.jy-tok-liang { background-image: url("/static/img/junyi/tok-guan-liang.webp"); }
+.jy-tok-liang > b { color: #5a3608; text-shadow: 0 1px 0 rgba(255, 255, 255, .45); }
+.jy-tent[data-side="bocai"] .jy-tok, .jy-box[data-side="bocai"] .jy-tok { background-image: url("/static/img/junyi/tok-huang-zhong.webp"); }
+.jy-tent[data-side="bocai"] .jy-tok-qi, .jy-box[data-side="bocai"] .jy-tok-qi { background-image: url("/static/img/junyi/tok-huang-qi.webp"); }
+.jy-tent[data-side="bocai"] .jy-tok-liang, .jy-box[data-side="bocai"] .jy-tok-liang { background-image: url("/static/img/junyi/tok-huang-liang.webp"); }
+.jy-tent[data-side="bocai"] .jy-tok > b, .jy-box[data-side="bocai"] .jy-tok > b { color: #2f261b; text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
+.jy-tok.ghost { width: 30px; height: 30px; }
+.jy-picks { background: rgba(20, 14, 8, .62); box-shadow: 0 3px 8px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(240, 207, 124, .4); }

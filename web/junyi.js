@@ -50,8 +50,8 @@
   const JY_TEXT_PH = "想多說一句也行，可以不寫"; // 待 joy 潤
   const JY_T_CLEAR = "收回重擺"; // 待 joy 潤
   const JY_TABLE_HINT = "點座位聽他說話、看他擺的陣。{host}會看你的陣，多說一句說到他心裡，份量更重。一場會只能獻一次策。"; // 待 joy 潤
-  const JY_T_WIND = "夜風"; // 待 joy 潤：輿圖上的字
-  const JY_T_MAP = { camp: "黃巾草營", city: "長社", fort: "官軍營", river: "潁水", north: "北" }; // 待 joy 潤：輿圖上的字
+  const JY_T_MAP = [["黃巾草營", 50, 23], ["長社", 67, 46], ["潁水", 82, 65]]; // 待 joy 潤：輿圖上的字（字、左、上，百分比）
+  const JY_T_FACES = ["ma", "du", "chen", "qian", "heisan", "laodao", "zhou", "laoqin"]; // 有小像的同僚（web/img/junyi/man-<id>.webp）；沒有的照舊一個字
 
   const jyCard = (m) => (m && m.junyi && m.junyi.card) || null;
   const jyOpt = (m, id) => ((m && m.options) || []).find((o) => o.id === id);
@@ -131,65 +131,9 @@
   const jyFormText = (placed) => Object.keys(placed).sort().map((k) => `${k}=${placed[k]}`).join(",");
   const jyRoadName = (c, id) => ((c.roads || []).find((r) => r.id === id) || {}).name || "";
 
-  function jyMapSvg() { // 桌上那張輿圖：長社一帶，上北下南。草營在北、城在中、官軍營在西、潁水橫在南、鄉里在水南。兩軍看的是同一張
-    const grass = [];
-    for (let i = 0; i < 46; i += 1) { // 草：固定的一把短撇（不用亂數，每次畫出來一樣）
-      const x = 34 + ((i * 53) % 236), y = 26 + ((i * 37) % 78), h = 5 + (i % 4);
-      grass.push(`M${x} ${y}q1 -${h} 3 -${h + 2}M${x + 3} ${y}q0 -${h - 1} -1 -${h + 1}`);
-    }
-    const tent = (x, y, s) => `<path d="M${x} ${y}l${6 * s} -${9 * s}l${6 * s} ${9 * s}z" fill="#c9a24a" stroke="#4a3a1c" stroke-width="1"/><path d="M${x + 6 * s} ${y - 9 * s}v-${5 * s}h${5 * s}l-${1.5 * s} ${1.6 * s}l${1.5 * s} ${1.6 * s}h-${5 * s}" fill="#b8862b" stroke="#4a3a1c" stroke-width=".7"/>`;
-    const roof = (x, y, w) => `<path d="M${x} ${y}l${w / 2} -${w * 0.42}l${w / 2} ${w * 0.42}z" fill="#8a7350" stroke="#3a2e1f" stroke-width="1"/><path d="M${x + 2} ${y}v${w * 0.36}h${w - 4}v-${w * 0.36}" fill="#e3d3ad" stroke="#3a2e1f" stroke-width=".9"/>`;
-    return `<svg class="jy-map" viewBox="0 0 300 360" role="img" aria-label="${esc(JY_T_MAP.city)}">
-      <defs>
-        <filter id="jy-f-brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/></filter>
-        <filter id="jy-f-wash" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
-        <filter id="jy-f-paper"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="3"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .26  0 0 0 0 .14  0 0 0 .22 0"/></filter>
-        <radialGradient id="jy-g-age" cx="50%" cy="46%" r="72%"><stop offset="55%" stop-color="#8a6a36" stop-opacity="0"/><stop offset="100%" stop-color="#6e5126" stop-opacity=".42"/></radialGradient>
-        <linearGradient id="jy-g-water" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fa9ad"/><stop offset=".5" stop-color="#a9bfbe"/><stop offset="1" stop-color="#86a2a8"/></linearGradient>
-      </defs>
-      <rect width="300" height="360" fill="#ead9b3"/>
-      <g filter="url(#jy-f-wash)">
-        <path d="M22 22C90 8 210 10 280 24C292 60 286 96 268 112C200 124 96 122 30 110C12 84 12 48 22 22z" fill="#a39a4e" opacity=".5"/>
-        <ellipse cx="46" cy="150" rx="40" ry="20" fill="#7d7a5e" opacity=".35"/>
-        <ellipse cx="150" cy="196" rx="54" ry="44" fill="#d9bf86" opacity=".5"/>
-        <path d="M-10 262C50 240 96 286 150 270S240 248 310 286V310C240 276 200 300 150 298S50 268 -10 292z" fill="url(#jy-g-water)" opacity=".85"/>
-      </g>
-      <g filter="url(#jy-f-brush)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path d="${grass.join("")}" stroke="#5d5a22" stroke-width="1.1" opacity=".75"/>
-        <path d="M14 162q14 -26 26 -8q8 -22 22 -2q6 -10 16 6" stroke="#3a2e1f" stroke-width="2.2"/>
-        <path d="M22 160q8 -10 14 -2M48 158q6 -8 12 0" stroke="#3a2e1f" stroke-width="1" opacity=".6"/>
-        <path d="M-6 268C52 248 98 292 150 277S242 254 306 290" stroke="#4d666b" stroke-width="1.3" opacity=".8"/>
-        <path d="M-6 286C50 264 98 306 150 293S240 272 306 304" stroke="#4d666b" stroke-width="1" opacity=".55"/>
-        <path d="M40 276q8 -4 16 0M196 268q8 -4 16 0M250 284q7 -3 14 0M118 290q8 -4 16 0" stroke="#4d666b" stroke-width=".9" opacity=".7"/>
-        <path d="M150 152V118M150 240v30M112 196H78M188 196h52q14 0 18 14" stroke="#6b5a3a" stroke-width="1.4" stroke-dasharray="1 5"/>
-        <path d="M150 270v14M150 300q4 14 44 16" stroke="#6b5a3a" stroke-width="1.4" stroke-dasharray="1 5"/>
-        <rect x="112" y="154" width="76" height="86" fill="#e6d3a4" stroke="#2f261b" stroke-width="2.6"/>
-        <path d="M112 154v-6h9v6m6 0v-6h9v6m6 0v-6h9v6m6 0v-6h9v6m6 0v-6h9v6M112 240v6h9v-6m6 0v6h9v-6m6 0v6h9v-6m6 0v6h9v-6m6 0v6h9v-6" stroke="#2f261b" stroke-width="1.6"/>
-        <path d="M143 154v-12h14v12M143 240v12h14v-12M112 190h-11v13h11M188 190h11v13h-11" fill="#d4bd86" stroke="#2f261b" stroke-width="1.8"/>
-        <path d="M150 166v62M124 197h52" stroke="#8b775034" stroke-width="5"/>
-        <path d="M150 166v62M124 197h52" stroke="#7a6844" stroke-width=".8" opacity=".6"/>
-        <path d="M24 196h58v40H24z" stroke="#2f261b" stroke-width="1.8" stroke-dasharray="7 3"/>
-        <path d="M24 190v6M36 190v6M48 190v6M60 190v6M72 190v6M82 190v6" stroke="#2f261b" stroke-width="1.4"/>
-        <path d="M262 62q-26 -10 -52 0M270 78q-30 -10 -58 2M262 94q-24 -8 -46 2" stroke="#3a2e1f" stroke-width="1.5" opacity=".75"/>
-        <path d="M216 56l-7 6l8 4M218 74l-7 6l8 4M222 90l-7 6l8 4" stroke="#3a2e1f" stroke-width="1.5" opacity=".75"/>
-        <path d="M92 282h20M96 278v8M108 278v8" stroke="#3a2e1f" stroke-width="1.5"/>
-      </g>
-      ${tent(96, 66, 1)}${tent(128, 54, 1.15)}${tent(160, 70, 1)}${tent(70, 92, .9)}${tent(186, 96, .9)}${tent(134, 98, .95)}
-      <path d="M36 228l7 -10l7 10zM54 228l7 -10l7 10z" fill="#d9d2c0" stroke="#2f261b" stroke-width="1"/>
-      <path d="M52 210v-16h10l-3 3l3 3h-10" fill="#9c2b22" stroke="#2f261b" stroke-width=".7"/>
-      ${roof(206, 320, 20)}${roof(232, 326, 16)}${roof(214, 342, 14)}${roof(86, 304, 15)}${roof(104, 310, 12)}
-      <g font-family="'LXGW WenKai TC','Kaiti TC','BiauKai','DFKai-SB',serif" fill="#2f261b" text-anchor="middle">
-        <text x="150" y="42" font-size="13" font-weight="700" letter-spacing="3" stroke="#ead9b3" stroke-width="3" paint-order="stroke">${esc(JY_T_MAP.camp)}</text>
-        <rect x="134" y="204" width="32" height="20" rx="2" fill="#9c2b22"/><text x="150" y="219" font-size="14" font-weight="700" fill="#f6e9c8" letter-spacing="1">${esc(JY_T_MAP.city)}</text>
-        <text x="53" y="250" font-size="11" stroke="#ead9b3" stroke-width="3" paint-order="stroke">${esc(JY_T_MAP.fort)}</text>
-        <text x="268" y="278" font-size="11" fill="#3f585d" font-style="italic">${esc(JY_T_MAP.river)}</text>
-        <text x="258" y="50" font-size="11" stroke="#ead9b3" stroke-width="3" paint-order="stroke">${esc(JY_T_WIND)}</text>
-        <path d="M22 336l5 -14l5 14l-5 -4z" fill="#2f261b"/><text x="27" y="350" font-size="10">${esc(JY_T_MAP.north)}</text>
-      </g>
-      <rect width="300" height="360" filter="url(#jy-f-paper)" opacity=".55"/>
-      <rect width="300" height="360" fill="url(#jy-g-age)"/>
-      <rect x="5" y="5" width="290" height="350" fill="none" stroke="#3a2e1f" stroke-width="1.2" opacity=".55"/><rect x="8.5" y="8.5" width="283" height="343" fill="none" stroke="#3a2e1f" stroke-width=".5" opacity=".5"/>
-    </svg>`;
+  function jyMapHtml() { // 桌上那張輿圖：長社一帶，上北下南（主機畫的水墨圖）。草營在北、城在中、官軍營在西、潁水橫在南、鄉里在水南。兩軍看的是同一張
+    const names = JY_T_MAP.map(([text, x, y]) => `<em style="left:${x}%;top:${y}%">${esc(text)}</em>`).join("");
+    return `<img class="jy-map" src="/static/img/junyi/map-changshe.webp" alt="" decoding="async"><div class="jy-names" aria-hidden="true">${names}</div>`;
   }
 
   function jyTokHtml(t, cls) { // 一枚兵符（官軍是漆木方符、黃巾是石子：樣式照 .jy-tent 的 data-side）
@@ -206,12 +150,13 @@
       if (!opts.live) return `<span class="jy-spot${tok ? " has" : ""}" ${pos}>${inner}${label}</span>`;
       return `<button type="button" class="jy-spot${tok ? " has" : ""}${opts.hand ? " can" : ""}" ${pos} data-act="jy-spot" data-spot="${esc(sp.id)}" aria-label="${esc(sp.name)}${tok ? `：${esc(tok.name)}` : ""}">${inner}${label}</button>`;
     }).join("");
-    return `<div class="jy-table"><span class="jy-rod top"></span><div class="jy-scroll">${jyMapSvg()}${spots}${opts.stamp ? `<span class="jy-stamp jy-table-stamp">${JY_STAMP}</span>` : ""}</div><span class="jy-rod low"></span>${opts.plate ? `<span class="jy-plate">${esc(opts.plate)}</span>` : ""}</div>`;
+    return `<div class="jy-table"><span class="jy-rod top"></span><div class="jy-scroll">${jyMapHtml()}${spots}${opts.stamp ? `<span class="jy-stamp jy-table-stamp">${JY_STAMP}</span>` : ""}</div><span class="jy-rod low"></span>${opts.plate ? `<span class="jy-plate">${esc(opts.plate)}</span>` : ""}</div>`;
   }
 
   function jySeatHtml(c, st, who, glyph, name, cls) {
     const on = st.who === who;
-    const face = who === "host" ? `<img src="/static/img/figures/${esc(c.host_id)}.webp" alt="" decoding="async">` : `<b>${esc(glyph)}</b>`;
+    const face = who === "host" ? `<img src="/static/img/figures/${esc(c.host_id)}.webp" alt="" decoding="async">`
+      : JY_T_FACES.includes(who) ? `<img src="/static/img/junyi/man-${esc(who)}.webp" alt="" decoding="async">` : `<b>${esc(glyph)}</b>`;
     return `<button type="button" class="jy-seat ${cls}${on ? " on" : ""}" data-act="jy-seat" data-who="${esc(who)}" aria-pressed="${on}"><span class="jy-face">${face}</span><small>${esc(name)}</small></button>`;
   }
 

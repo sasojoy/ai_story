@@ -114,32 +114,32 @@
                 "name": "上風草邊",
                 "short": "上風",
                 "road": "chuqi",
-                "x": 80,
-                "y": 25
+                "x": 78,
+                "y": 24
               },
               {
                 "id": "rear",
                 "name": "賊營側後",
                 "short": "賊後",
                 "road": "chuqi",
-                "x": 20,
-                "y": 12
+                "x": 22,
+                "y": 15
               },
               {
                 "id": "wall",
                 "name": "長社城頭",
                 "short": "城頭",
                 "road": "jianshou",
-                "x": 50,
-                "y": 45
+                "x": 51,
+                "y": 49
               },
               {
                 "id": "camp",
                 "name": "營前壕壘",
                 "short": "壕壘",
                 "road": "jianshou",
-                "x": 18,
-                "y": 60
+                "x": 22,
+                "y": 52
               },
               {
                 "id": "town",
@@ -147,15 +147,15 @@
                 "short": "鄉里",
                 "road": "anmin",
                 "x": 74,
-                "y": 88
+                "y": 85
               },
               {
                 "id": "ford",
                 "name": "潁水渡口",
                 "short": "渡口",
                 "road": "anmin",
-                "x": 34,
-                "y": 80
+                "x": 22,
+                "y": 75
               }
             ],
             "forms": {
@@ -286,7 +286,7 @@
                 "name": "長社城下",
                 "short": "城下",
                 "road": "mengong",
-                "x": 50,
+                "x": 52,
                 "y": 38
               },
               {
@@ -294,24 +294,24 @@
                 "name": "城東缺口",
                 "short": "城東",
                 "road": "mengong",
-                "x": 80,
-                "y": 54
+                "x": 76,
+                "y": 52
               },
               {
                 "id": "ridge",
                 "name": "草外高地",
                 "short": "高地",
                 "road": "jieying",
-                "x": 17,
-                "y": 38
+                "x": 24,
+                "y": 36
               },
               {
                 "id": "post",
                 "name": "風口哨卡",
                 "short": "風口",
                 "road": "jieying",
-                "x": 84,
-                "y": 14
+                "x": 80,
+                "y": 15
               },
               {
                 "id": "town",
@@ -319,15 +319,15 @@
                 "short": "鄉里",
                 "road": "fuzhong",
                 "x": 74,
-                "y": 88
+                "y": 85
               },
               {
                 "id": "ting",
                 "name": "渡口鄉亭",
                 "short": "鄉亭",
                 "road": "fuzhong",
-                "x": 34,
-                "y": 80
+                "x": 22,
+                "y": 76
               }
             ],
             "forms": {
