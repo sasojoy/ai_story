@@ -949,6 +949,7 @@ BUSY_QUEUE_TIMEOUT = "這會兒人多，沒輪到你，稍後再試一次。"  #
 
 def model_call(
     game: Game, job, *, fallback, left: float | None = None, busy: str | None = None, max_wait: float | None = None,
+    first: bool = False,
 ):
     """行動鎖外叫模型一律走這裡：佇列開著就用這個角色的名號排隊（真人先、假人有上限〔滿了拿 fallback〕、一人一件、排太久被擋下來，
     見 llm_queue.LlmQueue），關著就直接叫。呼叫端不能握著行動鎖：排隊最久要等 llm_queue_wait_seconds 秒，握著鎖等就是全服一起等；
@@ -962,7 +963,8 @@ def model_call(
     同一個人已經有一件在排或在跑（佇列對這一件丟 Busy，審查 M2），或排超過等候的時間還沒輪到（佇列丟 QueueTimeout，PM 2026-10-06，
     跟 Busy 一樣處理）：給了 busy（一句話）就丟 GameError、不叫 job、不套用任何東西，呼叫端不能繼續往下走——重複的那一件丟 busy
     那句，排太久丟 BUSY_QUEUE_TIMEOUT；沒給 busy 就拿 fallback（潤色：不插句子，本來就無害）。
-    佇列關著沒有這回事，照舊直接叫。假人滿了（bot_cap）是佇列直接給 fallback，不丟任何東西。"""
+    佇列關著沒有這回事，照舊直接叫。假人滿了（bot_cap）是佇列直接給 fallback，不丟任何東西。
+    first（Joy 2026-12-01 提案丁，Config.llm_queue_core_first 開著才算）：人物交談、軍議發言這種核心的呼叫，在同是真人的裡面排到前面。"""
     if game.world.db.writing():
         raise RuntimeError("model_call 要在行動鎖外用：鎖內的小呼叫走 Game._quick_client，不排隊")
     queue = QUEUE
@@ -973,7 +975,8 @@ def model_call(
     if left is not None:
         wait = max(0.0, min(wait, left))
     try:
-        return queue.run(p.name.casefold(), job, fallback=fallback, bot=p.bot is not None, wait=wait)
+        ahead = {"first": True} if first and game.content.config.llm_queue_core_first else {}  # 關著一個參數都不多
+        return queue.run(p.name.casefold(), job, fallback=fallback, bot=p.bot is not None, wait=wait, **ahead)
     except QueueTimeout:  # 排超過等候的時間還沒輪到（PM 2026-10-06）：跟重複的那一件一樣是拒絕，只是換一句話——不是上一件還在
         if busy is None:
             return fallback

@@ -32,5 +32,5 @@ def junyi_speak(shell, game, b: dict) -> list[str]:
         return t.speak_budget_seconds - (shell._monotonic() - started)
 
     judged = shell.model_call(game, lambda: judge.ask(shell.within_budget(game.client, left()), request),
-                              fallback=None, left=left(), busy=shell.BUSY_FREE_TEXT)
+                              fallback=None, left=left(), busy=shell.BUSY_FREE_TEXT, first=True)
     return shell.act(game, lambda g: g._log(actions.apply_speak(g, request, judged)))

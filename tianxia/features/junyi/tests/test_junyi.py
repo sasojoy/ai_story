@@ -253,7 +253,7 @@ class _Shell:
     def within_budget(self, client, left):
         return client if left > 0 else None
 
-    def model_call(self, game, job, *, fallback, left=None, busy=None):
+    def model_call(self, game, job, *, fallback, left=None, busy=None, first=False):
         return job()
 
     def act(self, game, fn):

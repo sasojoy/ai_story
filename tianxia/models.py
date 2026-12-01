@@ -4470,6 +4470,8 @@ class Config(_Strict):
     # 排隊等掉的時間算在上面四份總預算裡，而且排隊最久只等「那一件預算還剩的秒數」（server.model_call）。上限 120 秒：請求在
     # trycloudflare 約 100 秒就被切斷；太大的數字還會讓 Condition.wait 丟 OverflowError（threading.TIMEOUT_MAX）
     llm_queue_slots: int = Field(default=0, ge=0)
+    # 核心的先（Joy 2026-12-01 提案丁）：人物交談、軍議發言在同是真人的裡面排到前面（server.model_call 的 first）。預設關：照掛號順序
+    llm_queue_core_first: bool = False
     llm_queue_bot_cap: int = Field(default=1, ge=0)
     llm_queue_wait_seconds: float = Field(default=20, ge=0, le=120)
     # 2026-10-03 實測（gemma4:26b）：有思考模式的模型要關掉思考，不然每輪多等好幾秒；None 表示不送這個欄位
