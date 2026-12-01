@@ -194,4 +194,4 @@ register_track("portrait", PortraitScenario, (("tianxia/features/socialize/intro
                        "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "zhuan", "zongmen"))
 register_track("zhuanframe", ZhuanFrameScenario, (("tianxia/features/zhuan/routes.py", "server.py"), ('"哪一季？"', '"哪一季?"')), "season21",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "explore", "faction", "gear", "guard",
-                       "looks", "mall", "socialize", "sortie", "unfold", "zhuan"))
+                       "looks", "mall", "socialize", "sortie", "unfold", "yiwen", "zhuan"))

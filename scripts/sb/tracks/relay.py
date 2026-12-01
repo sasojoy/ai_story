@@ -425,4 +425,4 @@ register_track("relay", RelayScenario, (("tianxia/features/feast/routes.py", "se
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
                        "faction", "feast", "figure_acts", "gear", "guard", "guide", "heroines", "legacy", "looks", "lunjian",
                        "mall", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tale", "tavern", "territory_acts", "travel", "unfold", "zhuan", "zongmen"))
+                       "stamina_plays", "story", "tale", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
