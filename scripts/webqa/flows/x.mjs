@@ -253,11 +253,19 @@ st = chars.load('沈浪'); st.player.stamina = 240; st.player.sortie_cooldown_un
   }],
   ["x_peer", async (c) => {
     await place(c, "白飛", "wan_city");
+    // batch 281: web/titles.js was reached only in main and extra. 白飛 forged two divine originals in x_smith, both into the rack (the
+    // slot was not empty): he puts one on through the public route, and the /api/main below is the sync that wears 神器之主 (titles on_sync)
+    const divine = (await c.py("out = stage.divine_originals(chars, world, '白飛')")) || [];
+    if (divine.length) await c.api("p2", "/api/menxia/wield", { weapon: divine[0] });
     await c.api("p2", "/api/main");
+    c.report.facts.x_title = await c.py("st = chars.load('白飛'); out = (getattr(st.player, 'titles_worn', None) or {}).get('name', '')");
     await c.load("/");
     const open = async () => { await c.load("/"); await c.click(ACT("peer")); };
     await open();
     await c.shoot("x_peer", { who: "p1" });
+    // the seal drawn by web/titles.js (titleSeal) on the peer card: shot only when one is shown, like every wait since batch 278
+    if (await c.ev(`[...document.querySelectorAll(".ttl-seal")].some((e) => e.getClientRects().length > 0)`)) await c.shoot("x_peer_seal", { light: true });
+    else c.report.steps.push("x_peer_seal not shot: no title seal");
     await c.step(ACT("renown-peer"), "x_peer_renown", {});
     await c.crawl("xp", open, ["peer-pick", "peer-act", "peer-answer", "mt-zoom-peer", "renown-peer"], { total: 10, cap: 6, who: "p1" });
     await c.asPlayer("p2");

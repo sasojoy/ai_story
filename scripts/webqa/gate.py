@@ -28,6 +28,8 @@ The 1280 page's scrollbar gutter can come back by itself in the middle of a wind
 without it, and it came back at random around 092_bd_given-094; AJ caught it between the first picture and the scrolled ones). driver.mjs
 reads the layout again when a window is done and shoots it again when sw or cw moved, twice at most; still moving, the scene keeps
 layoutEnd and moved (report.txt info "gutter moved"), and compare.py judges the scrolled pictures and the styles by the end-of-window sw.
+A window shot before its pictures were all in (driver picturesIn out of time, batch 281) keeps picsLate [window, ms, pictures out] on the
+scene; compare.py lists it in info "pictures not in", and the per-round info goes to summary.json "info" and report.txt. It decides nothing.
 The yw round (batch 256) walks the strange tales (yiwen package), off in every profile: only that round's server turns them on in memory,
 makes both rolls always hit, holds the storyteller (writer.write_scene) while the walk has it armed so the waiting page can be shot, and has
 a fake screen call one line bad so the 自己說 box can be spent (serve.py). A side whose copy lacks what the round stands on (ROUND_NEEDS:
@@ -773,7 +775,7 @@ def run(args) -> int:
     t0 = time.monotonic()
     summary = {"base": args.base, "head": args.head, "green": False, "exit": 2, "real": [], "expected": [], "noise": {}, "scenes": 0, "shots": 0, "same_shots": 0, "noise_rows": [], "not_reached": [], "missing_must_reach": [], "must_reach_quick_missing": [], "tool": [], "seconds": 0,
                "fingerprint": {}, "corpus": args.corpus, "profile": args.profile, "rounds": [], "replay": {"ran": False, "why": "did not get that far"},
-               "round_files": {}, "rounds_why": "every round (no --changed-files)"}
+               "round_files": {}, "rounds_why": "every round (no --changed-files)", "info": {}}
     per_round = {}
     args.new_sheets = None
     work = os.path.join(args.out, "_work")
@@ -867,6 +869,8 @@ def run(args) -> int:
             if "new_css" in out:
                 summary["new_css"] += [{"round": r, **x} for x in out["new_css"]]
             summary["noise_rows"] += [{"round": r, **x} for x in out["noise_rows"]]
+            if out.get("info"):
+                summary["info"][r] = out["info"]  # batch 281: unstable, gutter moved, pictures not in... per round; only to be seen, decides nothing
             summary["round_files"][r] = sorted(f"web/{file}" for file, functions in out.get("coverage", {}).items() if any(functions.values()))  # both walks, merged
             for file, functions in out.get("coverage", {}).items():
                 mine = coverage.setdefault(file, {})

@@ -36,6 +36,7 @@ LINE_GROUPS: dict[str, int] = {
     "broken_end": 3,  # 第 264 批①：第三步的替身用這一組（事情收了，接 close）
     "fallback_options": 3, "close": 3, "verdict": 3, "no_verdict": 2, "pending": 1, "omen": 3, "omen_none": 2, "discover_rumor": 2,
     "busy": 2, "refuse_typed": 3, "taken": 1, "full_paths": 1, "full": 1, "removed": 2, "gone": 1, "drop": 1, "locked": 1,
+    "full_here": 1, "mine_here": 1, "paid_retry": 1, "seek_none": 1, "seek_on": 1, "seek_off": 1,  # 異聞三（第 284 批）
 }
 # 每組的填空（驗證：只能用這幾個、填得進去）
 LINE_SLOTS: dict[str, set[str]] = {
@@ -178,6 +179,67 @@ def stand_in_options(parent: dict | None, label: str, fallback: list[str], sets:
         if o not in out and o != label:  # 第 268 批②：補位不補回剛按的
             out.append(o)
     return out[:3]
+
+
+# ── 異聞三：岔路（設計 2.2.2、2.2.8、2.3；總計畫「異聞三」）──
+
+FREE, MINE, FULL = "free", "mine", "full"  # 站在一個節點上開一條沒人走過的路：開得了／自己在這一則已經開過一條／這一則的路開滿了
+SEEK_TOKEN = "yiwen_seek"  # 錢包的票（商城包 EFFECTS 的鍵：尋異符）
+
+
+def open_state(siblings: int, opened: int, mine: int, cap: int, per_player: int) -> str:
+    """在一個節點底下寫一幕新的（Joy 2026-11-30：拿掉問路香，每個人在每一則上免費開一條自己的路）：
+    父節點還沒有子節點＝接著寫、不算岔路（設計 2.2.8；自己開的路往下也是這樣接），一律 FREE；
+    已經有別的子節點＝開一條岔路：這個人在這一則開過的岔路到 per_player 是 MINE，這一則的岔路到 cap 是 FULL，其餘 FREE。"""
+    if siblings <= 0:
+        return FREE
+    if mine >= per_player:
+        return MINE
+    if opened >= cap:
+        return FULL
+    return FREE
+
+
+def branches_opened(nodes: list[dict], by: str | None = None) -> int:
+    """這一則開過幾條岔路；給 by 只數那個人開的。"""
+    return sum(1 for n in nodes if n.get("branch") and (by is None or n.get("by") == by))
+
+
+def tree(nodes: list[dict], steps: dict[int, int], footprints: dict[int, int], mine: list[int], key: str,
+         guesses: list[str]) -> dict:
+    """全圖（設計 2.3，企劃者挑的丙版「一條路一張卡」）：走到底的路一條一張（照足跡多到少、同數照開路早的），
+    每條路三步的做法、落款、這一步走完的人數；沒人走過的岔路只列做法、接在哪一步之後（不放正文：沒走過的路不露字）。
+    mine 是自己這一趟走過的節點（朱線）；key 是自己的鍵（自己開的路標出來）。"""
+    by_id = {n["id"]: n for n in nodes}
+    paths = []
+    for leaf in leaves(nodes):
+        ids = path_of(nodes, leaf)
+        if len(ids) < DEPTH:
+            continue
+        steps_out = [{"node": nid, "depth": int(by_id[nid]["depth"]), "label": by_id[nid]["pick"], "by": by_id[nid]["by_shown"],
+                      "typed": bool(by_id[nid]["typed"]), "steps": int(steps.get(nid, 0))} for nid in ids]
+        opener = next((by_id[nid] for nid in ids if by_id[nid]["branch"]), by_id[ids[0]])
+        paths.append({"leaf": leaf, "label": by_id[leaf]["pick"], "by": opener["by_shown"], "own": opener["by"] == key,
+                      "first": not any(by_id[nid]["branch"] for nid in ids),  # 發掘那一條（一路上沒有開岔路的節點）
+                      "walkers": int(footprints.get(leaf, 0)), "mine": ids == list(mine),
+                      "steps": steps_out, "at": float(opener["created_at"])})
+    paths.sort(key=lambda p: (-p["walkers"], p["at"], p["leaf"]))
+    for p in paths:
+        del p["at"]
+    unwalked = []
+    kids: dict[int, set[str]] = {}
+    for n in nodes:
+        kids.setdefault(int(n["parent"]), set()).add(n["pick"])
+    firsts = [g for g in guesses if g not in kids.get(0, set())]
+    if firsts and kids.get(0):
+        unwalked.append({"depth": 1, "labels": firsts, "after": ""})
+    for n in sorted(nodes, key=lambda x: (int(x["depth"]), x["id"])):
+        if int(n["depth"]) >= DEPTH or n["id"] not in kids:
+            continue  # 第三步沒有做法；底下還沒有任何一幕的（沒寫完的那一步）接著寫，不算岔路，不列
+        rest = [o for o in (n.get("options") or []) if o not in kids[n["id"]]]
+        if rest:
+            unwalked.append({"depth": int(n["depth"]) + 1, "labels": rest, "after": n["pick"]})
+    return {"paths": paths, "unwalked": unwalked}
 
 
 # ── 異聞二：說書人（第 252 批；三段式的單、提示、程式檢查、自己說的五道擋）──
