@@ -349,3 +349,19 @@ def test_one_bar_on_every_page(wan):  # noqa: F811
     assert 'id="stam-help"' in opened and 'data-act="pill"' in opened
     wan.content.config.jianghu.enabled = False
     assert "top-ink" not in run(server.main_view(wan), "return H.topHtml();")
+
+
+def test_exp_bar_grows_when_exp_goes_up(wan):  # noqa: F811
+    """Joy 2026-12-02「經驗條可能要出來 讓玩家有感」：名號底下一條經驗條；漲了經驗那一次畫成會長的條與「經驗 +N」，升級寫「升上 N 級」。"""
+    wan.content.config.jianghu.enabled = True
+    m = server.main_view(wan)
+    have, need, lv = m["status"]["exp"]["have"], m["status"]["exp"]["need"], m["status"]["level"]
+    first = run(m, "return H.pageJianghu();").split('class="jh-nm"')[1].split("</div></div>")[0]
+    assert 'class="jh-xp"' in first and f"經驗 {have}／{need}" in first and "jh-xp-up" not in first  # 第一次看到：只畫條，不演
+    gained = run(m, f'H.S.jhXp = {{name: {m["status"]["name"]!r}, lv: {lv}, have: {have} - 7, need: {need}}}; return H.pageJianghu();')
+    assert 'class="jh-xp grow"' in gained and "經驗 +7" in gained and "--w0:" in gained
+    up = run(m, f'H.S.jhXp = {{name: {m["status"]["name"]!r}, lv: {lv} - 1, have: 5, need: 10}}; return H.pageJianghu();')
+    assert f"升上 {lv} 級" in up
+    m["status"]["exp"] = None  # 滿級
+    top = run(m, "return H.pageJianghu();")
+    assert 'class="jh-xp top"' in top and "經驗已到頂" in top

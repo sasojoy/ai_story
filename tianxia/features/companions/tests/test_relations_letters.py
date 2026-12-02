@@ -232,9 +232,13 @@ def test_a_broken_promise_shares_the_letters_journal_entry():
     assert "bocai" not in s.player.parley_debts
 
 
+def _no_call(c):
+    c.config.figure_life.world_now = False  # 大事前的求援信（12/2 打開）會排在道賀前面
+
+
 def test_the_watcher_skips_someone_still_in_last_season():
     """09:00 的看守（Game.morning_mail）不替還停在上一季的人送信（換季後還沒上線過）：情誼夠、等著寫道賀，只差季數。"""
-    g = real_game("week7")
+    g = real_game("week7", setup=_no_call)
     p = g.state.player
     p.affinities["qinjie"] = 40
     p.cheers = ["qinjie|在潁川打退了黃巾"]

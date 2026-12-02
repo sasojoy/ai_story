@@ -15,7 +15,7 @@
 """
 from __future__ import annotations
 
-from tianxia.core.features import Feature, HowtoHook, StatusHook, Verb, WorldHook
+from tianxia.core.features import BusHook, Feature, HowtoHook, StatusHook, Verb, WorldHook
 
 
 class ExploreFeature(Feature):
@@ -29,8 +29,9 @@ class ExploreFeature(Feature):
         "events/explore_runan.json", "events/explore_yingchuan.json", "events/explore_youzhou.json",
     )
     # 走一趟這一趟（outing）、探索一顆上一趟要選的那件事（outing_last）、第幾次探索（explore_seq）、
-    # 遭遇的疲勞那一天與場數（fight_day、fights_today：三道閘的前一道）；換季全部跟著新角色重來
-    player_fields = ("outing", "outing_last", "explore_seq", "fight_day", "fights_today")
+    # 遭遇的疲勞那一天與場數（fight_day、fights_today：三道閘的前一道，出門碰上的事件了結也記一場）、出門碰上、還沒了結的那一則事件
+    # （outing_event：了結時給經驗）；換季全部跟著新角色重來
+    player_fields = ("outing", "outing_last", "outing_event", "explore_seq", "fight_day", "fights_today")
     carried: tuple[str, ...] = ()
 
     def scratch(self) -> dict:
@@ -100,6 +101,18 @@ class ExploreFeature(Feature):
 
             self._world = (WorldHook("next", "inscriptions", lambda *args: outing_rules.world_next(*args)),)
         return self._world
+
+    # core_eventbus（事件機制）：出門一趟碰上的事件了結給經驗（Joy 2026-12-02「處理那些事件角色應該也要漲經驗」）
+    _bus: tuple[BusHook, ...] | None = None
+
+    def bus(self) -> tuple[BusHook, ...]:
+        """event_done 的 explore 那一格：不問 enabled（判斷在 explore_actions.event_exp 裡：只認這一趟端出來的那一則、表是空的就不給）。
+        建一次就留著，在叫的那一下才照模組屬性找（monkeypatch 照樣有效）。"""
+        if self._bus is None:
+            from . import explore_actions  # noqa: PLC0415
+
+            self._bus = (BusHook("event_done", "explore", lambda ctx, event_id, success: explore_actions.event_exp(ctx, event_id, success)),)
+        return self._bus
 
     # howto（全部拆包第 59 批「引導二」）
     def howto(self) -> tuple[HowtoHook, ...]:

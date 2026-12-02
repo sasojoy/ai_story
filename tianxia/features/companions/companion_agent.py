@@ -45,6 +45,20 @@ GENERIC_OPENING = "上前攀談，試著攀談幾句"
 MEMO_CHARS = 40  # 「上回」那一句最多幾個字（模型寫的照這個夾，提示裡寫 30 字讓它留餘地）
 DIALOGUE_OPTIONS = 3  # 提示詞要模型在 options 裡給 3 個（見 _system_prompt 的第 2 條）
 
+JSON_EDGE = re.compile(r"""^[\s"'\[\{,]+|[\s"'\]\[\{\},]+$""")  # 選項字頭字尾的 JSON 殘渣與空白（中文的標點與「」不動）
+# 模型把地名寫成字形相近的別處（2026-12-02 主機實測：皇甫嵩兩次把「長社」說成「長沙」）。這一季的內容沒有右邊以外的那個地名
+# （測試守：左邊的字出現在內容裡就會紅，到時候拿掉那一筆），所以輸出端確定性地換回來。
+NEAR_NAMES = {"長沙": "長社"}
+
+
+def fix_names(text: str | None) -> str | None:
+    if not text:
+        return text
+    for wrong, right in NEAR_NAMES.items():
+        text = text.replace(wrong, right)
+    return text
+
+
 def trim_options(options: list[str], tags: list[str]) -> tuple[list[str], list[str]]:
     """只留前 DIALOGUE_OPTIONS 個有字的選項，tag 照原本的位置跟著走。
 
@@ -55,7 +69,7 @@ def trim_options(options: list[str], tags: list[str]) -> tuple[list[str], list[s
     kept: list[str] = []
     kept_tags: list[str] = []
     for i, text in enumerate(options):
-        clean = (text or "").strip()
+        clean = JSON_EDGE.sub("", text or "")  # 壞掉的結構化輸出留在字頭字尾的「],」「"」「[」（2026-12-02 主機實測又量到四次）
         if not clean:
             continue
         kept.append(clean)
@@ -722,12 +736,12 @@ def generate_turn(
         # 模型常夾雜簡體字（提示裡寫了也只部分改善），所以在輸出端確定性地轉成繁體。
         # option_tags 也要轉：好感度查表是精確比對，模型寫成簡體的 tag（實機見過「由衷讚赏」）會落空。
         return turn.model_copy(update={
-            "narrative": zh.to_traditional(turn.narrative),
-            "options": [zh.to_traditional(o) for o in turn.options],
+            "narrative": fix_names(zh.to_traditional(turn.narrative)),
+            "options": [fix_names(zh.to_traditional(o)) for o in turn.options],
             "option_tags": [zh.to_traditional(t) for t in turn.option_tags],
             "relationship_note_update": zh.to_traditional(turn.relationship_note_update) if turn.relationship_note_update else turn.relationship_note_update,
             "player_tag": zh.to_traditional(turn.player_tag) if turn.player_tag else turn.player_tag,
-            "talk_memo": zh.to_traditional(turn.talk_memo) if turn.talk_memo else turn.talk_memo,
+            "talk_memo": fix_names(zh.to_traditional(turn.talk_memo)) if turn.talk_memo else turn.talk_memo,
             "narrative_terms": zh.to_traditional(turn.narrative_terms) if turn.narrative_terms else turn.narrative_terms,
             "narrative_no": zh.to_traditional(turn.narrative_no) if turn.narrative_no else turn.narrative_no,
         })

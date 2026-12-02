@@ -13,7 +13,7 @@ import pytest
 from conftest import FixedRandom, real_content
 from tianxia.features.battle import instance as bi
 from tianxia import chiefs, figures
-from tianxia.models import MOVES, BattleAct, BattleDef, BattleFaction, BattleOption, BattleOutcome, BattleTuning, FreeTextGamble
+from tianxia.models import BEATS, MOVES, BattleAct, BattleDef, BattleFaction, BattleOption, BattleOutcome, BattleTuning, FreeTextGamble
 from tianxia.state import GameState, PlayerState
 from tianxia.world_state import fresh_season
 
@@ -90,6 +90,29 @@ def test_orders_are_called_each_round_and_read_the_enemy(d):
         _round(battle, d, {"甲": "奇襲", "乙": "奇襲"}, tuning=tuning)
         assert battle.orders["guan"] == "強攻"  # 強攻剋奇襲：看穿對面上一回合出最多的那一招
     assert "皇甫嵩傳令" in bi.order_text(battle, "guan", tuning)
+
+
+def test_a_council_plan_replaces_the_loose_call_but_not_the_read(d):
+    """軍議定了戰策的那一方（BattleInstance.plans）：原本隨口喊的令改喊定下的那一招；看穿對面的那一份照舊；沒有戰策的那一方不變。"""
+    chiefs = [("皇甫嵩", "guan", 150.0, 1500.0), ("波才", "huang", 150.0, 1500.0)]
+    plain = _battle(d, [("甲", "guan"), ("乙", "huang")], chiefs=chiefs)
+    planned = _battle(d, [("甲", "guan"), ("乙", "huang")], chiefs=chiefs)
+    planned.plans = {"guan": ["固守", "堅守"]}
+    never = BattleTuning()
+    never.generals.order_read = 0.0
+    for _ in range(4):
+        _round(plain, d, {"甲": "奇襲", "乙": "奇襲"}, tuning=never)
+        _round(planned, d, {"甲": "奇襲", "乙": "奇襲"}, tuning=never)
+        assert planned.orders["guan"] == "固守" and planned.orders["huang"] == plain.orders["huang"]
+    assert bi.order_text(planned, "guan", never).endswith(bi.PLAN_NOTE.format(road="堅守"))
+    always = BattleTuning()
+    always.generals.order_read = 1.0
+    planned.plans = {"guan": ["奇襲", "出奇"]}
+    _round(planned, d, {"甲": "奇襲", "乙": "強攻"}, tuning=always)
+    seen = planned.last_mix["huang"]
+    main = max(seen, key=seen.get)
+    assert planned.orders["guan"] == next(m for m, v in BEATS.items() if v == main)  # 看穿了就喊剋它的那一招，不死守戰策
+    assert "plans" not in plain.model_dump(mode="json") or plain.model_dump(mode="json")["plans"] == {}
 
 
 def test_focus_fire_hits_the_commander_and_holders_take_a_share(d):

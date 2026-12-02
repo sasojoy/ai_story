@@ -16,6 +16,7 @@ from tianxia.state import TimelineResult
 @pytest.fixture
 def game(world):
     content = real_content("week7")
+    content.config.figure_life.world_now = False  # 12/2 week7 打開了；這裡測關與開
     world.seed_first_season(content)
     world.open_season(content, now=0.0)
     g = Game.new(content, "沈浪", rng=random.Random(0), world=world, graduated=True)

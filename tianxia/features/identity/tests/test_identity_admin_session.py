@@ -3,6 +3,8 @@
 重驗之後回來；identity 關著一個字不變。名單上的帳號開著時註冊、改密碼、管理者重設、scripts/set_password.py 都要 12 字；舊的短密碼照登入。"""
 from __future__ import annotations
 
+import pytest
+
 import re
 
 from fastapi.testclient import TestClient
@@ -22,6 +24,12 @@ NOT_ADMIN = "只有管理者能這麼做。"
 NO_RESET = "（只有管理者能重設密碼。）"
 HOURS = 7 * 3600
 
+
+
+@pytest.fixture(autouse=True)
+def _admin_fresh(monkeypatch):
+    """管理者要密碼、staff_hours 內驗過（第 207 批）12/2 起預設關（Joy「我不要這種規定」）；這一檔測打開時的規矩。"""
+    monkeypatch.setattr(server.CONTENT.config.identity, "admin_fresh", True)
 
 def _say(r) -> str:
     """/api/do 回的 message 是 md 轉過的 HTML：拿掉標籤。"""

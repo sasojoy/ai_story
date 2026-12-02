@@ -300,7 +300,8 @@ def caller(instance: BattleInstance, side: str) -> Commander | None:
 
 def call_orders(instance: BattleInstance, definition: BattleDef, tuning: BattleTuning | None = None) -> None:
     """這一回合開打前，每一方喊令的人喊一招（BattleInstance.orders）：order_read 的機會看對面上一回合出最多的那一招、喊剋它的那一招，
-    其餘照自己的亂數隨口喊（第一回合沒有上一回合，都是隨口喊）。亂數自己一份（將令|戰役|流水號|回合|陣營），不碰回合結算的 rng。"""
+    其餘照自己的亂數隨口喊（第一回合沒有上一回合，都是隨口喊）。亂數自己一份（將令|戰役|流水號|回合|陣營），不碰回合結算的 rng。
+    軍議定了戰策的那一方（instance.plans）：原本隨口喊的那一份改喊定下的那一招（第一回合就是它）；亂數照抽、只是不用，別方的令不變。"""
     tuning = tuning or BattleTuning()
     instance.orders = {}
     if not instance.commanders or instance.phase != "active":
@@ -320,7 +321,9 @@ def call_orders(instance: BattleInstance, definition: BattleDef, tuning: BattleT
             main = _main_move(seen)
             instance.orders[side] = next(m for m, v in BEATS.items() if v == main)  # 剋它的那一招
         else:
-            instance.orders[side] = rng.choice(MOVES)
+            loose = rng.choice(MOVES)
+            plan = (instance.plans.get(side) or [""])[0]
+            instance.orders[side] = plan if plan in MOVES else loose
 
 
 ORDER_MARK = "・主將令"  # 三招的按鈕上，照令的那一顆接這幾個字（假人照它認）
@@ -447,6 +450,9 @@ class BattleInstance(BaseModel):
     # 龍頭上陣（GeneralTuning）：開集結那一刻上陣的大勢人物、這一回合每一方喊的那一招；舊資料、開關關著是空的
     commanders: list[Commander] = Field(default_factory=list)
     orders: dict[str, str] = Field(default_factory=dict)
+    # 軍議定的戰策（WorldState.council 開集結那一刻的快照；Joy 2026-12-02）：陣營 → [陣勢（MOVES 之一）, 軍議定的那一路的名字]。
+    # 主將第一回合喊這一招，之後原本隨口喊的那一份也喊它。沒開過軍議、舊資料是空的（存的時候不寫鍵）
+    plans: dict[str, list[str]] = Field(default_factory=dict)
     # 起點照哪一條戰線（領地爭奪開著的季的時刻表決戰；企劃者 2026-10-22，計畫 2026-10-22-長社火攻主場）：開集結那一刻的快照，
     # 決戰畫面照它寫、不事後重算；舊資料、領地爭奪關著、沒寫戰線的是 None（存的時候連鍵都不寫，見 _drop_empty_front_note）
     front_note: FrontNote | None = None
@@ -459,6 +465,8 @@ class BattleInstance(BaseModel):
             del data["front_note"]
         if isinstance(data, dict) and data.get("mvps") == []:  # 回合 MVP 同理：沒人當過的場，JSON 跟加這一欄之前一樣
             del data["mvps"]
+        if isinstance(data, dict) and data.get("plans") == {}:  # 軍議的戰策同理
+            del data["plans"]
         return data
 
 

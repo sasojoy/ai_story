@@ -20,6 +20,27 @@ def test_trim_options_keeps_three_and_drops_the_blank_ones():
     assert companion_agent.trim_options(options, tags) == (options[:3], tags)
 
 
+def test_trim_options_cuts_the_json_scraps_off_both_ends():
+    """2026-12-02 主機實測：選項尾巴又帶著「],」四次（world_now 開著關著都有）。字頭字尾的 JSON 殘渣剝掉，中文標點與「」不動；剝完是空的就丟。"""
+    kept, tags = companion_agent.trim_options(['願聞其詳],', '"將軍以為如何？"', "],", "他說：「好。」", "多的"], ["a", "b", "x", "c", "d"])
+    assert (kept, tags) == (["願聞其詳", "將軍以為如何？", "他說：「好。」"], ["a", "b", "c"])
+
+
+def test_near_miss_place_names_are_put_back_and_the_wrong_one_is_nowhere_in_the_content():
+    """皇甫嵩把「長社」說成「長沙」（2026-12-02 主機實測兩次）：輸出端換回來。左邊的字真的進了內容，這一筆就要拿掉。"""
+    import json
+    from pathlib import Path
+
+    assert companion_agent.fix_names("賊圍長沙已久") == "賊圍長社已久" and companion_agent.fix_names(None) is None
+    root = Path(companion_agent.__file__).resolve().parents[3]
+    files = list((root / "content").glob("*.json")) + list((root / "tianxia" / "features").glob("*/content/*.json"))
+    assert files
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        assert not any(wrong in text for wrong in companion_agent.NEAR_NAMES), f.name
+        json.loads(text)
+
+
 def test_trim_options_keeps_the_tags_lined_up_when_blanks_come_first():
     """空的被丟掉時 tag 要跟著原本的位置走，不然 talk:N 的 N 會對到別人的 tag。"""
     kept, tags = companion_agent.trim_options(["", "甲", "  ", "乙", "丙", "丁"], ["x", "a", "y", "b", "c", "d"])

@@ -88,10 +88,13 @@ def order_text(instance: BattleInstance, side: str, tuning: BattleTuning) -> str
     c, move = caller(instance, side), instance.orders.get(side)
     if c is None or not move or side == GUARD:
         return ""
-    return ORDER_LINE.format(name=c.name, move=move, pct=round(tuning.generals.order_bonus * 100))
+    line = ORDER_LINE.format(name=c.name, move=move, pct=round(tuning.generals.order_bonus * 100))
+    plan = instance.plans.get(side) or []
+    return line + (PLAN_NOTE.format(road=plan[1]) if len(plan) > 1 and plan[0] == move and plan[1] else "")
 
 
 ORDER_LINE = "{name}傳令：**{move}**（照令出招，份量多 {pct}%）"  # 待 joy 潤
+PLAN_NOTE = "。這是軍議定的「{road}」"  # 待 joy 潤（這一回合的令就是軍議定下的那一招）
 FALL_LINE = "{name}陣前敗走，{side}一時號令不行，戰線往{enemy}那邊推了{size}！"  # 待 joy 潤
 FALL_BY_LINE = "{name}被{who}擊退，陣前敗走，{side}一時號令不行，戰線往{enemy}那邊推了{size}！"
 

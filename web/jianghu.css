@@ -37,6 +37,19 @@
 .jh-bar i { position: relative; height: 4px; border-radius: 1px 3px 3px 1px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
 .jh-bar i::after { content: ""; position: absolute; inset: 0; width: var(--w); border-radius: inherit; background: var(--stam); }
 .jh-bar.hp i::after { background: var(--hp); }
+/* 經驗條：名號底下一條金色細條（Joy 2026-12-02）；漲經驗那一下從原本的長度長上去、浮一個「經驗 +N」，升級時那一句換成朱底 */
+.jh-xp { position: relative; height: 4px; margin-top: 4px; max-width: 160px; border-radius: 2px; background: rgba(255, 255, 255, 0.24); }
+.jh-xp i { position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; background: linear-gradient(90deg, #c9973a, #f0cf7a); box-shadow: 0 0 4px rgba(240, 207, 122, 0.45); }
+.jh-xp.top i { background: #f0cf7a; }
+.jh-xp.grow i { animation: jh-xp-grow 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both, jh-xp-glow 2.2s ease-out; animation-delay: var(--xd, 0ms); }
+.jh-xp-up { position: absolute; left: clamp(0px, calc(var(--w, 0%) - 30px), calc(100% - 64px)); bottom: 5px; white-space: nowrap; pointer-events: none;
+  padding: 3px 6px; border-radius: 4px; background: rgba(20, 14, 8, 0.72); font: 700 11px/1 var(--sans); color: #f5d77f; text-shadow: none; animation: jh-xp-pop 2.2s ease-out var(--xd, 0ms) both; }
+.jh-xp-up.lv { left: 0; padding: 3px 7px; border-radius: 4px; background: var(--accent); color: #fff3e8; font-family: var(--kai); font-size: 12px; text-shadow: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+@keyframes jh-xp-grow { from { width: var(--w0, 0%); } }
+@keyframes jh-xp-glow { 0%, 40% { box-shadow: 0 0 10px 2px rgba(245, 215, 127, 0.9); } 100% { box-shadow: 0 0 4px rgba(240, 207, 122, 0.45); } }
+@keyframes jh-xp-pop { 0% { opacity: 0; translate: 0 4px; } 12% { opacity: 1; translate: 0 0; } 75% { opacity: 1; } 100% { opacity: 0; translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .jh-xp.grow i, .jh-xp-up { animation: none; } .jh-xp-up { display: none; } }
 .jh-tm { display: block; text-align: right; font-weight: 400; opacity: 0.92; white-space: nowrap; }
 .jh-pill { flex: none; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px; border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(20, 14, 8, 0.4);
   color: #f5d77f; font: 700 11px var(--sans); cursor: pointer; text-shadow: none; }
@@ -350,15 +363,3 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-hids { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font: 400 13px var(--sans); color: var(--ink-2); }
 .jh-row .jh-row-go.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }
 
-/* 大勢那一條（Config.jianghu.dashi）：大圖底下固定一條，收不掉。上面一道墨底寫下一件大事，底下紙底寫章回這一步 */
-.jh-dashi { position: relative; z-index: 2; margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-.jh-ds-hd { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 14px; border: 0; border-radius: 0; background: var(--ink); color: var(--paper); text-align: left; cursor: pointer; }
-.jh-ds-hd .jh-k { border-color: var(--paper); color: var(--paper); background: transparent; }
-.jh-ds-hd .jh-row-t, .jh-ds-ch .jh-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.jh-ds-hd b { font: 700 18px/1.3 var(--kai); letter-spacing: 0.06em; color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jh-ds-hd small { font: 400 13px/1.4 var(--kai); letter-spacing: 0.04em; color: var(--paper); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jh-ds-hd > i { flex: none; font-style: normal; opacity: 0.7; }
-.jh-ds-ch { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; }
-.jh-ds-ch b { font: 700 16px/1.4 var(--kai); letter-spacing: 0.04em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jh-ds-ch small { font: 400 14px/1.5 var(--kai); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jh-ds-go { flex: none; width: auto; min-height: 44px; margin: 0; padding: 0 16px; background: var(--accent); color: #fff; border: 0; font: 700 16px var(--kai); letter-spacing: 0.16em; white-space: nowrap; }
