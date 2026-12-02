@@ -932,6 +932,7 @@ def test_the_bus_order_is_the_table_in_the_plan():
         "aid": ("bounties",),  # 全部拆包第 45 批：人物託付開成事件（PM 點頭，只加這一列）
         "battle_end": ("seal",),
         "showdown_pay": ("horses",),  # 馬的來路：論功賜馬（同上）
+        "event_done": ("explore",),  # 出門一趟碰上的事件了結給經驗（Joy 2026-12-02「處理那些事件角色應該也要漲經驗」）
     }
     assert Feature().bus() == ()
 
@@ -1107,7 +1108,9 @@ def test_the_core_and_the_packages_take_every_event_slot_exactly_once():
         # 親衛隊長：探索時撞見那個孩子（Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）
         "guard": [("outing", "guard"), ("explore", "guard")],
         # 異聞：探索撞見一則怪事（企劃者 2026-11-21「五處都可以」）
-        "yiwen": [("outing", "yiwen")]}
+        "yiwen": [("outing", "yiwen")],
+        # 出門一趟碰上的事件了結給經驗（Joy 2026-12-02）
+        "explore": [("event_done", "explore")]}
 
 
 def test_the_core_slots_look_up_the_old_functions_when_called(game, monkeypatch):

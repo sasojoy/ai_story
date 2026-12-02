@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import secrets
 
-from tianxia.wallet import PAID, Wallet
+from tianxia.wallet import GIFT, PAID, Wallet
 
 from . import keys as keyfile
 
@@ -15,6 +15,8 @@ REF = "topup:{}"
 BONUS_REF = "topup:{}:bonus"
 NOTE = "儲值 {amt} 元"  # 帳上那一行（玩家的紀錄頁看得到）；待 joy 潤
 BONUS_NOTE = "儲值加贈"  # 待 joy 潤
+TAKE_REF = "topup:{}:refund"  # 退款扣回（元寶那一列；送的那一種接 ":gift"）
+TAKE_NOTE = "儲值退款扣回"  # 待 joy 潤
 
 
 def on(content) -> bool:
@@ -64,3 +66,31 @@ def credit(db, order: dict, at: float) -> str:
 
 def credited(db, order_no: str) -> bool:
     return Wallet(db).has_ref(REF.format(order_no))
+
+
+def take_back(db, order: dict, at: float) -> tuple[str, int, int]:
+    """Xsolla 退了款：把這張單入的元寶（本體＋加贈）扣回。回 (結果, 扣回幾個, 還差幾個)：
+    結果 "taken"（這一次扣的）、"already"（早就扣過）、"none"（這張單沒入過帳，沒東西好扣）、"no_owner"（帳號沒有角色）。
+    餘額不准扣成負的（核心 wallet）：已經花掉的那一部分扣不回，算在「還差」，記在單上等管理者看。編號 topup:<單號>:refund 只寫一次。"""
+    owner = owner_of(db, order["account_id"])
+    if owner is None:
+        return "no_owner", 0, 0
+    no = order["order_no"]
+    wallet = Wallet(db)
+    if not wallet.has_ref(REF.format(no)):
+        return "none", 0, 0
+    if wallet.has_ref(TAKE_REF.format(no)):
+        return "already", 0, 0
+    want = {PAID: int(order["coins"]), GIFT: 0}
+    bonus = int(order.get("bonus") or 0)
+    if bonus and wallet.has_ref(BONUS_REF.format(no)):
+        kind = order.get("bonus_coin") or PAID
+        want[kind] = want.get(kind, 0) + bonus
+    take = {c: min(n, max(0, wallet.balance(owner, c))) for c, n in want.items()}
+    with db.transaction():
+        if not wallet.post(owner, -take[PAID], "revoke", TAKE_REF.format(no), time=at, note=TAKE_NOTE, coin=PAID):
+            return "already", 0, 0
+        if want[GIFT]:
+            wallet.post(owner, -take[GIFT], "revoke", TAKE_REF.format(no) + ":gift", time=at, note=TAKE_NOTE, coin=GIFT)
+    taken = sum(take.values())
+    return "taken", taken, sum(want.values()) - taken

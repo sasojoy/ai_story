@@ -1320,6 +1320,9 @@ class PlayerState(BaseModel):
     fight_day: int = Field(0, json_schema_extra=QUIET)  # fights_today 記在哪一天（Game._pill_day，台灣 00:00 換日）；不是今天就從頭算
     milestone_due: int = Field(0, json_schema_extra=QUIET)  # 升到境界那一級、還沒配完點時記那一級（stat_milestones；境界卡 main.milestone）；配完清成 0
     outing: Outing | None = Field(None, json_schema_extra=QUIET)  # 走一趟（tianxia/outing.py）：這一趟走到哪、沿路發生了什麼；走完留著給結算卡，下一趟出發才換掉
+    # 出門一趟碰上的那一則事件（explore_actions.outing_event 端出來時記）：了結時給一份經驗（Config.jianfa.event_exp，Joy 2026-12-02）就清掉；
+    # 串下一則、別的行動端出的事件都不算
+    outing_event: str = Field("", json_schema_extra=QUIET)
     outing_last: str = Field("", json_schema_extra=QUIET)  # 探索一顆（explore_one）上一趟要選的那件事（事件或感悟）：「地點 id:類」（感悟不連兩趟，explore_one.draw 的 last_choice）
     anonymous: bool = False
     # 性別（PM 2026-10-12，企劃者「創建角色時可以選擇性別」）：「男」／「女」，不影響任何數值；稱呼換字一律走 tianxia/gender.py。

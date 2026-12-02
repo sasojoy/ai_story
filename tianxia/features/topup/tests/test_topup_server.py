@@ -227,14 +227,60 @@ def test_a_test_payment_never_credits_a_live_order(monkeypatch):
     assert _hook(_paid(no, dry_run=0)).status_code == 204 and _coins()["paid"] == 600
 
 
-def test_a_refund_is_recorded():
+def test_a_refund_takes_the_coins_back():
+    client = _player()
+    no = _order(client, "p750")["order_no"]
+    _hook(_paid(no, amt=750))
+    assert _coins()["paid"] == 3150
+    assert _hook({**_paid(no, amt=750), "notification_type": "refund"}).status_code == 204
+    assert client.get(f"/api/topup/order/{no}").json()["state"] == "refunded"
+    assert _coins()["paid"] == 0  # 本體＋加贈一起扣回
+    assert _hook({**_paid(no, amt=750), "notification_type": "refund"}).status_code == 204  # 重送：不扣第二次
+    assert _hook(_paid(no, amt=750)).status_code == 204  # 退款之後重送的付款通知：不再入、不改回 paid
+    assert _coins()["paid"] == 0 and client.get(f"/api/topup/order/{no}").json()["state"] == "refunded"
+
+
+def test_a_refund_after_spending_takes_what_is_left():
+    """已經花掉的扣不回（餘額不准變負的）：扣剩下的、差額寫在單上給管理者看。"""
     client = _player()
     no = _order(client)["order_no"]
     _hook(_paid(no))
+    Wallet(open_database()).post(name_key("沈青衫"), -400, "buy", "spent-0001", time=1.0, coin="paid")
     assert _hook({**_paid(no), "notification_type": "refund"}).status_code == 204
-    assert client.get(f"/api/topup/order/{no}").json()["state"] == "refunded"
-    assert _hook(_paid(no)).status_code == 204  # 退款之後重送的付款通知：不再入、不改回 paid
-    assert _coins()["paid"] == 600 and client.get(f"/api/topup/order/{no}").json()["state"] == "refunded"
+    assert _coins()["paid"] == 0
+    order = next(o for o in client.post("/api/admin/topup").json()["orders"] if o["order_no"] == no)
+    assert order["state"] == "refunded" and "扣回 200" in order["message"] and "還差 400" in order["message"]
+
+
+def test_a_refund_before_payment_just_fails_the_order():
+    client = _player()
+    no = _order(client)["order_no"]
+    assert _hook({**_paid(no), "notification_type": "order_canceled"}).status_code == 204
+    assert client.get(f"/api/topup/order/{no}").json()["state"] == "failed" and _coins()["paid"] == 0
+
+
+def test_admin_sees_orders_and_credits_a_missed_one():
+    client = _player()
+    no = _order(client)["order_no"]  # 付了錢、webhook 沒到
+    rows = client.post("/api/admin/topup").json()["orders"]
+    assert rows[0]["order_no"] == no and rows[0]["state"] == "created" and not rows[0]["credited"] and rows[0]["owner"]
+    assert "原因" in client.post("/api/do/topup_credit", json={"order_no": no, "note": ""}).json()["message"]
+    out = client.post("/api/do/topup_credit", json={"order_no": no, "note": "Xsolla 後台查到已付"}).json()
+    assert "已補入帳" in out["message"] and _coins()["paid"] == 600
+    again = client.post("/api/do/topup_credit", json={"order_no": no, "note": "再按一次"}).json()
+    assert "早就入過" in again["message"] and _coins()["paid"] == 600  # 只入一次
+    row = client.post("/api/admin/topup").json()["orders"][0]
+    assert row["state"] == "paid" and row["credited"] and "管理者補入帳" in row["message"]
+    assert _hook(_paid(no)).status_code == 204 and _coins()["paid"] == 600  # webhook 晚到：不重複入
+
+
+def test_admin_tools_are_admins_only():
+    client = _player()
+    no = _order(client)["order_no"]
+    other = _player("liu_01", "柳無聲", admin=False)
+    assert other.post("/api/admin/topup").status_code == 403
+    assert other.post("/api/do/topup_credit", json={"order_no": no, "note": "x"}).status_code in (400, 403)
+    assert _coins()["paid"] == 0
 
 
 def test_other_notifications_are_acknowledged():

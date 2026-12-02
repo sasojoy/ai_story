@@ -215,11 +215,11 @@ def resolve_choice(ctx, index: int) -> list[str]:
         if rare:
             annals.note(s, c, annals.DEED, what + ("，成了。" if success else "，沒成。"), 3)
         msgs += ctx._apply(choice.effect if success else failed(choice.fail_effect, c), once=event.once) + tale_clue(ctx, event)
-        return msgs + ctx._event_progress()
+        return msgs + ctx.publish("event_done", event.id, success) + ctx._event_progress()
     if rare:
         annals.note(s, c, annals.DEED, what + "。", 3)
     msgs += ctx._apply(choice.effect, once=event.once) + tale_clue(ctx, event)
-    return msgs + ctx._event_progress()
+    return msgs + ctx.publish("event_done", event.id, True) + ctx._event_progress()  # 事件了結（出門一趟碰上的給經驗，探索包）
 
 
 def tale_clue(ctx, event: Event) -> list[str]:
@@ -367,6 +367,7 @@ def answer_event(
         else:
             effect = choice.effect if success else failed(choice.fail_effect, c)  # 失手另扣的體力減半（體力平衡提案）
         msgs += ctx._apply(effect, once=event.once)
+        msgs += ctx.publish("event_done", event.id, success)  # 事件了結（出門一趟碰上的給經驗，探索包）
         msgs += ctx._event_progress()  # 領地爭奪：隨口應對了結也推一次進度（開關關著是空的）
         ctx._begin_enlistment(faction_before)  # 隨口應對的結果也可能拜入門派
         ctx._greet_rejoin(faction_before)  # 同樣：入伍段早就走完的人拜入門派，引薦人打個招呼（新手引導計畫三）
@@ -445,6 +446,8 @@ def answer_branch(
         done = EVIL_ANNAL if evil else "。" if fallback else "，成了。" if success else "，沒成。"
         annals.note(s, c, annals.DEED, f"遇上{'奇遇' if event.qiyu else ''}【{event.title}】，隨口應對{'：' + name if name else ''}{done}",
                     3 if event.once or event.qiyu else 1)  # 不存玩家的句子（quote 空著）
+        if plan.way != "combat":  # 動手的那一種：仗自己給經驗
+            msgs += ctx.publish("event_done", event.id, success)  # 事件了結（出門一趟碰上的給經驗，探索包）
         msgs += ctx._event_progress()  # 領地爭奪：隨口應對了結也推一次進度（開關關著是空的）
         ctx._begin_enlistment(faction_before)
         ctx._greet_rejoin(faction_before)
