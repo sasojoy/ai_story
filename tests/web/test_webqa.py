@@ -1604,6 +1604,20 @@ def test_serve_fakes_xsolla_and_the_key_file_before_the_first_request(tmp_path):
                  "_tu_xsolla.signature(raw, TOPUP['secret'])", 'os.environ.get("QA_ROUND") == "extra"', "sys.exit(3)"):
         assert line in block, line
     assert text.index("# Batch 297:") < text.index("server.main("), "換在伺服器起來之前"
+    # 第 308 批：只有整包不在才放行。包在而 import 不到（ImportError 以外也算）一律 exit 3，不再「except ImportError → _tu_keys = None」
+    assert not re.search(r"except ImportError:\s*\n\s*_tu_keys = None", block)
+    assert "if not _topup_there(ROOT):" in block and "does not import:" in block
+    there_src = next(ast.get_source_segment(text, n) for n in ast.parse(text).body
+                     if isinstance(n, ast.FunctionDef) and n.name == "_topup_there")
+    import os
+
+    space = {"os": os}
+    exec(there_src, space)
+    assert space["_topup_there"](str(tmp_path)) is False  # 沒有夾
+    pkg = tmp_path / "tianxia" / "features" / "topup"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    assert space["_topup_there"](str(tmp_path)) is True  # 有夾有 __init__.py
     from tianxia.features.topup import keys, routes, rules, xsolla
 
     assert hasattr(keys, "KEY_FILE") and hasattr(rules, "secrets") and callable(rules.credited) and callable(routes.orders)

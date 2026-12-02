@@ -213,12 +213,25 @@ _seal.secrets = types.SimpleNamespace(token_hex=lambda n=16: "ab" * n)
 # TOPUP["hook"](note) signs a note with the made-up webhook secret and posts it to this server's own /topup/xsolla, the public route
 # Xsolla calls, and answers the status code. TOPUP["use"](path) points the key file elsewhere (the walk's 還沒開放 scene; it points it
 # back). A commit before #348 has no package: TOPUP stays None and the extra round's topup flow writes one line and goes on.
+# Batch 308: only a missing package walks on. A package that is there and does not import (a module gone, one of its names gone) stops
+# the server (3): walking on would leave KEY_FILE and _post_json as they are. The commits from 641885a78 (the 藍新 version, no xsolla.py)
+# to the one before 242a85adc stop on either side, by this rule.
+
+
+def _topup_there(root):
+    return os.path.isfile(os.path.join(root, "tianxia", "features", "topup", "__init__.py"))
+
+
 TOPUP = None
-try:
-    from tianxia.features.topup import keys as _tu_keys, routes as _tu_routes, rules as _tu_rules, xsolla as _tu_xsolla
-except ImportError:
-    _tu_keys = None
+_tu_keys = None
+if not _topup_there(ROOT):
     print("webqa: no topup package", flush=True)
+else:
+    try:
+        from tianxia.features.topup import keys as _tu_keys, routes as _tu_routes, rules as _tu_rules, xsolla as _tu_xsolla
+    except Exception as exc:  # noqa: BLE001 - any failure here means the fakes cannot be put on
+        print(f"webqa: patch targets gone: tianxia.features.topup does not import: {exc!r}", flush=True)
+        sys.exit(3)
 if _tu_keys is not None:
     import itertools
     import pathlib
