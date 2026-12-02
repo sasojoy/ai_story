@@ -145,9 +145,11 @@
           break;
         case "topup-cancel": S.topupPick = null; renderMall(); break;
         case "topup-go": await topupGo(el.dataset.id); break;
+        case "topup-ad-load": await busy(async () => { S.adTopupMsg = ""; await topupAdminLoad(); renderKeepingSheet(); }); break; // 管理頁的儲值單（第二批）
+        case "topup-ad-credit": topupAdminCredit(el.dataset.no); break;
     } // topupClick
   } // topupClick
-  registerClicks(topupClick, ["topup-open", "topup-pick", "topup-cancel", "topup-go"]);
+  registerClicks(topupClick, ["topup-open", "topup-pick", "topup-cancel", "topup-go", "topup-ad-load", "topup-ad-credit"]);
 
   // 管理頁「商城」那一組底下的儲值單（第二批）：最近的單、誰、多少、狀態、有沒有入帳；付了錢卻沒入的按「補入帳」（原因必填、先問一次）。
   // 畫在 mall.js 的 mallAdminHtml 底下（typeof 掛鉤）；按「看儲值單」才去拿（POST /api/admin/topup）。字待 joy 潤
@@ -185,10 +187,3 @@
     });
   }
 
-  async function topupAdminClick(act, el, ev) {
-    switch (act) {
-        case "topup-ad-load": await busy(async () => { S.adTopupMsg = ""; await topupAdminLoad(); renderKeepingSheet(); }); break;
-        case "topup-ad-credit": topupAdminCredit(el.dataset.no); break;
-    } // topupAdminClick
-  } // topupAdminClick
-  registerClicks(topupAdminClick, ["topup-ad-load", "topup-ad-credit"]);
