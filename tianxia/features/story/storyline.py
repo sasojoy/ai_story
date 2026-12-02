@@ -12,6 +12,7 @@
 - END_HOOKS[kind](state, content, world, progress, ending) -> list[str]：收在任何一個結局那一下（失敗與季末未了也叫；
   季末未了時 ending 是 None）。回的話接在收尾那幾句後面。
 - TASKS[name](state, content, world, progress, stage) -> bool：task 段寫了 task 這個名字時，回真就算做成。
+- QUIZ_HOOKS[kind](state, content, progress, stage, chosen) -> str：quiz 段的過場話（每一答的回應、答完的收尾、場景卡題目上面那一段）。
 
 規則掛在 Config.jianfa.storylines（rules.jianfa）：關著時內容寫的線不開、start 回空的、已經開了的線也不往下走。
 所有擲骰用呼叫端給的亂數，引擎不讀時鐘：時間一律是 state.world.time。
@@ -32,8 +33,8 @@ from tianxia.models import Content, StoryDef, StoryEnding, StoryStage
 from tianxia.rules import EffectRun, apply_effect, check_condition, day_seconds, fill_marks
 from tianxia.state import GameState, StoryCard, StoryProgress
 from tianxia.story_base import (  # noqa: F401  底座（共用規則層）：每一個名字照舊從 storyline 拿得到
-    HISTORY, JOURNAL, OPTION, WORLD, _SAID, _VARY, EndHook, FightHook, TaskCheck, END_HOOKS, FIGHT_HOOKS, REFRESH_HOOKS, TASK_LEFT, TASKS,
-    _close_brace, _enter, _split_else, active, current, definition, heard, here, on, open_quiz, question_text, roll_start, room, _luck_again,
+    HISTORY, JOURNAL, OPTION, WORLD, _SAID, _VARY, EndHook, FightHook, QuizHook, TaskCheck, END_HOOKS, FIGHT_HOOKS, QUIZ_HOOKS, REFRESH_HOOKS, TASK_LEFT, TASKS,
+    _close_brace, _enter, _split_else, active, current, definition, heard, here, on, open_quiz, question_text, quiz_lead, roll_start, room, _luck_again,
     stage_art, start, vary,
 )
 from tianxia.story_base import doable, waiting  # noqa: F401  core_world2：章回卡與條件也讀（全部拆包第 40 批搬進底座），re-export 同一個
@@ -177,6 +178,9 @@ def answer(state: GameState, content: Content, line_id: str, arg: str) -> list[s
     _add_marks(progress, chosen.marks)
     progress.step += 1
     msgs = [f"▸ {chosen.text}"]
+    lead = quiz_lead(state, content, progress, chosen)  # 這一答的回應；答完最後一題是收尾與接下來要做什麼（QUIZ_HOOKS）
+    if lead:
+        msgs.append(lead)
     if progress.step < len(stage.questions):
         return msgs + [question_text(state, content)]
     p.story_open = None

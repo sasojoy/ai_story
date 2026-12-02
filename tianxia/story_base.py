@@ -37,6 +37,12 @@ TaskCheck = Callable[..., bool]
 FIGHT_HOOKS: dict[str, FightHook] = {}
 END_HOOKS: dict[str, EndHook] = {}
 TASKS: dict[str, TaskCheck] = {}
+# quiz 段的過場話（照 StoryDef.kind 登記；Joy 2026-12-02 特殊頓悟「選完果就直接出現我最後的選項…誰知道發生什麼事」）：
+# hook(state, content, progress, stage, chosen) -> str。chosen 是剛選的那一個答案（progress.step 已經往後走了一題）時回接在
+# 「▸ 答案」後面的那一段（答完最後一題就是這一段收尾、接下來要做什麼）；chosen 是 None 時回這一題上面要先讀的那一段
+# （第一題是開場，之後是上一題的回應），場景卡畫在題目上面。沒登記的照舊只有題目。
+QuizHook = Callable[..., str]
+QUIZ_HOOKS: dict[str, QuizHook] = {}
 
 
 def on(content: Content, state: GameState) -> bool:
@@ -234,6 +240,15 @@ def question_text(state: GameState, content: Content) -> str | None:
     if pair is None or pair[1].kind != "quiz":
         return None
     return fill_marks(pair[1].questions[progress.step].text, state)
+
+
+def quiz_lead(state: GameState, content: Content, progress: StoryProgress, chosen=None) -> str:
+    """quiz 段的過場話（QUIZ_HOOKS）：沒登記、不在答題是空的。"""
+    pair = current(content, progress)
+    hook = None if pair is None else QUIZ_HOOKS.get(pair[0].kind)
+    if hook is None or pair[1].kind != "quiz":
+        return ""
+    return fill_marks(hook(state, content, progress, pair[1], chosen) or "", state)
 
 
 def open_quiz(state: GameState, content: Content, progress: StoryProgress) -> list[str]:
