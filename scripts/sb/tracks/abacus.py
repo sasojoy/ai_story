@@ -401,7 +401,6 @@ class AbacusScenario(Scenario):
 register_track("abacus", AbacusScenario, (("tianxia/features/mall/rules.py",),
                                           ('DUPLICATE = "這一筆已經買好了：「{name}」。"', 'DUPLICATE = "這一筆已經買好了：「{name}」！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "junyi", "legacy", "looks",
-                       "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "terms", "territory_acts", "titles", "travel", "unfold", "yiwen",
-                       "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "legacy", "looks", "lunjian", "mail",
+                       "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
+                       "story", "tavern", "terms", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

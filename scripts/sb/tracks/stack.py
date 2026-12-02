@@ -377,6 +377,6 @@ class StackScenario(MapScenario):
 register_track("stack", StackScenario, (("tianxia/atlas.py", "tianxia/features/faction/join_actions.py"),
                                         ("投靠還沒決定，先決定再安排前往", "投靠還沒決定，先決定再安排前往！")), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "jianghu", "jieyi", "junyi", "looks", "map",
-                       "military", "outlets", "peers", "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
-                       "tavern", "travel", "unfold", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "jianghu", "jieyi", "looks", "map", "military",
+                       "outlets", "peers", "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
+                       "travel", "unfold", "zhuan", "zongmen"))

@@ -526,7 +526,7 @@ class StoryScenario(Scenario):
 register_track("story", StoryScenario, (("tianxia/features/story/storyline.py",),
                                         ('PENDING_HEAD = "未了之事"', 'PENDING_HEAD = "未了之事！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "jianghu", "junyi", "legacy",
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "jianghu", "jieyi", "legacy",
                        "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
                        "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
                        "zongmen"))

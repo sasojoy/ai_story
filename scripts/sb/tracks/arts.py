@@ -680,11 +680,11 @@ def arts_bots_run(root: Path, profile: str, out: Path, tmp: Path) -> None:
 register_track("arts", ArtsScenario, (("tianxia/features/cultivation/actions.py", "tianxia/engine.py"),
                                       ("練成絕學的人，定名", "練成絕學的人，命名")), "week7",
                covers=("battle", "bounties", "bout", "codex", "companions", "craft", "cultivation", "explore", "faction", "figure_acts",
-                       "gear", "guard", "guide", "horses", "jianghu", "junyi", "looks", "military", "peers", "seal",
-                       "seclusion", "sense", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "xiake",
-                       "yiwen", "zhuan", "zongmen"))
+                       "gear", "guard", "guide", "horses", "jianghu", "looks", "military", "peers", "seal", "seclusion",
+                       "sense", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "xiake", "yiwen",
+                       "zhuan", "zongmen"))
 register_bots("arts", ARTS_BOT_PROFILES, arts_bots_run,
-              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore", "faction",
-                      "feast", "figure_acts", "gear", "guard", "guide", "horses", "junyi", "looks", "lunjian", "military",
-                      "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                      "territory_acts", "travel", "yiwen", "zongmen"))  # 修練那一軌的假人（--seats arts）
+              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore",
+                      "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "junyi", "looks", "lunjian",
+                      "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
+                      "tavern", "territory_acts", "travel", "yiwen", "zongmen"))  # 修練那一軌的假人（--seats arts）

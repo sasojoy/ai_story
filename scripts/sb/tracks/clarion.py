@@ -969,4 +969,7 @@ class ClarionScenario(Clocked, CompanionsScenario):
 # 改一個字（selftest）：點將信的固定句（letters.CALL_TEXT；軌裡比的是 import 進來的常數，改了不會撞讀回的 raise），week7 call 那一段抓到
 register_track("clarion", ClarionScenario, (("tianxia/features/companions/letters.py",),
                                            ('帳前自有你一席。"', '帳前自有你一席！"')), "week7",
-               covers=("admin", "battle", "companions", "difang", "faction", "guide", "junyi", "story"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "difang", "explore", "faction",
+                       "feast", "figure_acts", "gear", "guard", "guide", "jianghu", "legacy", "lunjian", "mall", "military",
+                       "outlets", "peers", "seal", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts",
+                       "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

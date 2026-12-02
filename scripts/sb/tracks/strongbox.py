@@ -804,5 +804,5 @@ class StrongboxScenario(Scenario):
 
 
 register_track("strongbox", StrongboxScenario, (("tianxia/features/topup/rules.py",), ('NOTE = "儲值 {amt} 元"', 'NOTE = "儲值 {amt} 元！"')), "season21",
-               covers=("bounties", "checkin", "codex", "difang", "figure_acts", "looks", "mail", "mall", "socialize", "territory_acts",
-                       "titles", "topup", "unfold", "yiwen"))
+               covers=("battle", "bounties", "checkin", "codex", "difang", "figure_acts", "looks", "mail", "mall", "socialize",
+                       "territory_acts", "titles", "topup", "unfold", "yiwen", "zhuan"))

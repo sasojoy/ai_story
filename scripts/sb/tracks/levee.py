@@ -380,7 +380,6 @@ class LeveeScenario(Clocked):
 # 改一個字（selftest）：湊到剛好那一下不換幕（< 改 <=），season21 acts 那一段第一幕湊滿那一下抓到
 register_track("levee", LeveeScenario, (("tianxia/features/difang/actions.py",), ("    if a.got < a.need[a.act - 1]:", "    if a.got <= a.need[a.act - 1]:")), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "junyi",
-                       "legacy", "looks", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
-                       "zongmen"))
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "legacy",
+                       "looks", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
+                       "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

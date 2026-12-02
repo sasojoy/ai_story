@@ -1044,4 +1044,8 @@ class SandtableScenario(Clocked):
 # 改一個字（selftest）：附議那一句句尾的「。」改「！」——有會的兩種設定在 tent 那一段官甲附議就走到（回話寫進江湖紀錄），讀回只看 said，不撞自己的 raise
 register_track("sandtable", SandtableScenario, (("tianxia/features/junyi/actions.py",), ('BACKED = "你起身說：「{who}說得是。」"', 'BACKED = "你起身說：「{who}說得是！」"')),
                "week7",
-               covers=("admin", "battle", "faction", "figure_acts", "guide", "junyi", "military", "story", "unfold", "zhuan"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "identity", "jianghu",
+                       "junyi", "legacy", "looks", "mail", "mall", "military", "outlets", "peers", "seal", "sense",
+                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))
