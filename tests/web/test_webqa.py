@@ -1647,3 +1647,23 @@ def test_main_practice2_still_raises_mate_closed():
     mate = flat.index("const [mateId, mateWhy] = (await c.py(\"w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]\"))")
     closed = flat.index('if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;')
     assert mate < closed
+
+
+# 第 299 批：zm 回合（門派四門，Joy #349）。回合在、flow 檔在、站的四樣在這一份程式裡找得到；不是 --new 的回合（ROUND_PACKAGE 不加，
+# 897 行那條寫死它）。必到的師門頁八景都在 must_reach；每一景要緊的那一步先讀回來（共同規矩 3）：拍之前的 py 讀回寫在同一個 flow 裡、排在 shoot 前面
+def test_the_zm_round_walks_the_four_sects():
+    gate = _load("gate")
+    assert "zm" in gate.ROUNDS and (TOOL / "flows" / "zm.mjs").exists()
+    assert "zm" not in gate.ROUND_PACKAGE
+    assert gate.round_cannot_walk(str(ROOT), "zm") is None
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").splitlines()
+    must = {line.split(":", 1)[1] for line in rows if line.startswith("zm:")}
+    assert {"zm_hall_lit", "zm_hall_flags", "zm_qingyi_wait", "zm_qingyi_listed", "zm_duhua", "zm_ordained", "zm_seal", "zm_traitor_page"} <= must
+    flow = (TOOL / "flows" / "zm.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert must <= set(re.findall(r'"(zm_[a-z_]+)"', flow))
+    for back, shot in (("hall}.flags === 3", '"zm_hall_flags"'), ("waiting.includes(\"見利忘義\")", '"zm_qingyi_wait"'),
+                       ("any(v.listed_at is not None", '"zm_qingyi_listed"'), ('ord[0] === "baima" && ord[1] > 0', '"zm_ordained"'),
+                       ('vow.includes("破戒")', '"zm_seal"'), ('traitor[1] === "lulin"', '"zm_traitor_page"')):
+        assert flow.index(back) < flow.rindex(shot), shot  # 最後一次出現是拍的那一行（前面的是 miss 的那一行）
+    # 換掉的判定與調過的數字都放回（try/finally）
+    assert "await c.py(UNRIG)" in flow and "z.duhua_full = server._qa_full" in flow and "getattr(server, '_qa_tomb', z.tomb_days)" in flow
