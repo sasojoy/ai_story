@@ -1,5 +1,5 @@
 // What the main walk did not reach: seals, gear, sorties, crafting from the panel, the push prompts. Wave B's round 3.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, hero, SHOP_OUT, news as newsPart, quietNews, smith, forgeDivine } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, EYE, DUTY, SHEET, stepVia, guideShut, hero, SHOP_OUT, news as newsPart, quietNews, smith, forgeDivine } from "./common.mjs";
 
 export { ACCOUNTS };
 export const x_week2 = ["x_week2", async (c) => {
@@ -34,7 +34,10 @@ export const flows = [
     await c.load("/");
     await c.step(ACT("guide-more"), "x_guide_more", {});
     await c.step(ACT("guide-next"), "x_guide_next", { who: "p1" });
-    await c.step(ACT("guide-shut"), "x_guide_shut", { who: "p1" });
+    // batch 301: with 大勢 on (#375) 大勢 is the 眼下 card's first thing; 老石's 收起 is on the card only while he is first (common.mjs guideShut).
+    // guide-more, guide-next, guide-open: the old page's guide box (web/guide.js guideHtml), which the new 江湖頁 does not draw; guide-ack
+    // needs a guide that ends and 老石's briefing does not. Left as they were, they find nothing
+    await guideShut(c, "x_guide_shut", { who: "p1" });
     await c.step(ACT("guide-open"), "x_guide_open", { who: "p1" });
     await c.step(ACT("guide-ack"), "x_guide_ack", { who: "p1" });
   }],

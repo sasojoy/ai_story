@@ -388,7 +388,7 @@ class TravelScenario(StaminaScenario):
 # 改一個字（selftest）：舊的趕路喊停那一句（go_actions.halt，第 47 批從 Game._halt 搬進 tianxia/features/travel/；base 上還在 engine.py，所以兩個檔都寫）
 register_track("travel", TravelScenario, (("tianxia/features/travel/go_actions.py", "tianxia/engine.py"), ("（趕路已經花掉的體力不退。）", "（趕路已經花掉的體力不退！）")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy",
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi", "legacy",
                        "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy",
                        "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
                        "zhuan", "zongmen"))

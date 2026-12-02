@@ -209,6 +209,7 @@ class RoamScenario(StripScenario):
 
 register_track("roam", RoamScenario, (("tianxia/features/explore/explore_base.py", "tianxia/engine.py"), ('一枚——{cfg.legend_item_note}', '一枚——{cfg.legend_item_note}！')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "legacy", "looks", "lunjian",
-                       "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "junyi", "legacy",
+                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan",
+                       "zongmen"))

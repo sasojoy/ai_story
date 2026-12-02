@@ -1593,3 +1593,139 @@ def test_serve_turns_the_strange_tale_rolls_off_outside_the_yw_round():
     from tianxia.core.tuning.yiwen import YiwenTuning
 
     assert {"discover_chance", "rewalk_chance"} <= set(YiwenTuning.model_fields)
+
+
+# 第 297 批：extra 回合拍儲值。serve.py 在第一個請求之前換掉金鑰檔（KEY_FILE）、換 token 的那一支（_post_json）與單號的亂數
+# （rules.secrets），用 signature 簽付款通知；名字搬家時這一條先紅（打不到假的就可能連外、讀到真金鑰）。driver.mjs 擋 xsolla.com
+def test_serve_fakes_xsolla_and_the_key_file_before_the_first_request(tmp_path):
+    text = (TOOL / "serve.py").read_text(encoding="utf-8")
+    block = text.split("# Batch 297:", 1)[1].split("from fastapi import", 1)[0]
+    for line in ("_tu_xsolla._post_json = _tu_post_json", "_tu_rules.secrets = types.SimpleNamespace(", "_tu_keys.KEY_FILE = pathlib.Path(path)",
+                 "_tu_xsolla.signature(raw, TOPUP['secret'])", 'os.environ.get("QA_ROUND") == "extra"', "sys.exit(3)"):
+        assert line in block, line
+    assert text.index("# Batch 297:") < text.index("server.main("), "換在伺服器起來之前"
+    from tianxia.features.topup import keys, routes, rules, xsolla
+
+    assert hasattr(keys, "KEY_FILE") and hasattr(rules, "secrets") and callable(rules.credited) and callable(routes.orders)
+    assert callable(xsolla._post_json) and issubclass(xsolla.XsollaError, Exception)
+    assert re.fullmatch(r"[0-9a-f]{40}", xsolla.signature(b"x", "y"))
+    fake = tmp_path / "qa-payment.json"
+    fake.write_text(json.dumps({"xsolla": {"merchant_id": 100001, "project_id": 200002, "api_key": "qa-api-key", "webhook_secret": "qa-webhook-secret"}}), encoding="utf-8")
+    assert keys.read(fake) == {"merchant_id": 100001, "project_id": 200002, "api_key": "qa-api-key", "webhook_secret": "qa-webhook-secret"}, "假金鑰檔的格式還對"
+    assert keys.read(tmp_path / "no-payment.json") is None
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8")
+    assert '{ urlPattern: "*xsolla.com*" }' in driver and 'cdp("Fetch.failRequest"' in driver and "MAP *.xsolla.com ~NOTFOUND" in driver
+
+
+# 第 298 批：yw 回合的 verdict 在記憶體放寬 fallback_max_per_path（整條路都是替身）才擺得出定論。欄位改名 /__qa/py 會丟錯（響）；
+# 「設得進去、但不再影響定論」是靜的：快轉之後先讀回沈浪那一則的 verdict，不是字就記一行、不拍靠定論的四張
+def test_the_yw_verdict_flow_reads_the_verdict_back_before_the_pictures():
+    from tianxia.core.tuning.yiwen import YiwenTuning
+    from tianxia.features.yiwen import rules as R
+
+    assert {"fallback_max_per_path", "verdict_hours", "pending_hours", "omen_min_steps"} <= set(YiwenTuning.model_fields)
+    assert R.DEPTH == 3, "verdict 設的 cap 是整條路"
+    flow = (TOOL / "flows" / "yw.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    verdict = next(f for f in re.split(r'\n  \["', flow) if f.startswith('verdict"'))
+    assert "t.fallback_max_per_path = R.DEPTH" in verdict
+    back = verdict.index('verdictKind(((await c.api("p1", "/api/yiwen/book")).json || {}).tales, a.tid)')
+    assert verdict.index('hoursTo(c, "verdict_hours")') < back < verdict.index('shoot("yw_book_dot"') < verdict.index('shoot("yw_book_verdict"')
+    assert 'if (kind === "out")' in verdict[back:verdict.index('shoot("yw_book_dot"')]
+    assert verdict.index('shoot("yw_book_dot_off"') < verdict.index('/api/do/yiwen_remove_tale'), "撤整則照走、排在後面"
+    helper = flow.split("function verdictKind(", 1)[1].split("\n}", 1)[0]
+    assert 'typeof t.verdict === "string" && t.verdict.trim()' in helper
+
+
+# 第 298 批：main 回合 practice2 把一個人物收進沈浪門下（stage.mate，第 285 批起照真的招募檢查、why 記遇到什麼）；關著（五項屬性的季
+# 沒有歷史人物跟人走）收進去的是玩家到不了的畫面，PM 靠 facts.mate_closed 看那一行。第 285 批那條斷言拿掉之後這段接線沒人守
+# （AW 紀錄 nit）。flow 要瀏覽器、沒有假的 c，照讀 main.mjs 原文的做法：壓空白後守 stage.mate 的 why=w 被接住、接著那一句 if
+# 把 startsWith("closed ") 寫成 facts.mate_closed。三樣不在同一個 if 裡（stage.mate 在 c.py 那一行），照程式守先後
+def test_main_practice2_still_raises_mate_closed():
+    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    flow = next(f for f in re.split(r'\n    \["', text) if f.startswith('practice2"'))
+    flat = re.sub(r"\s+", " ", flow)
+    mate = flat.index("const [mateId, mateWhy] = (await c.py(\"w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]\"))")
+    closed = flat.index('if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;')
+    assert mate < closed
+
+
+# 第 299 批：zm 回合（門派四門，Joy #349）。回合在、flow 檔在、站的四樣在這一份程式裡找得到；不是 --new 的回合（ROUND_PACKAGE 不加，
+# 897 行那條寫死它）。必到的師門頁八景都在 must_reach；每一景要緊的那一步先讀回來（共同規矩 3）：拍之前的 py 讀回寫在同一個 flow 裡、排在 shoot 前面
+def test_the_zm_round_walks_the_four_sects():
+    gate = _load("gate")
+    assert "zm" in gate.ROUNDS and (TOOL / "flows" / "zm.mjs").exists()
+    assert "zm" not in gate.ROUND_PACKAGE
+    assert gate.round_cannot_walk(str(ROOT), "zm") is None
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").splitlines()
+    must = {line.split(":", 1)[1] for line in rows if line.startswith("zm:")}
+    assert {"zm_hall_lit", "zm_hall_flags", "zm_qingyi_wait", "zm_qingyi_listed", "zm_duhua", "zm_ordained", "zm_seal", "zm_traitor_page"} <= must
+    flow = (TOOL / "flows" / "zm.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert must <= set(re.findall(r'"(zm_[a-z_]+)"', flow))
+    for back, shot in (("hall}.flags === 3", '"zm_hall_flags"'), ("waiting.includes(\"見利忘義\")", '"zm_qingyi_wait"'),
+                       ("any(v.listed_at is not None", '"zm_qingyi_listed"'), ('ord[0] === "baima" && ord[1] > 0', '"zm_ordained"'),
+                       ('vow.includes("破戒")', '"zm_seal"'), ('traitor[1] === "lulin"', '"zm_traitor_page"')):
+        assert flow.index(back) < flow.rindex(shot), shot  # 最後一次出現是拍的那一行（前面的是 miss 的那一行）
+    # 換掉的判定與調過的數字都放回（try/finally）
+    assert "await c.py(UNRIG)" in flow and "z.duhua_full = server._qa_full" in flow and "getattr(server, '_qa_tomb', z.tomb_days)" in flow
+
+
+# 第 301 批：大勢開著（jianghu.dashi，Joy #375）眼下那張卡第一件是大勢，老石與想起師父說過排在後面。必到的兩景照新頁面走到：
+# main newbie_guide_ack 按「另有 N 件」清單裡那一列的知道了（guideAck），x x_guide_shut 先按大勢的稍後、老石上了卡再收起（guideShut），
+# 用完把大勢那一筆稍後從頁面的備忘拿掉。兩個都先讀回再拍。driver 的 load() 把這一份程式有的裝備圖記成試過（gearSeed，032_br_done）
+def test_batch_301_guide_steps_and_gear_seed():
+    common = (TOOL / "flows" / "common.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    for fn in ("guideAck", "guideShut"):
+        body = common[common.index(f"export async function {fn}("):]
+        body = body[:body.index("\n}\n")]
+        assert body.index("until(c,") < body.index("c.shoot(name"), fn  # 讀回在拍之前
+    assert 'delete m[${JSON.stringify(later)}]' in common  # 大勢的稍後放回
+    main = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
+    x = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8")
+    assert 'await guideAck(c, "newbie_guide_ack")' in main and 'await guideShut(c, "x_guide_shut"' in x
+    rows = set((TOOL / "must_reach.txt").read_text(encoding="utf-8").splitlines())
+    assert {"main:newbie_guide_ack", "x:x_guide_shut"} <= rows
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    load = driver[driver.index("async function load("):]
+    assert load.index("await gearSeed();") < load.index("story-ok")
+
+
+# 第 302 批：經驗條（web/jianghu.js jhXpHtml，Joy #388）漲經驗那一下記在 S.jhXpFx；走查的時鐘定住（freeze），記上了就整頁都畫 grow、
+# --xd、浮字，記不記得上看這一頁有沒有先畫到少的那個數。driver 每一份文件先在 Object.prototype 掛 jhXpFx（讀回 null、寫不留），
+# 條永遠畫在終點。跟頁面一樣分三支程式跑：driver 的 XP_AT_REST、真的 web/state.js（真的 S）、jianghu.js 那一段，再跑 driver 每次 load()
+# 問的 XP_PROBE：掛上之後漲了經驗也沒有 grow 與 --xd、寬度照漲、探針回空；沒掛照舊有、探針說沒掛；state.js 的 S 自己長出 jhXpFx，
+# 探針說出來（driver 記成 FLOW 行，compare.py 當工具壞，走查 exit 2，不會兩邊一樣悄悄綠）
+def test_batch_302_xp_bar_kept_at_rest():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    rest = re.search(r"const XP_AT_REST = `(.*?)`;\n", driver).group(1)
+    probe = re.search(r"const XP_PROBE = `(.*?)`;\n", driver).group(1)
+    assert 'Page.addScriptToEvaluateOnNewDocument", { source: XP_AT_REST }' in driver  # 每一份文件都掛，不靠 load()
+    load = driver[driver.index("async function load("):]
+    assert load.index("ev(XP_PROBE)") < load.index("await gearSeed();")
+    assert "report.steps.push(`FLOW xp-at-rest " in load  # FLOW 開頭：compare.py 收進 tool
+    assert 's.startswith("FLOW")' in (TOOL / "compare.py").read_text(encoding="utf-8")
+    state = (ROOT / "web" / "state.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert state.count("const S = {") == 1
+    grown = state.replace("const S = {", "const S = { jhXpFx: null,")  # state.js 自己長出那一格
+    js = (ROOT / "web" / "jianghu.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    part = js[js.index("  const JH_XP_MS"):]
+    part = part[:part.index("\n  }\n", part.index("function jhXpHtml(")) + 4]
+    body = ('"use strict"; const pct = (a, b) => Math.round((a * 100) / b); const esc = (s) => String(s);\n' + part +
+            '\nglobalThis.out = [jhXpHtml({ name: "甲", level: 3, exp: { have: 10, need: 100 } }), jhXpHtml({ name: "甲", level: 3, exp: { have: 40, need: 100 } }),'
+            ' Object.keys(S).includes("jhXpFx"), Object.prototype.hasOwnProperty.call(S, "jhXpFx")];')
+    code = ('import vm from "node:vm"; const res = [];'
+            f'for (const [on, st] of [[true, {json.dumps(state)}], [false, {json.dumps(state)}], [true, {json.dumps(grown)}]]) {{'
+            ' const ctx = vm.createContext({ document: { title: "" }, onAdminPath: () => false });'  # state.js 頂層只碰這兩樣
+            f' if (on) vm.runInContext({json.dumps(rest)}, ctx); vm.runInContext(st, ctx);'
+            f' vm.runInContext({json.dumps(body)}, ctx); res.push([...ctx.out, vm.runInContext({json.dumps(probe)}, ctx)]); }}'
+            ' console.log(JSON.stringify(res));')
+    out = subprocess.run([node, "--input-type=module"], input=code, capture_output=True, text=True, encoding="utf-8")  # 從 stdin：state.js 放進命令列太長
+    assert out.returncode == 0, out.stderr[-1500:]
+    (on_first, on_second, on_keys, on_own, on_probe), (off_first, off_second, _, _, off_probe), (_, grown_second, _, _, grown_probe) = json.loads(out.stdout)
+    assert "grow" not in on_second and "--xd" not in on_second and "jh-xp-up" not in on_second and "--w:40%" in on_second
+    assert on_keys is False and on_own is False and on_first == off_first and on_probe == ""
+    assert "jh-xp grow" in off_second and "--xd:-" in off_second  # 沒掛：漲經驗那一下照舊畫出來（守這一段 web 還是這個做法）
+    assert off_probe == "no jhXpFx accessor on Object.prototype"
+    assert grown_probe == "S has its own jhXpFx" and "jh-xp grow" in grown_second  # 自己那一格贏過原型：條又會長，探針攔得到

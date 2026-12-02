@@ -227,7 +227,7 @@ MapScenario.web = _facade_map_web
 register_track("facade", FacadeScenario, (("web/cultivation.js", "web/app.js"), ("功法庫裡沒有別的", "功法庫裡沒有其他的")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "figure_acts", "gear", "guard", "guide", "hire", "identity", "intro", "jianghu",
-                       "jianwen", "jieyi", "legacy", "lingyan", "looks", "lunjian", "mail", "mall", "map", "military",
-                       "news", "notify", "outlets", "peers", "seal", "sense", "smithy", "sortie", "story", "support",
-                       "tale", "tavern", "terms", "territory_acts", "tiepu", "titles", "topup", "travel", "unfold", "wanbao",
-                       "xiake", "yiwen", "zhuan", "zongmen"))
+                       "jianwen", "jieyi", "junyi", "legacy", "lingyan", "looks", "lunjian", "mail", "mall", "map",
+                       "military", "news", "notify", "outlets", "peers", "seal", "sense", "smithy", "sortie", "story",
+                       "support", "tale", "tavern", "terms", "territory_acts", "tiepu", "titles", "topup", "travel", "unfold",
+                       "wanbao", "xiake", "yiwen", "zhuan", "zongmen"))

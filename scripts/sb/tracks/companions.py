@@ -756,6 +756,6 @@ register_track("companions", CompanionsScenario, (("tianxia/features/companions/
                                                   ('DONE = "{who}託你的事辦成了。"', 'DONE = "{who}託你的事辦成了！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi",
-                       "legacy", "looks", "lunjian", "mall", "military", "notify", "outlets", "peers", "seal", "seclusion",
-                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel",
-                       "unfold", "xiake", "yiwen", "zhuan", "zongmen"))
+                       "junyi", "legacy", "looks", "lunjian", "mall", "military", "notify", "outlets", "peers", "seal",
+                       "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles",
+                       "travel", "unfold", "xiake", "yiwen", "zhuan", "zongmen"))

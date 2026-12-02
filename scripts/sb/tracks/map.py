@@ -614,6 +614,6 @@ register_track("map", MapScenario, (("tianxia/features/map/mapview.py",),
                                     ("常出沒　大區越紅，大勢越凶", "常出沒　大區越紅，大勢越凶！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi",
-                       "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion",
-                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel",
-                       "unfold", "yiwen", "zhuan", "zongmen"))
+                       "junyi", "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal",
+                       "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles",
+                       "travel", "unfold", "yiwen", "zhuan", "zongmen"))

@@ -211,6 +211,6 @@ class EaselScenario(PeersScenario):
 # 改一個字（selftest）：行路清單只列走不到的地方（ways 換成沒有路的那幾處），season21 idle 那一段 main.jianghu 的 ways 抓到
 register_track("easel", EaselScenario, (("tianxia/features/jianghu/view.py",), ("if r.path}", "if not r.path}")), "season21",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "difang", "explore", "faction", "figure_acts",
-                       "gear", "guard", "guide", "horses", "jianghu", "jianwen", "looks", "mall", "map", "military",
-                       "outlets", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "support", "tavern",
-                       "territory_acts", "tiepu", "travel", "unfold", "wanbao", "xiake", "yiwen", "zhuan", "zongmen"))
+                       "gear", "guard", "guide", "horses", "jianghu", "jianwen", "junyi", "looks", "mall", "map",
+                       "military", "outlets", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "support", "tavern",
+                       "territory_acts", "tiepu", "travel", "unfold", "wanbao", "xiake", "yiwen", "zhuan"))
