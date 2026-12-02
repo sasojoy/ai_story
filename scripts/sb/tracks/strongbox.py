@@ -31,10 +31,10 @@ class StrongboxScenario(Scenario):
 
     前半：switch 記憶體關 topup.enabled、再關 mall.enabled：三條 /api/topup* 與 webhook 都 404、/api/main 的 topup 那一格；
     nokey 沒有金鑰：GET 的 ready 與 packs、開單那一句（第二小）、簽對的 webhook 也 400；shop 有金鑰、測試模式：面額、一般帳號開單被擋、
-    沒這種面額、管理者開第二小成了（讀回 created）、有加贈的那一種開兩張：一張開單前調 bonus_coin gift（開完放回）、一張照預設（paid）；換 token 的 body 摘要；
+    沒這種面額、管理者開第二小成了（讀回 created）、有加贈的那一種開兩張：一張開單前調 bonus_coin 成跟預設相反的那一種（開完放回）、一張照預設（從設定讀，現在是 paid）；換 token 的 body 摘要；
     tokenfail 換 token 失敗（最小）：單記 failed、不算掛著的單（open_orders_max 調成掛著的＋1，連三張失敗都不擋）；
     hook 簽章錯、user_validation（在、沒這個編號、亂寫）、金額少一塊錢、沒這張單、別人的單、第二小那張付款入帳（讀回 paid 與元寶）、同一則重送、
-    加贈兩張：記 gift 的那張本金入 paid、加贈入 gift；照預設的那張本金與加贈都入 paid（餘額多本金＋加贈），兩張都讀回帳上 topup:<單號>:bonus 那一列的幣別；
+    加贈兩張（幣別都從設定讀，一張 paid、一張 gift）：記 gift 的那張本金入 paid、加贈入 gift；記 paid 的那張本金與加贈都入 paid（餘額多本金＋加贈），兩張都讀回帳上 topup:<單號>:bonus 那一列的幣別；
     不認得的種類、壞 JSON、/api/mall 的兩種各剩、帳上 topup 那幾列（ref、coin、delta、note）、看別人的單；
     refund 第二小那張付過的單退款（只記單、元寶不扣）、最小的一張還沒付先退款再付款（照入，同審查）、退過的單再付款；
     live 正式模式（sandbox 記憶體關掉）：一般帳號開最小成了（讀回 created）、測試付款（dry_run、order.mode sandbox）不入正式單、正式付款入帳（讀回）；
@@ -127,6 +127,23 @@ class StrongboxScenario(Scenario):
 
     def coins(self, role: str) -> int:
         return int(self.tier(role)["coins"])
+
+    # ── 加贈的幣別（第 300 批修正：預設從設定讀，對照的那一張記另一種） ──
+
+    def default_coin(self) -> str:
+        """設定的加贈幣別（config.topup.bonus_coin；wired() 沒調它時）。"""
+        return self.c.config.topup.bonus_coin
+
+    def flip_coin(self) -> str:
+        """跟預設相反的那一種：對照的那一張開單前調成它，預設改了兩張照樣一張 paid、一張 gift。"""
+        return "gift" if self.default_coin() == "paid" else "paid"
+
+    def bonus_want(self, coin: str) -> dict[str, int]:
+        """有加贈的那一種付款入帳要多幾個元寶：加贈記 gift 時本金入 paid、加贈入 gift；記 paid 時本金與加贈都入 paid。"""
+        b = self.tier("bonus")
+        if coin == "gift":
+            return {"paid": int(b["coins"]), "gift": int(b["bonus"])}
+        return {"paid": int(b["coins"]) + int(b["bonus"])}
 
     # ── 小工具 ──
 
@@ -283,8 +300,8 @@ class StrongboxScenario(Scenario):
 
     def shop(self) -> None:
         """有金鑰、測試模式：面額；一般帳號開單被擋；沒有這種面額；管理者開第二小成了（讀回）；有加贈的那一種開兩張：
-        一張開單前調 bonus_coin gift（開完放回）、一張照預設（現在是 paid）。"""
-        mid, bonus = self.pid("mid"), self.pid("bonus")
+        一張開單前調 bonus_coin 成跟預設相反的那一種（預設 paid 時是 gift；開完放回）、一張照預設（從設定讀）。"""
+        mid, bonus, flip = self.pid("mid"), self.pid("bonus"), self.flip_coin()
         with self.wired():
             _, data = self.page(self.A)
             emit("面額", [[p.get("id"), p.get("amt"), p.get("coins"), p.get("bonus")] for p in data.get("packs", [])]
@@ -293,11 +310,11 @@ class StrongboxScenario(Scenario):
             self.order(ADMIN, "p0")
             self.nos["mid"] = self.opened(ADMIN, mid, "shop")
             self.sent_tail(mid)
-        with self.wired(bonus_coin="gift"):
-            self.nos["bonus_gift"] = self.opened(ADMIN, bonus, "shop 加贈記 gift")
-            self.sent_tail(f"{bonus} 加贈記 gift")
+        with self.wired(bonus_coin=flip):
+            self.nos["bonus_flip"] = self.opened(ADMIN, bonus, f"shop 加贈記 {flip}")
+            self.sent_tail(f"{bonus} 加贈記 {flip}")
         with self.wired():
-            emit("預設的加贈幣別", self.c.config.topup.bonus_coin)
+            emit("預設的加贈幣別", self.default_coin())
             self.nos["bonus_default"] = self.opened(ADMIN, bonus, "shop 加贈照預設")
             self.sent_tail(f"{bonus} 加贈照預設")
             self.page(ADMIN)
@@ -316,10 +333,10 @@ class StrongboxScenario(Scenario):
 
     def hook(self) -> None:
         """webhook：簽章錯、驗玩家（在、沒這個編號、亂寫）、金額少一塊錢、沒這張單、別人的單都不入；第二小那張付款入帳一次（讀回）、同一則重送不重複；
-        加贈兩張（記 gift 的：本金 paid、加贈 gift；照預設的：本金與加贈都 paid），讀回餘額與帳上加贈那一列；不認得的種類、壞 JSON；
-        兩種各剩、帳上 topup 那幾列、管理者查帳；自己看單、別人看這張單。"""
+        加贈兩張（對照的那張記跟預設相反的一種、另一張照預設；記 gift 的本金 paid、加贈 gift，記 paid 的本金與加贈都 paid；兩張的幣別都從設定讀），
+        讀回餘額與帳上加贈那一列；不認得的種類、壞 JSON；兩種各剩、帳上 topup 那幾列、管理者查帳；自己看單、別人看這張單。"""
         no, m_amt = self.nos.get("mid", "TQnone"), self.amt("mid")
-        b, b_amt = self.tier("bonus"), self.amt("bonus")
+        b_amt, flip, default = self.amt("bonus"), self.flip_coin(), self.default_coin()
         with self.wired():
             self.send_hook("簽章錯", self.note(no, ADMIN, m_amt), sign="0" * 40)
             self.state_of("簽章錯之後", no, ADMIN)
@@ -334,14 +351,14 @@ class StrongboxScenario(Scenario):
             self.credited("付款", no, ADMIN, before, {"paid": self.coins("mid")})
             self.send_hook("同一則重送", self.note(no, ADMIN, m_amt))
             self.state_of("重送之後", no, ADMIN)
-            for tag, key, tx, want in (
-                    ("加贈記 gift 那一張", "bonus_gift", 7002, {"paid": int(b["coins"]), "gift": int(b["bonus"])}),
-                    ("加贈照預設那一張", "bonus_default", 7007, {"paid": int(b["coins"]) + int(b["bonus"])})):
+            for tag, key, tx, coin in (
+                    (f"加贈記 {flip} 那一張", "bonus_flip", 7002, flip),
+                    ("加贈照預設那一張", "bonus_default", 7007, default)):
                 big = self.nos.get(key, "TQnone")
                 before = self.paid_of(ADMIN)
                 self.send_hook(tag, self.note(big, ADMIN, b_amt, tx=tx))
-                self.credited(tag, big, ADMIN, before, want)
-                self.bonus_row(tag, big, ADMIN, "gift" if key == "bonus_gift" else "paid")
+                self.credited(tag, big, ADMIN, before, self.bonus_want(coin))
+                self.bonus_row(tag, big, ADMIN, coin)
             self.send_hook("不認得的種類", {"notification_type": "user_balance_operation", "user": {"id": f"a{self.aid(ADMIN)}"}})
             self.send_hook("壞 JSON", None, raw=b"{not json")
             self.mall_coins(ADMIN, "入帳之後")
