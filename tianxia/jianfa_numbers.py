@@ -149,6 +149,11 @@ class JianfaNumbers(_Strict):
     drill_outlevel_steps: tuple[float, ...] = Field(default=(0.5, 0.1), min_length=1)  # 對手低一檔、兩檔（以上）的倍數【定】
     drill_outlevel_band: int = Field(default=10, ge=1)  # 一檔多寬（等級與對手難度都照它切）【待量】
     drill_level_cap: int = Field(default=45, ge=1)  # 這一級以後只認打出來的經驗，其餘換心得【定】
+    # 出門一趟碰上的事件了結時給的經驗（Joy 2026-12-02「處理那些事件角色應該也要漲經驗」、決定卡選「共用額度」）：照本人等級每 10 級一檔
+    # （第一個數給 1～9 級，第二個 10～19 級……，最後一個一路用到底），約是同等級打一場對手的四成；空的＝不給（關著，測試內容與 config.json）。
+    # 跟遭遇共用一天的場數（fights_today：前 drill_full_per_day 場全額、之後照疲勞打折）；不是仗（growth 的 event）：45 級以後換心得【預設】
+    event_exp: list[int] = Field(default_factory=list)
+    event_exp_fail: float = Field(default=0.5, ge=0, le=1)  # 檢定沒過給幾成【預設】
     # ── 屬性五段加點、每點加倍（設計 4.5；企劃者 2026-10-24「先這樣改」「15 點有點少，改成 5 點」）──
     milestone_levels: list[int] = Field(default_factory=lambda: [10, 20, 30, 40, 50])  # 到這幾級各一次境界【定】（計畫寫 stat_milestones，跟子開關同名）
     stat_points_per_milestone: int = Field(default=5, ge=0)  # 每次幾點【定】

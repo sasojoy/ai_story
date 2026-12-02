@@ -1107,6 +1107,7 @@ class BusHook:
 # aid         大勢人物包 aid_actions（護衛、犒軍辦成：他發的求援委託算辦成；第 45 批開的）              (ctx, cid)                         接
 # battle_end  決戰包 progress.settle_showdown（時刻表決戰收場，讀回季之前）                         (ctx, battle, definition, result)  不接（None）
 # showdown_pay 決戰包 view.showdown_pay（收場的決戰補到自己手上、軍餉發完；攻城也走這裡）             (ctx, battle, me, lines)           接 list[str]（得失那一格）
+# event_done  core/event_check.py 一則事件了結（固定選項、隨口應對；動手的那一種不算，仗自己給）     (ctx, event_id, success)           接 list[str]
 BUS_ORDER: dict[str, tuple[str, ...]] = {
     "win": ("bounties", "horses"),  # horses（馬的來路：打贏騎馬的那幾路奪馬；Joy 2026-11-10 選擇卡選「奪馬+馴野馬+論功賜馬」）
     "outing": ("bounties", "seal", "guard", "yiwen"),  # guard（親衛隊長：探索時撞見那個孩子；Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）；yiwen（異聞：探索撞見一則怪事；企劃者 2026-11-21「五處都可以」）
@@ -1117,6 +1118,7 @@ BUS_ORDER: dict[str, tuple[str, ...]] = {
     "aid": ("bounties",),  # bounties（全部拆包第 45 批：人物託付開成事件，PM 點頭，只加這一列）
     "battle_end": ("seal",),
     "showdown_pay": ("horses",),  # horses（馬的來路：論功賜馬；Joy 2026-11-10 選擇卡選「奪馬+馴野馬+論功賜馬」）
+    "event_done": ("explore",),  # explore（出門一趟碰上的事件了結給經驗；Joy 2026-12-02「處理那些事件角色應該也要漲經驗」）
 }
 
 
