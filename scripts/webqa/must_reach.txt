@@ -695,6 +695,10 @@ yw:yw_book_done
 yw:yw_book_verdict
 yw:yw_book_dot_off
 yw:yw_book_removed
+yw:yw_mall_seek_ask
+yw:yw_book_zhongshuo
+yw:yw_book_omen
+yw:yw_book_past
 uf:uf_first
 uf:uf_map_seen
 uf:uf_attrs
