@@ -442,10 +442,14 @@ async function gearSeed() {
 // motion: no animation, the span display:none); the DOM and the styles do. Every document gets, before any of its own scripts, an accessor
 // on Object.prototype: reading jhXpFx gives null, writing it keeps nothing (a setter, so the strict-mode write does not throw). S is a
 // top-level const (web/state.js), not on window, and has no own jhXpFx, so the page always draws the bar at rest: --w only, the width
-// still compared. Not enumerable: for-in, Object.keys, Object.assign and JSON never see it. load() checks that S has not grown an own
-// jhXpFx (that would win over the accessor) and writes one line if it has. The cost: the walk never sees the "+N" or the bar growing.
+// still compared. Not enumerable: for-in, Object.keys, Object.assign and JSON never see it. The cost: the walk never sees the "+N" or
+// the bar growing. After every load() XP_PROBE asks the live page whether it still holds: the accessor on Object.prototype, S without an
+// own jhXpFx (that would win over it; web/state.js growing one), S.jhXpFx reading null. If not, a "FLOW xp-at-rest" line (once a walk):
+// compare.py takes FLOW lines as the tool, so the walk is exit 2, not quietly green on both sides (batch 302 fix; tests/web/test_webqa.py
+// runs this probe on the real web/state.js).
 const XP_AT_REST = `(() => { try { Object.defineProperty(Object.prototype, "jhXpFx", { get() { return null; }, set(v) { /* batch 302: kept at rest */ }, configurable: true, enumerable: false }); } catch (e) { /* about:blank */ } })();`;
-const XP_OWN = `(typeof S === "object" && S && Object.prototype.hasOwnProperty.call(S, "jhXpFx")) ? 1 : 0`;
+const XP_PROBE = `(() => { if (typeof S !== "object" || !S) return ""; const d = Object.getOwnPropertyDescriptor(Object.prototype, "jhXpFx"); if (!d || typeof d.get !== "function" || typeof d.set !== "function") return "no jhXpFx accessor on Object.prototype"; if (Object.prototype.hasOwnProperty.call(S, "jhXpFx")) return "S has its own jhXpFx"; if (S.jhXpFx !== null) return "S.jhXpFx does not read null"; return ""; })()`;
+let xpBroke = false;
 async function load(path = "/", { keepCards = false } = {}) {
   await takeCov();
   await cdp("Page.navigate", { url: PAGE + path });
@@ -456,7 +460,8 @@ async function load(path = "/", { keepCards = false } = {}) {
     if (i === 47) { log("page did not settle", path); report.steps.push(`${sceneNow} page did not settle ${path}`); }
   }
   await settle(350);
-  if (await ev(XP_OWN).catch(() => 0)) { log("S has its own jhXpFx", path); report.steps.push(`${sceneNow} S has its own jhXpFx: the bar is not kept at rest`); }
+  const xpWhy = await ev(XP_PROBE).catch(() => "");
+  if (xpWhy && !xpBroke) { xpBroke = true; log("xp-at-rest", xpWhy, path); report.steps.push(`FLOW xp-at-rest ${sceneNow} ${path}: ${xpWhy}; the bar is not kept at rest`); }
   await gearSeed();
   for (let i = 0; i < 6 && !keepCards; i++) {
     const r = await ev(`(() => { const el = document.querySelector('[data-act="story-ok"]'); if (!el || el.disabled) return ""; el.click(); return "ok"; })()`);

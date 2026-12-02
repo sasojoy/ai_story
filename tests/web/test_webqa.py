@@ -1691,27 +1691,41 @@ def test_batch_301_guide_steps_and_gear_seed():
 
 # 第 302 批：經驗條（web/jianghu.js jhXpHtml，Joy #388）漲經驗那一下記在 S.jhXpFx；走查的時鐘定住（freeze），記上了就整頁都畫 grow、
 # --xd、浮字，記不記得上看這一頁有沒有先畫到少的那個數。driver 每一份文件先在 Object.prototype 掛 jhXpFx（讀回 null、寫不留），
-# 條永遠畫在終點。拿 jianghu.js 那一段真的跑：掛上之後漲了經驗也沒有 grow 與 --xd，寬度照漲；沒掛照舊有（這一段改了，這一條會紅）
+# 條永遠畫在終點。跟頁面一樣分三支程式跑：driver 的 XP_AT_REST、真的 web/state.js（真的 S）、jianghu.js 那一段，再跑 driver 每次 load()
+# 問的 XP_PROBE：掛上之後漲了經驗也沒有 grow 與 --xd、寬度照漲、探針回空；沒掛照舊有、探針說沒掛；state.js 的 S 自己長出 jhXpFx，
+# 探針說出來（driver 記成 FLOW 行，compare.py 當工具壞，走查 exit 2，不會兩邊一樣悄悄綠）
 def test_batch_302_xp_bar_kept_at_rest():
     node = shutil.which("node")
     if not node:
         pytest.skip("no node")
     driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
     rest = re.search(r"const XP_AT_REST = `(.*?)`;\n", driver).group(1)
+    probe = re.search(r"const XP_PROBE = `(.*?)`;\n", driver).group(1)
     assert 'Page.addScriptToEvaluateOnNewDocument", { source: XP_AT_REST }' in driver  # 每一份文件都掛，不靠 load()
     load = driver[driver.index("async function load("):]
-    assert load.index("XP_OWN") < load.index("await gearSeed();")  # S 自己長出 jhXpFx 時記一行
+    assert load.index("ev(XP_PROBE)") < load.index("await gearSeed();")
+    assert "report.steps.push(`FLOW xp-at-rest " in load  # FLOW 開頭：compare.py 收進 tool
+    assert 's.startswith("FLOW")' in (TOOL / "compare.py").read_text(encoding="utf-8")
+    state = (ROOT / "web" / "state.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert state.count("const S = {") == 1
+    grown = state.replace("const S = {", "const S = { jhXpFx: null,")  # state.js 自己長出那一格
     js = (ROOT / "web" / "jianghu.js").read_text(encoding="utf-8").replace("\r\n", "\n")
     part = js[js.index("  const JH_XP_MS"):]
     part = part[:part.index("\n  }\n", part.index("function jhXpHtml(")) + 4]
-    body = ('"use strict"; const S = {}; const pct = (a, b) => Math.round((a * 100) / b); const esc = (s) => String(s);\n' + part +
+    body = ('"use strict"; const pct = (a, b) => Math.round((a * 100) / b); const esc = (s) => String(s);\n' + part +
             '\nglobalThis.out = [jhXpHtml({ name: "甲", level: 3, exp: { have: 10, need: 100 } }), jhXpHtml({ name: "甲", level: 3, exp: { have: 40, need: 100 } }),'
-            ' Object.keys(S).join(), Object.prototype.hasOwnProperty.call(S, "jhXpFx")];')
+            ' Object.keys(S).includes("jhXpFx"), Object.prototype.hasOwnProperty.call(S, "jhXpFx")];')
     code = ('import vm from "node:vm"; const res = [];'
-            f'for (const on of [true, false]) {{ const ctx = vm.createContext({{}}); if (on) vm.runInContext({json.dumps(rest)}, ctx);'
-            f' vm.runInContext({json.dumps(body)}, ctx); res.push(ctx.out); }} console.log(JSON.stringify(res));')
-    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
-    (on_first, on_second, on_keys, on_own), (off_first, off_second, _, _) = json.loads(out.stdout)
+            f'for (const [on, st] of [[true, {json.dumps(state)}], [false, {json.dumps(state)}], [true, {json.dumps(grown)}]]) {{'
+            ' const ctx = vm.createContext({ document: { title: "" }, onAdminPath: () => false });'  # state.js 頂層只碰這兩樣
+            f' if (on) vm.runInContext({json.dumps(rest)}, ctx); vm.runInContext(st, ctx);'
+            f' vm.runInContext({json.dumps(body)}, ctx); res.push([...ctx.out, vm.runInContext({json.dumps(probe)}, ctx)]); }}'
+            ' console.log(JSON.stringify(res));')
+    out = subprocess.run([node, "--input-type=module"], input=code, capture_output=True, text=True, encoding="utf-8")  # 從 stdin：state.js 放進命令列太長
+    assert out.returncode == 0, out.stderr[-1500:]
+    (on_first, on_second, on_keys, on_own, on_probe), (off_first, off_second, _, _, off_probe), (_, grown_second, _, _, grown_probe) = json.loads(out.stdout)
     assert "grow" not in on_second and "--xd" not in on_second and "jh-xp-up" not in on_second and "--w:40%" in on_second
-    assert on_keys == "jhXp" and on_own is False and on_first == off_first
+    assert on_keys is False and on_own is False and on_first == off_first and on_probe == ""
     assert "jh-xp grow" in off_second and "--xd:-" in off_second  # 沒掛：漲經驗那一下照舊畫出來（守這一段 web 還是這個做法）
+    assert off_probe == "no jhXpFx accessor on Object.prototype"
+    assert grown_probe == "S has its own jhXpFx" and "jh-xp grow" in grown_second  # 自己那一格贏過原型：條又會長，探針攔得到
