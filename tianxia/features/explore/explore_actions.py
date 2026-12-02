@@ -240,6 +240,7 @@ def explore_one(ctx) -> list[str]:
     plan = ctx._outing_plan(loc)
     p.stamina -= cfg.explore_stamina
     p.explore_seq += 1
+    p.outing_event = ""  # 上一趟碰上的事件（給經驗那一則）此刻一定了結了
     roll = functools.partial(explore_rules.rng_for, ctx.world.get_season_number(), p.name, p.explore_seq)
     last_loc, _, last_kind = p.outing_last.partition(":")
     weights = plan.weights
@@ -293,6 +294,7 @@ def explore_one(ctx) -> list[str]:
             got_any = won
     elif beat == explore_rules.EVENT:  # 要選的：事件（野類偏旅人那一類）；擲中了一條線就是那條線的第一段
         msgs = ctx._story_begin(strand) if strand is not None else outing_event(ctx, loc, plan.kind, rng, boost)
+        p.outing_event = s.pending_event or ""  # 這一趟端出來的那一則（一條線的第一段也算）：了結時給經驗（event_exp）
         if msgs:
             story.append(explore_rules.line(lines, "event", "lead", say, place=loc.name))
             out += msgs
@@ -410,6 +412,48 @@ def outing_event(ctx, loc: Location, kind: str, rng: random.Random, boost: float
     event = event_rules.pick_from(s, c, travelers, "explore", rng) if travelers else None
     event = event or pick_event(s, c, "explore", rng, "common")
     return ctx._present(event, "explore") if event is not None else []
+
+
+def event_level_exp(cfg, level: int) -> int:
+    """這個等級了結一則出門碰上的事件給幾點經驗（Config.jianfa.event_exp 每 10 級一檔，超過表的用最後一檔；空的是 0）。只算、不給。"""
+    table = cfg.event_exp
+    return table[min(level // 10, len(table) - 1)] if table else 0
+
+
+def event_exp(ctx, event_id: str, success: bool) -> list[str]:
+    """出門一趟碰上的事件了結（事件機制 event_done 的 explore 那一格；Joy 2026-12-02「處理那些事件角色應該也要漲經驗」）：
+    是這一趟端出來的那一則（PlayerState.outing_event）才給，給完清掉（串下一則、別的行動端出的不給）。照等級那一檔（event_level_exp），
+    檢定沒過乘 event_exp_fail；跟遭遇共用一天的場數（Joy 決定卡選「共用額度」：fights_today 記一場、照疲勞打折，三道閘關著不記不打折）。
+    不是仗（growth 的 event）：45 級以後、跨過 45 的那一截換心得（team.player_exp／maxed_xinde，同懸賞交付）；同伴照拿全額（grant_team_exp）。
+    開關是 event_exp 那一張表：空的什麼都不做、一個字都不寫。"""
+    s, c = ctx.state, ctx.content
+    p, cfg = s.player, c.config.jianfa
+    if not event_id or p.outing_event != event_id:
+        return []
+    p.outing_event = ""
+    base = event_level_exp(cfg, p.member.level)
+    if base <= 0:
+        return []
+    tired = 1.0
+    if jianfa(c, s.world, "drill_gates"):
+        today = ctx._pill_day()
+        n = growth.nth_fight(fight_day=p.fight_day, fights_today=p.fights_today, today=today)
+        p.fight_day, p.fights_today = today, n
+        tired = growth.fatigue_factor(cfg, n)
+    exp = max(1, round(base * (1.0 if success else cfg.event_exp_fail) * tired))
+    msgs: list[str] = []
+    if team.maxed(c, p.member):
+        gained = team.maxed_xinde(s, c, exp, "event")
+        if gained:
+            msgs += [team.MAXED_XINDE.format(n=gained), f"心得 +{gained}"]
+    else:
+        keep = team.player_exp(s, c, exp, "event")[0]
+        gained = team.maxed_xinde(s, c, exp, "event")
+        if gained:
+            msgs += [team.CAPPED_XINDE.format(n=gained), f"心得 +{gained}"]
+        if keep:
+            msgs.append(f"經驗 +{keep}")
+    return msgs + team.add_team_exp(s, c, ctx.world, exp, "event")
 
 
 def outing_ledger(ctx, msgs: list[str], since: int) -> str:
