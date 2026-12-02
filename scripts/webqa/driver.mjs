@@ -450,6 +450,22 @@ async function gearSeed() {
 const XP_AT_REST = `(() => { try { Object.defineProperty(Object.prototype, "jhXpFx", { get() { return null; }, set(v) { /* batch 302: kept at rest */ }, configurable: true, enumerable: false }); } catch (e) { /* about:blank */ } })();`;
 const XP_PROBE = `(() => { if (typeof S !== "object" || !S) return ""; const d = Object.getOwnPropertyDescriptor(Object.prototype, "jhXpFx"); if (!d || typeof d.get !== "function" || typeof d.set !== "function") return "no jhXpFx accessor on Object.prototype"; if (Object.prototype.hasOwnProperty.call(S, "jhXpFx")) return "S has its own jhXpFx"; if (S.jhXpFx !== null) return "S.jhXpFx does not read null"; return ""; })()`;
 let xpBroke = false;
+// Batch 307: the council of war (junyi package) and the call letter come by the timetable, so serve.py turns both off in memory in
+// every round but jy and leaves them as the profile has them in jy. Two probes, each a FLOW line once a walk (compare.py: the tool,
+// exit 2), so a round that was not turned off (or a jy round with the council off in this copy's profile) is not quietly green on
+// both sides: JY_SERVER_PROBE asks the live server once before the first flow (a copy without Config.junyi answers has false and
+// nothing is written); JY_PAGE_PROBE asks the live page after every load() (right after XP_PROBE) whether S.main carries a council card.
+const JY_SERVER_PROBE = `_jy = getattr(content.config, "junyi", None)
+_jl = getattr(content.config, "figure_life", None)
+out = {"has": _jy is not None and hasattr(_jy, "enabled"), "enabled": bool(getattr(_jy, "enabled", False)), "call_days": float(getattr(_jl, "world_now_call_days", 0) or 0)}`;
+const JY_PAGE_PROBE = `(() => (typeof S === "object" && S && S.main && S.main.junyi && S.main.junyi.card) ? String(S.main.junyi.card.id || "card") : "")()`;
+let jyBroke = false;
+function jyFlow(kind, why) {
+  if (jyBroke) return;
+  jyBroke = true;
+  log(kind, why);
+  report.steps.push(`FLOW ${kind} ${sceneNow}: ${why}`);
+}
 async function load(path = "/", { keepCards = false } = {}) {
   await takeCov();
   await cdp("Page.navigate", { url: PAGE + path });
@@ -462,6 +478,8 @@ async function load(path = "/", { keepCards = false } = {}) {
   await settle(350);
   const xpWhy = await ev(XP_PROBE).catch(() => "");
   if (xpWhy && !xpBroke) { xpBroke = true; log("xp-at-rest", xpWhy, path); report.steps.push(`FLOW xp-at-rest ${sceneNow} ${path}: ${xpWhy}; the bar is not kept at rest`); }
+  const jyCard = ROUND === "jy" ? "" : await ev(JY_PAGE_PROBE).catch(() => "");
+  if (jyCard) jyFlow("junyi-off", `the page at ${path} carries a council card (${jyCard}) outside the jy round; serve.py did not turn junyi off`);
   await gearSeed();
   for (let i = 0; i < 6 && !keepCards; i++) {
     const r = await ev(`(() => { const el = document.querySelector('[data-act="story-ok"]'); if (!el || el.disabled) return ""; el.click(); return "ok"; })()`);
@@ -615,6 +633,9 @@ try {
     for (const [w, l] of ACCOUNTS) await api(w, "/api/login", { login: l, password: PW });
     await asPlayer("p1");
   }
+  const jyServer = await py(JY_SERVER_PROBE).catch(() => null); // batch 307
+  if (jyServer && ROUND !== "jy" && (jyServer.enabled || jyServer.call_days > 0)) jyFlow("junyi-off", `the server has junyi.enabled ${jyServer.enabled} and world_now_call_days ${jyServer.call_days} outside the jy round; serve.py did not turn them off`);
+  if (jyServer && ROUND === "jy" && jyServer.has && !jyServer.enabled) jyFlow("junyi-on", "the jy round's server has junyi.enabled off in this copy's profile: no council to walk");
   for (const [name, fn] of flows) {
     if (ONLY.length && !ONLY.includes(name)) continue;
     log("== flow", name);
