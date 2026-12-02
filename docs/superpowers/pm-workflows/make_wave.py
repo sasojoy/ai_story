@@ -3618,6 +3618,103 @@ WAVES["AX"] = dict(
 # ── AX 波到這裡 ──
 
 
+# ── AX 波的補批與審查鏡頭（第 300～302 批；收尾用）──
+AX2_COMMON = [
+    "- **這三批是 AX 波合起來之後補的**：六批開發那五個多小時裡 Joy 又合了一串進 develop（`7c4b2b3c2`→`268f91f0f`：軍議 junyi 新包、week7／season21 打開六個開關〔`junyi.enabled`、`figure_life.world_now`、`beat_names`、`difang.follow_front`、`jianghu.dashi`、`llm_queue_core_first`〕、`identity.admin_fresh` 預設關、儲值面額改成 p90／p150／p300／p750／p1500／p3000 且加贈改記元寶）。PM 把四條線合到新的 develop 上（`wave/AX`）、重量 covers、整套走查自己對自己，壞了兩處，各補一批（第 300、301 批）；下午 Joy 又合了 #388～#395，其中江湖頁的經驗條會讓走查不定，再補第 302 批。",
+    "- 只動工具（`scripts/sb/`、`scripts/webqa/`、`tests/web/test_webqa.py` 檔尾、計畫檔）；`tianxia/`、`web/`、`content/`、`server.py`、設定覆寫檔一個字不動。絕不連外、不讀寫 `.local/`、模型網址 127.0.0.1:9。派工的原文（含一位唯讀審查員、一輪修正）在 PM 的工作流程腳本裡，這裡是摘要。",
+]
+
+
+def b300():
+    plan = "docs/superpowers/plans/2026-12-02-工具批-第300批.md"
+    return batch(300, "工具批第 300 批：`strongbox` 軌照面額表挑、不寫死（Joy 12/02 把最小面額從 30 元改成 90 元、加贈改記元寶）；預設與 gift 兩種加贈都走到、讀回來對", "core_shared", "dev/sb-topup-300", plan, "（不用埠）", AX2_COMMON + [
+        "- **壞在哪**：第 294 批的軌寫死 `\"p30\"` 與金額 30／149／150；Joy 改面額之後 season21、week7 倒在 refund 段（`開 p30 的單沒成（400，沒有這種面額）`）。",
+        "- **要做的**：(1) 面額照角色挑（最小、第二小、第三小、第一個有加贈的），從 `rules.packs` 讀；金額、少一塊錢那一則、讀回來的元寶數都從挑到的那一種算；面額少於三種或沒有任何一種有加贈就 raise 說清楚。(2) 預設 `bonus_coin`（現在是 paid）下也開一張有加贈的單、付款、讀回來（餘額多 coins＋bonus、帳上 `topup:<單號>:bonus` 那一列的幣別），gift 那一格留著；預設是哪一種從設定讀、不寫死。(3) docstring 對一次輸出。",
+        "- **驗**：單軌三設定、`selftest --tracks strongbox` 三設定、mutation 八句（第 294 批的六句加：加贈幣別寫死 gift 要紅、面額表整組換掉要照樣走完），另開一份樹做。",
+    ], custom=True)
+
+
+def b301():
+    plan = "docs/superpowers/plans/2026-12-02-工具批-第301批.md"
+    return batch(301, "工具批第 301 批：走查跟上 Joy 12/02 的新江湖頁（大勢排眼下第一件）——必到的 `main:newbie_guide_ack`、`x:x_guide_shut` 重新走到；`extra:032_br_done` 圖有沒有的探測先後不定", "core_shared", "dev/walk-dashi-301", plan, "8811～8816", AX2_COMMON + [
+        "- **壞在哪**：`jianghu.dashi` 開著時眼下那張卡第一件一定是「大勢」，新手指引往後排；PM 整套走查自己對自己，必到兩景找不到鈕（gate 會 exit 2）。另有 `extra:032_br_done` 同一份程式兩邊一邊畫素材圖、一邊畫圓點（`web/gear.js` 的 `gearArt` 探測先後）。",
+        "- **要做的**：(1) 兩景照新頁面走到，景名不變、`must_reach.txt` 只加不減；點之前確認鈕在、點完讀回來對。(2) 找同一類因為大勢排第一而走空的步驟（點 `.jh-eye` 的選擇器逐一對）。(3) 探測先後那個不定因素在走查這一側定下來（不改 `web/`），做不乾淨就寫機制與建議由 PM 定。",
+        "- **驗**：x、main 回合 A 對 A 各一次（必到全到、real 0），動到 extra 或 `common.mjs` 再加 extra；`coverage.py check`、`tests/web/test_webqa.py`。",
+    ], custom=True)
+
+
+def b302():
+    plan = "docs/superpowers/plans/2026-12-02-工具批-第302批.md"
+    return batch(302, "工具批第 302 批：走查讓江湖頁狀態列的經驗條永遠畫在終點（Joy 12/02 下午 #392 的經驗條，漲經驗之後 2.2 秒內每次重畫都把動畫的起點與浮字寫進 DOM）；活的頁面上沒裝上就讓走查算工具壞", "core_shared", "dev/walk-xpbar-302", plan, "8817～8822", AX2_COMMON + [
+        "- **為什麼**：`web/jianghu.js` 的 `jhXpHtml` 漲經驗之後把 `grow`、`--w0`、`--xd`、`經驗 +N` 寫進 DOM。走查的時鐘是定住的（`--xd` 永遠 `-0ms`），不定的是「記不記得上」（這一頁先畫過較少的那個數才記得上：輪詢搶先、flow 用 API 改世界、第一次畫就是新的數都會讓兩邊不一樣）。舊 driver 的 main 回合兩邊各 4 景帶著，那一趟剛好一樣、沒紅過，機制是真的。",
+        "- **要做的**：(1) 先拿證據（哪些景帶著）。(2) 在走查這一側定下來，不改 `web/`、不加遮罩。(3) 看「果」停留變長（#395）對 flow 有沒有影響。(4) 帶著經驗條的回合 A 對 A 連三趟。",
+        "- **做法**：`driver.mjs` 的 `XP_AT_REST` 在每一份新文件自己的程式跑之前，於 `Object.prototype` 定義 `jhXpFx`（讀永遠 null、寫不留）；`load()` 每次跑 `XP_PROBE` 問活的頁面三件事（存取子在不在、`S` 有沒有自己的 `jhXpFx`、讀出來是不是 null），一件不成立記一行 `FLOW xp-at-rest …`（compare 算工具壞，exit 2）。代價：走查從此拍不到「經驗 +N」、「升上 N 級」與條長出來的那一下，只比條最後的寬度。",
+        "- **驗**：main 整回合 A 對 A 連三趟 real 0、DOM 裡 `jh-xp grow`、`--xd:`、`jh-xp-up` 都是 0 個檔；`coverage.py check`、`tests/web/test_webqa.py` 113 條。",
+    ], custom=True)
+
+
+AX_PM_NOTE = (
+    "**PM 的補充（合併之後，AX 的鏡頭共用）**：`wave/AX` 現在是 `0d309a969`＝develop `76c09ac32`（含 Joy 12/02 上午合的 #361～#387：軍議 junyi 新包、week7／season21 打開 `junyi`、`world_now`、`beat_names`、`follow_front`、`dashi`、`llm_queue_core_first` 六個開關、`admin_fresh` 預設關、儲值面額改六種且加贈記元寶；"
+    "**以及下午合的 #388～#395**：儲值第二批〔退款扣回元寶、管理者看儲值單與補入帳〕、出門碰上的事件了結給經驗〔`Config.jianfa.event_exp`，新欄位 `PlayerState.outing_event`〕、江湖頁狀態列經驗條、特殊頓悟的字）"
+    "＋ AX 波六批（第 294～299 批，在舊的 develop `5b8cfb2a6` 上開發）＋合併之後補的第 300 批（`strongbox` 照面額表挑）、第 301 批（走查跟上大勢排第一）、第 302 批（走查把經驗條定在終點）＋ PM 重量的 covers（`write`）與重建的 `coverage.json`（`web/junyi.js` 從 `NOT_ON_TABLE` 拿掉）。"
+    "**閘門 PM 已經先跑完**（結果在派工單上）；你要跑單軌的 `run`／`compare`／`selftest --tracks <一軌>` 或單一回合的走查可以跑（別的審查員可能同時在跑：先列行程，同時最多兩件重的；暫存只放你自己的夾，`%TEMP%\\tianxia-wave-*` 一個檔都不准碰；模型網址 127.0.0.1:9，絕不連 11434；**Xsolla 的任何網址不准真的打到；不讀、不寫任何 `.local/` 檔**；只用給你的埠）。"
+    "各批的差：第 294 批 `git diff 5b8cfb2a6 ad68f0cbb`、第 295 批 `git diff 5b8cfb2a6 1f389aa99`、第 296 批 `git diff 5b8cfb2a6 1dcb3d68c`、第 297 批 `git diff 5b8cfb2a6 dc60ca6fb`、第 298 批 `git diff dc60ca6fb 7074410ef`、第 299 批 `git diff 7074410ef fbce11f5e`、第 300 批 `git diff 3902d35ed 06ade9549`、第 301 批 `git diff 7989379f1 4c5710534`、第 302 批 `git diff 83757b33a fb7852f7f`。"
+    "PM 不花 token 跑過的（**只讀、不要刪**）：合到上午那一筆 develop 時的 covers 重量在 `C:\\Ray\\aq_pm\\stepAX\\*.txt`，**併進下午那一串之後再量一次**在 `C:\\Ray\\aq_pm\\stepAX2\\*.txt`（夾 `…\\stepAX2\\cov`）；五條軌（strongbox、abacus、yiwen、cloister、here）三設定的 `selftest` 在 `C:\\Ray\\aq_pm\\sbAX1\\sb.txt`（下午那一串之後重跑的在 `C:\\Ray\\aq_pm\\sbAX2\\sb.txt`）；合併當下（第 300、301 批之前）整套走查自己對自己的結果在 `C:\\Ray\\aq_pm\\walkAX1\\out\\`（`report.txt`、`summary.json`、圖）；"
+    "第 301 批修正輪自己對自己的走查在 `C:\\Ray\\aq_pm\\b301\\fm1`（main 整回合）、`fe1`～`fe3`（extra 連三趟）、`fx2`（x）；第 302 批的在 `C:\\Ray\\aq_pm\\b302`（各趟的 `summary.json`、`report.txt`）。"
+    "Joy 這兩串的唯讀審查在 `C:\\Ray\\aq_pm\\reviews\\review-joy361.json`（上午，9 條屬實）、`review-joy388.json`（下午）。"
+    "報告與輸出有沒有任何一處分得出誰是假人、計畫檔有沒有本機使用者資料夾的路徑，每顆鏡頭都看。用完**只刪你自己開的那一個夾**。"
+)
+
+AX_TOPUP_WALK_LENS = dict(key="topupwalk", text=(
+    "**第 297 批：走查拍到儲值（Joy #348／#368），而且瀏覽器絕不會真的開到付款頁**（工具批，只該動 `scripts/webqa/serve.py`、`driver.mjs`、`flows/extra.mjs`、`gate.py`、`coverage.json`、`must_reach.txt`、`tests/web/test_webqa.py` 檔尾與計畫 `docs/superpowers/plans/2026-12-02-工具批-第297批.md`；先讀計畫、`tianxia/features/topup/` 的 `routes.py`、`rules.py`、`keys.py`、`xsolla.py`、`web/topup.js`）。這一顆鏡頭最要緊的是**不連外、不碰真金鑰**。親自驗："
+    "①**每一回合、每一個行程**在第一個請求之前就把 `keys.KEY_FILE` 指離真檔了嗎（extra 指假金鑰檔、其他回合指不存在的檔）：逐行讀 `serve.py` 那一段的先後——import 包、換名字、開始接請求，中間有沒有任何一條路會先讀到 `.local/payment.json`（`keys.load` 有沒有快取、快取在換之前會不會已經填了）；包在而要換的名字不見時真的 `sys.exit(3)` 嗎。"
+    "②**換 token 的呼叫**：`xsolla._post_json` 每一回合都換成假的嗎；包裡還有沒有別的會連外的函式沒被換（`git grep -n \"urlopen\\|requests\\.\\|httpx\\|http.client\" -- tianxia/features/topup`）。"
+    "③**driver 的攔法**：`Fetch.enable` 的 pattern 寫了什麼、`Fetch.requestPaused` 裡怎麼分辨字型與 xsolla、攔到之後 `failRequest`；`--host-resolver-rules` 那一道；**導向（`location.href = …sandbox-secure.xsolla.com…`）是 Document 型的請求，pattern 有沒有蓋到 resourceType**；有沒有任何一條路（新分頁、`window.open`、iframe、service worker）繞得過。自己跑一次 extra 回合的 `--only accounts,topup`（看 `gate.py -h`），從 driver 的 log／report 確認攔到了、`report.failed` 是 0、沒有任何對外連線的跡象。"
+    "④**付款通知**：`serve.py` 簽章用的是假金鑰的 `webhook_secret`、打的是走查自己的埠（127.0.0.1），不走 proxy；通知的本體照包的測試 `_paid` 的格式。"
+    "⑤**十一景每一景對畫面**：`tu_sheet`、`tu_ask`、`tu_blocked`、`tu_sheet_admin`、`tu_going`、`tu_wait`、`tu_slow`、`tu_paid`、`tu_failed`、`tu_no_link`、`tu_not_ready`——各自拍之前讀回了什麼、沒成是記一行不拍嗎；**Joy 12/02 改了面額（六種、最小 90 元、加贈記元寶）之後**這幾景還對嗎（開發說照頁上排的順序挑第二、第一、第三顆、不寫死；`tu_paid` 的錢袋數字是讀回來的還是寫死 600）。"
+    "⑥`gate.py` 的 `NOT_ON_TABLE` 拿掉 `web/topup.js`、`coverage.json` 每一回合都有 `web/topup.js`（PM 整套走查之後 `coverage.py build` 重建的）——對 `C:\\Ray\\aq_pm\\walkAX1\\out\\summary.json` 的 `round_files` 抽兩個回合對。"
+    "⑦開發記的遊戲那一側的事各確認一次是不是真的（只確認、不修，寫在 summary）：一般帳號看得到「＋儲值」與面額、按了才被擋；開單成功之後 `S.topupBusy` 一直是 true、付款頁打不開時頁面卡在「正在前往付款頁」。"
+))
+
+AX_YW_TAIL_LENS = dict(key="ywtail", text=(
+    "**第 298 批：走查異聞那一回合補檢查與尾段**（工具批，只該動 `scripts/webqa/flows/yw.mjs`、`must_reach.txt`、`coverage.json`、`tests/web/test_webqa.py` 檔尾與計畫 `docs/superpowers/plans/2026-12-02-工具批-第298批.md`；先讀計畫、`web/yiwen.js`、`tianxia/features/yiwen/actions.py` 的 `book_brief`、`_settle`、兆頭那一段）。親自驗："
+    "①**定論讀回**：`verdictKind` 讀的是哪一格、五種沒出來的情形各記什麼、靠定論的四張真的被略過而撤整則與 `yw_book_removed` 照走——在另一份樹把 `fallback_max_per_path` 的放寬拿掉（或把讀回改成永遠 missing），跑 yw 回合看 `yw_book_verdict` 等四景是不是從必到缺掉（gate exit 2）、而不是照拍。"
+    "②**尋異符的詢問卡** `yw_mall_seek_ask`：拍的是確認層、按「再想想」之後張數讀回一樣；異聞關著的回合不會出現這一景。"
+    "③**尾段三個 flow**（seekask、omen、past）：`omen_min_steps` 在記憶體改成 2、finally 放回——flow 中途丟例外時放回了嗎（讀 try/finally 的範圍）；管理者 `cancel_battle` 四次那一段會不會把後面別的 flow 要的決戰也取消掉（這是回合最後嗎）；兆頭那一句、眾說小印、往季那一列各自拍之前讀回了什麼。"
+    "④**`mate_closed` 的守**：`tests/web/test_webqa.py` 新加的那一條是讀 `main.mjs` 原文比先後——把 `main.mjs` 那一句 `facts.mate_closed = true` 挪到接住 `mateWhy` 之前、或刪掉，這條測試紅不紅（在另一份樹試）。"
+    "⑤**Joy 12/02 打開六個開關之後** yw 回合有沒有多出軍議的議帖或點將信蓋住要點的東西：PM 合併當下那一趟 yw 是 56 景、real 0、必到全到（`C:\\Ray\\aq_pm\\walkAX1\\out`）；你另跑一次 yw A 對 A 確認，並看 report 的 steps 有沒有新的 `-> missing`。"
+    "⑥開發確認的四件畫面怪事（管理頁按「沒事」後分頁消失、撞見後自己接著走、重讀時別人開的路沒有鈕、無定論之後還掛「新定論」紅字）與「帶符撞見的那一則模型掛掉時第一幕永遠寫不成」各對程式確認一次（只確認、不修，寫在 summary）。"
+))
+
+AX_ZM_LENS = dict(key="zmround", text=(
+    "**第 299 批：走查新開的 zm 回合（門派四門的畫面，Joy #349）**（工具批，只該動 `scripts/webqa/flows/zm.mjs`〔新檔〕、`gate.py` 的 `ROUNDS`／`ROUND_NEEDS`、`must_reach.txt`、`coverage.json`、`tests/web/test_webqa.py` 檔尾與計畫 `docs/superpowers/plans/2026-12-02-工具批-第299批.md`；先讀計畫、`web/zongmen.js`、`tianxia/features/zongmen/` 的 `life.py`、`tomb.py`、`qingyi.py`）。親自驗："
+    "①**新回合第一次進閘門**：`ROUND_NEEDS[\"zm\"]` 的四樣在 base（develop）上找得到嗎（找不到這一回合會被跳過——閘門的 `web.txt` 裡 zm 有沒有真的走）；`ROUND_PACKAGE` 沒加是對的嗎（`test_webqa.py` 那一處寫死的理由）。"
+    "②**記憶體裡調過的四樣**（註冊上限、`duhua_full`、`tomb_days`、`encounter.resolve_encounter`）每一樣都在 try/finally 裡放回嗎；原值暫存在 `server` 模組上——同一個伺服器行程裡這一回合之後還有別的 flow 嗎；flow 中途丟例外會不會留著。**陣營直接寫進存檔、曹氏莊院用 `stage.sect` 拜入**這兩處不是公開動作：寫清楚各影響哪幾景、有沒有因此拍到玩家實際上到不了的畫面。"
+    "③**31 景抽十景對畫面**（自己跑一次 zm A 對 A，約 7 分鐘，`--keep` 看圖）：聚義廳兩張、分贓出現前後、交錢下山與硬闖下山的確認框、品評挑字、附議、鐘聲與度化那一塊、`.zm-ordained`、還俗、破戒的印、葬劍、問劍——拍之前讀回了什麼；375 寬有沒有疊字（只記）。"
+    "④**mutation**：開發做了兩句（css padding、還俗條件）。你另挑兩句它沒做的（例：`qingyi` 上榜的票數門檻、`tomb.window_open`、聚義廳上繳鈕的啟用條件），在另一份樹跑 zm 回合看紅不紅、紅在哪一景。"
+    "⑤**Joy 12/02 打開六個開關之後**：zm 回合的人都投了陣營（直接寫進存檔），軍議的議帖、點將信會不會出現在江湖頁眼下那張卡、擋到 `seeOpt`（先找頁面、再開軍務層、再開眼下那一層）的點擊；PM 合併當下那一趟 zm 是 31 景、real 0。"
+    "⑥開發記的九件遊戲那一側的事各對程式確認一次（只確認、不修，寫在 summary；PM 要拿去問企劃者要不要轉 Joy）——尤其 (1) 新江湖頁狀態列把黃巾的人寫成「散人」（`web/jianghu.js` 的 `JH_SIDES2 = [\"官軍\",\"黃巾\"]` 對不上 affiliation 的「黃巾軍」）是不是真的、真的投靠黃巾的玩家是不是也一樣。"
+))
+
+AX_JOY_LENS = dict(key="switches", text=(
+    "**Joy 12/02 打開六個開關之後，主機的軌與走查有沒有走空**（這一顆不對某一批，對整個工具；只讀與跑單軌）。背景：手冊 AW 第 3 條「兩邊一樣不等於走到了」——Joy 改設定檔之後，軌與走查兩邊跑的是同一份新程式，比對照樣綠，但原本要走的那一步可能已經不存在。PM 量過：94 條軌三設定都跑得完（`here` 在 season21 倒過一次，是條款旁檔寫入失敗、重跑就好）、包一級的 covers 沒有哪一條軌掉了包、82 條軌現在會經過 junyi。包一級看不出來的要靠你。親自驗："
+    "①**點將信佔掉每天那一封**（`tianxia/features/companions/letters.py` 的順序：點將 → 道賀 → 邀宴 → 求援；`world_now_call_days` 3）：靠「第一封信是求援委託」的軌——`letter`、`relay`、`tavern`、`compass`、`placard`、`companions`、`talk`、`figact`、`primer`——各跑單軌 season21 與 week7（`PYTHONHASHSEED=0 python scripts/same_behavior.py run …`，確切參數看 `-h`），在輸出裡找它們 docstring 說要走到的那幾步（接委託、辦成、領賞、回信）是不是還真的發生（回應是成功、不是「此刻無法這麼做」或 400）。逐軌列：docstring 宣稱走到的 N 件事，現在還走到幾件、哪幾件走空了、從哪一步開始偏。"
+    "②**軍議的鈕**（`junyi:go`、`junyi:skip`、`junyi:back:<路>`、`junyi:none`）：靠「選單上第一顆可按的」或 `bot.pick` 往下走的軌與座位（`register_bots` 的 sortie、duel、arts、train）現在會去按軍議——這是對的（假人照公開行動赴會）；但**軌原本要按的鈕有沒有因此沒按到**：挑 `allegiance`、`battle`、`gavel`、`herald`、`world` 五條，拿 Joy 這一串之前的程式（`7c4b2b3c2`，`git archive` 解到你的暫存夾）與現在的各跑單軌 season21，逐步對「這一步送出的請求」（`## NNNN 名號 METHOD url body` 那些行）：請求序列第一個不同的地方在哪、之後是不是整條偏掉；回應裡「此刻無法這麼做」與 4xx 的數目前後各多少。"
+    "③**大勢排第一、跟著戰線走**：`levee`（地方大事）與 `drape`、`facade`（`/api/main` 的形狀）各跑一次，看它們 docstring 宣稱守的事還在不在。"
+    "④**結論寫成一張表**：軌｜宣稱守的｜現在走到的｜走空的｜建議（改軌／在 `base.py` 把某個開關壓掉只留專門的軌開／不用動）。**不修**——這是下一個工具批的單子；你只要給證據（輸出的行）。軍議、天下此刻、論功點名還沒有專門的軌與景，列出最該先守的十件事（照 `C:\\Ray\\aq_pm\\reviews\\review-joy361.json` 的 tools 那一顆鏡頭已經列的，補上你實跑看到的）。"
+))
+
+for _lens in (AX_TOPUP_WALK_LENS, AX_YW_TAIL_LENS, AX_ZM_LENS, AX_JOY_LENS):
+    _lens["text"] += AX_PM_NOTE
+WAVES["AX"]["lines"] += [
+    dict(name="補批・儲值的軌照面額表挑", batches=[b300]),
+    dict(name="補批・走查跟上大勢排第一", batches=[b301]),
+    dict(name="補批・走查把經驗條定在終點", batches=[b302]),
+]
+WAVES["AX"]["extra_lenses"] += [AX_TOPUP_WALK_LENS, AX_YW_TAIL_LENS, AX_ZM_LENS, AX_JOY_LENS]
+# ── AX 波的補批與審查鏡頭到這裡 ──
+
+
 def leftovers_for(path):
     """上一波每一批回報的 leftovers，有寫到批號的歸給那一批（一句可以歸給好幾批）。"""
     out = {}
