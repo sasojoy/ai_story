@@ -77,7 +77,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 REPO = os.path.dirname(os.path.dirname(HERE))
-ROUNDS = ("main", "x", "y", "z", "v", "c", "cs", "extra", "yw", "uf")
+ROUNDS = ("main", "x", "y", "z", "v", "c", "cs", "extra", "yw", "uf", "zm")
 # Batch 256: a round that stands on a package the older commit may not have. Each (file, text) has to be in a copy for the round to walk there;
 # a side without one is not red and not the tool broken: the round is left out, summary.skipped says why (round_cannot_walk).
 ROUND_NEEDS = {
@@ -87,6 +87,12 @@ ROUND_NEEDS = {
     # batch 272: the unfolding book (Joy 2026-11-25), which serve.py leaves on only in this round, and the route that puts a dot out
     "uf": (("tianxia/features/unfold/__init__.py", "class UnfoldFeature"),
            ("tianxia/features/unfold/routes.py", '"/api/unfold/seen"')),
+    # batch 299: the four sects of #349 (zongmen package; the five small switches are on in week7 and season21): one piece of each
+    # sect's play the zm round walks, and the number it lowers in memory for the second 點化
+    "zm": (("tianxia/core/tuning/zongmen.py", "duhua_full"),
+           ("tianxia/features/zongmen/life.py", '"zongmen:share"'),
+           ("tianxia/features/zongmen/tomb.py", "def window_open"),
+           ("tianxia/features/zongmen/qingyi.py", 'KIND = "qingyi"')),
 }
 # Batch 256: --new <pkg> with the package a round is about: that round's differences are listed (summary.new_rows), not red, except these
 ROUND_PACKAGE = {"yw": "yiwen", "uf": "unfold"}
