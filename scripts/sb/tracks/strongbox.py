@@ -9,33 +9,40 @@ from pathlib import Path
 from sb.base import Scenario
 from sb.harness import ADMIN, STEP, db_text, emit, register_track
 
-# ── topup（儲值，Joy 2026-12-01 #348、12-02 #368：接 Xsolla；week7、season21 topup.enabled 開著、sandbox 預設 true）：工具批第 294 批 ──────────────
+# ── topup（儲值，Joy 2026-12-01 #348、12-02 #368：接 Xsolla；week7、season21 topup.enabled 開著、sandbox 預設 true）：工具批第 294 批、第 300 批 ──────
 
 # 假金鑰（照包的測試那一組假值）：只寫進這一軌自己暫存夾裡的檔，KEY_FILE 只在 wired() 裡指到它
 FAKE_KEYS = {"merchant_id": 100001, "project_id": 200002, "api_key": "api-key-for-sb", "webhook_secret": "webhook-secret-for-sb"}
+NO_PACK = {"id": "pnone", "amt": 1, "coins": 1, "bonus": 0}  # 儲值關著（全是 404）時湊數用，不會真的開成單
 
 
 class StrongboxScenario(Scenario):
-    """儲值一軌（工具批第 294 批；--track strongbox，自己一個資料庫）。班底的名字都是原創（PM 11/04）。全部經公開路由：GET /api/topup、
-    POST /api/topup/order、GET /api/topup/order/<單號>、POST /topup/xsolla（webhook，不用登入；自己組原始位元組、自己簽章、帶 Authorization 標頭送）、
-    /api/main 的 topup、/api/mall 的 coins、管理者 /api/admin/mall 的帳。
+    """儲值一軌（工具批第 294 批；第 300 批面額改成從設定讀；--track strongbox，自己一個資料庫）。班底的名字都是原創（PM 11/04）。全部經公開路由：
+    GET /api/topup、POST /api/topup/order、GET /api/topup/order/<單號>、POST /topup/xsolla（webhook，不用登入；自己組原始位元組、自己簽章、帶
+    Authorization 標頭送）、/api/main 的 topup、/api/mall 的 coins、管理者 /api/admin/mall 的帳。
+
+    面額不寫死（第 300 批）：每次用到從設定的面額表讀（rules.packs，不靠金鑰），照 amt 由小到大挑角色：「最小」「第二小」「第三小」
+    「第一個有加贈的」；通知裡的金額、少一塊錢的金額、讀回來要多幾個元寶都從挑到的那一種算。輸出的標籤寫挑到的 id，面額表改了輸出跟著變。
+    儲值開著而面額少於三種或沒有任何一種有加贈：raise（這一軌守不到該守的事，不靜靜跳過）。
 
     絕不連外、絕不讀真的金鑰：__init__ 第一件事把 topup 的 keys.KEY_FILE 指到暫存夾裡不存在的檔、xsolla._post_json 換成一律丟錯的保底、
     rules.new_order_no 換成用步號組的 TQ<步號>（前後半步號連續，不撞主鍵）；前半、後半、整段每個行程都經過，run 收尾放回。
     假金鑰檔與「換 token 成了／失敗」只在 wired() 裡（每一段用到才進、段尾放回）。每一段結束另寫小檔 <db>-topup.sqlite 的段落雜湊（檔不在寫「不在」）。
 
     前半：switch 記憶體關 topup.enabled、再關 mall.enabled：三條 /api/topup* 與 webhook 都 404、/api/main 的 topup 那一格；
-    nokey 沒有金鑰：GET 的 ready 與 packs、開單那一句、簽對的 webhook 也 400；shop 有金鑰、測試模式：面額、一般帳號開單被擋、沒這種面額、
-    管理者開單成了（讀回 created）、加贈記送的那一種的單（開單前調 bonus_coin、開完放回）、換 token 的 body 摘要；
-    tokenfail 換 token 失敗：單記 failed、不算掛著的單（open_orders_max 調成掛著的＋1，連三張失敗都不擋）；
-    hook 簽章錯、user_validation（在、沒這個編號、亂寫）、金額不對、沒這張單、別人的單、對的付款入帳（讀回 paid 與元寶）、同一則重送、
-    加贈那一張、不認得的種類、壞 JSON、/api/mall 的兩種各剩、帳上 topup 那幾列（ref、coin、delta、note）、看別人的單；
-    refund 付過的單退款（只記單、元寶不扣）、還沒付的單先退款再付款（照入，同審查）、退過的單再付款；
-    live 正式模式（sandbox 記憶體關掉）：一般帳號開得了單（讀回 created）、測試付款（dry_run、order.mode sandbox）不入正式單、正式付款入帳（讀回）；
-    half 停在寫到一半：管理者一張測試單開了沒付、銀櫃翁一張正式單開了沒付。
+    nokey 沒有金鑰：GET 的 ready 與 packs、開單那一句（第二小）、簽對的 webhook 也 400；shop 有金鑰、測試模式：面額、一般帳號開單被擋、
+    沒這種面額、管理者開第二小成了（讀回 created）、有加贈的那一種開兩張：一張開單前調 bonus_coin 成跟預設相反的那一種（開完放回）、一張照預設（從設定讀，現在是 paid）；換 token 的 body 摘要；
+    tokenfail 換 token 失敗（最小）：單記 failed、不算掛著的單（open_orders_max 調成掛著的＋1，連三張失敗都不擋）；
+    hook 簽章錯、user_validation（在、沒這個編號、亂寫）、金額少一塊錢、沒這張單、別人的單、第二小那張付款入帳（讀回 paid 與元寶）、同一則重送、
+    加贈兩張（幣別都從設定讀，一張 paid、一張 gift）：記 gift 的那張本金入 paid、加贈入 gift；記 paid 的那張本金與加贈都入 paid（餘額多本金＋加贈），兩張都讀回帳上 topup:<單號>:bonus 那一列的幣別；
+    不認得的種類、壞 JSON、/api/mall 的兩種各剩、帳上 topup 那幾列（ref、coin、delta、note）、看別人的單；
+    refund 第二小那張付過的單退款（只記單、元寶不扣）、最小的一張還沒付先退款再付款（照入，同審查）、退過的單再付款；
+    live 正式模式（sandbox 記憶體關掉）：一般帳號開最小成了（讀回 created）、測試付款（dry_run、order.mode sandbox）不入正式單、正式付款入帳（讀回）；
+    half 停在寫到一半：管理者一張第三小的測試單開了沒付、銀櫃翁一張第二小的正式單開了沒付。
     後半（新程式）：resume 無條件重新登入、付管理者前半那張（讀回）、匯通生前半入過帳的那一則重送（不重複）；
-    quota 掛著的單到上限（open_orders_max 2）被擋、過了 open_hours 再開成了；rename 銀櫃翁買易名帖改成通寶郎、付改名前開的正式單（讀回入在新名號）。
+    quota 掛著的單（最小）到上限（open_orders_max 2）被擋、過了 open_hours 再開成了；rename 銀櫃翁買易名帖改成通寶郎、付改名前開的正式單（讀回入在新名號）。
     開單成功、入帳成功讀回來對，沒成就 raise（只在 rules.on 時查）。開關關著的設定（test：商城關著）同一串照打，全是 404。
+    走不到的：退款扣回元寶（包還沒做，Joy 列在下一批）；面額表最大的那幾種（只挑到第一個有加贈的為止）。
     這一包只有殼的路由、沒有選項，假人碰不到，沒有假人那一輪。"""
 
     A, B, C = "匯通生", "票號娘", "銀櫃翁"
@@ -58,6 +65,7 @@ class StrongboxScenario(Scenario):
         xsolla._post_json = self._blocked
         rules.new_order_no = lambda now: f"TQ{STEP[0]}"
         self.sent: list[dict] = []
+        self.nos: dict[str, str] = {}  # 前半同一個行程裡開的單號（shop 開、hook 與 refund 付）：同一種面額有好幾張時不靠 pick 猜
 
     def run(self, *args, **kwargs) -> None:
         try:
@@ -95,6 +103,47 @@ class StrongboxScenario(Scenario):
             for k, v in saved[2].items():
                 setattr(cfg_t, k, v)
             cfg_m.enabled = saved[3]
+
+    # ── 面額（第 300 批：從設定讀，不寫死） ──
+
+    def tier(self, role: str) -> dict:
+        """照角色挑一種面額：small 最小、mid 第二小、large 第三小（照 amt，同價照 id）、bonus 第一個有加贈的（同一個順序）。
+        面額表是設定的那一份（rules.packs 讀 config.topup.packs，不靠金鑰）。儲值開著而少於三種、或沒有任何一種有加贈：raise；
+        關著（全是 404）拿得到的照挑，缺的用湊數的 pnone。"""
+        got = sorted(self.rules.packs(self.c), key=lambda p: (int(p["amt"]), p["id"]))
+        bonus = next((p for p in got if int(p.get("bonus") or 0) > 0), None)
+        if (len(got) < 3 or bonus is None) and self.on():
+            raise RuntimeError(f"strongbox 面額：這一軌要至少三種面額、而且至少一種有加贈，才挑得出最小、第二小、第三小與有加贈的那一種"
+                               f"（現在的面額表 {[[p['id'], p['amt'], p.get('bonus', 0)] for p in got]}）")
+        roles = {"small": got[0] if got else None, "mid": got[1] if len(got) > 1 else None,
+                 "large": got[2] if len(got) > 2 else None, "bonus": bonus}
+        return roles[role] or NO_PACK
+
+    def pid(self, role: str) -> str:
+        return self.tier(role)["id"]
+
+    def amt(self, role: str) -> int:
+        return int(self.tier(role)["amt"])
+
+    def coins(self, role: str) -> int:
+        return int(self.tier(role)["coins"])
+
+    # ── 加贈的幣別（第 300 批修正：預設從設定讀，對照的那一張記另一種） ──
+
+    def default_coin(self) -> str:
+        """設定的加贈幣別（config.topup.bonus_coin；wired() 沒調它時）。"""
+        return self.c.config.topup.bonus_coin
+
+    def flip_coin(self) -> str:
+        """跟預設相反的那一種：對照的那一張開單前調成它，預設改了兩張照樣一張 paid、一張 gift。"""
+        return "gift" if self.default_coin() == "paid" else "paid"
+
+    def bonus_want(self, coin: str) -> dict[str, int]:
+        """有加贈的那一種付款入帳要多幾個元寶：加贈記 gift 時本金入 paid、加贈入 gift；記 paid 時本金與加贈都入 paid。"""
+        b = self.tier("bonus")
+        if coin == "gift":
+            return {"paid": int(b["coins"]), "gift": int(b["bonus"])}
+        return {"paid": int(b["coins"]) + int(b["bonus"])}
 
     # ── 小工具 ──
 
@@ -187,15 +236,29 @@ class StrongboxScenario(Scenario):
         emit(f"webhook {tag} {r.status_code}", r.text[:200])
         return r.status_code
 
-    def credited(self, tag: str, no: str, name: str, before: dict, coins: int, coin: str = "paid") -> None:
-        """入帳讀回來對：單是 paid、那一種多了 coins，沒成就 raise。開關關著不查。"""
+    def credited(self, tag: str, no: str, name: str, before: dict, want: dict[str, int]) -> None:
+        """入帳讀回來對：單是 paid、每一種元寶各多了 want 寫的數（沒寫的那一種不准動），沒成就 raise。開關關著不查。"""
         after = self.paid_of(name)
         got = self.one(no)
         emit(f"{tag} 入帳之後", [got["state"] if got else None, after])
         if not self.on():
             return
-        if got is None or got["state"] != "paid" or after.get(coin, 0) - before.get(coin, 0) != coins:
-            raise RuntimeError(f"strongbox {tag}：{name} 的單 {no} 沒入帳（小檔 {got}，前 {before}，後 {after}，要多 {coins} {coin}）")
+        moved = {c: after.get(c, 0) - before.get(c, 0) for c in set(after) | set(before) | set(want)}
+        if got is None or got["state"] != "paid" or any(moved[c] != want.get(c, 0) for c in moved):
+            raise RuntimeError(f"strongbox {tag}：{name} 的單 {no} 沒照算入帳（小檔 {got}，前 {before}，後 {after}，要多 {want}）")
+
+    def bonus_row(self, tag: str, no: str, name: str, coin: str) -> None:
+        """加贈那一列讀回來對：帳上 ref topup:<單號>:bonus 只有一列、幣別是 coin、數目是單上的 bonus，不對就 raise。開關關著不查。"""
+        from tianxia.characters import name_key
+        from tianxia.wallet import Wallet
+
+        rows = [[r.ref, r.coin, r.delta] for r in Wallet(self.world.db).ledger(name_key(name)) if r.ref == f"topup:{no}:bonus"]
+        emit(f"{tag} 加贈那一列", rows)
+        if not self.on():
+            return
+        got = self.one(no)
+        if got is None or len(rows) != 1 or rows[0][1] != coin or rows[0][2] != int(got["bonus"]) or got["bonus_coin"] != coin:
+            raise RuntimeError(f"strongbox {tag}：{name} 的單 {no} 加贈那一列不對（帳上 {rows}，小檔 {got}，要記 {coin}）")
 
     def state_of(self, tag: str, no: str, name: str) -> None:
         got = self.one(no)
@@ -224,66 +287,78 @@ class StrongboxScenario(Scenario):
         for tag, kw in (("儲值關著", {"enabled": False}), ("商城關著", {"mall": False})):
             with self.wired(**kw):
                 self.page(self.A)
-                self.order(ADMIN, "p30")
+                self.order(ADMIN, self.pid("small"))
                 self.status(ADMIN, "TQ0")
-                self.send_hook(tag, self.note("TQ0", ADMIN, 30))
+                self.send_hook(tag, self.note("TQ0", ADMIN, self.amt("small")))
                 self.main_topup(self.A, tag)
 
     def nokey(self) -> None:
-        """沒有金鑰（保底，KEY_FILE 指不存在的檔）：ready false、沒有面額；開單那一句；簽對的 webhook 也 400。"""
+        """沒有金鑰（保底，KEY_FILE 指不存在的檔）：ready false、沒有面額；開單（第二小）那一句；簽對的 webhook 也 400。"""
         self.page(self.A)
-        self.order(ADMIN, "p150")
-        self.send_hook("沒有金鑰", self.note("TQ0", ADMIN, 150))
+        self.order(ADMIN, self.pid("mid"))
+        self.send_hook("沒有金鑰", self.note("TQ0", ADMIN, self.amt("mid")))
 
     def shop(self) -> None:
-        """有金鑰、測試模式：面額；一般帳號開單被擋；沒有這種面額；管理者開單成了（讀回）；加贈記送的那一種的單（開單前調、開完放回）。"""
+        """有金鑰、測試模式：面額；一般帳號開單被擋；沒有這種面額；管理者開第二小成了（讀回）；有加贈的那一種開兩張：
+        一張開單前調 bonus_coin 成跟預設相反的那一種（預設 paid 時是 gift；開完放回）、一張照預設（從設定讀）。"""
+        mid, bonus, flip = self.pid("mid"), self.pid("bonus"), self.flip_coin()
         with self.wired():
             _, data = self.page(self.A)
             emit("面額", [[p.get("id"), p.get("amt"), p.get("coins"), p.get("bonus")] for p in data.get("packs", [])]
                  if isinstance(data, dict) else None)
-            self.order(self.A, "p150")
+            self.order(self.A, mid)
             self.order(ADMIN, "p0")
-            self.opened(ADMIN, "p150", "shop")
-            self.sent_tail("p150")
-        with self.wired(bonus_coin="gift"):
-            self.opened(ADMIN, "p750", "shop 加贈")
-            self.sent_tail("p750")
+            self.nos["mid"] = self.opened(ADMIN, mid, "shop")
+            self.sent_tail(mid)
+        with self.wired(bonus_coin=flip):
+            self.nos["bonus_flip"] = self.opened(ADMIN, bonus, f"shop 加贈記 {flip}")
+            self.sent_tail(f"{bonus} 加贈記 {flip}")
         with self.wired():
+            emit("預設的加贈幣別", self.default_coin())
+            self.nos["bonus_default"] = self.opened(ADMIN, bonus, "shop 加贈照預設")
+            self.sent_tail(f"{bonus} 加贈照預設")
             self.page(ADMIN)
 
     def tokenfail(self) -> None:
-        """換 token 失敗：單記 failed、玩家看到那一句；failed 不算掛著的單：上限調成「現在掛著的＋1」，連三張失敗都不擋。"""
+        """換 token 失敗（最小）：單記 failed、玩家看到那一句；failed 不算掛著的單：上限調成「現在掛著的＋1」，連三張失敗都不擋。"""
+        small = self.pid("small")
         hanging = sum(1 for o in self.orders_of(ADMIN) if o["state"] == "created")
         emit("管理者掛著的單", hanging)
         with self.wired(token="down", open_orders_max=hanging + 1):
             for _ in range(3):
-                self.order(ADMIN, "p30")
-            no = self.pick(ADMIN, "p30", "failed")
+                self.order(ADMIN, small)
+            no = self.pick(ADMIN, small, "failed")
             self.status(ADMIN, no)
         emit("連三張失敗之後掛著的單", sum(1 for o in self.orders_of(ADMIN) if o["state"] == "created"))
 
     def hook(self) -> None:
-        """webhook：簽章錯、驗玩家（在、沒這個編號、亂寫）、金額不對、沒這張單、別人的單都不入；對的付款入帳一次（讀回）、同一則重送不重複；
-        加贈那一張；不認得的種類、壞 JSON；兩種各剩、帳上 topup 那幾列、管理者查帳；自己看單、別人看這張單。"""
-        no = self.pick(ADMIN, "p150", "created")
-        big = self.pick(ADMIN, "p750", "created")
+        """webhook：簽章錯、驗玩家（在、沒這個編號、亂寫）、金額少一塊錢、沒這張單、別人的單都不入；第二小那張付款入帳一次（讀回）、同一則重送不重複；
+        加贈兩張（對照的那張記跟預設相反的一種、另一張照預設；記 gift 的本金 paid、加贈 gift，記 paid 的本金與加贈都 paid；兩張的幣別都從設定讀），
+        讀回餘額與帳上加贈那一列；不認得的種類、壞 JSON；兩種各剩、帳上 topup 那幾列、管理者查帳；自己看單、別人看這張單。"""
+        no, m_amt = self.nos.get("mid", "TQnone"), self.amt("mid")
+        b_amt, flip, default = self.amt("bonus"), self.flip_coin(), self.default_coin()
         with self.wired():
-            self.send_hook("簽章錯", self.note(no, ADMIN, 150), sign="0" * 40)
+            self.send_hook("簽章錯", self.note(no, ADMIN, m_amt), sign="0" * 40)
             self.state_of("簽章錯之後", no, ADMIN)
             for tag, user in (("在", f"a{self.aid(self.A)}"), ("沒這個編號", "a999999"), ("亂寫", "zz")):
                 self.send_hook(f"驗玩家 {tag}", {"notification_type": "user_validation", "user": {"id": user}})
-            self.send_hook("金額不對", self.note(no, ADMIN, 149))
-            self.send_hook("沒這張單", self.note("TQnone", ADMIN, 150))
-            self.send_hook("別人的單", self.note(no, self.A, 150))
+            self.send_hook("金額不對", self.note(no, ADMIN, m_amt - 1))
+            self.send_hook("沒這張單", self.note("TQnone", ADMIN, m_amt))
+            self.send_hook("別人的單", self.note(no, self.A, m_amt))
             self.state_of("擋下來之後", no, ADMIN)
             before = self.paid_of(ADMIN)
-            self.send_hook("付款", self.note(no, ADMIN, 150))
-            self.credited("付款", no, ADMIN, before, 600)
-            self.send_hook("同一則重送", self.note(no, ADMIN, 150))
+            self.send_hook("付款", self.note(no, ADMIN, m_amt))
+            self.credited("付款", no, ADMIN, before, {"paid": self.coins("mid")})
+            self.send_hook("同一則重送", self.note(no, ADMIN, m_amt))
             self.state_of("重送之後", no, ADMIN)
-            before = self.paid_of(ADMIN)
-            self.send_hook("加贈那一張", self.note(big, ADMIN, 750, tx=7002))
-            self.credited("加贈那一張", big, ADMIN, before, 3000)
+            for tag, key, tx, coin in (
+                    (f"加贈記 {flip} 那一張", "bonus_flip", 7002, flip),
+                    ("加贈照預設那一張", "bonus_default", 7007, default)):
+                big = self.nos.get(key, "TQnone")
+                before = self.paid_of(ADMIN)
+                self.send_hook(tag, self.note(big, ADMIN, b_amt, tx=tx))
+                self.credited(tag, big, ADMIN, before, self.bonus_want(coin))
+                self.bonus_row(tag, big, ADMIN, coin)
             self.send_hook("不認得的種類", {"notification_type": "user_balance_operation", "user": {"id": f"a{self.aid(ADMIN)}"}})
             self.send_hook("壞 JSON", None, raw=b"{not json")
             self.mall_coins(ADMIN, "入帳之後")
@@ -293,40 +368,42 @@ class StrongboxScenario(Scenario):
             self.status(self.B, no)
 
     def refund(self) -> None:
-        """退款通知：付過的單只記成 refunded、元寶不扣（Joy 列在下一批）；退過的單再付款不入；還沒付的單先退款（記 failed）、付款後到照入（同審查）。"""
-        no = self.pick(ADMIN, "p150", "paid")
+        """退款通知：第二小那張付過的單只記成 refunded、元寶不扣（Joy 列在下一批）；退過的單再付款不入；
+        最小的一張還沒付的單先退款（記 failed）、付款後到照入（同審查）。"""
+        no, m_amt, s_amt = self.nos.get("mid", "TQnone"), self.amt("mid"), self.amt("small")
         with self.wired():
-            self.send_hook("退款", self.note(no, ADMIN, 150, kind="refund"))
+            self.send_hook("退款", self.note(no, ADMIN, m_amt, kind="refund"))
             self.state_of("退款之後", no, ADMIN)
-            self.send_hook("退過的單再付款", self.note(no, ADMIN, 150))
+            self.send_hook("退過的單再付款", self.note(no, ADMIN, m_amt))
             self.state_of("退過的單再付款之後", no, ADMIN)
-            fresh = self.opened(ADMIN, "p30", "refund")
-            self.send_hook("還沒付先退款", self.note(fresh, ADMIN, 30, kind="refund", tx=7003))
+            fresh = self.opened(ADMIN, self.pid("small"), "refund")
+            self.send_hook("還沒付先退款", self.note(fresh, ADMIN, s_amt, kind="refund", tx=7003))
             self.state_of("先退款之後", fresh, ADMIN)
-            self.send_hook("退款之後才付款", self.note(fresh, ADMIN, 30, tx=7003))
+            self.send_hook("退款之後才付款", self.note(fresh, ADMIN, s_amt, tx=7003))
             self.state_of("退款之後才付款", fresh, ADMIN)
             self.book(ADMIN)
 
     def live(self) -> None:
-        """正式模式（sandbox 記憶體關掉）：一般帳號開得了單（讀回）；測試付款（dry_run、order.mode sandbox）不入正式單；正式付款入帳（讀回）。"""
+        """正式模式（sandbox 記憶體關掉）：一般帳號開最小成了（讀回）；測試付款（dry_run、order.mode sandbox）不入正式單；正式付款入帳（讀回）。"""
+        s_amt = self.amt("small")
         with self.wired(sandbox=False):
             self.page(self.A)
-            no = self.opened(self.A, "p30", "live")
+            no = self.opened(self.A, self.pid("small"), "live")
             self.sent_tail("正式單")
             before = self.paid_of(self.A)
-            self.send_hook("正式單 測試付款", self.note(no, self.A, 30, dry_run=1, tx=7004))
-            self.send_hook("正式單 order.mode sandbox", self.note(no, self.A, 30, dry_run=0, tx=7004, order={"mode": "sandbox"}))
+            self.send_hook("正式單 測試付款", self.note(no, self.A, s_amt, dry_run=1, tx=7004))
+            self.send_hook("正式單 order.mode sandbox", self.note(no, self.A, s_amt, dry_run=0, tx=7004, order={"mode": "sandbox"}))
             self.state_of("測試付款擋下來之後", no, self.A)
-            self.send_hook("正式單 正式付款", self.note(no, self.A, 30, dry_run=0, tx=7004))
-            self.credited("正式付款", no, self.A, before, 120)
+            self.send_hook("正式單 正式付款", self.note(no, self.A, s_amt, dry_run=0, tx=7004))
+            self.credited("正式付款", no, self.A, before, {"paid": self.coins("small")})
             self.page(self.A)
 
     def half(self) -> None:
-        """前半停在這裡：管理者一張測試單開了沒付；銀櫃翁一張正式單開了沒付（後半改名之後才付）。"""
+        """前半停在這裡：管理者一張第三小的測試單開了沒付；銀櫃翁一張第二小的正式單開了沒付（後半改名之後才付）。"""
         with self.wired():
-            self.opened(ADMIN, "p300", "half")
+            self.opened(ADMIN, self.pid("large"), "half")
         with self.wired(sandbox=False):
-            self.opened(self.C, "p150", "half")
+            self.opened(self.C, self.pid("mid"), "half")
         emit("前半停在這裡", [[o["order_no"], o["pack"], o["state"]] for who in (ADMIN, self.C) for o in self.orders_of(who)])
 
     def mall_coins(self, who: str, tag: str) -> None:
@@ -342,38 +419,39 @@ class StrongboxScenario(Scenario):
     # ── 後半（新程式） ──
 
     def resume(self) -> None:
-        """無條件重新登入；付管理者前半那張（讀回）；匯通生前半入過帳的那一則重送（不重複）。"""
+        """無條件重新登入；付管理者前半那張第三小（讀回）；匯通生前半入過帳的最小那一則重送（不重複）。"""
         self.login_all()
-        no = self.pick(ADMIN, "p300", "created")
-        done = self.pick(self.A, "p30", "paid")
+        no = self.pick(ADMIN, self.pid("large"), "created")
+        done = self.pick(self.A, self.pid("small"), "paid")
         with self.wired():
             before = self.paid_of(ADMIN)
-            self.send_hook("付前半那張", self.note(no, ADMIN, 300, tx=7005))
-            self.credited("付前半那張", no, ADMIN, before, 1200)
-            self.send_hook("前半入過的再送", self.note(done, self.A, 30, dry_run=0, tx=7004))
+            self.send_hook("付前半那張", self.note(no, ADMIN, self.amt("large"), tx=7005))
+            self.credited("付前半那張", no, ADMIN, before, {"paid": self.coins("large")})
+            self.send_hook("前半入過的再送", self.note(done, self.A, self.amt("small"), dry_run=0, tx=7004))
             self.state_of("前半入過的再送之後", done, self.A)
 
     def quota(self) -> None:
-        """掛著的單到上限（open_orders_max 2）：第三張被擋；過了 open_hours（假時鐘跳一天）再開成了。"""
+        """掛著的單（最小）到上限（open_orders_max 2）：第三張被擋；過了 open_hours（假時鐘跳一天）再開成了。"""
+        small = self.pid("small")
         with self.wired(open_orders_max=2):
-            self.opened(ADMIN, "p30", "quota 1")
-            self.opened(ADMIN, "p30", "quota 2")
-            self.order(ADMIN, "p30")
+            self.opened(ADMIN, small, "quota 1")
+            self.opened(ADMIN, small, "quota 2")
+            self.order(ADMIN, small)
             STEP[0] += 1440
-            self.opened(ADMIN, "p30", "quota 過了一天")
+            self.opened(ADMIN, small, "quota 過了一天")
             self.page(ADMIN)
 
     def rename(self) -> None:
-        """銀櫃翁補五銖、買易名帖改成通寶郎；付他改名前開的正式單：入在新名號（讀回）。"""
-        no = self.pick(self.C, "p150", "created")
+        """銀櫃翁補五銖、買易名帖改成通寶郎；付他改名前開的第二小正式單：入在新名號（讀回）。"""
+        no = self.pick(self.C, self.pid("mid"), "created")
         self.do(ADMIN, "mall_reissue", {"name": self.C, "amount": 1000, "note": "錢櫃", "ref": "strongbox-g-1"})
         self.call(self.C, "POST", "/api/mall/buy", {"item": "rename", "ref": "strongbox-r-1"})
         self.call(self.C, "POST", "/api/mall/rename", {"name": self.RENAMED})
         name = self.RENAMED if self.chars.load(self.RENAMED) is not None else self.C
         with self.wired():
             before = self.paid_of(name)
-            self.send_hook("改名之後才付", self.note(no, self.C, 150, dry_run=0, tx=7006))
-            self.credited("改名之後才付", no, name, before, 600)
+            self.send_hook("改名之後才付", self.note(no, self.C, self.amt("mid"), dry_run=0, tx=7006))
+            self.credited("改名之後才付", no, name, before, {"paid": self.coins("mid")})
             self.mall_coins(self.C, "改名之後")
             self.book(name)
             self.status(self.C, no)
