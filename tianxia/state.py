@@ -676,6 +676,7 @@ class JunyiSeat(BaseModel):
     decided: str = ""  # 散會定了哪一路；還沒散會是空的
     adopted: list[str] = Field(default_factory=list)  # 議事錄點名的帳號鍵（定的那一路裡份量最重的幾位）
     told: list[str] = Field(default_factory=list)  # 議事錄已經送到的帳號鍵
+    form: str = ""  # 散會定下的那一陣（「兵符=位置,…」：主張定的那一路的人擺的陣合起來）；沒有人擺陣是空的
 
 
 class JunyiWorld(BaseModel):

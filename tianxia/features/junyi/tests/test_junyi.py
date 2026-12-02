@@ -401,3 +401,93 @@ def test_the_earlier_and_later_beats_hold_their_own_meetings(world, content, gam
     _at(other, "luzhi_siege")
     other.state.world.timeline.setdefault("changshe_fire", TimelineResult(key="guan:大勝", time=other.state.world.time))
     assert actions.status(other) == {}  # 廣宗那一場只有官軍開會
+
+
+# ── 定下的那一陣影響那一仗（Joy 2026-12-02）──
+
+
+def test_the_key_spot_is_seeded_and_the_merged_formation_follows_the_weight():
+    key = rules.key_spot(TABLE, "changshe|guan|0")
+    assert key in {s["id"] for s in TABLE["spots"]} and key == rules.key_spot(TABLE, "changshe|guan|0")
+    assert len({rules.key_spot(TABLE, f"changshe|guan|{n}") for n in range(40)}) > 1  # 換季（天機）會換
+    assert rules.key_spot({}, "x") == ""
+    rows = [({"qi": "wind", "zhong": "rear"}, 1.5), ({"qi": "rear", "zhong": "rear", "liang": "town"}, 3.0), ({"qi": "wind"}, 1.0)]
+    # 主力先挑（rear 4.5）；輕騎的 rear（3.0）被佔了，落到 wind；輜重只有一個人擺
+    assert rules.merge_forms(TABLE, rows, "s") == {"zhong": "rear", "qi": "wind", "liang": "town"}
+    assert rules.merge_forms(TABLE, [], "s") == {}
+
+
+def test_a_formation_hits_on_main_body_wing_and_key_spot():
+    full = {"qi": "wind", "zhong": "rear", "liang": "town"}
+    assert rules.form_hits(TABLE, full, "chuqi", "town") == ["main", "wing", "key"]
+    assert rules.form_hits(TABLE, full, "chuqi", "camp") == ["main", "wing"]
+    assert rules.form_hits(TABLE, {"zhong": "rear"}, "chuqi", "wall") == ["main"]
+    assert rules.form_hits(TABLE, {"qi": "wind", "zhong": "wall"}, "chuqi", "") == []  # 主力不在定的那一路上，一枚孤軍不算相應
+    assert rules.form_hits(TABLE, {"qi": "wind", "liang": "rear", "zhong": "wall"}, "chuqi", "") == ["wing"]
+    assert rules.form_hits(TABLE, {"liang": "town"}, "chuqi", "town") == ["key"]
+    assert rules.form_hits(TABLE, {"liang": "town"}, "chuqi", "wall") == []
+
+
+def _key_spot(game):
+    m = rules.meetings()[0]
+    return actions.key_of(game, m, "guan", m["sides"]["guan"])
+
+
+def test_the_decided_formation_weighs_on_the_beat_and_the_record_says_so(world, content, game):
+    _into_window(game)
+    lines = game.choose("junyi:go")
+    key = _key_spot(game)
+    card = actions.status(game)["junyi"]["card"]
+    assert card["key"] == key and card["scout"] in lines
+    # 主力與輕騎用在出奇那一路，輜重去守要害（要害就在那一路上的話，三枚照樣都中）
+    spare = key if key not in ("wind", "rear") else "wall"
+    actions.form(game, f"qi=wind,zhong=rear,liang={spare}")
+    assert "changshe_fire" not in game.state.world.chapter_weights  # 散會才算
+    game.sync(_beat(game) - 3600.0)
+    seat = game.state.world.junyi.seats["changshe|guan"]
+    assert seat.decided == "chuqi" and rules.parse_form(rules.meetings()[0]["sides"]["guan"]["table"], seat.form)["zhong"] == "rear"
+    t = content.config.junyi
+    assert game.state.world.chapter_weights["changshe_fire"] == {"guan": pytest.approx(t.form_beat_weight)}
+    card = actions.status(game)["junyi"]["card"]
+    assert card["record"]["hits"] == ["main", "wing", "key"] and card["record"]["form"]["qi"] == "wind"
+    text = "".join(card["record"]["lines"])
+    assert "定下的陣" in text and actions.FORM_GAIN.format(side="官軍", beat="長社火攻", n="三") in text
+    from tianxia import chapters
+
+    assert chapters.showdown_edge(game.state.world, content, "changshe_fire") > 0  # 開打的起點往官軍挪（在 chapter_edge_cap 之內）
+    assert chapters.showdown_edge(game.state.world, content, "changshe_fire") <= content.config.jianfa.chapter_edge_cap
+    game.sync(_beat(game) - 1800.0)
+    assert game.state.world.chapter_weights["changshe_fire"] == {"guan": pytest.approx(t.form_beat_weight)}  # 只加一次
+
+
+def test_a_formation_off_the_decided_road_or_nobody_forming_adds_nothing(world, content, game):
+    _into_window(game)
+    game.choose("junyi:go")
+    game.choose("junyi:back:jianshou")  # 只附議、沒擺陣
+    other = _new(world, content, "王憐花", "guan")
+    _into_window(other)
+    other.choose("junyi:go")
+    actions.form(other, "liang=town")  # 擺的是安民的陣，份量 1.5 > 附議 1.0：定安民，但主力沒上桌
+    key = _key_spot(other)
+    other.sync(_beat(other) - 3600.0)
+    seat = other.state.world.junyi.seats["changshe|guan"]
+    assert seat.decided == "anmin" and seat.form == "liang=town"
+    hits = ["key"] if key == "town" else []
+    got = other.state.world.chapter_weights.get("changshe_fire", {}).get("guan", 0.0)
+    assert got == pytest.approx(content.config.junyi.form_beat_weight * len(hits) / 3)
+    # 另一邊沒有人擺陣：照主公自己的布置，不加
+    assert "huang" not in other.state.world.chapter_weights.get("changshe_fire", {})
+    assert other.state.world.junyi.seats["changshe|huang"].form == ""
+
+
+def test_form_beat_weight_zero_keeps_the_formation_a_proposal_only(world, content, game):
+    content.config.junyi.form_beat_weight = 0.0
+    try:
+        _into_window(game)
+        game.choose("junyi:go")
+        actions.form(game, "qi=wind,zhong=rear,liang=wall")
+        game.sync(_beat(game) - 3600.0)
+        assert "changshe_fire" not in game.state.world.chapter_weights
+        assert game.state.world.junyi.seats["changshe|guan"].form  # 陣照記、照畫
+    finally:
+        content.config.junyi.form_beat_weight = 4.0

@@ -7,12 +7,15 @@
   或自己獻策（一句話，模型在鎖外歸到三路之一、評說服力，引擎夾過才加份量：speak）。一場會一人開一次口。
 - 散會（大事前 close_hours 小時；誰先同步誰定）：份量最重的那一路就是決議，沒人開口照主公自己的主意（史書上那一路）。
   決議寫進江湖史（點名份量最重的幾位），主公這一週照那一路做事（共用層 stance_world：推線倍數、守勢、痕跡，全在原有的上限裡）。
+- 定下的那一陣（Joy 2026-12-02）：主張定的那一路的人擺的陣合成一陣，照三條（主力用在那一路上、另有一枚相應、要害有兵）
+  替這一邊在那件大事的章回帳上加份量（共用層 chapters 的 chapter_weights：擲骰的機率、決戰的起點，都在它原有的上限裡）。
 - 會後：到過會、告過假的人下一次同步收到主簿的議事錄。
 玩家自己寫的那一句不存、不公開；全服那一份在 WorldState.junyi。包只 import 核心、共用層與自己。"""
 from __future__ import annotations
 
 import functools
 
+from tianxia import chapters  # 共用層（那件大事的章回帳：定下的那一陣加的份量、大事點名）
 from tianxia import figures  # 共用層（主公此刻在不在場）
 from tianxia import prologue  # 共用層（序章裡不算）
 from tianxia import rules as core_rules  # 核心（add_rumor、add_chronicle）
@@ -54,6 +57,15 @@ MINE_OUT = "你主張的是「{mine}」，這一回沒有用上。"  # 待 joy �
 AFTER = "會後：{todo}"  # 待 joy 潤：議事錄多的一行（會後待辦）
 HIST_SAME = "史書上，{host}走的也是這一步。"  # 待 joy 潤
 HIST_DIFF = "史書上，{host}走的是「{hist}」。這一回不一樣了。"  # 待 joy 潤
+SCOUT = "探馬回報：這一仗的要害在{spot}。"  # 待 joy 潤（進帳聽到的；要害一季一換）
+FORM_FINAL = "定下的陣：{tokens}。"  # 待 joy 潤（議事錄：主張這一路的人擺的陣合起來）
+FORM_NONE = "桌上沒有人擺陣，{host}照自己的意思布置。"  # 待 joy 潤
+FORM_HIT = {"main": "主力用在了「{road}」上", "wing": "另有一部相應", "key": "要害{spot}有兵"}  # 待 joy 潤
+FORM_MISS = {"main": "主力沒用在「{road}」上", "wing": "沒有別部相應", "key": "要害{spot}沒有兵"}  # 待 joy 潤
+FORM_SEP = "，"
+FORM_GAIN = "這一陣替{side}在「{beat}」添了{n}分先手。"  # 待 joy 潤（n：一、二、三）
+FORM_NIL = "這一陣沒替「{beat}」幫上忙。"  # 待 joy 潤
+FORM_N = ("", "一", "二", "三")
 CHRONICLE = "{host}{venue}議事，定策「{road}」{names}。"  # 待 joy 潤（江湖史）
 CHRONICLE_NAMES = "，採{names}之議"  # 待 joy 潤
 NAMES_SEP = "、"
@@ -120,6 +132,66 @@ def _host_name(ctx, sd: dict) -> str:
     return ctx.content.figures[sd["host"]].name
 
 
+def _seed(ctx, m: dict, side: str) -> str:
+    return f"{m['id']}|{side}|{ctx.state.world.tianji}"
+
+
+def key_of(ctx, m: dict, side: str, sd: dict) -> str:
+    """這一場這一邊的要害（桌上的位置 id）；沒有桌是空的。"""
+    return rules.key_spot(_table(sd), _seed(ctx, m, side)) if _table(sd) else ""
+
+
+def _spot_name(sd: dict, spot: str) -> str:
+    return next((s["name"] for s in _table(sd).get("spots", []) if s["id"] == spot), spot)
+
+
+def _beat_title(ctx, m: dict) -> str:
+    event = timetable.find(ctx.content, m["beat"])
+    return event.title if event is not None else m["title"]
+
+
+def _lay(ctx, m: dict, side: str, sd: dict, seat: JunyiSeat) -> None:
+    """散會那一刻：把主張定的那一路的人擺的陣合成一陣記下來，照中了幾條替這一邊在那件大事的章回帳上加份量。
+    沒有桌、沒有人擺陣、份量設成 0 都不加。出了陣的人照份量分記大事點名（beat_names 開著才記）。"""
+    table = _table(sd)
+    rows = [(k, rules.parse_form(table, v[4]), float(v[1])) for k, v in seat.said.items()
+            if v and v[0] == seat.decided and len(v) > 4 and v[4]]
+    rows = [(k, placed, w) for k, placed, w in rows if placed]
+    if not table or not rows:
+        return
+    seed = _seed(ctx, m, side)
+    placed = rules.merge_forms(table, [(pl, w) for _, pl, w in rows], seed)
+    seat.form = rules.form_text(placed)
+    hits = rules.form_hits(table, placed, seat.decided, rules.key_spot(table, seed))
+    amount = float(_t(ctx).form_beat_weight) * len(hits) / len(rules.HITS)
+    if amount <= 0:
+        return
+    w = ctx.state.world
+    book = w.chapter_weights.setdefault(m["beat"], {})
+    book[side] = book.get(side, 0.0) + amount
+    total = sum(wt for _, _, wt in rows) or 1.0
+    for k, _, wt in rows:
+        chapters.credit(w, ctx.content, m["beat"], side, seat.names.get(k, k), amount * wt / total)
+
+
+def form_lines(ctx, m: dict, side: str, sd: dict, seat: JunyiSeat) -> list[str]:
+    """議事錄裡講陣的那幾行：定下的陣、中了哪幾條、替那件大事添了幾分。沒有桌是空的。"""
+    table = _table(sd)
+    if not table:
+        return []
+    placed = rules.parse_form(table, seat.form) if seat.form else None
+    if not placed:
+        return [FORM_NONE.format(host=_host_name(ctx, sd))]
+    key = key_of(ctx, m, side, sd)
+    hits = rules.form_hits(table, placed, seat.decided, key)
+    fill = {"road": _road_name(ctx, sd, seat.decided), "spot": _spot_name(sd, key)}
+    read = FORM_SEP.join((FORM_HIT if h in hits else FORM_MISS)[h].format(**fill) for h in rules.HITS)
+    beat = _beat_title(ctx, m)
+    gain = (FORM_GAIN.format(side=core_rules.STANCE_NAMES.get(side, side), beat=beat, n=FORM_N[len(hits)])
+            if hits and _t(ctx).form_beat_weight > 0 else FORM_NIL.format(beat=beat))
+    return [FORM_FINAL.format(tokens=_form_words(sd, placed)), f"{read}。", gain]
+
+
 def mine(ctx) -> tuple[dict, dict, str, str] | None:
     """我這一邊此刻那一場會：(會, 這一邊, 陣營, 階段)。階段：open（開著帳）、decided（散了會、大事還沒發生）。沒有是 None。"""
     side = side_of(ctx) if _running(ctx) else None
@@ -177,11 +249,12 @@ def settle(ctx) -> bool:
                 host=_host_name(ctx, sd), venue=sd["venue"], road=_road_name(ctx, sd, seat.decided),
                 names=CHRONICLE_NAMES.format(names=names) if names else ""))
             _adopt(ctx, sd["host"], seat.decided)
+            _lay(ctx, m, side, sd, seat)
             changed = True
     return changed
 
 
-def record_lines(ctx, m: dict, sd: dict, seat: JunyiSeat) -> list[str]:
+def record_lines(ctx, m: dict, sd: dict, seat: JunyiSeat, side: str) -> list[str]:
     """主簿的議事錄（給這個人看的那一份）。"""
     host, key = _host_name(ctx, sd), _key(ctx)
     lines = [RECORD_HEAD.format(venue=sd["venue"], host=host, decide=sd["decide"][seat.decided])]
@@ -194,6 +267,7 @@ def record_lines(ctx, m: dict, sd: dict, seat: JunyiSeat) -> list[str]:
             lines.append(MINE_IN.format(host=host))
         else:
             lines.append(MINE_OUT.format(mine=_road_name(ctx, sd, said[0])))
+    lines += form_lines(ctx, m, side, sd, seat)
     todo = sd.get("after", {}).get(seat.decided, "")
     if todo and key in seat.inside:  # 會後待辦：定了那一路之後，到過會的人去做什麼（只是一句指路，不另記帳）
         lines.append(AFTER.format(todo=todo))
@@ -231,7 +305,7 @@ def on_sync(ctx) -> None:
                 continue
             seat.told.append(key)
             changed = True
-            ctx._write(RECORD_TITLE.format(title=m["title"]), record_lines(ctx, m, sd, seat))
+            ctx._write(RECORD_TITLE.format(title=m["title"]), record_lines(ctx, m, sd, seat, side))
     if changed:
         ctx._save_season()
 
@@ -267,12 +341,14 @@ def title(ctx) -> str:
     return TITLE.format(title=cur[0]["title"] if cur else "軍議")
 
 
-def scene_lines(ctx, sd: dict) -> list[str]:
-    """進帳那一刻看到聽到的：帳外那一句、主公的問話、四位同僚各一句。"""
+def scene_lines(ctx, m: dict, side: str, sd: dict) -> list[str]:
+    """進帳那一刻看到聽到的：帳外那一句、主公的問話、四位同僚各一句、探馬報的要害。"""
     host = _host_name(ctx, sd)
     lines = [OUTSIDE.format(who=sd["outside"]["who"], line=sd["outside"]["line"]), ENTER.format(venue=sd["venue"]),
              ASK.format(host=host, ask=sd["ask"])]
-    return lines + [SAYS.format(who=c["name"], line=c["line"]) for c in sd["colleagues"]]
+    lines += [SAYS.format(who=c["name"], line=c["line"]) for c in sd["colleagues"]]
+    key = key_of(ctx, m, side, sd)
+    return lines + ([SCOUT.format(spot=_spot_name(sd, key))] if key else [])
 
 
 def _say(ctx, seat: JunyiSeat, sid: str, weight: float, how: str, reply: str = "", form: str = "") -> None:
@@ -309,7 +385,7 @@ def _form_words(sd: dict, placed: dict[str, str]) -> str:
 
 def form(ctx, text: str, bonus: float = 0.0, reply: str = "") -> list[str]:
     """在桌上擺一陣（/api/do/junyi_speak 的 form：「兵符=位置,…」）：陣歸到哪一路由引擎照位置算，份量是 weight_form；
-    另外多說了一句、模型評了說服力的再加（bonus，引擎夾過）。擺的陣只算主張。"""
+    另外多說了一句、模型評了說服力的再加（bonus，引擎夾過）。散會時主張定的那一路的陣合成定下的那一陣（_lay），影響那一仗。"""
     settle(ctx)
     cur = can_speak(ctx)
     if cur is None:
@@ -407,7 +483,7 @@ def act(ctx, arg: str) -> list[str]:
         if key not in seat.inside:
             seat.inside.append(key)
             ctx._save_season()
-        return scene_lines(ctx, sd)
+        return scene_lines(ctx, m, side, sd)
     if verb == "skip":
         if key in seat.inside:
             return [ONCE]
@@ -454,6 +530,8 @@ def status(ctx) -> dict:
     }
     if (inside or phase == "decided") and _table(sd):
         card["table"] = _table(sd)
+        card["key"] = key_of(ctx, m, side, sd)  # 這一場的要害（桌上的位置）：定下的陣有兵在這裡多中一條
+        card["scout"] = SCOUT.format(spot=_spot_name(sd, card["key"]))
     if inside:
         card["outside"] = sd["outside"]
         card["ask"] = sd["ask"]
@@ -462,5 +540,7 @@ def status(ctx) -> dict:
         if said:
             card["reply"] = (said[3] if len(said) > 3 else "") or sd["replies"][said[0]]
     if phase == "decided" and seat is not None and seat.decided:
-        card["record"] = {"road": seat.decided, "name": _road_name(ctx, sd, seat.decided), "lines": record_lines(ctx, m, sd, seat)}
+        card["record"] = {"road": seat.decided, "name": _road_name(ctx, sd, seat.decided), "lines": record_lines(ctx, m, sd, seat, side),
+                          "form": rules.parse_form(_table(sd), seat.form) if seat.form else None,
+                          "hits": rules.form_hits(_table(sd), rules.parse_form(_table(sd), seat.form) or {}, seat.decided, key_of(ctx, m, side, sd)) if seat.form else []}
     return {"junyi": {"card": card}}

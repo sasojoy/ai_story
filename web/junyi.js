@@ -48,7 +48,11 @@
   const JY_T_AT = "{token}在{spot}"; // 待 joy 潤
   const JY_TEXT_PH = "想多說一句也行，可以不寫"; // 待 joy 潤
   const JY_T_CLEAR = "收回重擺"; // 待 joy 潤
-  const JY_TABLE_HINT = "點座位聽他說話、看他擺的陣。{host}會看你的陣，多說一句說到他心裡，份量更重。一場會只能獻一次策。"; // 待 joy 潤
+  const JY_TABLE_HINT = "點座位聽他說話、看他擺的陣。散會時，主張定下那一路的人擺的陣會合成一陣，真的用在這一仗上：主力用在那一路、那一路上有兩部相應、要害有兵，中一條添一分先手。一場會只能獻一次策。"; // 待 joy 潤
+  const JY_KEY = "要"; // 待 joy 潤：桌上要害那一處的小朱字
+  const JY_T_KEY_ON = "要害有兵。"; // 待 joy 潤
+  const JY_T_KEY_OFF = "要害{spot}還空著。"; // 待 joy 潤
+  const JY_HIT = { main: "主力得用", wing: "有部相應", key: "要害有兵" }; // 待 joy 潤：定下的陣中了哪幾條（議事錄上的三枚小印）
   const JY_T_RANKS = ["末座", "次席", "上席"]; // 待 joy 潤：座次（被議事錄點過名的人下一場往前坐）
 
   const jyCard = (m) => (m && m.junyi && m.junyi.card) || null;
@@ -105,7 +109,8 @@
 
   function jyRecordHtml(c) { // 主簿的議事錄：朱印「定策」、哪一路、幾行
     const r = c.record;
-    return `<div class="jy-record"><div class="jy-record-h"><span class="jy-stamp">${JY_STAMP}</span><div><small>${JY_RECORD}</small><b>${esc(r.name)}</b></div></div>${(r.lines || []).map((t) => `<p>${esc(t)}</p>`).join("")}</div>`;
+    const hits = r.form ? `<div class="jy-hits">${Object.keys(JY_HIT).map((h) => `<span class="jy-hit${(r.hits || []).includes(h) ? " on" : ""}">${JY_HIT[h]}</span>`).join("")}</div>` : "";
+    return `<div class="jy-record"><div class="jy-record-h"><span class="jy-stamp">${JY_STAMP}</span><div><small>${JY_RECORD}</small><b>${esc(r.name)}</b></div></div>${(r.lines || []).map((t) => `<p>${esc(t)}</p>`).join("")}${hits}</div>`;
   }
 
   // ── 會議桌 ──
@@ -144,7 +149,8 @@
     const spots = t.spots.map((sp) => {
       const tok = at[sp.id], pos = `style="left:${Number(sp.x)}%;top:${Number(sp.y)}%"`;
       const inner = tok ? jyTokHtml(tok, opts.ghost ? "ghost" : "") : "";
-      const label = `<i>${esc(sp.short)}</i>`;
+      const key = c.key === sp.id ? `<u class="jy-key" aria-hidden="true">${JY_KEY}</u>` : "";
+      const label = `${key}<i>${esc(sp.short)}</i>`;
       if (!opts.live) return `<span class="jy-spot${tok ? " has" : ""}" ${pos}>${inner}${label}</span>`;
       return `<button type="button" class="jy-spot${tok ? " has" : ""}${opts.hand ? " can" : ""}" ${pos} data-act="jy-spot" data-spot="${esc(sp.id)}" aria-label="${esc(sp.name)}${tok ? `：${esc(tok.name)}` : ""}">${inner}${label}</button>`;
     }).join("");
@@ -164,7 +170,7 @@
     const sel = men.find((x) => x.id === st.who);
     let shown, opts;
     if (mode === "done") {
-      shown = t.forms[c.record.road]; opts = { stamp: true, plate: JY_FORM_FINAL.replace("{host}", c.host) };
+      shown = c.record.form || t.forms[c.record.road]; opts = { stamp: true, plate: JY_FORM_FINAL.replace("{host}", c.host) }; // 有人擺陣：定下的是合起來的那一陣；沒人擺：主公自己的布置
     } else if (sel && sel.road) {
       shown = t.forms[sel.road]; opts = { ghost: true, plate: JY_FORM_OF.replace("{who}", sel.name) };
     } else if (mode === "live") {
@@ -207,8 +213,11 @@
     const read = hand ? JY_T_PLACE.replace("{token}", hand.name)
       : !n ? JY_T_PICK
       : `${t.tokens.filter((k) => st.placed[k.id]).map((k) => JY_T_AT.replace("{token}", k.name).replace("{spot}", spotName(st.placed[k.id]))).join("、")}。`;
-    const verdict = !hand && road ? `<p class="jy-read-road">${esc(JY_T_READ.replace("{road}", jyRoadName(c, road))).replace(`「${esc(jyRoadName(c, road))}」`, `<strong>${esc(jyRoadName(c, road))}</strong>`)}</p>` : "";
+    const keyHeld = c.key && Object.keys(st.placed).some((k) => st.placed[k] === c.key);
+    const keyLine = !c.key || hand || !n ? "" : keyHeld ? JY_T_KEY_ON : JY_T_KEY_OFF.replace("{spot}", spotName(c.key));
+    const verdict = !hand && road ? `<p class="jy-read-road">${esc(JY_T_READ.replace("{road}", jyRoadName(c, road))).replace(`「${esc(jyRoadName(c, road))}」`, `<strong>${esc(jyRoadName(c, road))}</strong>`)}${keyLine ? `<span class="jy-read-key${keyHeld ? " on" : ""}">${esc(keyLine)}</span>` : ""}</p>` : "";
     return `<section class="jy-box" data-side="${esc(c.host_id)}"><header><h4>${esc(t.hand)}</h4>${n ? `<button type="button" class="jy-clear" data-act="jy-clear">${JY_T_CLEAR}</button>` : ""}</header>
+        ${c.scout ? `<p class="jy-scout">${esc(c.scout)}</p>` : ""}
         <p class="jy-read">${esc(read)}</p>${verdict}
         <form id="jy-speak" class="jy-form"><input id="jy-text" name="text" maxlength="${Number(c.chars) || 60}" placeholder="${esc(JY_TEXT_PH)}" autocomplete="off" value="${esc(st.text || "")}"><button class="btn" type="submit">${JY_OWN_GO}</button></form>
         ${none ? `<button class="btn jy-skip" data-act="choose" data-id="junyi:none">${esc(c.none_label)}</button>` : ""}

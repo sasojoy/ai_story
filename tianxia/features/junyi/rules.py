@@ -88,7 +88,7 @@ def form_text(placed: dict[str, str]) -> str:
 
 def form_road(table: dict, placed: dict[str, str], roads: list[str]) -> str:
     """這一陣是哪一路的打法：兵符落在哪一路的位置上最多；一樣多看主力（anchor）落在哪，主力沒擺或不在裡面照內容的先後。
-    擺的陣只算主張（跟說一句一樣歸到三路之一），不改那一仗怎麼打。"""
+    陣先歸到三路之一（跟說一句一樣算主張）；散會定下的那一陣再照 form_hits 影響那一仗（Joy 2026-12-02）。"""
     spot_road = {s["id"]: s["road"] for s in table.get("spots", [])}
     count = {r: 0 for r in roads}
     for spot in placed.values():
@@ -100,3 +100,43 @@ def form_road(table: dict, placed: dict[str, str], roads: list[str]) -> str:
     top = [r for r in roads if count[r] == best]
     anchor = spot_road.get(placed.get(table.get("anchor", ""), ""))
     return anchor if anchor in top else top[0]
+
+
+# ── 定下的那一陣影響那一仗（Joy 2026-12-02「擺的陣不影響的話 現在有其他意義嗎 沒有的話就應該做好啊」）──
+
+HITS = ("main", "wing", "key")  # 主力用在定的那一路上、那一路上有兩枚相應、要害有兵
+
+
+def key_spot(table: dict, seed: str) -> str:
+    """這一場的要害是桌上哪一個位置：照種子（會、陣營、天機）挑，一季一樣、換季會換。桌上沒有位置是空的。"""
+    spots = [s["id"] for s in table.get("spots", [])]
+    return spots[_order(seed, "要害") % len(spots)] if spots else ""
+
+
+def merge_forms(table: dict, rows: list[tuple[dict[str, str], float]], seed: str) -> dict[str, str]:
+    """主張定的那一路的人各擺了一陣（陣, 份量）→ 定下的那一陣：每一枚兵符落在份量最重的位置（一樣重照種子雜湊），
+    主力先挑、位置被佔了挑下一個；沒有人擺過的兵符不上桌。沒有人擺陣是空的。"""
+    order = [t["id"] for t in table.get("tokens", [])]
+    anchor = table.get("anchor", "")
+    order.sort(key=lambda k: k != anchor)
+    out: dict[str, str] = {}
+    for tok in order:
+        votes: dict[str, float] = {}
+        for placed, weight in rows:
+            if tok in placed:
+                votes[placed[tok]] = votes.get(placed[tok], 0.0) + float(weight)
+        ranked = sorted(votes, key=lambda sp: (-votes[sp], _order(seed, f"{tok}@{sp}")))
+        spot = next((sp for sp in ranked if sp not in out.values()), None)
+        if spot is not None:
+            out[tok] = spot
+    return out
+
+
+def form_hits(table: dict, placed: dict[str, str], road: str, key: str) -> list[str]:
+    """定下的那一陣中了幾條（HITS 的子集，照 HITS 的先後）：
+    main 主力（anchor）落在定的那一路的位置上；wing 那一路上有兩枚（一枚孤軍不算相應）；key 這一場的要害有兵。"""
+    spot_road = {s["id"]: s["road"] for s in table.get("spots", [])}
+    anchor = table.get("anchor", "")
+    on_road = [tok for tok, sp in placed.items() if spot_road.get(sp) == road]
+    hit = {"main": anchor in on_road, "wing": len(on_road) >= 2, "key": bool(key) and key in placed.values()}
+    return [h for h in HITS if hit[h]]

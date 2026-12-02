@@ -19,3 +19,6 @@ class JunyiTuning(BaseModel):
     names_max: int = 3  # 議事錄點名幾位
     speak_max: int = 60  # 自己獻策最多幾個字
     speak_budget_seconds: float = 40.0  # 獻策那一句等模型最久幾秒（從開單算起）；等不到照關鍵字歸
+    # 定下的那一陣影響那一仗（Joy 2026-12-02）：三條全中時替這一邊在那件大事的章回帳上加多少份量（中幾條給幾分之幾）。
+    # 走 WorldState.chapter_weights：擲骰的大事最多動 jianfa.chapter_roll_cap、決戰起點最多挪 chapter_edge_cap，越多越慢。0＝不影響
+    form_beat_weight: float = 4.0
