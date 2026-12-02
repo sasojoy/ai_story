@@ -1640,13 +1640,66 @@ def test_the_yw_verdict_flow_reads_the_verdict_back_before_the_pictures():
 # 沒有歷史人物跟人走）收進去的是玩家到不了的畫面，PM 靠 facts.mate_closed 看那一行。第 285 批那條斷言拿掉之後這段接線沒人守
 # （AW 紀錄 nit）。flow 要瀏覽器、沒有假的 c，照讀 main.mjs 原文的做法：壓空白後守 stage.mate 的 why=w 被接住、接著那一句 if
 # 把 startsWith("closed ") 寫成 facts.mate_closed。三樣不在同一個 if 裡（stage.mate 在 c.py 那一行），照程式守先後
+def _strip_js_comments(text):
+    """第 308 批：拿掉 JS 的註解再比（AX 審查：708 行前面加 `// ` 舊的比法照樣綠）。一個字一個字掃，記著現在在不在字串裡
+    （'、"、` 三種，反斜線跳過下一個字）：字串外的 `/*…*/` 換成同樣多的換行，字串外的 `//` 拿掉到行尾；字串裡的 `//`、`/*` 不算註。
+    不認正規表示式字面值與樣板字串裡 `${…}` 的巢狀（main.mjs practice2 那一段兩句錨點都沒有 `//`，用不到）。"""
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in "'\"`":
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("\n" * text.count("\n", i, end))
+            i = end
+            continue
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _mate_closed_after_mate(text):
+    """main.mjs 的原文 → practice2 裡（註解拿掉之後）有沒有先問 stage.mate、再把 closed 記成 mate_closed。"""
+    text = _strip_js_comments(text.replace("\r\n", "\n"))
+    flow = next((f for f in re.split(r'\n    \["', text) if f.startswith('practice2"')), "")
+    flat = re.sub(r"\s+", " ", flow)
+    mate = flat.find("const [mateId, mateWhy] = (await c.py(\"w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]\"))")
+    closed = flat.find('if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;')
+    return 0 <= mate < closed
+
+
 def test_main_practice2_still_raises_mate_closed():
     text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
-    flow = next(f for f in re.split(r'\n    \["', text) if f.startswith('practice2"'))
-    flat = re.sub(r"\s+", " ", flow)
-    mate = flat.index("const [mateId, mateWhy] = (await c.py(\"w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]\"))")
-    closed = flat.index('if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;')
-    assert mate < closed
+    assert _mate_closed_after_mate(text)
+    lines = text.split("\n")
+    at = next(i for i, l in enumerate(lines) if 'some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;' in l)
+    mate_at = next(i for i, l in enumerate(lines) if "const [mateId, mateWhy] = (await c.py(" in l)
+    assert mate_at < at
+    commented = lines[:at] + ["// " + lines[at]] + lines[at + 1:]
+    boxed = lines[:at] + ["/* " + lines[at] + " */"] + lines[at + 1:]
+    gone = lines[:at] + lines[at + 1:]
+    moved = lines[:mate_at] + [lines[at]] + lines[mate_at:at] + lines[at + 1:]
+    for name, bad in (("commented", commented), ("boxed", boxed), ("gone", gone), ("moved", moved)):
+        assert not _mate_closed_after_mate("\n".join(bad)), name
 
 
 # 第 299 批：zm 回合（門派四門，Joy #349）。回合在、flow 檔在、站的四樣在這一份程式裡找得到；不是 --new 的回合（ROUND_PACKAGE 不加，
