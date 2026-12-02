@@ -440,19 +440,25 @@ export const flows = [
     await c.leave();
     const rest = await hoursTo(c, "verdict_hours");
     c.log("ff", rest, (await c.api("admin", "/api/do/fast_forward", { hours: rest })).status);
+    // batch 298: the cap set above in memory must still make the verdict. Read 沈浪's card back first: no verdict (a renamed or no longer
+    // read field leaves the scenes the same on both sides) is one line, and the four pictures that stand on it are not taken
+    const kind = verdictKind(((await c.api("p1", "/api/yiwen/book")).json || {}).tales, a.tid);
+    if (kind !== "out") c.report.steps.push(`yw: verdict not out (${kind}), the dot, the book and the verdict not shot`);
     await c.asPlayer("p1");
     await c.load("/");
     await quietNews(c);
     await shutTrip(c);
-    if (!(await doorOf(c))) return;
-    await c.shoot("yw_book_dot", { who: "p1" });
-    if (!(await bookOpen(c))) return;
-    await c.shoot("yw_book_done", { who: "p1" });
-    if (!(await taleOpen(c, a.tid))) return;
-    await c.shoot("yw_book_verdict", { who: "p1" });
-    await bookClose(c);
-    await c.load("/");
-    if (await doorOf(c)) await c.shoot("yw_book_dot_off", { who: "p1" });
+    if (kind === "out") await (async () => {
+      if (!(await doorOf(c))) return;
+      await c.shoot("yw_book_dot", { who: "p1" });
+      if (!(await bookOpen(c))) return;
+      await c.shoot("yw_book_done", { who: "p1" });
+      if (!(await taleOpen(c, a.tid))) return;
+      await c.shoot("yw_book_verdict", { who: "p1" });
+      await bookClose(c);
+      await c.load("/");
+      if (await doorOf(c)) await c.shoot("yw_book_dot_off", { who: "p1" });
+    })();
     // the admin takes 新人甲's tale down: the book keeps its title only
     const b = (await c.api("p1", "/api/yiwen/book")).json;
     const other = ((b && b.tales) || []).find((x) => Number(x.tid) !== a.tid);
@@ -463,7 +469,183 @@ export const flows = [
     if (await doorOf(c) && await bookOpen(c)) await c.shoot("yw_book_removed", { who: "p1" });
     await bookClose(c);
   }],
+  // batch 298: what the round did not shoot, after the last old scene (the scenes are numbered in order: new ones only at the end).
+  // Every step is read back; one that did not happen is a line in the steps and its picture is not taken
+  ["seekask", async (c) => {
+    // the 萬寶閣's ask over the 尋異符 (web/mall.js mallAsk): which ware and what it costs, in the first picture; 再想想, nothing bought
+    await c.leave();
+    const before = await seekHave(c, "p1");
+    await c.asPlayer("p1");
+    await c.load("/");
+    await quietNews(c);
+    await shutTrip(c);
+    const WARE = '[data-act="mall-pick"][data-id="yiwen_seek_1"]';
+    const open = async () => { await c.load("/"); await c.click(ACT("mall-open")); };
+    await open();
+    const cats = (await c.ev(`[...document.querySelectorAll('[data-act="wb-cat"]')].map((e) => e.dataset.cat)`)) || [];
+    let found = false;
+    for (const k of cats) {
+      await open();
+      await c.click(`[data-act="wb-cat"][data-cat="${k}"]`);
+      if (await c.ev(`!!document.querySelector(${JSON.stringify(WARE)})`)) { found = true; break; }
+    }
+    if (!found) { c.report.steps.push("yw: seekask: no 尋異符 on sale"); return; }
+    if (await c.click(WARE) !== "ok") { c.report.steps.push("yw: seekask: the ware did not take the click"); return; }
+    const NO = '.ask [data-act="ask-no"]';
+    if (!(await until(c, `!!document.querySelector(${JSON.stringify(NO)})`))) return;
+    await c.shoot("yw_mall_seek_ask", { who: "p1" });
+    await c.click(NO, { wait: 600 });
+    const after = await seekHave(c, "p1");
+    if (after !== before) c.report.steps.push(`yw: seekask: 尋異符 in hand ${before} -> ${after}`);
+  }],
+  ["omen", async (c) => {
+    // the 眾說 seal on a card (complete, no verdict yet, this season, the one looking walked none: web/yiwen.js YW_PENDING) and a verdict
+    // with an omen. Every act here is a stand-in: the cap is the whole path again, set here (not left to the verdict flow's order).
+    // omen_min_steps is 2 for this flow only (in memory, put back in finally): two who joined the 官軍 walk one path to its end (the
+    // margin, omen_margin 2, is two footprints of one side), and this round has five accounts, not the five footprints it asks for
+    await c.leave();
+    const old = await c.py(`from tianxia.features.yiwen import rules as R
+t = content.config.yiwen
+t.fallback_max_per_path = R.DEPTH
+out = t.omen_min_steps`);
+    if (typeof old !== "number") { c.report.steps.push(`yw: omen: no omen_min_steps (${JSON.stringify(old)})`); return; }
+    try {
+      await c.py("content.config.yiwen.omen_min_steps = 2; out = 1");
+      await omenWalk(c);
+    } finally {
+      await c.py(`content.config.yiwen.omen_min_steps = ${old}; out = 1`);
+    }
+  }],
+  ["past", async (c) => {
+    // last of the round: the season ends and the next opens; the book has the row of past seasons at its top
+    await c.leave();
+    c.log("end", (await c.api("admin", "/api/do/end_season", {})).status);
+    for (const w of ["p1", "admin"]) await c.api(w, "/api/main");
+    c.log("next", (await c.api("admin", "/api/do/next_season", {})).status);
+    for (const w of ["p1", "admin"]) await c.api(w, "/api/main");
+    const b = (await c.api("p1", "/api/yiwen/book")).json;
+    const past = (b && b.past) || [], brief = (b && b.past_brief) || [];
+    if (!past.length || !brief.length) { c.report.steps.push(`yw: past: no past season in the book (${past.length}, ${brief.length})`); return; }
+    await c.asPlayer("p1");
+    await c.load("/");
+    await quietNews(c);
+    await shutTrip(c);
+    if (!(await doorOf(c))) { c.report.steps.push("yw: past: no door to the book"); return; }
+    if (await bookOpen(c)) await c.shoot("yw_book_past", { who: "p1" });
+    await bookClose(c);
+  }],
 ];
+
+// ---- batch 298 tail ----
+const mainOf = async (c, who) => (await c.api(who, "/api/main")).json || {};
+const seekHave = async (c, who) => { const s = ((await mainOf(c, who)).yiwen || {}).seek; return s ? Number(s.have) : 0; };
+const cardOf = async (c, who) => ((await mainOf(c, who)).yiwen || {}).card || null;
+// a tale held on the menu (met, or walked to its close) put down the way the menu does
+async function putDown(c, who) {
+  if (await cardOf(c, who)) c.log(who, "drop", (await c.api(who, "/api/choose", { id: "yiwen:drop" })).status);
+  return !(await cardOf(c, who));
+}
+// one stretch out from here (the wheel's /api/do/outing {n: 1}, as pending does for 新人乙); the card it brings, or null
+async function outOnce(c, who, name, loc) {
+  await endTrip(c, who);
+  if (!(await putDown(c, who))) { c.report.steps.push(`yw: omen: ${who} still holds a tale`); return null; }
+  await place(c, name, loc);
+  const went = await c.api(who, "/api/do/outing", { n: 1 });
+  c.log(who, "out", went.status);
+  const m = await mainOf(c, who);
+  const card = (m.yiwen || {}).card || null;
+  if (!card) {
+    // why not, for the plan: what the stretch said, the menu, and the season's state of the tales
+    const ids = (m.options || []).map((o) => `${o.id}${o.enabled === false ? "!" : ""}`);
+    const why = await c.py(`from tianxia.features.yiwen import rules as R
+w = world.get_season()
+p = chars.load('${name}').player
+y = w.yiwen
+out = [round(R.season_clock(w, content) / R.DAY, 2), content.config.yiwen.discover_until_day, len(y.taken) if y else 0, y.free_day if y else None, y.free_today if y else None, p.yiwen.free_found if p.yiwen else None, p.stamina, p.faction]`);
+    c.report.steps.push(`yw: omen: ${who} out ${went.status} met none: ${JSON.stringify(went.json && went.json.message).slice(0, 200)} options ${JSON.stringify(ids).slice(0, 300)} state ${JSON.stringify(why)}`);
+  }
+  return card;
+}
+// the three steps by the first sign (pick 0), the card read before each (the same tale, as the sb track's steps); the card at the end
+async function walkThrough(c, who) {
+  let card = await cardOf(c, who);
+  for (let i = 0; i < 3 && card && !card.done; i++) {
+    const was = [card.tale, card.node];
+    const r = await c.api(who, "/api/do/yiwen_step", { tale: card.tale, opening: card.opening, node: card.node, pick: 0 });
+    card = await cardOf(c, who);
+    if (!card || (card.tale === was[0] && card.node === was[1])) c.report.steps.push(`yw: ${who} step did not go on (${r.status}): ${JSON.stringify(r.json && r.json.message !== undefined ? r.json.message : r.json).slice(0, 300)} card ${JSON.stringify(card && [card.tale, card.node, card.done, card.mark, card.opening, (card.choices || []).map((x) => x.state)])}`);
+  }
+  return card;
+}
+const cancelBattles = async (c) => { for (let i = 0; i < 4; i++) c.log("cancel", (await c.api("admin", "/api/do/cancel_battle", {})).status); };
+async function omenWalk(c) {
+  // 白飛 and 新人甲 join the 官軍 at 宛城 (one of its join_at), the way rich does in common.mjs
+  for (const [w, name] of [["p2", "白飛"], ["p3", "新人甲"]]) {
+    await endTrip(c, w);
+    await putDown(c, w);
+    await place(c, name, "wan_city");
+    await c.api(w, "/api/choose", { id: "faction:guan" });
+    await c.api(w, "/api/choose", { id: "faction:confirm" });
+  }
+  const sides = await c.py("out = [chars.load('白飛').player.faction, chars.load('新人甲').player.faction]");
+  if (!Array.isArray(sides) || sides.some((x) => x !== "guan")) { c.report.steps.push(`yw: omen: not both in the 官軍 ${JSON.stringify(sides)}`); return; }
+  // the clock has moved days since the start: a battle under way takes the menu of every one of the 官軍 (battle:join_late only, so
+  // no stretch out). The admin calls it off, as main and v do before pages a battle would cover
+  await cancelBattles(c);
+  const tids = new Set((((await c.api("p2", "/api/yiwen/book")).json || {}).tales || []).map((x) => Number(x.tid)));
+  // not with a 尋異符: a tale found with one has its first act only when the storyteller writes it (yiwen actions.apply_step paid_retry),
+  // and the model is the dead port here. 白飛 has found none of her own (free_per_player); one free find a server day (新人乙 had
+  // today's in pending), so the day turns first. Deep in the hills nothing is left to walk again, so the roll finds (discover_chance 1.0)
+  await nextDay(c);
+  const met = await outOnce(c, "p2", "白飛", "deep_mountain");
+  if (!met || met.mark !== "first") { c.report.steps.push(`yw: omen: 白飛 met no new tale (${met ? met.mark : "none"})`); return; }
+  const end = await walkThrough(c, "p2");
+  const tid = end ? Number(end.tale) : 0;
+  if (!end || !end.done || !tid || tids.has(tid)) { c.report.steps.push(`yw: omen: 白飛 did not walk a new tale to its end (${tid}, ${!!(end && end.done)})`); return; }
+  await putDown(c, "p2");
+  // 新人甲 there: the walk-again roll first (rewalk_chance 1.0 in this round), and this is the one tale here she has not finished
+  const trail = await outOnce(c, "p3", "新人甲", "deep_mountain");
+  if (!trail || Number(trail.tale) !== tid) { c.report.steps.push(`yw: omen: 新人甲 did not meet the tale again (${trail ? trail.tale : "none"})`); return; }
+  const end3 = await walkThrough(c, "p3");
+  if (!end3 || !end3.done) { c.report.steps.push("yw: omen: 新人甲 did not walk to the end"); return; }
+  await putDown(c, "p3");
+  const cardIn = async (who) => ((((await c.api(who, "/api/yiwen/book")).json || {}).tales || []).find((x) => Number(x.tid) === tid)) || null;
+  const seen = await cardIn("admin");
+  if (seen && seen.complete && !seen.verdict && !seen.mine && Number(seen.walkers) >= 2) {
+    await c.asPlayer("admin");
+    await c.load("/");
+    await quietNews(c);
+    await shutTrip(c);
+    if (await doorOf(c) && await bookOpen(c)) await c.shoot("yw_book_zhongshuo", { who: "admin" });
+    await bookClose(c);
+  } else c.report.steps.push(`yw: omen: the card is not 眾說 for the admin ${JSON.stringify(seen && [seen.complete, !!seen.verdict, seen.mine, seen.walkers])}`);
+  await c.leave();
+  const hours = await hoursTo(c, "verdict_hours");
+  c.log("ff", hours, (await c.api("admin", "/api/do/fast_forward", { hours })).status);
+  await cancelBattles(c);
+  const done = await cardIn("p2");
+  const kind = verdictKind(done ? [done] : [], tid);
+  if (kind !== "out" || !done.omen) { c.report.steps.push(`yw: omen: no verdict with an omen (${kind}, ${!!(done && done.omen)})`); return; }
+  await c.asPlayer("p2");
+  await c.load("/");
+  await quietNews(c);
+  await shutTrip(c);
+  if (await doorOf(c) && await bookOpen(c) && await taleOpen(c, tid)) await c.shoot("yw_book_omen", { who: "p2" });
+  await bookClose(c);
+}
+
+// ---- batch 298 helpers ----
+// what a card in /api/yiwen/book says about its verdict (tianxia/features/yiwen/actions.py book): out (the frame's words), none (settled
+// with no verdict), pending (the time is not up), removed, missing (no such card), empty (anything else)
+function verdictKind(tales, tid) {
+  const t = (tales || []).find((x) => Number(x.tid) === Number(tid));
+  if (!t) return "missing";
+  if (typeof t.verdict === "string" && t.verdict.trim()) return "out";
+  if (t.removed) return "removed";
+  if (t.none) return "none";
+  if (t.pending) return "pending";
+  return "empty";
+}
 
 // ---- batch 292 helpers ----
 // a trip stopped on its card that may go on (main.outing.trip.can_go): go on the way the page does (/api/do/outing with no n), until it

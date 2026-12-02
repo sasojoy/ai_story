@@ -81,7 +81,7 @@ async function py(code) {
 // leaves Page.captureScreenshot unanswered. The flag's own rounding (the z round's admin tab pills, 127-131 px, 2 levels) is
 // noise.py lcd-off-blend: at most 3 levels a channel, DOM and styles the same. Both sides of a walk run this one driver, so both have it.
 // Batch 277 brings it back (reverts 7600d20f3) with 1280 styles dumped on every scene (shootWindow), so "styles the same" is shown there.
-const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--disable-lcd-text", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--disable-lcd-text", "--host-resolver-rules=MAP *.xsolla.com ~NOTFOUND", "about:blank"], { stdio: "ignore" }); // batch 297: the pay page never resolves
 let ws, seq = 0, sceneNow = "(start)";
 const pending = new Map();
 const report = { label, round: ROUND, facts: {}, console: [], exceptions: [], http: [], failed: [], statics: {}, scenes: {}, steps: [], apiCalls: [], pyErrors: [] };
@@ -116,6 +116,13 @@ async function connect() {
     }
     if (d.method === "Network.loadingFailed" && !p.canceled) report.failed.push(`${sceneNow}: ${p.errorText} ${p.type}`);
     if (d.method === "Fetch.requestPaused") { // nothing leaves this machine: the web fonts come back empty
+      // batch 297: the 儲值 page moves the whole page to Xsolla's pay page (web/topup.js topupSubmit). That move fails here, so the page
+      // stays where it was and nothing is fetched; the host-resolver rule below is the second wall.
+      if (/(^|\.)xsolla\.com$/.test((() => { try { return new URL(p.request.url).hostname; } catch (e) { return ""; } })())) {
+        report.steps.push(`${sceneNow} xsolla blocked`);
+        cdp("Fetch.failRequest", { requestId: p.requestId, errorReason: "Aborted" }).catch(() => {});
+        return;
+      }
       const css = /\.googleapis\.com|\.gstatic\.com/.test(p.request.url);
       cdp("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: css ? "text/css" : "font/woff2" }, { name: "Access-Control-Allow-Origin", value: "*" }], body: "" }).catch(() => {});
     }
@@ -560,7 +567,7 @@ try {
   await connect();
   for (const d of ["Page", "Runtime", "Log", "Network", "Profiler"]) await cdp(`${d}.enable`);
   await cdp("Profiler.startPreciseCoverage", { callCount: false, detailed: false });
-  await cdp("Fetch.enable", { patterns: [{ urlPattern: "*fonts.googleapis.com*" }, { urlPattern: "*fonts.gstatic.com*" }] });
+  await cdp("Fetch.enable", { patterns: [{ urlPattern: "*fonts.googleapis.com*" }, { urlPattern: "*fonts.gstatic.com*" }, { urlPattern: "*xsolla.com*" }] }); // batch 297: the last one fails
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: freeze({ mask: !process.env.QA_NO_MASK }) });
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: IMG_LOADS_WATCH }); // batch 282: what schemeFlush asks
   await setView(VIEWS[0], 1);
