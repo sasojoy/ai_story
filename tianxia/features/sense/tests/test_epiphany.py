@@ -526,3 +526,127 @@ def test_the_demon_card_carries_the_fight_so_the_page_can_go_straight_to_it():
     stage = next(c for c in cards if c["kind"] == "stage")
     assert stage["go"] == {"id": f"{storyline.OPTION}:{line}", "label": epiphany.DEMON_HINT}
     assert all("go" not in c for c in cards if c["kind"] != "stage")
+
+
+# ── 讀起來接得上（Joy 2026-12-02「選到最後選完 果就直接出現我最後的選項…如果不是我經歷過，誰知道到底是發生什麼事」）──
+
+
+def _line_texts(msgs) -> str:
+    return "\n".join(m for m in msgs if m)
+
+
+@pytest.mark.parametrize("trial", sorted(epiphany.TRIALS))
+def test_every_answer_gets_a_reply_and_the_last_one_says_what_happens_next(trial):
+    """以前每一答只回「▸ 答案」，答完心中之形整段就停在那個答案上。現在每一答都有回應；答完最後一題有收尾：
+    那個形是什麼樣子、接下來要做哪一件事（照這一次的小試）、做完心魔會來。不准再只剩那個答案。"""
+    game = _game()
+    s = game.state
+    _begin(game, trial)
+    line = next(iter(s.player.storylines))
+    for i in range(epiphany.ASKED + 1):
+        msgs = game.choose(f"{storyline.OPTION}:{line}:a2")
+        assert msgs[0].startswith("▸ ") and len(msgs) >= 2 and msgs[1] and not msgs[1].startswith("▸")
+    shape = epiphany.SHAPE_ANSWERS[epiphany.SHAPES[2]]
+    assert msgs[0] == f"▸ {shape}"
+    tail = _line_texts(msgs[1:])
+    assert epiphany.SHAPE_LINES[epiphany.SHAPES[2]] in tail and shape in tail
+    todo = epiphany.TRIAL_TODO[trial].split("{")[0]
+    assert todo in tail and "心魔" in tail
+    assert s.player.storylines[line].stage == "trial" or s.player.storylines[line].go == "trial"
+
+
+def test_the_scene_card_leads_into_each_question():
+    """走一趟停下來時卡上只畫場景卡（m.scene）：第一題上面要有開場，之後每一題上面是上一答的回應，問心中之形之前換一種問法。"""
+    game = _game()
+    s, c = game.state, game.content
+    _begin(game)
+    line = next(iter(s.player.storylines))
+    from tianxia.features.story import actions as story_actions
+    scene = story_actions.scene(game)
+    assert epiphany.INTRO in scene and epiphany.ASK_OPEN in scene
+    game.choose(f"{storyline.OPTION}:{line}:a0")  # 第一個答案都是「攻」
+    stage = storyline.definition(c, s.player.storylines[line]).stage("ask")
+    scene = story_actions.scene(game)
+    assert epiphany.REPLIES["攻"][0] in scene and stage.questions[1].text in scene
+    game.choose(f"{storyline.OPTION}:{line}:a0")
+    game.choose(f"{storyline.OPTION}:{line}:a0")
+    scene = story_actions.scene(game)
+    assert epiphany.SHAPE_LEAD in scene and epiphany.SHAPE_QUESTION in scene
+
+
+def test_a_line_answered_before_this_change_does_not_break():
+    """更新前就答到一半的線（said 裡沒有答案）：場景卡不硬接回應，答下去照常有收尾、心魔過了照常取名。"""
+    game = _game()
+    s, c = game.state, game.content
+    _begin(game)
+    line = next(iter(s.player.storylines))
+    game.choose(f"{storyline.OPTION}:{line}:a0")
+    del s.player.storylines[line].said[1:]  # 像舊程式答的：只記了在哪裡悟的
+    from tianxia.features.story import actions as story_actions
+    scene = story_actions.scene(game)
+    assert epiphany.REPLIES["攻"][0] not in scene and "**特殊頓悟**" in scene
+    for _ in range(epiphany.ASKED):
+        game.choose(f"{storyline.OPTION}:{line}:a0")
+    s.world.time += day_seconds(c, s.world)
+    game._story_tick()
+    with _win():
+        msgs = game.choose(f"{storyline.OPTION}:{line}")
+    game._story_tick()
+    assert s.player.god_naming is not None
+    assert any(m.startswith("你悟到的這一境") for m in msgs)
+
+
+def test_the_demon_card_says_the_trial_is_done_first():
+    """小試做完是靜悄悄的（江湖紀錄一行都沒有）：心魔那一張卡第一句先交代小試做完了，再看見心魔、說明贏了才算。
+    進行中的線（卡的字存在存檔裡的舊那一句）讀出來也是新的。"""
+    for trial in epiphany.TRIALS:
+        game = _game()
+        s, c = game.state, game.content
+        _begin(game, trial)
+        progress = next(iter(s.player.storylines.values()))
+        card = storyline.definition(c, progress).stage("demon").card
+        assert card.startswith(epiphany.TRIAL_DONE[trial].split("{")[0]) and epiphany.DEMON_CARD in card
+    old = progress.custom.model_copy(deep=True)
+    old.stages[2] = old.stages[2].model_copy(update={"card": "你在心裡看見了一個人，跟你一模一樣，朝你走過來。"})
+    progress.custom = old
+    assert storyline.definition(c, progress).stage("demon").card.endswith(epiphany.DEMON_CARD)
+
+
+def test_beating_the_demon_says_what_you_realized():
+    """心魔過了：回話、取名那一張場景、「此事已了」的卡都寫悟到了什麼（像心中的哪一個形、屬什麼、什麼路數、用在招裡怎樣），
+    不再只有「心魔散去」一句。取了名再說它收在哪、怎麼用。"""
+    game = _game()
+    s, c = game.state, game.content
+    line = _through_demon(game)
+    naming = s.player.god_naming
+    god = next(g for g in c.traits.god if g.id == naming.god)
+    shape = epiphany.SHAPE_ANSWERS[epiphany.SHAPES[0]]  # _answer_all 全選第一個：心中之形是剛
+    recap = epiphany.recap_text(god, shape)
+    assert shape in recap and god.attribute in recap and god.desc in recap
+    (card,) = [x for x in s.player.story_cards if x.kind == "end" and x.line == line]
+    assert epiphany.DONE_TEXT in card.text and recap in card.text
+    assert recap in epiphany.scene_text(s, c)
+    assert any("——" in a for a in naming.answers)  # 取名的線索有答了什麼
+    _think(game)
+    msgs = game.choose(f"{epiphany.OPTION}:0")
+    assert epiphany.GOT_USE in msgs
+
+
+def test_the_whole_story_reads_through_without_a_bare_answer_at_the_end():
+    """從頭到尾每一步回給玩家的話接起來讀：答完不會只剩一個答案，心魔過了有悟到什麼，取了名有怎麼用。"""
+    game = _game()
+    s, c = game.state, game.content
+    said = _begin(game)
+    line = next(iter(s.player.storylines))
+    for _ in range(epiphany.ASKED + 1):
+        said += game.choose(f"{storyline.OPTION}:{line}:a1")
+    assert not said[-1].startswith("▸")
+    s.world.time += day_seconds(c, s.world)
+    game._story_tick()
+    with _win():
+        said += game.choose(f"{storyline.OPTION}:{line}")
+    _think(game)
+    said += game.choose(f"{epiphany.OPTION}:0")
+    text = _line_texts(said)
+    for piece in (epiphany.INTRO, epiphany.ASK_OPEN, epiphany.DONE_TEXT, "你悟到的這一境", epiphany.GOT_USE):
+        assert piece in text

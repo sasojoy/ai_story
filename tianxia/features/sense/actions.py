@@ -63,7 +63,7 @@ def epiphany_begin(ctx: Game, method: str, place: str) -> list[str]:
     s.player.sensing = None
     line = story_base.definition(c, progress)
     ctx._outcome(journal.event_marker(epiphany.TITLE, True), f"✦ {epiphany.TITLE}")
-    return [f"✦ {epiphany.TITLE}", line.intro, f"【{line.title}】"] + story_base.open_quiz(s, c, progress)
+    return [f"✦ {epiphany.TITLE}", line.intro, epiphany.ASK_OPEN, f"【{line.title}】"] + story_base.open_quiz(s, c, progress)
 
 
 def epiphany_name(ctx: Game, arg: str, text: str | None) -> list[str]:

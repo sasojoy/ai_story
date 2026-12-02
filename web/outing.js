@@ -38,6 +38,7 @@
   const OUTING_WAIT = "路上碰到要選的事。";
   const OUTING_AFTER = "果";
   const OUTING_AFTER_HOLD = 5000; // 「果」寫出來之後停多久才接著走（毫秒）；Joy 2026-11-05「兩秒太短…提高到5秒」，要快的人點畫面就走
+  const OUTING_AFTER_PER_CHAR = 90; // 字長的「果」多停（頓悟答完的收尾一百多字，5 秒讀不完就被帶走了；Joy 2026-12-02）
   const OUTING_GO_ON = "接著走 ›";
   const OUTING_CLOSE = "收起";
   const OUTING_AGAIN = "再走一趟";
@@ -165,7 +166,7 @@
     if (OW.open && (OW.cur || OW.tasks.length)) return; // 還在演
     if (OW.waitKey && (trip.end || trip.can_go)) {
       outingAfter();
-      OW.hold = Date.now() + (OW.turbo ? 300 : OUTING_AFTER_HOLD);
+      OW.hold = Date.now() + (OW.turbo ? 300 : outingHoldMs(OW.result));
       if (!trip.end) outingFoot(); // 選項馬上換成果那一則（走完了的那一則照舊進結算卡）
     }
     if (trip.end) { OW.away = false; outingOpen(); return; }
@@ -177,6 +178,12 @@
     OW.going = true;
     OW.away = false;
     outingGo(0).finally(() => { OW.going = false; });
+  }
+
+  // 「果」停多久：至少 OUTING_AFTER_HOLD，字長的照字數多停（一個字 OUTING_AFTER_PER_CHAR 毫秒），讀完了才自己走；要快的人照舊點一下就走
+  function outingHoldMs(r) {
+    const n = r && r.text ? r.text.length : 0;
+    return Math.max(OUTING_AFTER_HOLD, n * OUTING_AFTER_PER_CHAR);
   }
 
   // 點畫面一下就接著走（Joy 2026-11-03「選完都要等 3～5 秒」：伺服器只花 0.1 秒，等的是「果」停的 5 秒與走到下一站的動畫）：
@@ -205,8 +212,8 @@
     tmp.innerHTML = S.main.now || "";
     const seen = new Set([...document.querySelectorAll("#outing-pop .outing-line")].map((x) => x.textContent));
     const lines = [...tmp.querySelectorAll(".tx-line")].map((x) => x.textContent.trim()).filter((t) => t && ![...seen].some((x) => x.includes(t)));
-    const now = (lines.length ? lines.join(" ") : tmp.textContent).replace(/\s+/g, " ").trim();
-    const text = now.length > 80 ? `${now.slice(0, 80)}……` : now;
+    // 不切字：以前超過 80 字就截掉後半、補兩個刪節號，長一點的結果（頓悟答完的收尾、奇事的後續）斷在半句上（Joy 2026-12-02「都斷在很莫名奇妙的地方」）
+    const text = (lines.length ? lines.join(" ") : tmp.textContent).replace(/\s+/g, " ").trim();
     const box = document.getElementById("outing-pop");
     const trip = outingTrip();
     const beat = trip && trip.beats.filter((b) => b.stop).pop();
