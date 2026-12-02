@@ -377,10 +377,18 @@ class AllegianceScenario(EffectsScenario):
             p.stamina = float(self.c.config.stamina_max)
             p.stats["silver"] = 300
             self.chars.save(g.state)
-        # 第 303 批：陣乙眼前有拜得了的 zongmen:join:（照能力判，不照設定名）才擋；只讀不寫：不 begin、不 sync、不存檔、不用全域 random
+        # 第 303 批：陣乙眼前有拜得了的 zongmen:join:（照能力判，不照設定名）才擋；只看一份不存的：不 begin、不 sync、不存檔、不用全域 random。
+        # 存好的那一刻他眼前是開季準備卡（growth:），假人第一輪會先按掉；這一份照 levee.make_bot 的挑法先按掉準備卡（不存）再看選單
         seat = self.BOT_SEATS[1]
         look = Game(self.c, self.chars.load(seat), random.Random(0), self.world)
         look.client = None
+        prep = (f"growth:{self.c.config.attributes.v2.default_preset}", "legacy:skip")
+        for _ in range(6):
+            ids = [o.id for o in look.options(odds=False) if o.enabled]
+            first = next((i for i in ids if i.startswith("choice:")), next((i for i in prep if i in ids), None))
+            if first is None:
+                break
+            look.choose(first)
         can_join = any(o.id.startswith("zongmen:join:") and o.enabled for o in look.options(odds=False))
         sect_id = next(iter(sorted(self.open_sects().values(), key=lambda s: s.id))).id if can_join else None
         runner = BotRunner(self.c, self.world, self.chars, rng=random.Random(41), clock=lambda: CLOCK[0])
