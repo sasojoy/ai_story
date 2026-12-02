@@ -32,14 +32,10 @@ export const flows = [
     await c.step(ACT("calls-more"), "x_calls", { who: "p1" });
     await c.crawl("xc", async () => { await c.load("/"); await c.click(ACT("calls-more")); }, ["opt-why", "fronts-help", "front-more"], { total: 4, cap: 2 });
     await c.load("/");
-    await c.step(ACT("guide-more"), "x_guide_more", {});
-    await c.step(ACT("guide-next"), "x_guide_next", { who: "p1" });
     // batch 301: with 大勢 on (#375) 大勢 is the 眼下 card's first thing; 老石's 收起 is on the card only while he is first (common.mjs guideShut).
-    // guide-more, guide-next, guide-open: the old page's guide box (web/guide.js guideHtml), which the new 江湖頁 does not draw; guide-ack
-    // needs a guide that ends and 老石's briefing does not. Left as they were, they find nothing
+    // batch 308: the four old guide steps (guide-more, guide-next, guide-open, guide-ack) went: the old page's guide box is not drawn on the
+    // new 江湖頁 and 老石's briefing does not end, so both sides found them missing every walk; guideShut is what this guide has
     await guideShut(c, "x_guide_shut", { who: "p1" });
-    await c.step(ACT("guide-open"), "x_guide_open", { who: "p1" });
-    await c.step(ACT("guide-ack"), "x_guide_ack", { who: "p1" });
   }],
   ["x_news", async (c) => {
     const news = async () => { await c.load("/"); await c.tab("news"); };
@@ -275,5 +271,54 @@ st = chars.load('沈浪'); st.player.stamina = 240; st.player.sortie_cooldown_un
     await c.shoot("x_peer_p2", { who: "p2" });
     await c.step(ACT("peer-answer"), "x_peer_answer", { who: "p2" });
     await c.asPlayer("p1");
+  }],
+  // batch 308: the experience bar's "經驗 +N" (web/jianghu.js jhXpHtml, Joy 12/02), the one scene that shows it. Every other scene keeps
+  // the bar at rest (driver.mjs XP_AT_REST). The order is fixed: the page draws the lower number, the accessor comes off this document
+  // only, the server is given more experience (not a level), the page draws again, the DOM is read back, the shot with reduced motion
+  // off, and in the finally the motion back, the experience back, the accessor back, a load. No load between taking the accessor off and
+  // the shot: a new document has it again and has forgotten S.jhXp.
+  ["x_xp", async (c) => {
+    const miss = (why) => { c.report.steps.push(`x_xp_gain not shot: ${why}`); };
+    await c.asPlayer("p1");
+    const read = async () => { const s = ((await c.api("p1", "/api/main")).json || {}).status || {}; return [s.level, s.exp]; };
+    const [lv, exp] = await read();
+    const bars = await c.ev(`[...document.querySelectorAll(".jh-xp")].map((e) => e.closest("#top .top-ink") ? "top" : "picture")`);
+    c.log("xp bars", JSON.stringify(bars), lv, JSON.stringify(exp));
+    if (!exp || !bars || !bars.length) return miss(`no bar or the top level (${JSON.stringify(exp)}, ${JSON.stringify(bars)})`);
+    const have = exp.have | 0, need = exp.need | 0;
+    const gain = Math.floor((need - have) / 3);
+    if (gain < 1) return miss(`no room below the next level (${have}/${need})`);
+    const setExp = (n) => c.py(`st = chars.load('沈浪'); st.player.member.exp = ${n}; chars.save(st); out = st.player.member.exp`);
+    let live = false;
+    try {
+      const seen = await c.ev(`(() => { const x = S.jhXp; return x ? [x.lv, x.have] : null; })()`);
+      if (!seen || seen[0] !== lv || seen[1] !== have) return miss(`the page did not draw ${lv}/${have} first (${JSON.stringify(seen)})`);
+      live = await c.xpLive();
+      if (!live) return miss("the accessor did not come off");
+      let wrote = false;
+      for (let i = 0; i < 3 && !wrote; i++) {
+        await setExp(have + gain);
+        const [lv2, exp2] = await read();
+        wrote = lv2 === lv && !!exp2 && (exp2.have | 0) === have + gain;
+      }
+      if (!wrote) return miss(`the server did not keep ${have + gain}`);
+      await c.ev("(async () => { applyMain(await api('/api/main')); return 1; })()");
+      await c.settle(200);
+      const dom = await c.ev(`[...document.querySelectorAll(".jh-xp")].map((e) => { const up = e.querySelector(".jh-xp-up"); const st = e.getAttribute("style") || "";
+        return e.classList.contains("grow") && st.includes("--w0:") && st.includes("--xd:-0ms") && !!up && !up.classList.contains("lv") && up.textContent.includes(${JSON.stringify(String(gain))}); })`);
+      if (!dom || !dom.length || !dom.every(Boolean)) return miss(`the bar did not grow (${JSON.stringify(dom)})`);
+      await c.setMotion("no-preference");
+      if (await c.ev(`matchMedia("(prefers-reduced-motion: reduce)").matches`) !== false) return miss("reduced motion did not come off");
+      await c.shoot("x_xp_gain", { who: "p1" });
+      await c.setMotion("reduce");
+      if (await c.ev(`matchMedia("(prefers-reduced-motion: reduce)").matches`) !== true) c.report.steps.push("FLOW x_xp reduced motion did not come back after x_xp_gain");
+    } finally {
+      await c.setMotion("reduce");
+      const back = await setExp(have);
+      const [, expBack] = await read();
+      if (back !== have || !expBack || (expBack.have | 0) !== have) c.report.steps.push(`FLOW x_xp the experience did not go back to ${have} (${back}, ${JSON.stringify(expBack)})`);
+      await c.xpRest(); // on this document again (a no-op when it never came off); load() asks XP_PROBE once more on the next one
+      await c.load("/");
+    }
   }],
 ];

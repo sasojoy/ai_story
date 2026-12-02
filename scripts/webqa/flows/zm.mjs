@@ -5,8 +5,8 @@
 // Its own accounts, none of them new (stage.rich), so a raid is allowed; a season of its own, so the fast forwards of the 白馬寺 and 劍塚
 // parts move nothing another round shoots. Every step a picture stands on (a give, a post, a second, a 點化, the ordaining, a traitor,
 // a breach, a grave) is read back first; one that did not happen is a line in the steps and no picture (it falls into not reached).
-// What is set in memory and why (each put back in the same flow):
-// - server.REGISTER_LIMIT: eleven accounts from one address in an hour; the walk would stop at five.
+// What is set in memory and why (all four are put back in the flow that sets them, in a finally):
+// - server.REGISTER_LIMIT: eleven accounts from one address in an hour; the walk would stop at five (back after the accounts, batch 308).
 // - tianxia.encounter.resolve_encounter: a 點化 and a breach count only when the raid is won (raid_win); the same shift as the cloister
 //   track's upper_hand, set as the module attribute peers/raid_actions.py calls at run time. Power and dice are as they are.
 // - Config.zongmen.duhua_full: lowered to duhua_spare + 1 for the second 點化 (AW record: the hours past the shield take the points down
@@ -104,8 +104,15 @@ const UNRIG = "import tianxia.encounter as E; E.resolve_encounter = getattr(E, '
 
 export const flows = [
   ["accounts", async (c) => {
-    await c.py(`server.REGISTER_LIMIT = max(server.REGISTER_LIMIT, ${ACCOUNTS.length + 1}); out = server.REGISTER_LIMIT`);
-    for (const [w, l, n, s] of ACCOUNTS) c.log("account", w, await c.account(w, l, n, s));
+    const reg = await c.py(`server._qa_reg = server.REGISTER_LIMIT; server.REGISTER_LIMIT = max(server.REGISTER_LIMIT, ${ACCOUNTS.length + 1}); out = server._qa_reg`);
+    try {
+      for (const [w, l, n, s] of ACCOUNTS) c.log("account", w, await c.account(w, l, n, s));
+    } finally {
+      // batch 308: no other flow of this round registers (c.account is only here), so the limit goes back as soon as the ten are in
+      const back = await c.py("server.REGISTER_LIMIT = server._qa_reg; out = server.REGISTER_LIMIT");
+      c.log("register limit back", back);
+      if (back !== reg) c.report.steps.push(`zm: REGISTER_LIMIT not put back: ${back} (was ${reg})`);
+    }
     await c.py("content.config.admins = [*content.config.admins, 'QAadmin']; out = 1");
     for (const [w] of ACCOUNTS) await c.api(w, "/api/main");
     await c.log("open", (await c.api("admin", "/api/do/open_season", {})).status);

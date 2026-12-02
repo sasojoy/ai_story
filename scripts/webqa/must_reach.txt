@@ -353,6 +353,7 @@ x:x_peer
 x:x_peer_seal
 x:x_peer_renown
 x:x_peer_p2
+x:x_xp_gain
 y:x_j
 y:y_seal_duel
 y:y_seal_duel_p2
@@ -611,6 +612,9 @@ extra:tu_paid
 extra:tu_failed
 extra:tu_no_link
 extra:tu_not_ready
+extra:tu_ad_list
+extra:tu_ad_need_note
+extra:tu_ad_credited
 extra:ad_hold_pause_clock
 extra:ad_hold_resume_clock
 extra:ad_summon
@@ -735,3 +739,18 @@ zm:zm_tomb_stone
 zm:zm_ticket_menu
 zm:zm_ask_menu
 zm:zm_ask_ask
+jy:jy_eye_call
+jy:jy_call
+jy:jy_away
+jy:jy_room
+jy:jy_seat
+jy:jy_formed
+jy:jy_said_form
+jy:jy_said_keys
+jy:jy_backed
+jy:jy_none
+jy:jy_record
+jy:jy_record_away
+jy:jy_record_late
+jy:jy_journal
+jy:jy_chronicle

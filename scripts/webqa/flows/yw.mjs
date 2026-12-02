@@ -25,13 +25,15 @@ export { ACCOUNTS };
 const BAD = "瞎說一通"; // serve.py YW_BAD_WORDS: the one line its fake screen calls bad
 const arm = (c) => c.py("hold['armed'] = True; hold['event'].clear(); out = 1");
 const release = (c) => c.py("hold['armed'] = False; hold['event'].set(); out = 1");
-async function until(c, expr, ms = 20000) {
+// quiet (batch 308): a wait that may well come to nothing on a walk that went right (shutTrip with no card, meetAgain's round that met
+// an insight first) writes no line; a "yw: still waiting" line goes into not_reached (compare.py flow_missed)
+async function until(c, expr, ms = 20000, quiet = false) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     if (await c.ev(expr).catch(() => false)) return true;
     await c.sleep(100);
   }
-  c.report.steps.push(`yw: still waiting after ${ms} ms for ${expr.slice(0, 80)}`);
+  if (!quiet) c.report.steps.push(`yw: still waiting after ${ms} ms for ${expr.slice(0, 80)}`);
   return false;
 }
 // a step that writes a scene takes two calls to the dead port (about 4 s each here): wait until the page has its answer
@@ -272,8 +274,8 @@ export const flows = [
   // batch 292 (#355): the book of tales, the reports under an act, the admin's list, and what the clock brings (a verdict, a claim given
   // back). All after seek: the 31 scenes above are as they were. The clock moves only in the last flow
   ["book", async (c) => {
-    // 沈浪's trip from seek still waits on its card over every page (the tale took its menu, then was put down), and an open page goes
-    // on by itself after a hold of real time (web/outing.js outingSync): it goes on once here with the page left, ends, and is closed
+    // 沈浪's trip from seek still waits on its card over every page (the tale took its menu, then was put down), and a page loaded now
+    // would go on with it on its next new screen (case (b) at endTrip below): it goes on once here with the page left, ends, and is closed
     await c.leave();
     await endTrip(c, "p1");
     await c.asPlayer("p1");
@@ -393,7 +395,9 @@ export const flows = [
     // the way the wheel sends it (/api/do/outing {n: 1}); the tale he meets is put away on the page
     const went = await c.api("p4", "/api/do/outing", { n: 1 });
     const m4 = (await c.api("p4", "/api/main")).json;
-    c.report.steps.push(`yw: p4 out ${went.status}, tale ${JSON.stringify(!!(m4 && m4.yiwen && m4.yiwen.card))}`);
+    const p4tale = !!(m4 && m4.yiwen && m4.yiwen.card);
+    // batch 308: the line every walk writes ends in -> ok when it went (else it stays the account of what came, and is in not_reached)
+    c.report.steps.push(`yw: p4 out ${went.status}, tale ${JSON.stringify(p4tale)}${went.status === 200 && p4tale ? " -> ok" : ""}`);
     await c.asPlayer("p4");
     await c.load("/");
     await shutTrip(c);
@@ -418,9 +422,9 @@ export const flows = [
     const a = await firstAct(c);
     if (!a) return;
     await c.leave();
-    // 沈浪's trip from seek still waits on its card (the tale took its menu, then was put down): an open page goes on by itself after
-    // a hold of real time (web/outing.js outingSync), so after the clock moves the card under the book drew one way or the other.
-    // He goes on once here, the trip ends, its card is closed
+    // 沈浪's trip from seek still waits on its card (the tale took its menu, then was put down): a page loaded now would go on with it
+    // whenever its next new screen came (case (b) at endTrip below), so after the clock moves the card under the book drew one way or the
+    // other. He goes on once here with the page left, the trip ends, its card is closed
     await endTrip(c, "p1");
     // every act in this round is the storyteller's stand-in (the dead port), and a path with more than fallback_max_per_path of them
     // does not count (yiwen rules.counts): no tale here could ever have a verdict. In memory, for this last flow only, the cap is the
@@ -431,7 +435,7 @@ export const flows = [
     // 新人乙's claim was given back: what he sees
     // the line comes with the first sync after the clock moved (yiwen actions.on_sync "gone", written into his 江湖紀錄 under 異聞):
     // the 見聞 page's 記 part. His trip (the stretch he met it on) is free to go on once the tale is gone: on, ended and closed first,
-    // with the page left, so no card waiting on a hold of real time sits over the sheet
+    // with the page left, so the page does not go on with it on a new screen of its own and leave a card over the sheet (endTrip below)
     await endTrip(c, "p4");
     await c.asPlayer("p4");
     await quietNews(c);
@@ -649,12 +653,22 @@ function verdictKind(tales, tid) {
 
 // ---- batch 292 helpers ----
 // a trip stopped on its card that may go on (main.outing.trip.can_go): go on the way the page does (/api/do/outing with no n), until it
-// ends or stops on something to choose; the page is left first, so nothing goes on by itself meanwhile
+// ends or stops on something to choose. The page is left first. Why (batch 308, read off web/outing.js outingSync and web/app.js):
+// outingSync runs from the setTimeout(outingSync, 0) every setMain queues (not on the admin page), so any new screen counts: an action's
+// answer, a poll, the fetch a push brings. (a) A 果 the page holds itself (OW.hold = Date.now() + …) never runs out in the walk, whose
+// clock is frozen (snippets.mjs freeze): OW.hold > Date.now() stays true and the timer only queues itself again, so that one does not go
+// on. (b) A page loaded while the trip may go on opens its card with no hold and no waitKey; by the code, an outingSync after the card
+// has done drawing (OW.cur and OW.tasks empty) goes on (outingGo). When that is hangs on when a new screen comes, and polls are not
+// steady: poll skips while busy, on the admin page, in the background, and with the push live (it is, in this round: S.pushLive was true
+// in batch 308's look) pollTick's Date.now() - lastPoll is 0 on the frozen clock, so it never polls again; only pushes and the flow's
+// own clicks bring screens. In that look (book, before endTrip) a reload, 1.5 s, one applyMain and 1.5 s more left the trip where it
+// was (n 3, can_go). Left first, the page cannot go on with it while node does, however that turns out
+
 // an ended trip's card comes up over the page a moment after the load: wait for it and close it. The browser keeps one 「closed」 trip
 // (web/outing.js OUTING_CLOSED_KEY, the last one closed by anyone in it), so a card one account closed comes back once another account
 // closes one; a plain closeTrip right after the load raced it (A against A, batch 292). Where no card comes, the wait is 3 s, both sides
 async function shutTrip(c) {
-  await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled])')`, 3000);
+  await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled])')`, 3000, true);
   await closeTrip(c);
 }
 async function endTrip(c, who) {
@@ -725,11 +739,12 @@ async function meetAgain(c, who) {
   let pending = false;
   for (let i = 0; i < 4; i++) {
     if (!pending) await tripOut(c);
-    if (await until(c, `!!document.querySelector("#yw-pop")`, 3000)) return true;
+    if (await until(c, `!!document.querySelector("#yw-pop")`, 3000, true)) return true;
     const m = await c.api(who, "/api/main");
     const ids = ((m.json && m.json.options) || []).map((o) => o.id);
     const tr = m.json && m.json.outing && m.json.outing.trip;
-    c.report.steps.push(`yw: ${who} no tale: ${JSON.stringify(ids).slice(0, 200)} trip ${tr ? JSON.stringify([tr.end, tr.can_go]) : "none"} wheel ${await c.ev(`!!document.querySelector('[data-act="wheel"]')`)}`);
+    // batch 308: a round with no tale (an insight or a story came first) is the way this goes, not a miss: a log line, not a step
+    c.log(`yw: ${who} no tale: ${JSON.stringify(ids).slice(0, 200)} trip ${tr ? JSON.stringify([tr.end, tr.can_go]) : "none"} wheel ${await c.ev(`!!document.querySelector('[data-act="wheel"]')`)}`);
     const answer = ids.includes("sense:0") ? "sense:0" : ids.find((id) => id.startsWith("story:") && id.endsWith(":later"));
     if (!answer) { await c.load("/"); await closeTrip(c); pending = false; continue; }
     await c.api(who, "/api/choose", { id: answer });
