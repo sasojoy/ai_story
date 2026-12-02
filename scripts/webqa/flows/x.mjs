@@ -32,14 +32,10 @@ export const flows = [
     await c.step(ACT("calls-more"), "x_calls", { who: "p1" });
     await c.crawl("xc", async () => { await c.load("/"); await c.click(ACT("calls-more")); }, ["opt-why", "fronts-help", "front-more"], { total: 4, cap: 2 });
     await c.load("/");
-    await c.step(ACT("guide-more"), "x_guide_more", {});
-    await c.step(ACT("guide-next"), "x_guide_next", { who: "p1" });
     // batch 301: with 大勢 on (#375) 大勢 is the 眼下 card's first thing; 老石's 收起 is on the card only while he is first (common.mjs guideShut).
-    // guide-more, guide-next, guide-open: the old page's guide box (web/guide.js guideHtml), which the new 江湖頁 does not draw; guide-ack
-    // needs a guide that ends and 老石's briefing does not. Left as they were, they find nothing
+    // batch 308: the four old guide steps (guide-more, guide-next, guide-open, guide-ack) went: the old page's guide box is not drawn on the
+    // new 江湖頁 and 老石's briefing does not end, so both sides found them missing every walk; guideShut is what this guide has
     await guideShut(c, "x_guide_shut", { who: "p1" });
-    await c.step(ACT("guide-open"), "x_guide_open", { who: "p1" });
-    await c.step(ACT("guide-ack"), "x_guide_ack", { who: "p1" });
   }],
   ["x_news", async (c) => {
     const news = async () => { await c.load("/"); await c.tab("news"); };
