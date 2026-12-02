@@ -657,10 +657,12 @@ function verdictKind(tales, tid) {
 // outingSync runs from the setTimeout(outingSync, 0) every setMain queues (not on the admin page), so any new screen counts: an action's
 // answer, a poll, the fetch a push brings. (a) A 果 the page holds itself (OW.hold = Date.now() + …) never runs out in the walk, whose
 // clock is frozen (snippets.mjs freeze): OW.hold > Date.now() stays true and the timer only queues itself again, so that one does not go
-// on. (b) A page loaded while the trip may go on opens its card with no hold and no waitKey, and the next outingSync goes on (outingGo):
-// when that is depends on when the next screen comes, and polls are not steady either (poll skips while busy, on the admin page, in the
-// background; with the push live, pollTick's Date.now() - lastPoll is 0 on the frozen clock, so it never polls again). Left first, the
-// page cannot go on with it while node does
+// on. (b) A page loaded while the trip may go on opens its card with no hold and no waitKey; by the code, an outingSync after the card
+// has done drawing (OW.cur and OW.tasks empty) goes on (outingGo). When that is hangs on when a new screen comes, and polls are not
+// steady: poll skips while busy, on the admin page, in the background, and with the push live (it is, in this round: S.pushLive was true
+// in batch 308's look) pollTick's Date.now() - lastPoll is 0 on the frozen clock, so it never polls again; only pushes and the flow's
+// own clicks bring screens. In that look (book, before endTrip) a reload, 1.5 s, one applyMain and 1.5 s more left the trip where it
+// was (n 3, can_go). Left first, the page cannot go on with it while node does, however that turns out
 
 // an ended trip's card comes up over the page a moment after the load: wait for it and close it. The browser keeps one 「closed」 trip
 // (web/outing.js OUTING_CLOSED_KEY, the last one closed by anyone in it), so a card one account closed comes back once another account
