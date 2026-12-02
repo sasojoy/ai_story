@@ -90,10 +90,16 @@ def test_when_two_reach_it_the_most_wins_and_it_is_told_once():
     assert w.rumors[-1].text == _def(c, LUZHI, "chizhong").rumor and len(w.rumors) == told + 1
 
 
+def _quiet(c):
+    """12/2 打開的軍議（散會替主公定下那一路）與天下此刻（提示多一段）：這幾條測心意本身，關掉。"""
+    c.config.junyi.enabled = False
+    c.config.figure_life.world_now = False
+
+
 @pytest.mark.parametrize("profile", ["season21", "week7"])
 def test_counts_and_his_course_reset_every_monday(profile):
     """每週一歸零（整合設計 5.9）；7 天的季的「週」是段（[2, 2, 3] 天，第十二章「一週換成兩天」）。"""
-    g = real_game(profile)
+    g = real_game(profile, setup=_quiet)
     s, c = g.state, g.content
     w = s.world
     w.stance_week, w.stance_counts = stances.week_of(c, w), {LUZHI: {"suzhan": 29}}
@@ -221,7 +227,7 @@ def test_people_who_spoke_for_it_get_an_annal_at_their_next_sync():
 
 
 def test_the_prompt_lists_his_stances_only_when_on():
-    g = real_game()
+    g = real_game(setup=_quiet)
     s, c = g.state, g.content
     ch = c.characters[LUZHI]
     on = companion_agent.build_system_prompt(ch, s, c, g.world, LUZHI)
