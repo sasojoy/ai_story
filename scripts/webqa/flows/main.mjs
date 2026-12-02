@@ -1,5 +1,5 @@
 // The main walk: the gate, the opening, week 1 and 2, every shop, the fight, the season's end. Wave B's first round.
-import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, SHEET, EYE, DUTY, stepVia, openLetter, XK, hero, TP, SHOP_OUT, smith, JW, news as newsPart, forgeDivine } from "./common.mjs";
+import { CH, CHP, ACT, place, UI, ACCOUNTS, accounts, rich, SHEET, EYE, DUTY, stepVia, openLetter, guideAck, XK, hero, TP, SHOP_OUT, smith, JW, news as newsPart, forgeDivine } from "./common.mjs";
 
 export { ACCOUNTS };
 async function enterShop(c, pre, loc, act) {
@@ -65,7 +65,9 @@ export const flows = [
     await c.load("/");
     await c.step('[data-act="newbie-go"]', "newbie_go", { who: "p4" });
     await c.load("/");
-    await c.step('[data-act="guide-ack"]', "newbie_guide_ack");
+    // batch 301: with 大勢 on (jianghu.dashi, #375) 大勢 is the 眼下 card's first thing (web/jianghu.js jhEyeRank) and the 想起師父說過
+    // hint is a row in the 另有 N 件 list, its 知道了 (guide-ack) the row's button: open the list when it is not on the card, like a player
+    await guideAck(c, "newbie_guide_ack");
   }],
   rich,
   ["week1", async (c) => {

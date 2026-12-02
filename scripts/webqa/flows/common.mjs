@@ -17,6 +17,52 @@ export async function stepVia(c, sel, opener, name, opts = {}) {
 }
 // the letter: its 眼下 card's button when it is the first thing, else its row in the 眼下 list
 export const openLetter = (c, name, opts = {}) => stepVia(c, LETTER, EYE, name, opts);
+// Batch 301: with 大勢 on (jianghu.dashi, Joy #375) 大勢 is the 眼下 card's first thing (web/jianghu.js jhEyeRank) and the guide's words
+// (老石, 想起師父說過) come after it. On the card the guide has its 知道了 (guide-ack when g.end, else guide-shut) as its own button or as the
+// second one; a row of the 另有 N 件 list draws only the first button, so a guide whose first button goes somewhere (看今日軍令) has no
+// 知道了 in the list. Each step reads back what the click did and shoots only then; otherwise a line in report.steps.
+const has = (c, sel) => c.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
+const guideKey = (c, end) => c.ev(`(S.main && S.main.guide && !S.main.guide.pending && !!S.main.guide.end === ${!!end} && S.main.guide.key) || ""`);
+async function until(c, js, ms = 3000) {
+  for (let t = 0; t < ms; t += 150) { if (await c.ev(js)) return true; await c.sleep(150); }
+  return false;
+}
+// 知道了 on a guide that ends (g.end): on the card when the guide is first, else in the list (its row's button). The server takes it
+// (doMain guide_ack), so the read-back is S.main.guide no longer being that one
+export async function guideAck(c, name, opts = {}) {
+  const key = await guideKey(c, true);
+  if (!key) { c.report.steps.push(`${name} not shot: no guide that ends`); return "none"; }
+  const SEL = '.jh-eye [data-act="guide-ack"], .jh-sheet .jh-row [data-act="guide-ack"]';
+  if (!(await has(c, SEL))) await c.click(EYE);
+  const r = await c.click(SEL, opts);
+  if (r !== "ok") { c.report.steps.push(`${name} not shot: 知道了 ${r}`); return r; }
+  if (!(await until(c, `!(S.main.guide && S.main.guide.key === ${JSON.stringify(key)})`))) { c.report.steps.push(`${name} not shot: the guide is still ${key}`); return "kept"; }
+  await c.shoot(name, opts);
+  return "ok";
+}
+// 收起 (guide-shut) on a guide that does not end: it is the card's second button only while the guide is the card's first thing. 大勢 has
+// 稍後 (jh-later, hidden three hours in this browser's tianxia.jhEye) and then the guide is first, the way a player gets to it. The read-back
+// is the page's own memo (tx-guide-shut holds the guide's key) and the guide gone from the card. 大勢's 稍後 is then taken out of the memo
+// again (only that key; S.jhMemo is re-read), so the flows after this one see the 眼下 card as before
+export async function guideShut(c, name, opts = {}) {
+  const key = await guideKey(c, false);
+  if (!key) { c.report.steps.push(`${name} not shot: no guide to fold`); return "none"; }
+  const SEL = '.jh-eye [data-act="guide-shut"]';
+  let later = "";
+  if (!(await has(c, SEL))) {
+    later = await c.ev(`(() => { const b = document.querySelector('.jh-eye [data-act="jh-later"][data-key^="ds:"]'); return b ? b.dataset.key : ""; })()`);
+    if (later) await c.click(`.jh-eye [data-act="jh-later"][data-key=${JSON.stringify(later)}]`);
+  }
+  const r = await c.click(SEL, opts);
+  let out = r;
+  if (r !== "ok") c.report.steps.push(`${name} not shot: 收起 ${r}${later ? " after 大勢 稍後" : ""}`);
+  else if (!(await until(c, `localStorage.getItem("tx-guide-shut") === ${JSON.stringify(key)} && !document.querySelector(${JSON.stringify(SEL)})`))) {
+    c.report.steps.push(`${name} not shot: the guide ${key} did not fold`);
+    out = "kept";
+  } else await c.shoot(name, opts);
+  if (later) await c.ev(`(() => { try { const m = JSON.parse(localStorage.getItem("tianxia.jhEye") || "{}"); delete m[${JSON.stringify(later)}]; localStorage.setItem("tianxia.jhEye", JSON.stringify(m)); } catch (e) { /* no storage */ } S.jhMemo = null; return 1; })()`);
+  return out;
+}
 // Batch 273: the new 俠客頁 (web/xiake.js, on in week7 and season21 since 2026-11-26) has no row of sub tabs. Shut, it is the portrait, the
 // 眼下 card and six plaques (xk-open, same keys as the old hero-tab); a plaque pulls its part up (.xk-sheet.sec-K) with the old page in it
 // (pageOf). What sat on the old page with no tab clicked (the 武學 page: craft's entry, create-open, self-sec, art, ins, lib, melt) is in arts.
