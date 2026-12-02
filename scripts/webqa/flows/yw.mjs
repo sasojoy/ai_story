@@ -440,19 +440,25 @@ export const flows = [
     await c.leave();
     const rest = await hoursTo(c, "verdict_hours");
     c.log("ff", rest, (await c.api("admin", "/api/do/fast_forward", { hours: rest })).status);
+    // batch 298: the cap set above in memory must still make the verdict. Read 沈浪's card back first: no verdict (a renamed or no longer
+    // read field leaves the scenes the same on both sides) is one line, and the four pictures that stand on it are not taken
+    const kind = verdictKind(((await c.api("p1", "/api/yiwen/book")).json || {}).tales, a.tid);
+    if (kind !== "out") c.report.steps.push(`yw: verdict not out (${kind}), the dot, the book and the verdict not shot`);
     await c.asPlayer("p1");
     await c.load("/");
     await quietNews(c);
     await shutTrip(c);
-    if (!(await doorOf(c))) return;
-    await c.shoot("yw_book_dot", { who: "p1" });
-    if (!(await bookOpen(c))) return;
-    await c.shoot("yw_book_done", { who: "p1" });
-    if (!(await taleOpen(c, a.tid))) return;
-    await c.shoot("yw_book_verdict", { who: "p1" });
-    await bookClose(c);
-    await c.load("/");
-    if (await doorOf(c)) await c.shoot("yw_book_dot_off", { who: "p1" });
+    if (kind === "out") await (async () => {
+      if (!(await doorOf(c))) return;
+      await c.shoot("yw_book_dot", { who: "p1" });
+      if (!(await bookOpen(c))) return;
+      await c.shoot("yw_book_done", { who: "p1" });
+      if (!(await taleOpen(c, a.tid))) return;
+      await c.shoot("yw_book_verdict", { who: "p1" });
+      await bookClose(c);
+      await c.load("/");
+      if (await doorOf(c)) await c.shoot("yw_book_dot_off", { who: "p1" });
+    })();
     // the admin takes 新人甲's tale down: the book keeps its title only
     const b = (await c.api("p1", "/api/yiwen/book")).json;
     const other = ((b && b.tales) || []).find((x) => Number(x.tid) !== a.tid);
@@ -464,6 +470,19 @@ export const flows = [
     await bookClose(c);
   }],
 ];
+
+// ---- batch 298 helpers ----
+// what a card in /api/yiwen/book says about its verdict (tianxia/features/yiwen/actions.py book): out (the frame's words), none (settled
+// with no verdict), pending (the time is not up), removed, missing (no such card), empty (anything else)
+function verdictKind(tales, tid) {
+  const t = (tales || []).find((x) => Number(x.tid) === Number(tid));
+  if (!t) return "missing";
+  if (typeof t.verdict === "string" && t.verdict.trim()) return "out";
+  if (t.removed) return "removed";
+  if (t.none) return "none";
+  if (t.pending) return "pending";
+  return "empty";
+}
 
 // ---- batch 292 helpers ----
 // a trip stopped on its card that may go on (main.outing.trip.can_go): go on the way the page does (/api/do/outing with no n), until it

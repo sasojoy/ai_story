@@ -1615,3 +1615,35 @@ def test_serve_fakes_xsolla_and_the_key_file_before_the_first_request(tmp_path):
     assert keys.read(tmp_path / "no-payment.json") is None
     driver = (TOOL / "driver.mjs").read_text(encoding="utf-8")
     assert '{ urlPattern: "*xsolla.com*" }' in driver and 'cdp("Fetch.failRequest"' in driver and "MAP *.xsolla.com ~NOTFOUND" in driver
+
+
+# 第 298 批：yw 回合的 verdict 在記憶體放寬 fallback_max_per_path（整條路都是替身）才擺得出定論。欄位改名 /__qa/py 會丟錯（響）；
+# 「設得進去、但不再影響定論」是靜的：快轉之後先讀回沈浪那一則的 verdict，不是字就記一行、不拍靠定論的四張
+def test_the_yw_verdict_flow_reads_the_verdict_back_before_the_pictures():
+    from tianxia.core.tuning.yiwen import YiwenTuning
+    from tianxia.features.yiwen import rules as R
+
+    assert {"fallback_max_per_path", "verdict_hours", "pending_hours", "omen_min_steps"} <= set(YiwenTuning.model_fields)
+    assert R.DEPTH == 3, "verdict 設的 cap 是整條路"
+    flow = (TOOL / "flows" / "yw.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    verdict = next(f for f in re.split(r'\n  \["', flow) if f.startswith('verdict"'))
+    assert "t.fallback_max_per_path = R.DEPTH" in verdict
+    back = verdict.index('verdictKind(((await c.api("p1", "/api/yiwen/book")).json || {}).tales, a.tid)')
+    assert verdict.index('hoursTo(c, "verdict_hours")') < back < verdict.index('shoot("yw_book_dot"') < verdict.index('shoot("yw_book_verdict"')
+    assert 'if (kind === "out")' in verdict[back:verdict.index('shoot("yw_book_dot"')]
+    assert verdict.index('shoot("yw_book_dot_off"') < verdict.index('/api/do/yiwen_remove_tale'), "撤整則照走、排在後面"
+    helper = flow.split("function verdictKind(", 1)[1].split("\n}", 1)[0]
+    assert 'typeof t.verdict === "string" && t.verdict.trim()' in helper
+
+
+# 第 298 批：main 回合 practice2 把一個人物收進沈浪門下（stage.mate，第 285 批起照真的招募檢查、why 記遇到什麼）；關著（五項屬性的季
+# 沒有歷史人物跟人走）收進去的是玩家到不了的畫面，PM 靠 facts.mate_closed 看那一行。第 285 批那條斷言拿掉之後這段接線沒人守
+# （AW 紀錄 nit）。flow 要瀏覽器、沒有假的 c，照讀 main.mjs 原文的做法：壓空白後守 stage.mate 的 why=w 被接住、接著那一句 if
+# 把 startsWith("closed ") 寫成 facts.mate_closed。三樣不在同一個 if 裡（stage.mate 在 c.py 那一行），照程式守先後
+def test_main_practice2_still_raises_mate_closed():
+    text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    flow = next(f for f in re.split(r'\n    \["', text) if f.startswith('practice2"'))
+    flat = re.sub(r"\s+", " ", flow)
+    mate = flat.index("const [mateId, mateWhy] = (await c.py(\"w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]\"))")
+    closed = flat.index('if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;')
+    assert mate < closed
