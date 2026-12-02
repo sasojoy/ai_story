@@ -1871,7 +1871,8 @@ def test_driver_probes_the_council_both_ways():
 # 第 308 批：flow 自己記的「不拍」行浮上 not_reached（只是資訊，結束碼不讀它）；FLOW 行照舊在 tool，好的走法那幾種寫法不收
 def test_flow_lines_that_did_not_shoot_are_not_reached(compare, tmp_path):
     shot_none = ["yw: verdict not out (pending), the dot, the book and the verdict not shot",
-                 "topup: no slow line in 100 seconds: tu_slow not shot", "zm: zm_seal not shot: no ask layer"]
+                 "topup: no slow line in 100 seconds: tu_slow not shot", "zm: zm_seal not shot: no ask layer",
+                 "x_peer_seal not shot: no title seal"]  # 最後一行沒有 flow 的標籤：只有「not shot」那一條規則收得到
     fine = ["yw: type 瞎說一通 -> ok", "xc crawl: 4 keys", "003_x story-ok dismissed", "x click y -> ok"]
     steps = [*shot_none, *fine, "FLOW x threw"]
     out = compare.compare(_walk(tmp_path / "a", steps=steps), _walk(tmp_path / "b", steps=steps), HOSTS)
@@ -1886,3 +1887,63 @@ def test_flow_lines_that_did_not_shoot_are_not_reached(compare, tmp_path):
     for s in ("jy: seat 2 not seated", "mall_buy: the other road"):
         assert compare.flow_missed(s)
     assert not compare.flow_missed("jy: seat 2 -> sent") and not compare.flow_missed("FLOW zm not shot")
+
+
+# 第 308 批：x_xp_gain 是唯一拍得到「經驗 +N」的一景。driver 的 XP_LIVE 只在這一份文件拿掉存取子，XP_DROP_OWN＋XP_AT_REST 裝回
+# （先刪 S 自己長出的那一格，不然探針說 S has its own jhXpFx）。跟第 302 批那一條一樣用 vm 跑真的 web/state.js 與 jianghu.js 那一段
+def test_batch_308_xp_gain_scene_takes_the_accessor_off_and_puts_it_back():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    grab = lambda name: re.search(rf"const {name} = `(.*?)`;\n", driver).group(1)  # noqa: E731
+    rest, probe, live, drop = grab("XP_AT_REST"), grab("XP_PROBE"), grab("XP_LIVE"), grab("XP_DROP_OWN")
+    state = (ROOT / "web" / "state.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    js = (ROOT / "web" / "jianghu.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    part = js[js.index("  const JH_XP_MS"):]
+    part = part[:part.index("\n  }\n", part.index("function jhXpHtml(")) + 4]
+    body = '"use strict"; const pct = (a, b) => Math.round((a * 100) / b); const esc = (s) => String(s);\n' + part
+    draw = lambda n: f'jhXpHtml({{ name: "甲", level: 3, exp: {{ have: {n}, need: 100 }} }})'  # noqa: E731
+    code = ('import vm from "node:vm"; const ctx = vm.createContext({ document: { title: "" }, onAdminPath: () => false }); const run = (s) => vm.runInContext(s, ctx);'
+            f' run({json.dumps(rest)}); run({json.dumps(state)}); run({json.dumps(body)});'
+            f' const out = [run({json.dumps(draw(10))}), run({json.dumps(live)}), run({json.dumps(draw(40))})];'
+            f' run({json.dumps(drop)}); run({json.dumps(rest)}); out.push(run({json.dumps(probe)}), run({json.dumps(draw(70))}));'
+            ' console.log(JSON.stringify(out));')
+    out = subprocess.run([node, "--input-type=module"], input=code, capture_output=True, text=True, encoding="utf-8")
+    assert out.returncode == 0, out.stderr[-1500:]
+    first, came_off, grown, probe_back, after = json.loads(out.stdout)
+    assert "grow" not in first and came_off is True
+    assert "jh-xp grow" in grown and "--xd:-" in grown and "經驗 +30" in grown
+    assert probe_back == "" and "grow" not in after and "--w:70%" in after
+    # driver：ctx 有三支、setView 讀 motion、motion 預設 reduce
+    assert "xpLive, xpRest, setMotion" in driver and 'let motion = "reduce";' in driver
+    assert '{ name: "prefers-reduced-motion", value: motion }' in driver and 'value: "reduce" }' not in driver[driver.index("async function setView("):driver.index("async function setMotion(")]
+    # x.mjs 新 flow 的先後：拿掉 → 寫伺服器 → 頁面畫 → 讀回 → 拍 → finally 裡設回 reduce、寫回經驗、裝回
+    x = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    flow = x[x.index('["x_xp", async (c) => {'):]
+    order = ["await c.xpLive()", "await setExp(have + gain)", "applyMain(await api('/api/main'))", 'classList.contains("grow")',
+             'await c.setMotion("no-preference")', 'c.shoot("x_xp_gain"', "} finally {", 'await c.setMotion("reduce")', "await setExp(have)",
+             "await c.xpRest()", 'await c.load("/")']
+    at = [0]
+    for s in order:  # 一個接一個往後找（shoot 之後 try 裡也設回一次 reduce，finally 裡那一次排在 finally 之後）
+        at.append(flow.index(s, at[-1]))
+    assert "c.load(" not in flow[at[1]:at[6]]  # 拿掉存取子到拍完之間不換文件
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").split()
+    assert "x:x_xp_gain" in rows
+
+
+# 第 308 批：extra 的 topup 尾端拍管理頁儲值單三景；每一景要緊的那一步先讀回來，排在拍那一行之前；三景在必到
+def test_batch_308_admin_order_scenes_are_read_back_first():
+    text = (TOOL / "flows" / "extra.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    fn = text[text.index("async function adOrders("):]
+    fn = fn[:fn.index("\n}\n")]
+    for back, shot in (("listed[0] === n0 && listed[1] === n0 && aBare", 'c.shoot("tu_ad_list"'),
+                       ('before[0] === "failed" && before[1] === false', 'c.shoot("tu_ad_need_note"'),
+                       ('after[0] === "paid" && after[1] === true', 'c.shoot("tu_ad_credited"')):
+        assert fn.index(back) < fn.index(shot), shot
+    assert fn.index("!!S.admin") < fn.index('data-tab="mall"') < fn.index('ACT("topup-ad-load")')
+    assert fn.index('c.shoot("tu_ad_credited"') < fn.index("const n1 = (await sent()).length")
+    topup = text[text.index('["topup", async (c) => {'):text.index('["admin_six"')]
+    assert topup.index("topup['use'](topup['real'])") < topup.index("await adOrders(c, sent, A, B") < topup.rindex('await c.asPlayer("p1")')
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").split()
+    assert {"extra:tu_ad_list", "extra:tu_ad_need_note", "extra:tu_ad_credited"} <= set(rows)

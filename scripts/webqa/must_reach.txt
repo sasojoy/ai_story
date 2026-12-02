@@ -353,6 +353,7 @@ x:x_peer
 x:x_peer_seal
 x:x_peer_renown
 x:x_peer_p2
+x:x_xp_gain
 y:x_j
 y:y_seal_duel
 y:y_seal_duel_p2
@@ -611,6 +612,9 @@ extra:tu_paid
 extra:tu_failed
 extra:tu_no_link
 extra:tu_not_ready
+extra:tu_ad_list
+extra:tu_ad_need_note
+extra:tu_ad_credited
 extra:ad_hold_pause_clock
 extra:ad_hold_resume_clock
 extra:ad_summon
