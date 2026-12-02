@@ -3,6 +3,8 @@
 名單外永遠假、同一個形狀（本人問自己的帳號，試不出別人）。先 401 再 gate（同 /api/identity/me）。"""
 from __future__ import annotations
 
+import pytest
+
 from fastapi.testclient import TestClient
 from test_identity_server import fresh_server, key_file  # noqa: F401
 from test_identity_session import clock, on, phone_account, register  # noqa: F401
@@ -17,6 +19,12 @@ BOSS = "段青山"
 PATH = "/api/identity/session"
 HOURS = 7 * 3600
 
+
+
+@pytest.fixture(autouse=True)
+def _admin_fresh(monkeypatch):
+    """管理者要密碼、staff_hours 內驗過（第 207 批）12/2 起預設關（Joy「我不要這種規定」）；這一檔測打開時的規矩。"""
+    monkeypatch.setattr(server.CONTENT.config.identity, "admin_fresh", True)
 
 def _ask(c):
     r = c.get(PATH)
