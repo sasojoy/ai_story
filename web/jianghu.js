@@ -183,7 +183,7 @@
   }
 
   // 「本週」那一格其實是手上的一件小事（新手目標的一步、簽到要挑的那一份）：照那件事本身寫，不掛「本週」兩個字
-  // （Joy 2026-12-02「大勢跟本週兩條……太多資訊甚至重複」）。投靠那一步不排：大勢那一條或「投靠」那一件已經有
+  // （Joy 2026-12-02「大勢跟本週兩條……太多資訊甚至重複」）。投靠那一步不排：「大勢」或「投靠」那一件已經有
   const JH_STEP_SEAL = { newbie: "目標" }, JH_STEP_ANY = "要事", JH_STEP_DO = "去做"; // 待 joy 潤
   function jhStepItem(m, it) {
     const w = m.week_card, step = w && typeof wkStepOf === "function" ? wkStepOf(w) : null;
@@ -229,7 +229,7 @@
     const slim = typeof codexSlim === "function" && codexSlim(m);
     const w = m.week_card;
     // 換週那一刻、這一回的大事在集結或開打：兩軍態勢自己變成眼下的一件，排最前（PM 2026-11-25；平常只在清單裡）
-    const ds = jhDashiOn(m); // 大勢那一條開著：本週、章回這一步釘在那一條上，不排進眼下
+    const ds = jhDashiOn(m); // 大勢開著：本週、章回這一步、投靠併成眼下的第一件「大勢」（jhDashiItem），不另排
     if (!ds && w && slim && typeof codexWeekShow === "function" && codexWeekShow(m)) {
       const live = !!(w.chapter && w.chapter.live);
       // 看過一次（按「看看」或「知道了」）就收起來，之後只在兩軍態勢那一行（Joy 2026-11-29「知道了也是一直存在」）；集結、開打換了一步才再出來
@@ -290,54 +290,53 @@
       const sh = m.legacy && m.legacy.shihai;
       if (sh && sh.offers && sh.offers.length) on.push({ key: "h:shihai", seal: "識海", title: "上一季的神品意境還沒挑", sub: "", btn: JH_LOOK, attrs: 'data-act="legacy-view" data-v="shihai"' }); // 待 joy 潤
     }
-    if (ds) on.sort((a, b) => jhEyeRank(a) - jhEyeRank(b)); // 大勢那一條開著：大勢與人物的事排前面（Array.sort 是穩定的，同一級照原本的先後）
+    if (ds) on.unshift(jhDashiItem(m));
+    if (ds) on.sort((a, b) => jhEyeRank(a) - jhEyeRank(b)); // 大勢開著：大勢與人物的事排前面（Array.sort 是穩定的，同一級照原本的先後）
     if (guideFar) on.push(guideFar);
     return { on, wait };
   }
 
-  // ── 大勢那一條（Joy 2026-12-01「凸顯大勢」）：大圖底下固定一條，收不掉。下一件大事與時刻、兩軍態勢一句話、章回這一步（去做／去輿圖）。
+  // ── 大勢（Joy 2026-12-01「凸顯大勢」；12/02「為什麼不原本同一條但是大勢放最前面」）：不另畫一條，大勢就是眼下那張卡的第一件。
+  // 標題是這一回此刻要做的那一步（鈕去做／去輿圖），副題是下一件大事、時刻、兩軍態勢一句話；沒投靠的人是「看三方」；
+  // 這一步做完了只等大事：標題是那件大事，「看看」拉起「這一季在打什麼」、看過就收到它有變化。
   // 資料都是 week_card 原本就有的；伺服器只送 main.jianghu.dashi 這個記號（Config.jianghu.dashi）
   const JH_DS_SEAL = "大勢"; // 待 joy 潤
-  const JH_DS_NO = "第{no}回"; // 同章回卡
   const JH_DS_DO = "去做", JH_DS_MAP = "去輿圖", JH_DS_JOIN = "看三方"; // 待 joy 潤
   const JH_DS_LIVE = { muster: "集結中", active: "開打了" }; // 同章回卡
-  const JH_DS_FREE = "還沒投靠哪一方，大事與你無干"; // 待 joy 潤
-  const JH_DS_OPEN = "看這一季在打什麼"; // 待 joy 潤（給讀螢幕的）
+  const JH_DS_FREE = "還沒投靠哪一方"; // 待 joy 潤
   const jhDashiOn = (m) => !!(m && m.jianghu && m.jianghu.dashi && m.week_card);
-  function jhDashiHtml(m) {
-    if (!jhDashiOn(m)) return "";
+  function jhDashiItem(m) {
+    if (!jhDashiOn(m)) return null;
     const w = m.week_card, c = w.chapter || null;
     const [nTitle, ...nAt] = String(w.next || "").split("・");
-    // 那一行寫全天下的下一件大事；這一回等的那一件已經在集結、開打就寫它。做完幾人、推了多少留在「這一季在打什麼」那一層與江湖錄
     const live = c && JH_DS_LIVE[c.live];
     const beat = live ? c.beat : nTitle || (c && c.beat) || w.theme || w.when;
     const when = live || (nTitle ? nAt.join("・") : (c && c.at) || "");
     const tug = jhTugWords(m);
-    const side = c ? ` side-${esc(c.side)}` : "";
+    const world = [[beat, when].filter(Boolean).join("・"), tug].filter(Boolean).join("　");
     const joined = !m.sides_card || !!m.sides_card.joined;
-    let body = "";
-    if (c) {
-      const t = c.target;
-      const far = !c.waiting && t && !c.here && !String(c.hint).includes(t.name) ? `（${t.name}${t.minutes ? `・${t.minutes | 0} 分` : ""}）` : "";
-      const go = c.waiting || c.scene ? "" : c.here ? `<button class="btn jh-ds-go" data-act="choose" data-id="story:${esc(c.line)}">${JH_DS_DO}</button>`
-        : t && typeof shown === "function" && shown("tab:map") ? `<button class="btn jh-ds-go" data-act="tab" data-tab="map"${typeof gotoAttrs === "function" ? gotoAttrs(t.location) : ""}>${JH_DS_MAP}</button>` : "";
-      // 這一步要做什麼寫大的、第幾回寫小的；回目就是上面那一件大事的名字（官軍第二回「長社火攻」）不再寫一次
-      const no = JH_DS_NO.replace("{no}", c.no), same = c.title === beat;
-      body = `<div class="jh-ds-ch"><span class="jh-row-t"><b>${esc(c.hint)}${esc(far)}</b><small>${esc(same ? no : `${no}　${c.title}`)}</small></span>${go}</div>`;
-    } else if (!joined && m.sides_card) {
-      body = `<div class="jh-ds-ch"><span class="jh-row-t"><small>${JH_DS_FREE}</small></span><button class="btn jh-ds-go" data-act="jh-sheet" data-sheet="sides">${JH_DS_JOIN}</button></div>`;
+    const why = (key) => `data-act="jh-ack" data-then="why" data-key="${esc(key)}"`;
+    if (!c) {
+      if (!joined && m.sides_card) return { key: "ds:free", seal: JH_DS_SEAL, title: beat, sub: [when, tug, JH_DS_FREE].filter(Boolean).join("　"), btn: JH_DS_JOIN, attrs: 'data-act="jh-sheet" data-sheet="sides"' };
+      const key = `ds:${beat}`;
+      return { key, seal: JH_DS_SEAL, title: beat, sub: [when, tug].filter(Boolean).join("　"), btn: JH_LOOK, attrs: why(key), ack: true };
     }
-    return `<section class="jh-dashi${side}" aria-label="${JH_DS_SEAL}">
-        <button class="jh-ds-hd" data-act="cx-tk-why" aria-label="${JH_DS_OPEN}">${jhSealHtml(JH_DS_SEAL)}<span class="jh-row-t"><b>${esc(beat)}</b><small>${esc([when, tug].filter(Boolean).join("　"))}</small></span><i aria-hidden="true">›</i></button>
-        ${body}
-      </section>`;
+    const t = c.target, key = `ds:${c.line}:${c.live || ""}:${c.waiting || c.scene ? "w" : ""}`;
+    const go = c.waiting || c.scene ? null : c.here ? { btn: JH_DS_DO, attrs: `data-act="choose" data-id="story:${esc(c.line)}"` }
+      : t && typeof shown === "function" && shown("tab:map") ? { btn: JH_DS_MAP, attrs: `data-act="tab" data-tab="map"${typeof gotoAttrs === "function" ? gotoAttrs(t.location) : ""}` } : null;
+    if (!go) return { key, seal: JH_DS_SEAL, title: beat, sub: [when, tug, c.hint].filter(Boolean).join("　"), btn: JH_LOOK, attrs: why(key), ack: true };
+    const far = t && !c.here && !String(c.hint).includes(t.name) ? `（${t.name}${t.minutes ? `・${t.minutes | 0} 分` : ""}）` : "";
+    return { key, seal: JH_DS_SEAL, title: `${c.hint}${far}`, sub: world, ...go };
   }
 
-  // 大勢那一條開著時眼下的先後（Joy 2026-12-01「凸顯主要核心」第三步）：老石與說書人、別人遞來的邀約（半小時就作廢）照舊最前；
+  // 大勢開著時眼下的先後（Joy 2026-12-01「凸顯主要核心」第三步；12/02 大勢排第一）：半小時就作廢的邀約、大勢、老石與說書人；
   // 接著是人物的信與投靠、軍令、手上的線（奇事、主線）；地方大事、論劍、懸賞、月卡、名聲、屬性點這些排後面
   function jhEyeRank(it) {
     const k = String(it.key || "");
-    if (it.guide || k.startsWith("c:")) return 0;
+    if (k.startsWith("c:")) return 0;
+    // 大勢排最前面（Joy 2026-12-02）：只讓半小時就作廢的邀約先。還沒投靠、或這一步做完只等大事時（卡上沒有可做的），老石與說書人的話先
+    if (k.startsWith("ds:")) return it.ack || k === "ds:free" ? 0.8 : 0.5;
+    if (it.guide) return 0.7;
     if (k.startsWith("l:") || k === "sides") return 1;
     if (k === "d:orders") return 2;
     if (k.startsWith("q:")) return 3;
@@ -863,9 +862,8 @@
     // 在等的那一列有地方看（地方大事的進度、論劍的對陣）就留一顆淡的鈕：做不了，但看得到大家走到哪
     const row = (it, go) => `<div class="jh-row${go ? "" : " wait"}">${jhSealHtml(it.seal)}<span class="jh-row-t"><b>${esc(jhPlain(it.title))}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>${go || it.attrs ? `<button class="btn small jh-row-go${go ? "" : " ghost"}" ${it.attrs}>${esc(it.btn)}</button>` : ""}</div>`;
     const hids = hid.length ? `<p class="jh-hids">${esc(JH_HIDS.replace("{n}", hid.length))}</p>${hid.map((it) => row(it, true)).join("")}` : "";
-    const ds = jhDashiOn(m); // 大勢那一條開著：兩軍態勢與「這一季在打什麼」都在那一條上，清單裡不再放一次
-    const tug = !ds && typeof tkTugHtml === "function" ? tkTugHtml(m) : "";
-    const why = m.week_card && !tug && !ds ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
+    const tug = typeof tkTugHtml === "function" ? tkTugHtml(m) : "";
+    const why = m.week_card && !tug ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
     const waits = wait.length ? `<button class="jh-waits" data-act="jh-wait" aria-expanded="${!!S.jhWait}">${esc(JH_WAITS.replace("{n}", wait.length))}<i aria-hidden="true">${S.jhWait ? "▴" : "▾"}</i></button>${S.jhWait ? wait.map((it) => row(it, false)).join("") : ""}` : "";
     return wrap(JH_LIST, `${tug}${on.length ? on.map((it) => row(it, true)).join("") : hid.length || wait.length ? "" : `<p class="jh-none">${JH_NONE}</p>`}${hids}${waits}${why}`);
   }
@@ -1132,5 +1130,5 @@
     if (S.fig && !S.figLog && typeof figPickHtml === "function") base = base.replace(figPickHtml(m), () => jhFigHtml(m));
     if (S.hereAll && typeof hereAllHtml === "function") base = base.replace(hereAllHtml(m, p.extras || []), () => hereAllHtml(m, extras));
     const layers = `${base}${jhSheetHtml(m, p)}${typeof codexWhyHtml === "function" ? codexWhyHtml(m) : ""}`;
-    return `<div class="jh-page${sheetOpen ? " sheet-on" : ""}${eyeH && jhBpMuster(m) ? " jh-tight" : ""}">${p.ckPop || ""}${hero}${jhProseHtml(m, jhBpMuster(m) ? "" : jhNoSealTwice(p.inner, seal), jhNoRenown(jhNowLine(m)), !!eyeH)}${p.resultCard}${jhMusterStrip(m)}${jhBpMuster(m) ? "" : jhDashiHtml(m)}${eyeH}${m.party && typeof socialHtml === "function" ? socialHtml({ ...m, calls: [] }) : ""}${p.jieyi}${p.links}${p.free}${jhActsWrap(jhStamWhy(m, jhActs(p.menu, m, kinds)))}${p.sealCard}${p.senseNotes}${jhPeopleHtml(m)}${jhStamWhy(m, jhSignsHtml(m, kinds))}${p.skip}${layers}</div>`;
+    return `<div class="jh-page${sheetOpen ? " sheet-on" : ""}${eyeH && jhBpMuster(m) ? " jh-tight" : ""}">${p.ckPop || ""}${hero}${jhProseHtml(m, jhBpMuster(m) ? "" : jhNoSealTwice(p.inner, seal), jhNoRenown(jhNowLine(m)), !!eyeH)}${p.resultCard}${jhMusterStrip(m)}${eyeH}${m.party && typeof socialHtml === "function" ? socialHtml({ ...m, calls: [] }) : ""}${p.jieyi}${p.links}${p.free}${jhActsWrap(jhStamWhy(m, jhActs(p.menu, m, kinds)))}${p.sealCard}${p.senseNotes}${jhPeopleHtml(m)}${jhStamWhy(m, jhSignsHtml(m, kinds))}${p.skip}${layers}</div>`;
   }
