@@ -78,7 +78,7 @@ def test_switching_waits_for_midnight_and_the_chronicle_tells_it_once_a_week():
 
 def test_a_new_week_tells_the_chronicle_again():
     """江湖史一週一次：下一週又過門檻，照樣記一筆。"""
-    g = real_game()
+    g = real_game(setup=lambda c: setattr(c.config.junyi, "enabled", False))  # 12/2 打開的軍議散會會替主公定下那一路
     at(g, g.now + HOUR)
     s, c = g.state, g.content
     w = s.world

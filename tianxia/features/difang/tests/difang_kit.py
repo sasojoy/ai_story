@@ -20,6 +20,7 @@ def season21_game(name: str = "陸三刀", world=None, content=None, loc: str = 
         c.config.difang.enabled = True
         c.config.guard.enabled = False  # 親衛隊長撞見會接管選單
         c.config.yiwen.enabled = False
+        c.config.difang.follow_front = False  # 跟著戰線挑大區（12/2 week7、season21 打開）：測它的自己帶 follow_front=True
         for k, v in tuning.items():
             setattr(c.config.difang, k, v)
     if world is None:
