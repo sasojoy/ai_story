@@ -52,7 +52,10 @@ class CompanionsScenario(Scenario):
     成了（痕跡、推線、獎勵、行狀、心意 +1）、敗了（打一場）；韋南星探營（花體力、卡留見聞）、婉拒那一封、過了期限作罷（情誼扣）；柳聽泉鎖外重寫信
     （server.letter_once）、收起、婉拒委託、道賀（figure_life.spread 記的 cheers）、邀宴、委託過期、09:00 看守替他送信（server._notice_keys → morning_mail）、
     敬過酒的宴不邀、宴客關著不邀；欠人物的事過了期限，那幾句併進「書信」（debts）。人物頁 /api/figure（有心意有託付、沒有、不認得、太長的 id）。假人（BotRunner；心意直接記一筆 voice_stance、測試內容按舊招募）；時鐘往前推（跨 00:00、
-    跨週：daily 換手與持重拉進度、週初歸零）；換季。沒有陣營、沒有託付、沒有盧植的設定寫「沒有」略過，同一串 API 照打。"""
+    跨週：daily 換手與持重拉進度、週初歸零）；換季。沒有陣營、沒有託付、沒有盧植的設定寫「沒有」略過，同一串 API 照打。
+    第 303 批：靠 base.py 的預設壓法（QUIET_SWITCHES 的 call：點將信不寫）柳聽泉收到的是帶委託的求援，不是點將信；讀回來對（沒成就停）：letters_open 那一封是
+    帶委託、還開著的求援，letters_on 的小卡帶委託、婉拒之後存檔裡那一封作罷了，委託過期之前身上有一封有委託、沒作罷、沒辦成的（量到的是開局那一封託付的護送，
+    求援那一封已經婉拒了：這一步只守得到「有東西可過期」），過期之後那幾封都作罷。"""
 
     RECRUITER, RIVAL, DRIFTER, PREP = "顧行舟", "白鷺汀", "溫景明", "魏長卿"
     TALKER, MAILER, RUNNER, ENVOY, LOSER, LAPSER = "陶秋水", "柳聽泉", "石望舒", "程遠山", "秦照夜", "韋南星"
@@ -374,6 +377,11 @@ class CompanionsScenario(Scenario):
         self.edit(who, lambda p: p.affinities.update({"qinjie": 40}))
         view = self.main(who)
         emit("求援的信（main.letter）", view.get("letter"))
+        card = view.get("letter") if isinstance(view, dict) else None
+        task = card.get("task") if isinstance(card, dict) else None
+        self.expect(isinstance(card, dict) and card.get("kind") == "求援" and task is not None and bool(task.get("live")),
+                    f"letters_open：{who} 讀到的要是一封帶委託、還開著的求援（點將信壓住了沒有），讀到種類 "
+                    f"{card.get('kind') if isinstance(card, dict) else None}、委託 {task}")
         self.me(who, "求援來了")
 
     def half(self) -> None:
@@ -495,8 +503,14 @@ class CompanionsScenario(Scenario):
         view = self.main(who)
         card = view.get("letter") if isinstance(view, dict) else None
         emit("小卡", card)
+        self.expect(isinstance(card, dict) and card.get("task") is not None,
+                    f"letters_on：{who} 的小卡要帶委託（婉拒才有東西可婉拒），讀到 {card}")
         if card is not None:
             self.do(who, "letter_decline", {"id": card["id"]})
+            mine = next((x for x in self.chars.load(who).player.letters if x.id == card["id"]), None)
+            self.expect(mine is not None and mine.lapsed and mine.task is not None,
+                        f"letters_on：婉拒之後存檔裡第 {card['id']} 封要是作罷了、委託還在，讀到 "
+                        f"{None if mine is None else (mine.kind, mine.lapsed, mine.task is not None)}")
             self.do(who, "letter_read", {"id": card["id"]})
         self.do(who, "letter_read", {"id": -1})  # 沒有這封信
         self.me(who, "收起信")
@@ -534,8 +548,12 @@ class CompanionsScenario(Scenario):
                 if letter.task is not None and not letter.lapsed:
                     letter.task.expires = s.world.time - 1
 
+        live = [x.id for x in self.chars.load(who).player.letters if x.task is not None and not x.lapsed and not x.task.done_by]
+        self.expect(bool(live), f"委託過期：{who} 身上要有一封有委託、沒作罷、沒辦成的信可以過期，一封都沒有")
         self.edit_state(who, expire)
         self.main(who)
+        gone = {x.id: x.lapsed for x in self.chars.load(who).player.letters if x.id in live}
+        self.expect(all(gone.get(i) for i in live), f"委託過期：第 {live} 封過了期限要作罷，讀到 {gone}")
         self.me(who, "委託過期")
 
         def toasted_feast(s) -> None:  # 再擺一場、你已經敬過酒：不邀；拿掉那一杯，宴客關著也不邀，開著才邀（_feast_letter 那兩個判斷，第 19 批改寫成 figure_life.feast_invites）
