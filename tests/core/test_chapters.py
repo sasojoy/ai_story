@@ -258,6 +258,7 @@ def test_each_side_plays_all_five_chapters_through_a_season(side, pick):
 def test_beat_names_credit_those_who_worked_for_the_winning_side_and_the_season():
     game = _game()
     s, c = game.state, game.content
+    c.config.figure_life.beat_names = False  # 12/2 week7 打開了；這裡測關與開
     _do_g1(game)
     assert s.world.beat_credit == {} and chapters.season_names(s.world, c) == ""  # 關著：不記帳、一個字都沒有
     c.config.figure_life.beat_names = True
