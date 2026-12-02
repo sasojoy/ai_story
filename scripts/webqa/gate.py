@@ -795,7 +795,7 @@ def write_report(out_dir: str, summary: dict, per_round: dict) -> None:
         lines.append("must-reach list from a --quick walk, missed here (a warning until --write-must-reach on a real walk): " + ", ".join(summary["must_reach_quick_missing"][:40]))
     if summary["not_reached"]:
         lines.append("")
-        lines.append("not reached (both or either side; click results that differ are REAL above):")
+        lines.append("not reached (clicks that found nothing, and lines a flow wrote when it did not shoot; both or either side; click results that differ are REAL above):")
         lines += [f"  {x[:200]}" for x in summary["not_reached"]]
     with open(os.path.join(out_dir, "report.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

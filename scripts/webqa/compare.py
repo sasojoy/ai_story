@@ -212,6 +212,22 @@ def split_new_css(xa, xb, new_sheets, hosts):
     return keep_a, keep_b, listed
 
 
+# Batch 308: the steps that go into not_reached (information only; the exit code never reads it). Three kinds: a click that found
+# nothing (the three old endings); a line a flow wrote when it did not shoot ("<scene> not shot: …", "topup: … nothing shot"); a line
+# under one of the flow labels below that does not end the way a step that went right does. FLOW lines are the tool's (compare's tool).
+FLOW_LABELS = ("yw: ", "topup: ", "zm: ", "uf: ", "wb: ", "news: ", "mall_buy: ", "jy: ")
+
+
+def flow_missed(step: str) -> bool:
+    if step.startswith("FLOW"):
+        return False
+    if step.endswith(("-> missing", "-> hidden", "-> disabled")):
+        return True
+    if "not shot" in step or "nothing shot" in step:
+        return True
+    return step.startswith(FLOW_LABELS) and not step.endswith(("-> ok", "-> sent"))
+
+
 def compare(a: str, b: str, origins, red_dir: str | None = None, red_budget: int = MAX_RED_IMAGES, want_fingerprint: bool = True, new_sheets=None, recheck: bool = False) -> dict:
     """recheck (the replay only, batch 237): a pixel row with nothing else different (noise.recheck_candidate) is not real yet;
     it goes to out["recheck"] with its place among the real rows, and replay.settle draws it again on both sides."""
@@ -421,7 +437,7 @@ def compare(a: str, b: str, origins, red_dir: str | None = None, red_budget: int
         word = word or (noise.bot_words(read(p), dom=True) if os.path.exists(p) else None)
         if word:
             res.red(sid, "words", word)
-    missed = sorted({s for r in (ra, rb) for s in r["steps"] if s.endswith(("-> missing", "-> hidden", "-> disabled"))})
+    missed = sorted({s for r in (ra, rb) for s in r["steps"] if flow_missed(s)})
     out = {"scenes": res.scenes, "scene_names": sa, "shots": res.shots, "same_shots": res.same_shots, "real": res.real, "noise": dict(res.noise), "noise_rows": res.noise_rows, "info": {k: v[:40] for k, v in res.info.items()},
            "tool": res.tool, "not_reached": missed, "red_images": res.red_images}
     if new_sheets is not None:

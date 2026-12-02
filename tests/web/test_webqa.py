@@ -1866,3 +1866,23 @@ def test_driver_probes_the_council_both_ways():
         g = {"content": SimpleNamespace(config=cfg), "out": None}
         exec(server_probe, g)
         assert g["out"] == want
+
+
+# 第 308 批：flow 自己記的「不拍」行浮上 not_reached（只是資訊，結束碼不讀它）；FLOW 行照舊在 tool，好的走法那幾種寫法不收
+def test_flow_lines_that_did_not_shoot_are_not_reached(compare, tmp_path):
+    shot_none = ["yw: verdict not out (pending), the dot, the book and the verdict not shot",
+                 "topup: no slow line in 100 seconds: tu_slow not shot", "zm: zm_seal not shot: no ask layer"]
+    fine = ["yw: type 瞎說一通 -> ok", "xc crawl: 4 keys", "003_x story-ok dismissed", "x click y -> ok"]
+    steps = [*shot_none, *fine, "FLOW x threw"]
+    out = compare.compare(_walk(tmp_path / "a", steps=steps), _walk(tmp_path / "b", steps=steps), HOSTS)
+    assert set(shot_none) <= set(out["not_reached"])
+    assert not set(fine) & set(out["not_reached"])
+    assert not [s for s in out["not_reached"] if s.startswith("FLOW")]
+    assert any("FLOW x threw" in t for t in out["tool"]) and len(out["tool"]) == 2  # 兩邊各一行
+    assert out["real"] == []
+    # 只有一邊有：照舊是 steps 的 REAL
+    one = compare.compare(_walk(tmp_path / "c", steps=shot_none[:1]), _walk(tmp_path / "d"), HOSTS)
+    assert _classes(one) == ["steps"] and shot_none[0] in one["not_reached"]
+    for s in ("jy: seat 2 not seated", "mall_buy: the other road"):
+        assert compare.flow_missed(s)
+    assert not compare.flow_missed("jy: seat 2 -> sent") and not compare.flow_missed("FLOW zm not shot")

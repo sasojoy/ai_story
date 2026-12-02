@@ -25,13 +25,15 @@ export { ACCOUNTS };
 const BAD = "瞎說一通"; // serve.py YW_BAD_WORDS: the one line its fake screen calls bad
 const arm = (c) => c.py("hold['armed'] = True; hold['event'].clear(); out = 1");
 const release = (c) => c.py("hold['armed'] = False; hold['event'].set(); out = 1");
-async function until(c, expr, ms = 20000) {
+// quiet (batch 308): a wait that may well come to nothing on a walk that went right (shutTrip with no card, meetAgain's round that met
+// an insight first) writes no line; a "yw: still waiting" line goes into not_reached (compare.py flow_missed)
+async function until(c, expr, ms = 20000, quiet = false) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
     if (await c.ev(expr).catch(() => false)) return true;
     await c.sleep(100);
   }
-  c.report.steps.push(`yw: still waiting after ${ms} ms for ${expr.slice(0, 80)}`);
+  if (!quiet) c.report.steps.push(`yw: still waiting after ${ms} ms for ${expr.slice(0, 80)}`);
   return false;
 }
 // a step that writes a scene takes two calls to the dead port (about 4 s each here): wait until the page has its answer
@@ -393,7 +395,9 @@ export const flows = [
     // the way the wheel sends it (/api/do/outing {n: 1}); the tale he meets is put away on the page
     const went = await c.api("p4", "/api/do/outing", { n: 1 });
     const m4 = (await c.api("p4", "/api/main")).json;
-    c.report.steps.push(`yw: p4 out ${went.status}, tale ${JSON.stringify(!!(m4 && m4.yiwen && m4.yiwen.card))}`);
+    const p4tale = !!(m4 && m4.yiwen && m4.yiwen.card);
+    // batch 308: the line every walk writes ends in -> ok when it went (else it stays the account of what came, and is in not_reached)
+    c.report.steps.push(`yw: p4 out ${went.status}, tale ${JSON.stringify(p4tale)}${went.status === 200 && p4tale ? " -> ok" : ""}`);
     await c.asPlayer("p4");
     await c.load("/");
     await shutTrip(c);
@@ -662,7 +666,7 @@ function verdictKind(tales, tid) {
 // (web/outing.js OUTING_CLOSED_KEY, the last one closed by anyone in it), so a card one account closed comes back once another account
 // closes one; a plain closeTrip right after the load raced it (A against A, batch 292). Where no card comes, the wait is 3 s, both sides
 async function shutTrip(c) {
-  await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled])')`, 3000);
+  await until(c, `!!document.querySelector('[data-act="outing-close"]:not([disabled])')`, 3000, true);
   await closeTrip(c);
 }
 async function endTrip(c, who) {
@@ -733,11 +737,12 @@ async function meetAgain(c, who) {
   let pending = false;
   for (let i = 0; i < 4; i++) {
     if (!pending) await tripOut(c);
-    if (await until(c, `!!document.querySelector("#yw-pop")`, 3000)) return true;
+    if (await until(c, `!!document.querySelector("#yw-pop")`, 3000, true)) return true;
     const m = await c.api(who, "/api/main");
     const ids = ((m.json && m.json.options) || []).map((o) => o.id);
     const tr = m.json && m.json.outing && m.json.outing.trip;
-    c.report.steps.push(`yw: ${who} no tale: ${JSON.stringify(ids).slice(0, 200)} trip ${tr ? JSON.stringify([tr.end, tr.can_go]) : "none"} wheel ${await c.ev(`!!document.querySelector('[data-act="wheel"]')`)}`);
+    // batch 308: a round with no tale (an insight or a story came first) is the way this goes, not a miss: a log line, not a step
+    c.log(`yw: ${who} no tale: ${JSON.stringify(ids).slice(0, 200)} trip ${tr ? JSON.stringify([tr.end, tr.can_go]) : "none"} wheel ${await c.ev(`!!document.querySelector('[data-act="wheel"]')`)}`);
     const answer = ids.includes("sense:0") ? "sense:0" : ids.find((id) => id.startsWith("story:") && id.endsWith(":later"));
     if (!answer) { await c.load("/"); await closeTrip(c); pending = false; continue; }
     await c.api(who, "/api/choose", { id: answer });
