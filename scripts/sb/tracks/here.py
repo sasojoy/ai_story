@@ -438,12 +438,12 @@ TRACK_REQUIRES.update({"here": "content/figure_intros.json", "places": "tianxia/
 register_track("here", HereScenario, (("tianxia/engine.py", "tianxia/features/socialize/view.py", "tianxia/features/socialize/menus.py"),
                                       ('"先按「交友」"', '"先按下「交友」"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "craft", "cultivation", "difang", "explore",
-                       "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "legacy", "lunjian", "mall",
-                       "map", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi", "legacy", "lunjian",
+                       "mall", "map", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
 register_track("places", PlacesScenario, (("tianxia/place_state.py",), ("這一帶剛打過仗，焦土還沒冷", "這一帶剛打過仗，焦土還未冷")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "legacy",
-                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
-                       "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi",
+                       "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion",
+                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel",
+                       "unfold", "yiwen", "zhuan", "zongmen"))

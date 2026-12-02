@@ -513,10 +513,10 @@ def train_bots_run(root: Path, profile: str, out: Path, tmp: Path) -> None:
 register_track("train", TrainScenario, (("tianxia/features/sortie/train_actions.py", "tianxia/engine.py"),
                                         ("軍心為之一振。", "軍心為之一振！")), "week7",
                covers=("battle", "bounties", "bout", "codex", "companions", "cultivation", "explore", "faction", "figure_acts", "gear",
-                       "guard", "guide", "horses", "jianghu", "military", "peers", "seal", "sense", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "guard", "guide", "horses", "jianghu", "junyi", "military", "peers", "seal", "sense", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
 register_bots("train", TRAIN_BOT_PROFILES, train_bots_run,
-              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore", "faction",
-                      "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "looks", "lunjian", "military",
-                      "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                      "territory_acts", "travel", "yiwen", "zongmen"))  # 出陣三那一軌的假人（--seats train）
+              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore",
+                      "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "junyi", "looks",
+                      "lunjian", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
+                      "story", "tavern", "territory_acts", "travel", "yiwen", "zongmen"))  # 出陣三那一軌的假人（--seats train）

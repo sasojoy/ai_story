@@ -114,5 +114,5 @@ class RedressScenario(Scenario):
 register_track("redress", RedressScenario, (("tianxia/core/services.py", "tianxia/features/sortie/rules.py"),
                                             ('PROLOGUE_FIGHT = "雪恥"', 'PROLOGUE_FIGHT = "雪恨"')), "season21",
                covers=("battle", "bounties", "bout", "companions", "craft", "cultivation", "difang", "explore", "faction", "gear",
-                       "guard", "guide", "horses", "lunjian", "map", "military", "seal", "sortie", "yiwen", "zhuan",
-                       "zongmen"))
+                       "guard", "guide", "horses", "junyi", "lunjian", "map", "military", "seal", "sortie", "yiwen",
+                       "zhuan", "zongmen"))

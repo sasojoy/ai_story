@@ -506,7 +506,7 @@ class OutletsScenario(Scenario):
 register_track("outlets", OutletsScenario, (("tianxia/features/outlets/silver_actions.py",),
                                             ('Option(id="act:dadian", label=silver.SHOP)', 'Option(id="act:dadian", label=silver.SHOP + "！")')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy",
-                       "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
-                       "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "junyi",
+                       "legacy", "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

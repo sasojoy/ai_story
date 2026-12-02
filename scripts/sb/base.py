@@ -1242,24 +1242,24 @@ def duel_bots_run(root: Path, profile: str, out: Path, tmp: Path) -> None:
 
 # 改一個字（selftest）：出陣回報打輸那一句
 register_track("sortie", Scenario, (("tianxia/features/sortie/rules.py",), ("這一下沒推動。", "這一下沒推動！")), "week7",
-               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "explore", "faction", "figure_acts",
-                       "gear", "guard", "guide", "horses", "jianghu", "legacy", "lunjian", "mall", "military", "outlets",
-                       "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel",
-                       "unfold", "yiwen", "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
+                       "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi", "legacy", "lunjian", "mall",
+                       "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
+                       "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
 # 改一個字（selftest）：同去按第二次那一句
 register_track("duel", DuelScenario, (("tianxia/features/sortie/duel_rules.py",),
                                       ('WHY_JOINED = "已經同去了"', 'WHY_JOINED = "已經同去了！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
-                       "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "legacy", "lunjian", "mall",
-                       "map", "military", "notify", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi", "legacy", "lunjian",
+                       "mall", "map", "military", "notify", "outlets", "peers", "seal", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
 register_bots("sortie", BOT_PROFILES, bots_run,
-              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore", "faction",
-                      "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "looks", "lunjian", "military",
-                      "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                      "territory_acts", "travel", "yiwen", "zongmen"))  # 出陣那一軌的假人（整季機器人＋BotRunner 四個）
+              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore",
+                      "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "junyi", "looks",
+                      "lunjian", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
+                      "story", "tavern", "territory_acts", "travel", "yiwen", "zongmen"))  # 出陣那一軌的假人（整季機器人＋BotRunner 四個）
 register_bots("duel", DUEL_BOT_PROFILES, duel_bots_run,
               covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore",
-                      "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "looks", "lunjian",
-                      "map", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
-                      "story", "tavern", "territory_acts", "titles", "travel", "yiwen", "zongmen"))  # 約戰那一軌的（推現實時鐘的整季機器人＋BotRunner 兩軍各 4 個）
+                      "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "junyi", "looks",
+                      "lunjian", "map", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
+                      "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "yiwen", "zongmen"))  # 約戰那一軌的（推現實時鐘的整季機器人＋BotRunner 兩軍各 4 個）

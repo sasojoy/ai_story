@@ -1144,8 +1144,8 @@ class YiwenScenario(PeersScenario):
 # selftest 的 _run_set 整個倒；改成一句只動到後面、全程跑得完的（單軌 run 實跑過：exit 0、第一個不同在 takedown）。
 register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), ('tale["status"] != rules.REMOVED', "True")),
                "season21",
-               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
-                       "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "identity", "jianghu", "legacy",
-                       "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
-                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
-                       "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "cultivation", "difang", "explore",
+                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "identity", "jianghu",
+                       "junyi", "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal",
+                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel",
+                       "unfold", "yiwen", "zhuan", "zongmen"))

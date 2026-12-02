@@ -455,7 +455,7 @@ register_track("landturn", LandTurnScenario, (("tianxia/features/territory_acts/
                                               ('VOID_LATE = "{who}原定攻{place}，時辰已過，這一仗作罷。"',
                                                'VOID_LATE = "{who}原定攻{place}，時辰已過，這一仗作罷！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "identity", "legacy",
-                       "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
-                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
-                       "zhuan", "zongmen"))
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "identity", "junyi",
+                       "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense",
+                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

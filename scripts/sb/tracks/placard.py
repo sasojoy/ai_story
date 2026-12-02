@@ -699,6 +699,6 @@ class PlacardScenario(HeraldScenario):
 register_track("placard", PlacardScenario, (("tianxia/engine.py", "tianxia/features/bounties/actions.py"), ("看上面貼了些什麼。", "看上面貼了些什麼！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "identity", "jianghu",
-                       "jieyi", "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal",
-                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "support", "tavern", "territory_acts", "titles",
-                       "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "jieyi", "junyi", "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers",
+                       "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "support", "tavern", "territory_acts",
+                       "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

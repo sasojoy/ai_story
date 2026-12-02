@@ -516,7 +516,7 @@ class TalkScenario(CompanionsScenario):
 register_track("talk", TalkScenario, (("tianxia/features/companions/parley.py",),
                                       ('SPAR_LINE = "{name}陪你拆了幾招，隨手點出你的破綻。"', 'SPAR_LINE = "{name}陪你拆了幾招，隨手點出你的破綻！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy",
-                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan",
-                       "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "junyi",
+                       "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion",
+                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

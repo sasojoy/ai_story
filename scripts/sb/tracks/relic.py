@@ -598,6 +598,6 @@ register_track("relic", RelicScenario, (("tianxia/engine.py", "tianxia/features/
                                        ("換季時照樣會蓋）。", "換季時照樣會蓋）！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "figure_acts", "gear", "guard", "guide", "heroines", "horses", "identity", "intro",
-                       "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "persona", "seal",
-                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "terms", "territory_acts", "titles",
-                       "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "junyi", "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "persona",
+                       "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "terms", "territory_acts",
+                       "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

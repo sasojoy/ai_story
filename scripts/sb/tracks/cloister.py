@@ -678,6 +678,6 @@ register_track("cloister", CloisterScenario, (("tianxia/features/zongmen/life.py
                "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
                        "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "jianghu", "jieyi",
-                       "legacy", "looks", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
-                       "zongmen"))
+                       "junyi", "legacy", "looks", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

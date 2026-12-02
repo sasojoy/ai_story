@@ -100,7 +100,7 @@ class DrapeScenario(FacadeScenario):
 # 改一個字（selftest）：簽到第四階小字的字級（第 67 批從 style.css 切到 checkin.css，兩處找）
 register_track("drape", DrapeScenario, (("web/checkin.css", "web/style.css"), (".ck-p4 small { font: 10.5px", ".ck-p4 small { font: 10.6px")), "week7",
                covers=("battle", "bounties", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore", "figure_acts",
-                       "guard", "guide", "identity", "intro", "jianghu", "jianwen", "jieyi", "legacy", "lingyan", "looks",
-                       "lunjian", "mail", "mall", "map", "military", "news", "notify", "peers", "seal", "smithy",
-                       "sortie", "story", "support", "tavern", "terms", "territory_acts", "tiepu", "titles", "topup", "unfold",
-                       "wanbao", "xiake", "yiwen", "zhuan", "zongmen"))
+                       "guard", "guide", "identity", "intro", "jianghu", "jianwen", "jieyi", "junyi", "legacy", "lingyan",
+                       "looks", "lunjian", "mail", "mall", "map", "military", "news", "notify", "peers", "seal",
+                       "smithy", "sortie", "story", "support", "tavern", "terms", "territory_acts", "tiepu", "titles", "topup",
+                       "unfold", "wanbao", "xiake", "yiwen", "zhuan", "zongmen"))

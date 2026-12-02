@@ -423,7 +423,7 @@ class BeaconScenario(Scenario):
 register_track("beacon", BeaconScenario, (("tianxia/features/notify/notices.py",),
                                           ('LETTER = "{who}派人送來一封信。"', 'LETTER = "{who}派人送來一封信！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "legacy", "looks",
-                       "lunjian", "mall", "military", "notify", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
-                       "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "junyi", "legacy",
+                       "looks", "lunjian", "mall", "military", "notify", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))
