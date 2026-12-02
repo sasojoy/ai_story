@@ -192,4 +192,4 @@ register_track("levy", LevyScenario, (("tianxia/engine.py", "tianxia/features/co
                covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore", "faction",
                        "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi", "looks", "military", "outlets",
                        "peers", "seal", "seclusion", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                       "travel", "unfold", "xiake", "yiwen", "zhuan", "zongmen"))
+                       "travel", "unfold", "xiake", "yiwen", "zhuan"))

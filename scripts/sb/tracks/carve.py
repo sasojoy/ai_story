@@ -195,6 +195,6 @@ class CarveScenario(RelicScenario):
 register_track("carve", CarveScenario, (("tianxia/engine.py", "tianxia/features/seal/duel_actions.py"),
                                        ('out.append(f"你出了{move}。")', 'out.append(f"你出了{move}！")')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "horses", "identity", "jieyi", "junyi", "looks",
-                       "mail", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
-                       "story", "support", "tavern", "territory_acts", "titles", "travel", "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "identity", "jieyi", "junyi", "looks", "mail",
+                       "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
+                       "support", "tavern", "territory_acts", "titles", "travel", "yiwen", "zhuan", "zongmen"))

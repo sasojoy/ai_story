@@ -430,7 +430,7 @@ class SwitchboardScenario(Scenario):
 register_track("switchboard", SwitchboardScenario, (("tianxia/features/seclusion/routes.py", "server.py"),
                                                     ('b.get("hours"), 8)', 'b.get("hours"), 6)')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "identity", "junyi", "legacy",
-                       "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "seclusion", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
-                       "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "identity", "junyi", "legacy", "looks",
+                       "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "seclusion", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

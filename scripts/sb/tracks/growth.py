@@ -645,7 +645,6 @@ register_track("growth", GrowthScenario, (("tianxia/attrset.py",), ("這一季�
                        "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
 register_track("legacy", LegacyScenario, (("tianxia/features/legacy/actions.py",), ("這一季識海不帶上一季的神品意境。", "這一季識海不帶上一季的神品意境！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "junyi", "legacy",
-                       "looks", "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan",
-                       "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "jieyi", "junyi", "legacy", "looks",
+                       "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
+                       "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
