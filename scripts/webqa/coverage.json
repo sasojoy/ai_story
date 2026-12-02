@@ -444,7 +444,6 @@
   "web/notify.js",
   "web/outing.js",
   "web/peers.js",
-  "web/seal.js",
   "web/sense.js",
   "web/shell.js",
   "web/sortie.js",
