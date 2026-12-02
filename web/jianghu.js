@@ -178,7 +178,22 @@
     let { title, sub } = it;
     if (it.seal === JH_EPIPHANY && sub) [title, sub] = [sub.split("・")[0], sub.split("・").slice(1).join("・")]; // 「特殊頓悟」是線的代稱：標題寫這一步本身（靜心自問、去面對心魔）
     if (it.key === "d:bounty") ({ title, sub } = jhBountyWords(m) || { title, sub });
+    if (it.key === "d:week") return jhStepItem(m, it);
     return { key: it.key, seal: it.seal, title, sub, wait: !!it.wait, btn: name && name.length <= 4 && !title.includes(name) && !it.title.includes(name) ? name : JH_GO[kind], attrs: it.go ? tkGoAttrs(it) : "" };
+  }
+
+  // 「本週」那一格其實是手上的一件小事（新手目標的一步、簽到要挑的那一份）：照那件事本身寫，不掛「本週」兩個字
+  // （Joy 2026-12-02「大勢跟本週兩條……太多資訊甚至重複」）。投靠那一步不排：大勢那一條或「投靠」那一件已經有
+  const JH_STEP_SEAL = { newbie: "目標" }, JH_STEP_ANY = "要事", JH_STEP_DO = "去做"; // 待 joy 潤
+  function jhStepItem(m, it) {
+    const w = m.week_card, step = w && typeof wkStepOf === "function" ? wkStepOf(w) : null;
+    const base = { key: it.key, wait: !!it.wait, attrs: it.go ? tkGoAttrs(it) : "", btn: JH_GO.duty };
+    if (!step) return { ...base, seal: JH_STEP_ANY, title: it.title === it.seal ? JH_STEP_ANY : it.title, sub: "" };
+    if (step.kind === "join") return null;
+    const [title, detail] = typeof wkSplit === "function" ? wkSplit(step.text) : [step.text, ""];
+    const nb = step.kind === "newbie" && !it.wait;
+    return { ...base, seal: JH_STEP_SEAL[step.kind] || JH_STEP_ANY, title, sub: [detail, step.reward].filter(Boolean).join("　"),
+      btn: nb ? JH_STEP_DO : base.btn, attrs: nb ? `data-act="newbie-go" data-i="${step.i | 0}"` : base.attrs };
   }
 
   // 懸賞那一件的字：卡頭那一行（「懸賞（2）賞照你第 30 級」）像代號，換成手上的事（PM 2026-11-25）
@@ -259,12 +274,12 @@
     }
     for (const t of jhRenowns(m)) on.push({ key: `r:${t}`, seal: "名聲", title: JH_RENOWN.replace("{t}", t), sub: "", btn: JH_LOOK, attrs: 'data-act="renown-open" role="button"', ack: true });
     const joined = !m.sides_card || !!m.sides_card.joined;
-    if (!joined && m.sides_card) on.push({ key: "sides", seal: "投靠", title: JH_SIDES, sub: JH_SIDES_SUB, btn: JH_LOOK, attrs: 'data-act="jh-sheet" data-sheet="sides"' });
+    if (!joined && m.sides_card && !ds) on.push({ key: "sides", seal: "投靠", title: JH_SIDES, sub: JH_SIDES_SUB, btn: JH_LOOK, attrs: 'data-act="jh-sheet" data-sheet="sides"' });
     const got = typeof tkItems === "function" ? tkItems(m, p.parts) : null;
     if (got) {
       const chKey = ds && w && w.chapter ? `q:${w.chapter.line}` : "";
-      for (const it of got.on) if (it.key !== chKey) on.push(jhFromTrack(m, it));
-      for (const it of got.wait) if (it.key !== chKey) wait.push(jhFromTrack(m, it));
+      for (const it of got.on) if (it.key !== chKey) { const x = jhFromTrack(m, it); if (x) on.push(x); }
+      for (const it of got.wait) if (it.key !== chKey) { const x = jhFromTrack(m, it); if (x) wait.push(x); }
     } else {
       for (const d of p.parts || []) if (d.html) (d.now ? on : wait).push({ key: `d:${d.key}`, seal: d.name, title: d.line || d.name, sub: "", btn: JH_GO.duty, attrs: 'data-act="duty-open"', wait: !d.now });
     }
@@ -283,7 +298,6 @@
   // ── 大勢那一條（Joy 2026-12-01「凸顯大勢」）：大圖底下固定一條，收不掉。下一件大事與時刻、兩軍態勢一句話、章回這一步（去做／去輿圖）。
   // 資料都是 week_card 原本就有的；伺服器只送 main.jianghu.dashi 這個記號（Config.jianghu.dashi）
   const JH_DS_SEAL = "大勢"; // 待 joy 潤
-  const JH_DS_NEXT = "下一步："; // 待 joy 潤（同章回卡）
   const JH_DS_NO = "第{no}回"; // 同章回卡
   const JH_DS_DO = "去做", JH_DS_MAP = "去輿圖", JH_DS_JOIN = "看三方"; // 待 joy 潤
   const JH_DS_LIVE = { muster: "集結中", active: "開打了" }; // 同章回卡
@@ -307,7 +321,9 @@
       const far = !c.waiting && t && !c.here && !String(c.hint).includes(t.name) ? `（${t.name}${t.minutes ? `・${t.minutes | 0} 分` : ""}）` : "";
       const go = c.waiting || c.scene ? "" : c.here ? `<button class="btn jh-ds-go" data-act="choose" data-id="story:${esc(c.line)}">${JH_DS_DO}</button>`
         : t && typeof shown === "function" && shown("tab:map") ? `<button class="btn jh-ds-go" data-act="tab" data-tab="map"${typeof gotoAttrs === "function" ? gotoAttrs(t.location) : ""}>${JH_DS_MAP}</button>` : "";
-      body = `<div class="jh-ds-ch"><span class="jh-row-t"><b>${esc(JH_DS_NO.replace("{no}", c.no))}　${esc(c.title)}</b><small>${c.waiting || c.scene ? "" : JH_DS_NEXT}${esc(c.hint)}${esc(far)}</small></span>${go}</div>`;
+      // 這一步要做什麼寫大的、第幾回寫小的；回目就是上面那一件大事的名字（官軍第二回「長社火攻」）不再寫一次
+      const no = JH_DS_NO.replace("{no}", c.no), same = c.title === beat;
+      body = `<div class="jh-ds-ch"><span class="jh-row-t"><b>${esc(c.hint)}${esc(far)}</b><small>${esc(same ? no : `${no}　${c.title}`)}</small></span>${go}</div>`;
     } else if (!joined && m.sides_card) {
       body = `<div class="jh-ds-ch"><span class="jh-row-t"><small>${JH_DS_FREE}</small></span><button class="btn jh-ds-go" data-act="jh-sheet" data-sheet="sides">${JH_DS_JOIN}</button></div>`;
     }
@@ -847,8 +863,9 @@
     // 在等的那一列有地方看（地方大事的進度、論劍的對陣）就留一顆淡的鈕：做不了，但看得到大家走到哪
     const row = (it, go) => `<div class="jh-row${go ? "" : " wait"}">${jhSealHtml(it.seal)}<span class="jh-row-t"><b>${esc(jhPlain(it.title))}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>${go || it.attrs ? `<button class="btn small jh-row-go${go ? "" : " ghost"}" ${it.attrs}>${esc(it.btn)}</button>` : ""}</div>`;
     const hids = hid.length ? `<p class="jh-hids">${esc(JH_HIDS.replace("{n}", hid.length))}</p>${hid.map((it) => row(it, true)).join("")}` : "";
-    const tug = typeof tkTugHtml === "function" ? tkTugHtml(m) : "";
-    const why = m.week_card && !tug ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
+    const ds = jhDashiOn(m); // 大勢那一條開著：兩軍態勢與「這一季在打什麼」都在那一條上，清單裡不再放一次
+    const tug = !ds && typeof tkTugHtml === "function" ? tkTugHtml(m) : "";
+    const why = m.week_card && !tug && !ds ? `<button class="jh-why" data-act="cx-tk-why">${JH_TUG_LINK}<i aria-hidden="true">›</i></button>` : "";
     const waits = wait.length ? `<button class="jh-waits" data-act="jh-wait" aria-expanded="${!!S.jhWait}">${esc(JH_WAITS.replace("{n}", wait.length))}<i aria-hidden="true">${S.jhWait ? "▴" : "▾"}</i></button>${S.jhWait ? wait.map((it) => row(it, false)).join("") : ""}` : "";
     return wrap(JH_LIST, `${tug}${on.length ? on.map((it) => row(it, true)).join("") : hid.length || wait.length ? "" : `<p class="jh-none">${JH_NONE}</p>`}${hids}${waits}${why}`);
   }

@@ -36,7 +36,10 @@ def test_strip_shows_beat_tug_and_chapter_step():
     assert "<b>長社火攻</b>" in html and "第 1 週・週三 20:00" in html
     assert "官軍佔上風" in html  # 態勢只寫一句話，不露數字
     assert "62" not in html and "38" not in html
-    assert "第二回" in html and "下一步：出城看風" in html
+    assert "<b>出城看風</b>" in html and "<small>第二回</small>" in html  # 這一步寫大的；回目跟上面那件大事同名，不寫第二次
+    assert html.count("長社火攻") == 1
+    other = _run(_m(chapter={**CHAPTER, "title": "投軍長社"}), "return H.jhDashiHtml(m);")
+    assert "<small>第二回　投軍長社</small>" in other
     assert 'data-act="choose" data-id="story:ch_guan_2"' in html and "去做" in html
     assert 'data-act="cx-tk-why"' in html  # 點那一行拉起「這一季在打什麼」
 
@@ -78,3 +81,32 @@ def test_strip_on_puts_figures_and_orders_before_side_systems():
     assert on.index("l:7") < on.index("q:odd_1") < on.index("daily")
     off = _run(_m(on=False, **kw), script)
     assert off.index("daily") < off.index("q:odd_1")
+
+
+WEEK_PART = {"key": "week", "name": "本週", "seal": "週", "html": "<section></section>", "line": "", "now": 1}
+NEWBIE = {"kind": "newbie", "text": "升到第 5 級", "i": 2, "reward": "回體丹 +1"}
+
+
+def _week(m, *steps):
+    m["week_card"]["steps"] = list(steps)
+    return m
+
+
+def test_the_week_slot_is_written_as_the_thing_itself():
+    """Joy 2026-12-02「大勢跟本週兩條……甚至重複」：要事裡「本週」那一格照那件事本身寫，頁上不出現「本週」兩個字。"""
+    script = 'H.S.jhSheet = "eye"; return H.jhEyeHtml(m, { parts: [WEEK] }) + H.jhSheetHtml(m, { parts: [WEEK] });'.replace("WEEK", __import__("json").dumps(WEEK_PART, ensure_ascii=False))
+    eye = _run(_week(_m(), NEWBIE), script)
+    assert "本週" not in eye and ">目標<" in eye and "升到第 5 級" in eye and "回體丹 +1" in eye
+    assert 'data-act="newbie-go" data-i="2"' in eye and "去做" in eye
+    join = _run(_week(_m(), {"kind": "join", "text": "先投一方：官軍在長社。"}), script)
+    assert "先投一方" not in join and "本週" not in join  # 投靠那一步大勢那一條已經有
+
+
+def test_strip_on_says_each_thing_once():
+    free = _m(chapter=None, sides_card={**SIDES, "joined": False}, codex=None)
+    keys = _run(free, "return H.jhEyeItems(m, {}).on.map((x) => x.key);")
+    assert "sides" not in keys  # 「看三方」在大勢那一條上
+    assert "sides" in _run({**free, "jianghu": {"on": True}}, "return H.jhEyeItems(m, {}).on.map((x) => x.key);")
+    sheet = _run(_m(), 'H.S.jhSheet = "eye"; return H.jhSheetHtml(m, {});')
+    assert "cx-tk-why" not in sheet and "cx-tug" not in sheet  # 兩軍態勢與「這一季在打什麼」只在那一條上
+    assert "cx-tk-why" in _run(_m(on=False), 'H.S.jhSheet = "eye"; return H.jhSheetHtml(m, {});')
