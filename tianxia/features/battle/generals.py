@@ -41,6 +41,9 @@ def on_muster(world: WorldStateStore, content: Content, definition: BattleDef) -
     def _snap(b: battle_instance.BattleInstance) -> None:
         if b.battle_id == definition.id and b.phase == "muster":
             b.commanders = [c.model_copy() for c in rows]
+            # 軍議定的戰策（Joy 2026-12-02）：這件決戰兩邊各定了哪一招，快照進這一場；沒開過軍議是空的
+            plans = season.council.get(definition.timetable_event or "", {})
+            b.plans = {side: [plan.move, plan.road] for side, plan in plans.items() if plan.move}
 
     world.mutate_battle(_snap)
     names = {f.id: f.name for f in definition.factions}

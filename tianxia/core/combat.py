@@ -231,7 +231,15 @@ def battle_scores(ctx, mounted: bool = True, *, seal: bool = True) -> dict[str, 
 
 
 def battle_role(ctx) -> str:
-    """進場的職位（試玩回饋 2026-10-08）：本人最突出的屬性（battle_instance.role_for）。真人、散人臨時投效、假人都走這裡。"""
+    """進場的職位（試玩回饋 2026-10-08）：本人最突出的屬性（battle_instance.role_for）。真人、散人臨時投效、假人都走這裡。
+    軍議點了將的（WorldState.council：開了集結、還沒收場的那件決戰，自己這一邊的 roles 有這個帳號）照主將親點的那一個。"""
+    w, p = ctx.state.world, ctx.state.player
+    if w.council:
+        side, key = p.ally if p.ally is not None else p.faction, ctx._mall_owner()
+        for event_id in w.showdowns_opened:
+            plan = w.council.get(event_id, {}).get(side or "") if event_id not in w.timeline else None
+            if plan is not None and plan.roles.get(key) in ctx.content.config.battle.roles:
+                return plan.roles[key]
     if attrset.on(ctx.content, ctx.state.world):  # 五項屬性的季：照新的五項比（舊的四項有上限曲線，上限不同會偏向悟性）
         stats = {old: attrset.value(ctx.state, ctx.content, new) for old, new in ctx.content.config.attributes.v2.legacy.items()}
         return battle_instance.role_for(stats, team.COMBAT_STATS)

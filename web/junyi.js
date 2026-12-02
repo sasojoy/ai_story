@@ -48,7 +48,14 @@
   const JY_T_AT = "{token}在{spot}"; // 待 joy 潤
   const JY_TEXT_PH = "想多說一句也行，可以不寫"; // 待 joy 潤
   const JY_T_CLEAR = "收回重擺"; // 待 joy 潤
-  const JY_TABLE_HINT = "點座位聽他說話、看他擺的陣。{host}會看你的陣，多說一句說到他心裡，份量更重。一場會只能獻一次策。"; // 待 joy 潤
+  const JY_TABLE_HINT = "點座位聽他說話、看他擺的陣。散會時，主張定下那一路的人擺的陣合成一陣，{host}照這一陣用兵；兩軍的陣勢相剋（固守剋強攻、強攻剋奇襲、奇襲剋固守），剋住對面就佔先手。{post}一場會只能獻一次策。"; // 待 joy 潤
+  const JY_TABLE_POST = "話說得好、被議事錄點名的人，決戰時由{host}親點職位。"; // 待 joy 潤：那件大事是全服決戰才寫
+  const JY_T_MOVE = "陣勢：{move}"; // 待 joy 潤：你擺的這一陣是哪一種陣勢
+  const JY_MOVE_GLYPH = { "強攻": "攻", "固守": "守", "奇襲": "奇" }; // 待 joy 潤：桌上每個位置旁的小字（這個位置是哪一種打法）
+  const JY_CLASH_US = "我軍"; // 待 joy 潤：議事錄上兩軍陣勢的小印
+  const JY_CLASH = { "1": "剋", "-1": "受剋", "0": "不相剋" }; // 待 joy 潤
+  const JY_CLASH_OFF = "無人擺陣，不算"; // 待 joy 潤
+  const JY_ROLE = "{host}親點：{role}"; // 待 joy 潤
   const JY_T_RANKS = ["末座", "次席", "上席"]; // 待 joy 潤：座次（被議事錄點過名的人下一場往前坐）
 
   const jyCard = (m) => (m && m.junyi && m.junyi.card) || null;
@@ -105,7 +112,10 @@
 
   function jyRecordHtml(c) { // 主簿的議事錄：朱印「定策」、哪一路、幾行
     const r = c.record;
-    return `<div class="jy-record"><div class="jy-record-h"><span class="jy-stamp">${JY_STAMP}</span><div><small>${JY_RECORD}</small><b>${esc(r.name)}</b></div></div>${(r.lines || []).map((t) => `<p>${esc(t)}</p>`).join("")}</div>`;
+    const x = r.clash;
+    const hits = x ? `<div class="jy-hits"><span class="jy-hit${x.live && x.result > 0 ? " on" : ""}">${JY_CLASH_US}<em>${esc(x.mine)}</em></span><span class="jy-hit-vs">${x.live ? JY_CLASH[String(x.result)] : JY_CLASH_OFF}</span><span class="jy-hit${x.live && x.result < 0 ? " off" : ""}">${esc(x.foe_name)}<em>${esc(x.foe)}</em></span></div>` : "";
+    const role = r.role ? `<p class="jy-role-mine">${esc(JY_ROLE.replace("{host}", c.host).replace("{role}", r.role))}</p>` : "";
+    return `<div class="jy-record"><div class="jy-record-h"><span class="jy-stamp">${JY_STAMP}</span><div><small>${JY_RECORD}</small><b>${esc(r.name)}</b></div></div>${(r.lines || []).map((t) => `<p>${esc(t)}</p>`).join("")}${hits}${role}</div>`;
   }
 
   // ── 會議桌 ──
@@ -144,7 +154,7 @@
     const spots = t.spots.map((sp) => {
       const tok = at[sp.id], pos = `style="left:${Number(sp.x)}%;top:${Number(sp.y)}%"`;
       const inner = tok ? jyTokHtml(tok, opts.ghost ? "ghost" : "") : "";
-      const label = `<i>${esc(sp.short)}</i>`;
+      const label = `<i>${esc(sp.short)}${sp.move ? `<u>${esc(JY_MOVE_GLYPH[sp.move] || "")}</u>` : ""}</i>`;
       if (!opts.live) return `<span class="jy-spot${tok ? " has" : ""}" ${pos}>${inner}${label}</span>`;
       return `<button type="button" class="jy-spot${tok ? " has" : ""}${opts.hand ? " can" : ""}" ${pos} data-act="jy-spot" data-spot="${esc(sp.id)}" aria-label="${esc(sp.name)}${tok ? `：${esc(tok.name)}` : ""}">${inner}${label}</button>`;
     }).join("");
@@ -164,7 +174,7 @@
     const sel = men.find((x) => x.id === st.who);
     let shown, opts;
     if (mode === "done") {
-      shown = t.forms[c.record.road]; opts = { stamp: true, plate: JY_FORM_FINAL.replace("{host}", c.host) };
+      shown = c.record.form || t.forms[c.record.road]; opts = { stamp: true, plate: JY_FORM_FINAL.replace("{host}", c.host) }; // 有人擺陣：定下的是合起來的那一陣；沒人擺：主公自己的布置
     } else if (sel && sel.road) {
       shown = t.forms[sel.road]; opts = { ghost: true, plate: JY_FORM_OF.replace("{who}", sel.name) };
     } else if (mode === "live") {
@@ -207,12 +217,19 @@
     const read = hand ? JY_T_PLACE.replace("{token}", hand.name)
       : !n ? JY_T_PICK
       : `${t.tokens.filter((k) => st.placed[k.id]).map((k) => JY_T_AT.replace("{token}", k.name).replace("{spot}", spotName(st.placed[k.id]))).join("、")}。`;
-    const verdict = !hand && road ? `<p class="jy-read-road">${esc(JY_T_READ.replace("{road}", jyRoadName(c, road))).replace(`「${esc(jyRoadName(c, road))}」`, `<strong>${esc(jyRoadName(c, road))}</strong>`)}</p>` : "";
+    const sum = {}; // 這一陣是哪一種陣勢（跟伺服器 rules.form_move 同一條規則：兵力最重的那一種打法，一樣重看主力；這裡只是先念出來）
+    for (const k of t.tokens) { const sp = t.spots.find((x) => x.id === st.placed[k.id]); if (sp && sp.move) sum[sp.move] = (sum[sp.move] || 0) + (Number(k.power) || 0); }
+    const best = Math.max(0, ...Object.values(sum)), tops = ["強攻", "固守", "奇襲"].filter((mv) => best && sum[mv] === best);
+    const anchorAt = t.spots.find((x) => x.id === st.placed[t.anchor]);
+    const move = anchorAt && tops.includes(anchorAt.move) ? anchorAt.move : tops[0] || "";
+    const forceLine = hand || !move ? "" : `<span class="jy-read-force"><b class="on">${esc(JY_T_MOVE.replace("{move}", move))}</b></span>`;
+    const verdict = !hand && road ? `<p class="jy-read-road">${esc(JY_T_READ.replace("{road}", jyRoadName(c, road))).replace(`「${esc(jyRoadName(c, road))}」`, `<strong>${esc(jyRoadName(c, road))}</strong>`)}${forceLine}</p>` : "";
     return `<section class="jy-box" data-side="${esc(c.host_id)}"><header><h4>${esc(t.hand)}</h4>${n ? `<button type="button" class="jy-clear" data-act="jy-clear">${JY_T_CLEAR}</button>` : ""}</header>
+        ${c.scout ? `<p class="jy-scout">${esc(c.scout)}</p>` : ""}
         <p class="jy-read">${esc(read)}</p>${verdict}
         <form id="jy-speak" class="jy-form"><input id="jy-text" name="text" maxlength="${Number(c.chars) || 60}" placeholder="${esc(JY_TEXT_PH)}" autocomplete="off" value="${esc(st.text || "")}"><button class="btn" type="submit">${JY_OWN_GO}</button></form>
         ${none ? `<button class="btn jy-skip" data-act="choose" data-id="junyi:none">${esc(c.none_label)}</button>` : ""}
-        <small>${esc(JY_TABLE_HINT.replace("{host}", c.host))}</small>
+        <small>${esc(JY_TABLE_HINT.replace("{post}", c.showdown ? JY_TABLE_POST : "").replaceAll("{host}", c.host))}</small>
       </section>`;
   }
 
