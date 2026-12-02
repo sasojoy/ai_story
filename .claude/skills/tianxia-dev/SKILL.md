@@ -170,7 +170,7 @@ description: 《天下大勢》開發一批或修一張回饋單之前先看：�
   - 要調練功、出陣對手，優先改 garrison。
 - 練功、找素材撞上的對手是「這裡不是自己陣營、難度最低的那一路」（`Game._gather_foe`），出陣守拿的是「經驗最高的那一路」（`_sortie_host`）。換一路隊伍兩邊都會動，回報時寫出連帶。
 - 改了 `tianxia/features/smithy/content/forge_secrets.json`、`per_season` 這類「池子大小」，會有測試與量表腳本寫死數量（配方總數、每季條數、`/13（` 這種字）。用 grep 找出來一起改。
-- 新寫給玩家看的字一律標「待 joy 潤」，數字標【預設】或【暫】。不要改 joy 寫好的事件文字；真的非動不可先問 PM。
+- 新寫給玩家看的字照 `docs/superpowers/specs/2026-12-02-文風規範.md` 寫好就用（Joy 12/02：不要再一句句請她潤），旁註照標「待 joy 潤」當索引，數字標【預設】或【暫】。不要改 joy 寫好的事件文字；真的非動不可先問 PM。
 - 內容裡要照季換的字用插槽（`content/orders.json` 的 `{本週}`、`tianxia/features/guide/content/tutorial.json` 引薦人的 `{本週}`／`{每週}`，FB-502），填字的函式一個、載入時驗插槽；週末填完要跟原句一字不差。加了插槽，`test_real_content` 這類照原文寫死的斷言要一起改。
 - **草稿 JSON 別留在 `content/` 或包的 `content/` 底下**（2026-10-24 減法季批 4）：`tianxia/features/guide/tests/test_explain.py`、`tianxia/features/guide/tests/test_explain2.py` 照 `content.real_files()`（`content/` 整棵加各包宣告的檔）掃每一份內容檔（名望只准 `events/` 底下給、舊詞），設計分支帶來的草稿（`content/events_outcomes.json`）一放進來 `test_only_events_and_the_first_echo_give_fame_in_the_code` 就紅；包的 `content/` 底下多一個沒宣告的 json，`tests/core/test_content_packs.py` 紅。併完就刪，還沒併的放計畫文件。掃整份內容的腳本與測試也走 `real_files()`、`real_event_files()`，不要自己 `rglob` `content/`（少掃不會紅）。
 - **用腳本改事件檔（`content/events/*.json`、`tianxia/features/<包>/content/events/*.json`）**：這幾份是 `json.dumps(indent=2, ensure_ascii=False)`＋結尾換行（CRLF 轉 LF 之後一個位元組不差），讀成 dict 改完照原樣寫回是安全的；先驗「寫得回原樣」再寫（`scripts/merge_outcomes.py::_read`），`git diff` 看刪掉的行只該是被接上逗號的那一行。`locations.json` 不是這個寫法，別這樣改。
