@@ -600,6 +600,17 @@ extra:ml_p2_market
 extra:ml_market_ask
 extra:ml_market_bought
 extra:ml_look_wear
+extra:tu_sheet
+extra:tu_ask
+extra:tu_blocked
+extra:tu_sheet_admin
+extra:tu_going
+extra:tu_wait
+extra:tu_slow
+extra:tu_paid
+extra:tu_failed
+extra:tu_no_link
+extra:tu_not_ready
 extra:ad_hold_pause_clock
 extra:ad_hold_resume_clock
 extra:ad_summon
