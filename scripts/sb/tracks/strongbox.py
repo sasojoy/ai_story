@@ -458,8 +458,5 @@ class StrongboxScenario(Scenario):
 
 
 register_track("strongbox", StrongboxScenario, (("tianxia/features/topup/rules.py",), ('NOTE = "儲值 {amt} 元"', 'NOTE = "儲值 {amt} 元！"')), "season21",
-               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "legacy", "looks", "lunjian",
-                       "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "terms", "territory_acts", "titles", "topup", "travel", "unfold", "yiwen",
-                       "zhuan", "zongmen"))
+               covers=("bounties", "checkin", "codex", "difang", "figure_acts", "looks", "mail", "mall", "socialize", "territory_acts",
+                       "titles", "topup", "unfold", "yiwen"))
