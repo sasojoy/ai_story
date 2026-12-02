@@ -118,17 +118,20 @@
               {
                 "id": "qi",
                 "name": "死士",
-                "glyph": "奇"
+                "glyph": "奇",
+                "power": 2
               },
               {
                 "id": "zhong",
                 "name": "中軍",
-                "glyph": "中"
+                "glyph": "中",
+                "power": 3
               },
               {
                 "id": "liang",
                 "name": "輜重",
-                "glyph": "糧"
+                "glyph": "糧",
+                "power": 1
               }
             ],
             "spots": [
@@ -138,7 +141,8 @@
                 "short": "上風",
                 "road": "chuqi",
                 "x": 78,
-                "y": 24
+                "y": 24,
+                "move": "奇襲"
               },
               {
                 "id": "rear",
@@ -146,7 +150,8 @@
                 "short": "賊後",
                 "road": "chuqi",
                 "x": 22,
-                "y": 15
+                "y": 15,
+                "move": "強攻"
               },
               {
                 "id": "wall",
@@ -154,7 +159,8 @@
                 "short": "城頭",
                 "road": "jianshou",
                 "x": 51,
-                "y": 49
+                "y": 49,
+                "move": "固守"
               },
               {
                 "id": "camp",
@@ -162,7 +168,8 @@
                 "short": "壕壘",
                 "road": "jianshou",
                 "x": 22,
-                "y": 52
+                "y": 52,
+                "move": "固守"
               },
               {
                 "id": "town",
@@ -170,7 +177,8 @@
                 "short": "鄉里",
                 "road": "anmin",
                 "x": 74,
-                "y": 85
+                "y": 85,
+                "move": "固守"
               },
               {
                 "id": "ford",
@@ -178,13 +186,14 @@
                 "short": "渡口",
                 "road": "anmin",
                 "x": 22,
-                "y": 75
+                "y": 75,
+                "move": "奇襲"
               }
             ],
             "forms": {
               "chuqi": {
-                "qi": "wind",
-                "zhong": "rear",
+                "zhong": "wind",
+                "qi": "rear",
                 "liang": "wall"
               },
               "jianshou": {
@@ -193,8 +202,8 @@
                 "liang": "town"
               },
               "anmin": {
-                "liang": "town",
-                "zhong": "ford",
+                "zhong": "town",
+                "liang": "ford",
                 "qi": "wall"
               }
             }
@@ -313,17 +322,20 @@
               {
                 "id": "qi",
                 "name": "敢死",
-                "glyph": "先"
+                "glyph": "先",
+                "power": 2
               },
               {
                 "id": "zhong",
                 "name": "大隊",
-                "glyph": "眾"
+                "glyph": "眾",
+                "power": 3
               },
               {
                 "id": "liang",
                 "name": "老弱",
-                "glyph": "營"
+                "glyph": "營",
+                "power": 1
               }
             ],
             "spots": [
@@ -333,7 +345,8 @@
                 "short": "城下",
                 "road": "mengong",
                 "x": 52,
-                "y": 38
+                "y": 38,
+                "move": "強攻"
               },
               {
                 "id": "east",
@@ -341,7 +354,8 @@
                 "short": "城東",
                 "road": "mengong",
                 "x": 76,
-                "y": 52
+                "y": 52,
+                "move": "強攻"
               },
               {
                 "id": "ridge",
@@ -349,7 +363,8 @@
                 "short": "高地",
                 "road": "jieying",
                 "x": 24,
-                "y": 36
+                "y": 36,
+                "move": "固守"
               },
               {
                 "id": "post",
@@ -357,7 +372,8 @@
                 "short": "風口",
                 "road": "jieying",
                 "x": 80,
-                "y": 15
+                "y": 15,
+                "move": "固守"
               },
               {
                 "id": "town",
@@ -365,7 +381,8 @@
                 "short": "鄉里",
                 "road": "fuzhong",
                 "x": 74,
-                "y": 85
+                "y": 85,
+                "move": "固守"
               },
               {
                 "id": "ting",
@@ -373,7 +390,8 @@
                 "short": "鄉亭",
                 "road": "fuzhong",
                 "x": 22,
-                "y": 76
+                "y": 76,
+                "move": "奇襲"
               }
             ],
             "forms": {
@@ -388,8 +406,8 @@
                 "liang": "town"
               },
               "fuzhong": {
-                "liang": "town",
-                "zhong": "ting",
+                "zhong": "town",
+                "liang": "ting",
                 "qi": "ridge"
               }
             }
@@ -509,17 +527,20 @@
               {
                 "id": "qi",
                 "name": "輕騎",
-                "glyph": "騎"
+                "glyph": "騎",
+                "power": 2
               },
               {
                 "id": "zhong",
                 "name": "中軍",
-                "glyph": "中"
+                "glyph": "中",
+                "power": 3
               },
               {
                 "id": "liang",
                 "name": "輜重",
-                "glyph": "糧"
+                "glyph": "糧",
+                "power": 1
               }
             ],
             "spots": [
@@ -529,7 +550,8 @@
                 "short": "山徑",
                 "road": "chuqi",
                 "x": 82,
-                "y": 20
+                "y": 20,
+                "move": "奇襲"
               },
               {
                 "id": "flank",
@@ -537,7 +559,8 @@
                 "short": "林側",
                 "road": "chuqi",
                 "x": 20,
-                "y": 46
+                "y": 46,
+                "move": "奇襲"
               },
               {
                 "id": "bridge",
@@ -545,7 +568,8 @@
                 "short": "河橋",
                 "road": "jianshou",
                 "x": 50,
-                "y": 67
+                "y": 67,
+                "move": "固守"
               },
               {
                 "id": "gate",
@@ -553,7 +577,8 @@
                 "short": "道口",
                 "road": "jianshou",
                 "x": 50,
-                "y": 86
+                "y": 86,
+                "move": "固守"
               },
               {
                 "id": "village",
@@ -561,7 +586,8 @@
                 "short": "鄉里",
                 "road": "anmin",
                 "x": 80,
-                "y": 54
+                "y": 54,
+                "move": "固守"
               },
               {
                 "id": "ferry",
@@ -569,7 +595,8 @@
                 "short": "渡頭",
                 "road": "anmin",
                 "x": 22,
-                "y": 86
+                "y": 86,
+                "move": "強攻"
               }
             ],
             "forms": {
@@ -584,8 +611,8 @@
                 "liang": "village"
               },
               "anmin": {
-                "liang": "village",
-                "zhong": "ferry",
+                "zhong": "village",
+                "liang": "ferry",
                 "qi": "bridge"
               }
             }
@@ -699,17 +726,20 @@
               {
                 "id": "qi",
                 "name": "敢死",
-                "glyph": "先"
+                "glyph": "先",
+                "power": 2
               },
               {
                 "id": "zhong",
                 "name": "大隊",
-                "glyph": "眾"
+                "glyph": "眾",
+                "power": 3
               },
               {
                 "id": "liang",
                 "name": "老弱",
-                "glyph": "營"
+                "glyph": "營",
+                "power": 1
               }
             ],
             "spots": [
@@ -719,7 +749,8 @@
                 "short": "官道",
                 "road": "mengong",
                 "x": 50,
-                "y": 31
+                "y": 31,
+                "move": "強攻"
               },
               {
                 "id": "camp",
@@ -727,7 +758,8 @@
                 "short": "前營",
                 "road": "mengong",
                 "x": 50,
-                "y": 52
+                "y": 52,
+                "move": "強攻"
               },
               {
                 "id": "slope",
@@ -735,7 +767,8 @@
                 "short": "坡上",
                 "road": "jieying",
                 "x": 27,
-                "y": 20
+                "y": 20,
+                "move": "固守"
               },
               {
                 "id": "woods",
@@ -743,7 +776,8 @@
                 "short": "林邊",
                 "road": "jieying",
                 "x": 20,
-                "y": 46
+                "y": 46,
+                "move": "奇襲"
               },
               {
                 "id": "village",
@@ -751,7 +785,8 @@
                 "short": "村口",
                 "road": "fuzhong",
                 "x": 80,
-                "y": 54
+                "y": 54,
+                "move": "固守"
               },
               {
                 "id": "ferry",
@@ -759,7 +794,8 @@
                 "short": "渡頭",
                 "road": "fuzhong",
                 "x": 22,
-                "y": 86
+                "y": 86,
+                "move": "奇襲"
               }
             ],
             "forms": {
@@ -774,8 +810,8 @@
                 "liang": "village"
               },
               "fuzhong": {
-                "liang": "village",
-                "zhong": "ferry",
+                "zhong": "village",
+                "liang": "ferry",
                 "qi": "woods"
               }
             }
@@ -891,17 +927,20 @@
               {
                 "id": "qi",
                 "name": "先登",
-                "glyph": "登"
+                "glyph": "登",
+                "power": 2
               },
               {
                 "id": "zhong",
                 "name": "五校",
-                "glyph": "校"
+                "glyph": "校",
+                "power": 3
               },
               {
                 "id": "liang",
                 "name": "營作",
-                "glyph": "作"
+                "glyph": "作",
+                "power": 1
               }
             ],
             "spots": [
@@ -911,7 +950,8 @@
                 "short": "南門",
                 "road": "suzhan",
                 "x": 52,
-                "y": 66
+                "y": 66,
+                "move": "強攻"
               },
               {
                 "id": "ladder",
@@ -919,7 +959,8 @@
                 "short": "雲梯",
                 "road": "suzhan",
                 "x": 40,
-                "y": 84
+                "y": 84,
+                "move": "強攻"
               },
               {
                 "id": "trench",
@@ -927,7 +968,8 @@
                 "short": "圍塹",
                 "road": "chizhong",
                 "x": 46,
-                "y": 24
+                "y": 24,
+                "move": "固守"
               },
               {
                 "id": "camp",
@@ -935,7 +977,8 @@
                 "short": "大營",
                 "road": "chizhong",
                 "x": 17,
-                "y": 50
+                "y": 50,
+                "move": "固守"
               },
               {
                 "id": "gap",
@@ -943,7 +986,8 @@
                 "short": "缺口",
                 "road": "xumin",
                 "x": 86,
-                "y": 52
+                "y": 52,
+                "move": "奇襲"
               },
               {
                 "id": "village",
@@ -951,7 +995,8 @@
                 "short": "鄉里",
                 "road": "xumin",
                 "x": 80,
-                "y": 88
+                "y": 88,
+                "move": "固守"
               }
             ],
             "forms": {
@@ -969,6 +1014,19 @@
                 "liang": "gap",
                 "zhong": "village",
                 "qi": "trench"
+              }
+            },
+            "foe": {
+              "name": "張角",
+              "moves": [
+                "固守",
+                "強攻",
+                "奇襲"
+              ],
+              "signs": {
+                "固守": "城頭連夜添了守具，四門緊閉。",
+                "強攻": "城裡殺牛饗士，像是要開門出戰。",
+                "奇襲": "夜裡有小股人馬縋城而出，往營後去了。"
               }
             }
           },

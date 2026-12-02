@@ -676,7 +676,16 @@ class JunyiSeat(BaseModel):
     decided: str = ""  # 散會定了哪一路；還沒散會是空的
     adopted: list[str] = Field(default_factory=list)  # 議事錄點名的帳號鍵（定的那一路裡份量最重的幾位）
     told: list[str] = Field(default_factory=list)  # 議事錄已經送到的帳號鍵
-    form: str = ""  # 散會定下的那一陣（「兵符=位置,…」：主張定的那一路的人擺的陣合起來）；沒有人擺陣是空的
+    form: str = ""  # 散會定下的那一陣（「兵符=位置,…」：主張定的那一路的人擺的陣合起來）；沒有人擺陣是空的（主公照自己那一路的陣）
+
+
+class CouncilPlan(BaseModel):
+    """軍議替一件大事定下的用兵（WorldState.council[大事 id][陣營]；軍議包寫、決戰讀：包不能互相 import，經這一格）。
+    Joy 2026-12-02「讓玩家可以提高自己在大決戰的職位…該場主將會比較多命令全軍的策略…沒人排或是講的不好就按照主將自己的決定」。"""
+
+    move: str = ""  # 定下的陣是哪一種陣勢（models.MOVES 之一）：決戰裡主將照它下令；空的是沒定
+    road: str = ""  # 軍議定的那一路的名字（決戰畫面寫「照軍議定的…」）
+    roles: dict[str, str] = Field(default_factory=dict)  # 帳號鍵 → 主將親點的職位（BattleTuning.roles 的鍵）：被議事錄點名的人
 
 
 class JunyiWorld(BaseModel):
@@ -2294,6 +2303,8 @@ class WorldState(BaseModel):
     chapter_done: dict[str, int] = Field(default_factory=dict, json_schema_extra=QUIET)
     # 大事點名（chapters.credit；Config.figure_life.beat_names）：大事 id → 「陣營|名號」→ 替那一件出的份量。公告與季末史書點名用；換季整個重來
     beat_credit: dict[str, dict[str, float]] = Field(default_factory=dict, json_schema_extra=QUIET)
+    # 軍議替大事定下的用兵（features/junyi 寫；決戰開集結時快照主將的戰策、進場時讀親點的職位）：大事 id → 陣營 → CouncilPlan。換季整個重來
+    council: dict[str, dict[str, CouncilPlan]] = Field(default_factory=dict, json_schema_extra=QUIET)
     schedule: dict[str, float] = Field(default_factory=dict)  # 決戰 id 與 "finale" → 世界秒；開季時填預設、管理者可改
     mandate: bool = False  # 天命之季（玉璽碎片設計 8.1；換季時由 seal.stamp_mandate 蓋，季的規則看它）
     mandate_result: str | None = None  # 天命之爭得天命的那一軍；"" 是天命未定；None 是還沒定（季末看它，world.evaluate_ending）

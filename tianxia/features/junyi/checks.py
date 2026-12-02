@@ -59,8 +59,19 @@ def check_content(content, need) -> None:
                 need(all(any(x.get("road") == r for x in table.get("spots", [])) for r in roads), f"{w}.table.spots：每一路至少一個位置")
                 need(all(0 <= float(x.get("x", -1)) <= 100 and 0 <= float(x.get("y", -1)) <= 100 for x in table.get("spots", [])), f"{w}.table.spots 的 x、y 要在 0～100")
                 need(set(table.get("forms", {})) == set(roads), f"{w}.table.forms 要每一路各一陣")
+                moves = [x.get("move") for x in table.get("spots", [])]  # 每個位置各是一種打法（陣勢照它算）
+                need(all(mv in rules.MOVES for mv in moves) and set(moves) == set(rules.MOVES), f"{w}.table.spots 的 move 要是強攻、固守、奇襲，而且三種都有位置")
+                need(all(isinstance(t.get("power"), int) and t["power"] > 0 for t in table.get("tokens", [])), f"{w}.table.tokens 的 power 要是正整數")
+                other = "huang" if side == "guan" else "guan"
+                foe = table.get("foe")
+                need(bool(foe) != (other in m.get("sides", {})), f"{w}.table.foe：對面不開會的那一場才寫、而且一定要寫")
+                if foe:
+                    need(bool(foe.get("name")) and bool(foe.get("moves")) and all(mv in rules.MOVES for mv in foe.get("moves", [])), f"{w}.table.foe 要有 name 與至少一種陣勢（強攻、固守、奇襲）")
+                    need(set(foe.get("signs", {})) == set(foe.get("moves", [])), f"{w}.table.foe.signs：每一種陣勢各一句探馬的話")
+                    for mv, text in foe.get("signs", {}).items():
+                        need(bool(text) and not NUMBER_IN_TEXT.search(text), f"{w}.table.foe.signs.{mv}：空的或寫了阿拉伯數字")
                 for r, f in table.get("forms", {}).items():
-                    need(rules.parse_form(table, rules.form_text(f)) == f and rules.form_road(table, f, roads) == r, f"{w}.table.forms.{r}：這一陣要擺得成、而且歸到這一路")
+                    need(rules.parse_form(table, rules.form_text(f)) == f and rules.form_road(table, f, roads) == r and bool(rules.form_move(table, f)), f"{w}.table.forms.{r}：這一陣要擺得成、歸到這一路、算得出陣勢")
                 for name, text in [("title", table.get("title", "")), ("hand", table.get("hand", ""))] + [(f"tokens.{t.get('id')}.{k}", t.get(k, "")) for t in table.get("tokens", []) for k in ("name", "glyph")] + [(f"spots.{x.get('id')}.{k}", x.get(k, "")) for x in table.get("spots", []) for k in ("name", "short")]:
                     need(bool(text), f"{w}.table.{name}：空的")
                     need(not NUMBER_IN_TEXT.search(text), f"{w}.table.{name}：寫了阿拉伯數字")

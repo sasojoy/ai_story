@@ -201,12 +201,16 @@
 .jy-seat.me.up .jy-face { box-shadow: 0 2px 5px rgba(0, 0, 0, .5), inset 0 0 0 3px #f3e6c8, inset 0 0 0 4px var(--gold), 0 0 0 2px var(--gold); }
 .jy-seat.me.up > small { background: var(--gold); color: #2a1c08; font-weight: 700; }
 
-/* 定下的那一陣影響那一仗（Joy 2026-12-02）：桌上的要害、探馬那一句、議事錄上中了哪幾條 */
-.jy-key { position: absolute; left: 50%; top: 0; z-index: 3; transform: translate(9px, -4px); width: 17px; height: 17px; border-radius: 3px; background: #a8322a; color: #f6e9c8; font: 700 11px/17px var(--kai); text-align: center; text-decoration: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); pointer-events: none; }
-.jy-scout { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; padding: 6px 10px; border-left: 3px solid #a8322a; border-radius: 0 6px 6px 0; background: var(--card-2); font: 400 14px/1.7 var(--kai); color: var(--ink); }
-.jy-scout > small { flex: none; font: 400 12px var(--sans); color: var(--ink-2); letter-spacing: .06em; }
-.jy-read-key { display: block; margin-top: 2px; font: 400 13px/1.6 var(--kai); color: var(--ink-2); }
-.jy-read-key.on { color: #a8322a; }
+/* 定下的那一陣影響那一仗（Joy 2026-12-02）：桌上每個位置是哪一種打法、你的陣是哪一種陣勢、探馬那一句、議事錄上兩軍相剋與主將點將 */
+.jy-spot > i > u { margin-left: 3px; padding: 0 2px; border-radius: 2px; background: #a8322a; color: #f6e9c8; font-weight: 700; text-decoration: none; }
+.jy-scout { margin: 0 0 6px; padding: 6px 10px; border-left: 3px solid #a8322a; border-radius: 0 6px 6px 0; background: var(--card-2); font: 400 14px/1.7 var(--kai); color: var(--ink); }
+.jy-read-force { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; font: 400 13px/1.6 var(--kai); color: var(--ink-2); }
+.jy-read-force > b { font-weight: 400; }
+.jy-read-force > b.on { font-weight: 700; color: #a8322a; }
+.jy-hit-vs { align-self: center; font: 700 13px/1.6 var(--kai); color: var(--ink-2); }
+.jy-role-mine { margin-top: 8px; padding: 6px 10px; border: 1px solid var(--gold); border-radius: 6px; font: 700 15px/1.6 var(--kai); color: var(--ink); }
 .jy-hits { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.jy-hit { padding: 2px 8px; border: 1px dashed var(--line, rgba(127, 127, 127, .5)); border-radius: 4px; font: 400 13px/1.6 var(--kai); color: var(--ink-2); opacity: .6; }
-.jy-hit.on { border: 1px solid #a8322a; color: #a8322a; opacity: 1; }
+.jy-hit { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 8px; border: 1px dashed var(--line); border-radius: 4px; font: 400 13px/1.6 var(--kai); color: var(--ink-2); }
+.jy-hit > em { font-style: normal; font-weight: 700; }
+.jy-hit.on { border: 1px solid #a8322a; color: #a8322a; }
+.jy-hit.off { border-style: solid; color: var(--ink); }
