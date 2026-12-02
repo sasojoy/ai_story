@@ -1729,3 +1729,68 @@ def test_batch_302_xp_bar_kept_at_rest():
     assert "jh-xp grow" in off_second and "--xd:-" in off_second  # 沒掛：漲經驗那一下照舊畫出來（守這一段 web 還是這個做法）
     assert off_probe == "no jhXpFx accessor on Object.prototype"
     assert grown_probe == "S has its own jhXpFx" and "jh-xp grow" in grown_second  # 自己那一格贏過原型：條又會長，探針攔得到
+
+
+# 第 307 批：jy 回合（軍議，Joy #361～#387）。回合在、flow 檔在、站的五樣在這一份程式裡找得到；不是 --new 的回合（ROUND_PACKAGE 不加）。
+# 必到的景都在 must_reach 也都在 flow 裡；每一景要緊的那一步先讀回來（手冊 AW 第 3 條），讀回寫在它最後一次 shoot 之前；調過的
+# REGISTER_LIMIT 放回；快轉不按 cancel_battle（取消的時刻表決戰不進 timeline，那一場會一直停在散會了）。
+# 訊號對原因：這一份程式缺 ROUND_NEEDS["jy"] 的哪一樣（比軍議包舊）→ base 缺是 SKIPPED、head 缺是 round-lost（REAL）；
+# 都在而這一份設定的 junyi.enabled 關著（Joy 之後關掉，或拿 12/01～12/02 上午有包還沒開的那幾筆當 base）→ jy 回合 FLOW junyi-on、exit 2
+def test_the_jy_round_walks_the_council_of_war():
+    gate = _load("gate")
+    assert "jy" in gate.ROUNDS and (TOOL / "flows" / "jy.mjs").exists()
+    assert "jy" not in gate.ROUND_PACKAGE
+    assert gate.round_cannot_walk(str(ROOT), "jy") is None
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").splitlines()
+    must = {line.split(":", 1)[1] for line in rows if line.startswith("jy:")}
+    assert {"jy_eye_call", "jy_call", "jy_away", "jy_room", "jy_formed", "jy_said_form", "jy_said_keys", "jy_record", "jy_record_away"} <= must
+    flow = (TOOL / "flows" / "jy.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert must <= set(re.findall(r'"(jy_[a-z_]+)"', flow))
+    for back, shot in (('${CARD}.phase === "open" && !${CARD}.inside', "jy_eye_call"), ("away.includes(J.key.p3)", "jy_away"),
+                       ("inside.includes(J.key.p1)", "jy_room"), ("p[t] === f[t]", "jy_formed"), ('mine.how === "陣"', "jy_said_form"),
+                       ('mine.how === "策"', "jy_said_keys"), ('mine.how !== "附"', "jy_backed"), ('mine.road !== ""', "jy_none"),
+                       ("r.road === g.decided", "jy_record"), ("!k.inside && !k.away", "jy_record_late"), ("told || []).includes(J.key.p1)", "jy_journal")):
+        assert flow.index(back) < flow.rindex(f'c.shoot("{shot}"'), shot
+    assert "server.REGISTER_LIMIT = server._qa_jy_reg" in flow and "finally" in flow  # 調過的數字放回
+    assert "/api/do/cancel_battle" not in flow
+
+
+# 第 307 批：軍議與點將信照時刻表一定出現（不是機率），別的回合一快轉就撞上：serve.py 在 jy 以外的回合把 junyi.enabled 與
+# figure_life.world_now_call_days 在記憶體壓掉（只這兩樣），jy 回合照設定檔原樣。欄位改名時這一條先紅
+def test_serve_turns_the_council_off_outside_the_jy_round():
+    text = (TOOL / "serve.py").read_text(encoding="utf-8")
+    head, rest = text.split("\nif not JY:\n", 1)
+    block = rest.split("\n# Batch 256", 1)[0]
+    assert 'JY = os.environ.get("QA_ROUND") == "jy"' in head, "先定 JY 再問"
+    assert "server.CONTENT.config.junyi.enabled = False" in block and "world_now_call_days = 0.0" in block and "hasattr(" in block
+    assert "world_now =" not in block and "world_now = " not in text  # world_now 不壓
+    assert text.count("junyi.enabled = False") == 1
+    from tianxia.core.tuning.junyi import JunyiTuning
+    from tianxia.models import FigureLifeTuning
+
+    assert {"enabled", "open_hours", "close_hours"} <= set(JunyiTuning.model_fields)
+    assert "world_now_call_days" in FigureLifeTuning.model_fields
+
+
+# 第 307 批：driver 兩道探針。JY_SERVER_PROBE 在第一個 flow 之前問活的伺服器一次，JY_PAGE_PROBE 在每次 load() 的 XP_PROBE 之後問活的頁面；
+# 都記成 FLOW 開頭（compare.py 當工具壞，exit 2）。訊號對原因：別的回合沒壓住 → FLOW junyi-off；jy 回合而這一份設定關著 → FLOW junyi-on；
+# 這一份程式沒有軍議包（Config 沒有 junyi）什麼都不記（回合本身由 ROUND_NEEDS 擋成 SKIPPED 或 round-lost）
+def test_driver_probes_the_council_both_ways():
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    server_probe = re.search(r"const JY_SERVER_PROBE = `(.*?)`;\n", driver, re.S).group(1)
+    page_probe = re.search(r"const JY_PAGE_PROBE = `(.*?)`;\n", driver, re.S).group(1)
+    assert "S.main.junyi.card" in page_probe and "world_now_call_days" in server_probe
+    load = driver[driver.index("async function load("):]
+    assert load.index("ev(XP_PROBE)") < load.index("ev(JY_PAGE_PROBE)") < load.index("await gearSeed();")
+    assert 'jyFlow("junyi-off"' in load
+    run = driver[driver.index("for (const [name, fn] of flows)") - 800:driver.index("for (const [name, fn] of flows)")]
+    assert "py(JY_SERVER_PROBE)" in run and 'jyFlow("junyi-off"' in run and 'jyFlow("junyi-on"' in run
+    assert "report.steps.push(`FLOW ${kind} " in driver
+    # 伺服器那一道照 /__qa/py 的樣子跑得起來：有軍議包、沒有軍議包
+    from types import SimpleNamespace
+
+    for cfg, want in ((SimpleNamespace(junyi=SimpleNamespace(enabled=True), figure_life=SimpleNamespace(world_now_call_days=3.0)), {"has": True, "enabled": True, "call_days": 3.0}),
+                      (SimpleNamespace(), {"has": False, "enabled": False, "call_days": 0.0})):
+        g = {"content": SimpleNamespace(config=cfg), "out": None}
+        exec(server_probe, g)
+        assert g["out"] == want
