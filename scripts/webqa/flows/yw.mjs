@@ -550,8 +550,21 @@ async function outOnce(c, who, name, loc) {
   await endTrip(c, who);
   if (!(await putDown(c, who))) { c.report.steps.push(`yw: omen: ${who} still holds a tale`); return null; }
   await place(c, name, loc);
-  c.log(who, "out", (await c.api(who, "/api/do/outing", { n: 1 })).status);
-  return cardOf(c, who);
+  const went = await c.api(who, "/api/do/outing", { n: 1 });
+  c.log(who, "out", went.status);
+  const m = await mainOf(c, who);
+  const card = (m.yiwen || {}).card || null;
+  if (!card) {
+    // why not, for the plan: what the stretch said, the menu, and the season's state of the tales
+    const ids = (m.options || []).map((o) => `${o.id}${o.enabled === false ? "!" : ""}`);
+    const why = await c.py(`from tianxia.features.yiwen import rules as R
+w = world.get_season()
+p = chars.load('${name}').player
+y = w.yiwen
+out = [round(R.season_clock(w, content) / R.DAY, 2), content.config.yiwen.discover_until_day, len(y.taken) if y else 0, y.free_day if y else None, y.free_today if y else None, p.yiwen.free_found if p.yiwen else None, p.stamina, p.faction]`);
+    c.report.steps.push(`yw: omen: ${who} out ${went.status} met none: ${JSON.stringify(went.json && went.json.message).slice(0, 200)} options ${JSON.stringify(ids).slice(0, 300)} state ${JSON.stringify(why)}`);
+  }
+  return card;
 }
 // the three steps by the first sign (pick 0), the card read before each (the same tale, as the sb track's steps); the card at the end
 async function walkThrough(c, who) {
@@ -564,6 +577,7 @@ async function walkThrough(c, who) {
   }
   return card;
 }
+const cancelBattles = async (c) => { for (let i = 0; i < 4; i++) c.log("cancel", (await c.api("admin", "/api/do/cancel_battle", {})).status); };
 async function omenWalk(c) {
   // 白飛 and 新人甲 join the 官軍 at 宛城 (one of its join_at), the way rich does in common.mjs
   for (const [w, name] of [["p2", "白飛"], ["p3", "新人甲"]]) {
@@ -575,6 +589,9 @@ async function omenWalk(c) {
   }
   const sides = await c.py("out = [chars.load('白飛').player.faction, chars.load('新人甲').player.faction]");
   if (!Array.isArray(sides) || sides.some((x) => x !== "guan")) { c.report.steps.push(`yw: omen: not both in the 官軍 ${JSON.stringify(sides)}`); return; }
+  // the clock has moved days since the start: a battle under way takes the menu of every one of the 官軍 (battle:join_late only, so
+  // no stretch out). The admin calls it off, as main and v do before pages a battle would cover
+  await cancelBattles(c);
   const tids = new Set((((await c.api("p2", "/api/yiwen/book")).json || {}).tales || []).map((x) => Number(x.tid)));
   // not with a 尋異符: a tale found with one has its first act only when the storyteller writes it (yiwen actions.apply_step paid_retry),
   // and the model is the dead port here. 白飛 has found none of her own (free_per_player); one free find a server day (新人乙 had
@@ -605,6 +622,7 @@ async function omenWalk(c) {
   await c.leave();
   const hours = await hoursTo(c, "verdict_hours");
   c.log("ff", hours, (await c.api("admin", "/api/do/fast_forward", { hours })).status);
+  await cancelBattles(c);
   const done = await cardIn("p2");
   const kind = verdictKind(done ? [done] : [], tid);
   if (kind !== "out" || !done.omen) { c.report.steps.push(`yw: omen: no verdict with an omen (${kind}, ${!!(done && done.omen)})`); return; }
