@@ -60,6 +60,27 @@
   // 一條細條：名字一個字、條、數字（數字寫在條右邊，不壓在條上）
   const jhBar = (cls, word, now, max) => `<div class="jh-bar ${cls}"><em>${word}</em><i style="--w:${pct(now, max)}%"></i><b>${now | 0}</b></div>`;
 
+  // 經驗條（Joy 2026-12-02「經驗條可能要出來 讓玩家有感」）：名號底下一條金色細條，這一級攢了多少；漲了經驗那一次畫面上
+  // 條從原本的長度長到新的長度，旁邊浮一個「經驗 +N」，升級時改寫「升上 N 級」。上一次看到的記在 S.jhXp（只在這支瀏覽器、重整就從頭算）
+  const JH_XP_MS = 2200; // 漲經驗那一下的動畫多久（同 jianghu.css 的 jh-xp-* 動畫）
+  function jhXpHtml(s) {
+    if (s.exp === undefined) return ""; // 舊伺服器沒送這一格
+    const lv = s.level | 0, top = !s.exp;
+    const have = top ? 1 : s.exp.have | 0, need = top ? 1 : Math.max(1, s.exp.need | 0);
+    const now = Date.now(), last = S.jhXp;
+    if (last && last.name === s.name && (lv > last.lv || (lv === last.lv && have > last.have))) {
+      const gain = lv > last.lv ? Math.max(0, last.need - last.have) + have : have - last.have;
+      S.jhXpFx = { at: now, gain, up: lv > last.lv ? lv : 0, from: lv > last.lv ? 0 : pct(last.have, last.need) };
+    }
+    S.jhXp = { name: s.name, lv, have, need };
+    const fx = S.jhXpFx && now - S.jhXpFx.at < JH_XP_MS ? S.jhXpFx : null;
+    const w = top ? 100 : pct(have, need);
+    const tip = top ? "經驗已到頂" : `經驗 ${have}／${need}，還差 ${Math.max(0, need - have)} 升上 ${lv + 1} 級`;
+    const pop = fx ? `<span class="jh-xp-up${fx.up ? " lv" : ""}" aria-hidden="true">${fx.up ? `升上 ${fx.up} 級` : `經驗 +${fx.gain}`}</span>` : "";
+    const from = fx ? ` --w0:${fx.from}%; --xd:-${now - fx.at}ms` : ""; // 動畫中途重畫（輪詢）時接著播，不從頭再來
+    return `<div class="jh-xp${fx ? " grow" : ""}${top ? " top" : ""}" role="img" aria-label="${esc(tip)}" title="${esc(tip)}" style="--w:${w}%;${from}"><i></i>${pop}</div>`;
+  }
+
   // 狀態一行：疊在圖最上面；o.shell 是殼的 #top 那一條（沒有大圖的頁）：點體力在狀態列底下攤開（照舊 stam-help），路程一行寫在最底下
   function jhStatusHtml(m, o = {}) {
     const s = m.status || {};
@@ -77,7 +98,7 @@
       ? `<div class="jh-help" id="stam-help">${s.stamina_help.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : "";
     return `<header class="jh-st">
         <button class="jh-me" data-act="hero-attrs" aria-label="看屬性">${esc((s.name || "").slice(0, 1))}${s.stat_points ? dotHtml(true) : ""}</button>
-        <div class="jh-nm"><b>${esc(s.name || "")}</b><small>${s.level | 0} 級・${esc(jhMySide(m) || JH_FREE)}${s.anonymous ? "・匿名" : ""}</small></div>
+        <div class="jh-nm"><b>${esc(s.name || "")}</b><small>${s.level | 0} 級・${esc(jhMySide(m) || JH_FREE)}${s.anonymous ? "・匿名" : ""}</small>${jhXpHtml(s)}</div>
         <div class="jh-vit"${shown("stamina") ? `${stamAct} role="button" tabindex="0" aria-label="${JH_STAM}"` : ""}>${vit}<span class="jh-tm">${esc(when)}</span></div>${pill}${mall}
         <button class="jh-gear" data-act="sheet" aria-label="設定">⚙${dotHtml(dotAt("sheet"))}</button>
       </header>${purse}${o.sub || ""}${help}`;
