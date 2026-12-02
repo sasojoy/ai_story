@@ -19,6 +19,8 @@ class PrimerScenario(StripScenario):
     關掉（測試內容另外把三位人物擺成大勢人物），名望夠、名望不夠、談滿、閉門不見、名單開著各看一次。
     半舊半新切在 half：名單開著（行動列底下不寫 call: 那幾行）、舊角色的回體丹還沒補（讀檔那一刻才補、才寫那一行）；後半第一件事是新程式接手；還有新人建角色那一行新手福利。
     假人：說明頁與行動列底下那幾行都是 server 才讀，假人碰得到的只有建角色那一行，bots 照拿掉一那一軌走一遍、紀錄標題與存檔都寫。
+    第 303 批：靠 base.py 的預設壓法（QUIET_SWITCHES 的 junyi、follow_front）座位不按軍議、地方大事照原本輪的大區開（不跟著戰線），座位照舊去探索；讀回來對（沒成就停）：
+    有陣營的內容 bots 跑完每一位至少探索過一次。
     這一軌走不到的（要假的比重或內容，pytest 守）：見計畫 docs/superpowers/plans/2026-11-06-玩法說明-第59批.md 第七節。"""
 
     OPENER, LISTER, TOPPED, RANGER = "溫如晦", "柏青崖", "鮑遲暮", "籍長風"
@@ -211,6 +213,15 @@ class PrimerScenario(StripScenario):
         for who in (self.ARRIVAL, self.ARRIVAL2):
             emit(f"{who} 開場", [[e.title, e.tag, list(e.lines)] for e in self.chars.load(who).journal[-1:]])
         self.read_help(self.ARRIVAL, "新人")
+
+    def bots(self) -> None:
+        """同拿掉一那一軌的 bots（StripScenario.bots）；跑完讀回每一位假人至少探索過一次（第 303 批：軍議、地方大事壓住了，座位照舊探索）。
+        測試內容沒有陣營，兩位本來就不探索（量過都是 0），只在有陣營的內容擋。"""
+        super().bots()
+        if not self.c.scenario.factions:
+            return
+        seq = {name: self.chars.load(name).player.explore_seq for name, _ in self.BOT_SEATS}
+        self.expect(all(n >= 1 for n in seq.values()), f"bots：每一位假人至少要探索過一次（軍議、地方大事壓住了沒有），讀到 {seq}")
 
     def season(self) -> None:
         """收季、開下一季：說明頁、狀態列的說明跟著新的一季。"""

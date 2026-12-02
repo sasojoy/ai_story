@@ -108,12 +108,15 @@ class LeveeScenario(Clocked):
     換週：管理者快轉（/api/do/fast_forward）到下一週，新的一件輪到下一區（潁水決堤），堤上柳擺過去出一份力；再快轉一週：袖手生先同步收成沒湊滿
     （饑荒、江湖史），堤上柳再同步記一點名聲（3 → 4）。
     換季：收季、開下一季，WorldState.difang 整份重來（管理者開季之後那一下就開了新一季第一週的那一件）。
-    假人：一位假人擺到新一季那一件的地點，打分數（bots.score：difang:go 12）、整季機器人的挑法、輪到自己一步（season21 那一步裡赴了那一件、還沒挑）。
+    假人：一位假人擺到新一季那一件的地點，打分數（bots.score：difang:go 12）、整季機器人的挑法、輪到自己一步（season21、week7 那一步裡都赴了那一件、還沒挑）。
     輸出裡分不出誰是假人（名字是原創的，跟真人同一種寫法）。每一段結束另寫 WorldState.difang 的整份（model_dump）。
     test 設定：difang.json 的地點都是正式內容的，測試內容開不出任何一件（WorldState.difang 只記週、affairs 空的）；那一種設定兩邊只比得到這個樣子。
     這一軌走不到的：一天過去之後次數重算（_pill_day 是現實的台灣日，整軌在同一天裡；包的 test_difang_acts.py 守）；體力不夠（place 每次補滿體力）；
     第一、二幕同一個人把事件碰過一輪再重來（一人最多三次）；照屬性擲的成算（只寫擲出來的結果）；江湖頁「大事」那一層的畫面（web/difang.js，
-    網頁走查 v 回合守）；大區沒有能開的那一件往下一區找（正式內容每一區都有）。"""
+    網頁走查 v 回合守）；大區沒有能開的那一件往下一區找（正式內容每一區都有）。
+    第 303 批：靠 base.py 的預設壓法（QUIET_SWITCHES 的 follow_front：地方大事不跟著戰線）這一週、下一週的那一件照原本輪的大區開；這一軌不自己打開
+    「跟著戰線」（那一條路由第 305 批的新軌守）。讀回來對（沒成就停）：open、resume 兩個行程的 difang.follow_front 都是壓著的；open 那一件、week 新的
+    那一件各照 roll_week 原本輪的式子（不經 _front_first，週用那一件自己記的週）算一次大區，對不上就停；week 另對最後一件是這一週開的。test 沒有那一件不擋。"""
 
     WORKERS = ("堤上柳", "負土翁", "築埂人")
     FIRST_ACT = ("築埂人", "堤上柳", "負土翁")  # 第一幕赴的先後
@@ -193,6 +196,33 @@ class LeveeScenario(Clocked):
         a = self.affair()
         return a.act if a is not None else 0
 
+    def turn_region(self, week: int) -> str | None:
+        """第 303 批：照 difang/actions.roll_week 原本輪的那一區（不經 _front_first）：這一季的起點往下找第一個開得出那一件、地點在內容裡的大區。
+        季數讀堤上柳存檔的 season_number（同一季每個人一樣）。"""
+        from tianxia.features.difang import rules
+
+        regions = [r.id for r in self.c.map.regions]
+        if not regions:
+            return None
+        season = int(self.chars.load(self.WORKERS[0]).player.season_number or 0)
+        start = rules.roll("地方大事輪", season).randrange(len(regions))
+        for step in range(len(regions)):
+            region = regions[(start + week + step) % len(regions)]
+            d = rules.pick(region, season, week)
+            if d is not None and d.get("place") in self.c.locations:
+                return region
+        return None
+
+    def expect_turn(self, a, tag: str) -> None:
+        """那一件是照原本輪到的那一區開的（follow_front 壓住了沒有）；沒有那一件的設定（test）不擋。"""
+        if a is None:
+            return
+        want = self.turn_region(a.week)
+        self.expect(a.region == want, f"{tag}：第 {a.week} 週那一件要開在原本輪到的 {want}（地方大事跟著戰線壓住了沒有），讀到 {a.region}（{a.affair}）")
+
+    def expect_quiet(self, tag: str) -> None:
+        self.expect(getattr(self.c.config.difang, "follow_front", False) is False, f"{tag}：這個行程的 difang.follow_front 要是壓著的（False）")
+
     # ── 段落 ──
 
     def seat(self) -> None:
@@ -206,10 +236,12 @@ class LeveeScenario(Clocked):
 
     def open(self) -> None:
         self.switch_on()
+        self.expect_quiet("open")
         self.look(self.WORKERS[0], "打開之後第一個同步")
         a = self.affair()
         place, away = self.place_of(a), self.away_of(a)
         emit("這一週的那一件", {"affair": a.affair, "region": a.region, "need": list(a.need), "place": place, "away": away} if a is not None else None)
+        self.expect_turn(a, "open")
         if place is None:
             return
         for who in (*self.WORKERS, self.IDLE):
@@ -248,6 +280,7 @@ class LeveeScenario(Clocked):
 
     def resume(self) -> None:
         self.switch_on()
+        self.expect_quiet("resume")
         self.login_all()
 
     def third(self) -> None:
@@ -304,7 +337,10 @@ class LeveeScenario(Clocked):
         a = self.affair()
         dw = self.world.get_season().difang
         emit("換週之後各件", [(x.week, x.region, x.affair, x.status) for x in dw.affairs] if dw is not None else None)
-        place = self.place_of(a) if a is not None and a.status == "open" else None
+        if a is not None:
+            self.expect(a.week == dw.week, f"week：最後一件要是這一週開的（第 {dw.week} 週），讀到第 {a.week} 週的 {a.affair}")
+            self.expect_turn(a, "week")
+        place =self.place_of(a) if a is not None and a.status == "open" else None
         if place is not None:
             self.place(lead, place)
             self.go_pick(lead)
