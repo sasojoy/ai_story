@@ -28,3 +28,8 @@
 .tpu-o b { font-weight: 700; }
 .tpu-o.tpu-paid b { color: #9fd59a; }
 .tpu-o.tpu-failed b, .tpu-o.tpu-refunded b { color: #ffb9a6; }
+
+/* 管理頁的儲值單（第二批） */
+.tpu-ad-os { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tpu-ad-o { display: grid; gap: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, #d9d0bf); }
+.tpu-ad-o .btn { justify-self: start; min-height: 44px; }
