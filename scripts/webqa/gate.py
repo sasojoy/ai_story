@@ -135,7 +135,8 @@ NOT_ON_TABLE = {  # batch 110: page files no round reaches, and why; coverage.py
     "web/state.js": "top-level state only, no named function to count (every page loads it); not a package file, so a change walks every round",
     "web/tale_page.js": "its own page (/zhanji/<code>, tale_html.py), not loaded by /; no round calls its toast; not a package file, so a change walks every round",
     "web/zhuan_page.js": "its own page (zhuan_html.py), not loaded by /; no round calls its set or toast; not a package file, so a change walks every round",
-    "web/junyi.js": "the junyi package is off in every profile (Joy 2026-12-01, sample meeting only): no round has a meeting to draw; rebuild coverage when a profile turns it on",
+    # web/junyi.js left on 2026-12-02 (wave AX): Joy turned the junyi package on in week7 and season21 (#375) and every round but cs
+    # calls into the file (its eye-card item on the jianghu page); coverage.json was rebuilt from a full walk that day
     # batch 233: titles, terms, jieyi, mail, zongmen, guard and codex left this list: week7 and season21 turn them on (#243, codex 11/13)
     # and every round's walk calls into their page files, so coverage.json has them. web/intro.js left too: serve.py still turns the
     # intro package off for the walk (the 開場 layer would cover the clicks), but every round's page calls into the file all the same
