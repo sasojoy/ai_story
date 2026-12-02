@@ -150,7 +150,9 @@ def test_a_quiz_stage_adds_marks_per_answer_and_can_be_left_half_done():
     assert s.player.storylines["dunwu_1"].custom is not None
     msgs = game.choose("story:dunwu_1")
     assert "第一問" in msgs
-    assert game._own_scene_text() == "**劍意初萌**\n\n" + storyline.question_text(s, game.content)  # 場景卡走 story 包登記的 SCENE_ORDER 那一格（Feature.scenes）
+    scene = game._own_scene_text()  # 場景卡走 story 包登記的 SCENE_ORDER 那一格（Feature.scenes）
+    lead = storyline.quiz_lead(s, game.content, s.player.storylines["dunwu_1"])  # 頓悟登記了過場話（QUIZ_HOOKS，#392）：題目上面先讀開場
+    assert scene.startswith("**劍意初萌**\n\n") and scene.endswith(storyline.question_text(s, game.content)) and lead and lead in scene
     assert [o.id for o in game.options(odds=False)] == ["story:dunwu_1:a0", "story:dunwu_1:a1", "story:dunwu_1:later"]
     game.choose("story:dunwu_1:a0")
     game.choose("story:dunwu_1:later")  # 先擱著：回到平常的選單，那一顆還在
