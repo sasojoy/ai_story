@@ -272,8 +272,8 @@ export const flows = [
   // batch 292 (#355): the book of tales, the reports under an act, the admin's list, and what the clock brings (a verdict, a claim given
   // back). All after seek: the 31 scenes above are as they were. The clock moves only in the last flow
   ["book", async (c) => {
-    // 沈浪's trip from seek still waits on its card over every page (the tale took its menu, then was put down), and an open page goes
-    // on by itself after a hold of real time (web/outing.js outingSync): it goes on once here with the page left, ends, and is closed
+    // 沈浪's trip from seek still waits on its card over every page (the tale took its menu, then was put down), and a page loaded now
+    // would go on with it on its next new screen (case (b) at endTrip below): it goes on once here with the page left, ends, and is closed
     await c.leave();
     await endTrip(c, "p1");
     await c.asPlayer("p1");
@@ -418,9 +418,9 @@ export const flows = [
     const a = await firstAct(c);
     if (!a) return;
     await c.leave();
-    // 沈浪's trip from seek still waits on its card (the tale took its menu, then was put down): an open page goes on by itself after
-    // a hold of real time (web/outing.js outingSync), so after the clock moves the card under the book drew one way or the other.
-    // He goes on once here, the trip ends, its card is closed
+    // 沈浪's trip from seek still waits on its card (the tale took its menu, then was put down): a page loaded now would go on with it
+    // whenever its next new screen came (case (b) at endTrip below), so after the clock moves the card under the book drew one way or the
+    // other. He goes on once here with the page left, the trip ends, its card is closed
     await endTrip(c, "p1");
     // every act in this round is the storyteller's stand-in (the dead port), and a path with more than fallback_max_per_path of them
     // does not count (yiwen rules.counts): no tale here could ever have a verdict. In memory, for this last flow only, the cap is the
@@ -431,7 +431,7 @@ export const flows = [
     // 新人乙's claim was given back: what he sees
     // the line comes with the first sync after the clock moved (yiwen actions.on_sync "gone", written into his 江湖紀錄 under 異聞):
     // the 見聞 page's 記 part. His trip (the stretch he met it on) is free to go on once the tale is gone: on, ended and closed first,
-    // with the page left, so no card waiting on a hold of real time sits over the sheet
+    // with the page left, so the page does not go on with it on a new screen of its own and leave a card over the sheet (endTrip below)
     await endTrip(c, "p4");
     await c.asPlayer("p4");
     await quietNews(c);
@@ -649,7 +649,15 @@ function verdictKind(tales, tid) {
 
 // ---- batch 292 helpers ----
 // a trip stopped on its card that may go on (main.outing.trip.can_go): go on the way the page does (/api/do/outing with no n), until it
-// ends or stops on something to choose; the page is left first, so nothing goes on by itself meanwhile
+// ends or stops on something to choose. The page is left first. Why (batch 308, read off web/outing.js outingSync and web/app.js):
+// outingSync runs from the setTimeout(outingSync, 0) every setMain queues (not on the admin page), so any new screen counts: an action's
+// answer, a poll, the fetch a push brings. (a) A 果 the page holds itself (OW.hold = Date.now() + …) never runs out in the walk, whose
+// clock is frozen (snippets.mjs freeze): OW.hold > Date.now() stays true and the timer only queues itself again, so that one does not go
+// on. (b) A page loaded while the trip may go on opens its card with no hold and no waitKey, and the next outingSync goes on (outingGo):
+// when that is depends on when the next screen comes, and polls are not steady either (poll skips while busy, on the admin page, in the
+// background; with the push live, pollTick's Date.now() - lastPoll is 0 on the frozen clock, so it never polls again). Left first, the
+// page cannot go on with it while node does
+
 // an ended trip's card comes up over the page a moment after the load: wait for it and close it. The browser keeps one 「closed」 trip
 // (web/outing.js OUTING_CLOSED_KEY, the last one closed by anyone in it), so a card one account closed comes back once another account
 // closes one; a plain closeTrip right after the load raced it (A against A, batch 292). Where no card comes, the wait is 3 s, both sides
