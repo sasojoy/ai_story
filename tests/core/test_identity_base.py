@@ -267,6 +267,8 @@ def test_admin_session_ok_off_is_always_true(game, content, tmp_path, monkeypatc
 def test_admin_session_ok_on_needs_password_within_hours(game, content, keyed, tmp_path, monkeypatch):
     monkeypatch.setenv("TIANXIA_DB", str(tmp_path / "g.db"))
     content.config.identity.enabled = True
+    assert ib.admin_session_ok(content, "nobody", lambda: 0.0) is True  # admin_fresh 預設關（Joy 2026-12-02「我不要這種規定」）：只看名號
+    content.config.identity.admin_fresh = True
     db = game.world.db
     hours = content.config.identity.staff_hours * 3600
     ib.record_session("pw", "password", 1000.0)

@@ -22,6 +22,12 @@ BOSS = "段青山"
 PW = "secret-pw-12"
 
 
+
+@pytest.fixture(autouse=True)
+def _admin_fresh(monkeypatch):
+    """管理者要密碼、staff_hours 內驗過（第 207 批）12/2 起預設關（Joy「我不要這種規定」）；這一檔測打開時的規矩。"""
+    monkeypatch.setattr(server.CONTENT.config.identity, "admin_fresh", True)
+
 def _off_then_on(monkeypatch, name="沈青衫", login="shen_01"):
     """identity 關著時註冊（密碼登入、旁檔沒有那一列），再打開；回同一台 client。"""
     monkeypatch.setattr(server.CONTENT.config.identity, "enabled", False)
