@@ -1667,3 +1667,23 @@ def test_the_zm_round_walks_the_four_sects():
         assert flow.index(back) < flow.rindex(shot), shot  # 最後一次出現是拍的那一行（前面的是 miss 的那一行）
     # 換掉的判定與調過的數字都放回（try/finally）
     assert "await c.py(UNRIG)" in flow and "z.duhua_full = server._qa_full" in flow and "getattr(server, '_qa_tomb', z.tomb_days)" in flow
+
+
+# 第 301 批：大勢開著（jianghu.dashi，Joy #375）眼下那張卡第一件是大勢，老石與想起師父說過排在後面。必到的兩景照新頁面走到：
+# main newbie_guide_ack 按「另有 N 件」清單裡那一列的知道了（guideAck），x x_guide_shut 先按大勢的稍後、老石上了卡再收起（guideShut），
+# 用完把大勢那一筆稍後從頁面的備忘拿掉。兩個都先讀回再拍。driver 的 load() 把這一份程式有的裝備圖記成試過（gearSeed，032_br_done）
+def test_batch_301_guide_steps_and_gear_seed():
+    common = (TOOL / "flows" / "common.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    for fn in ("guideAck", "guideShut"):
+        body = common[common.index(f"export async function {fn}("):]
+        body = body[:body.index("\n}\n")]
+        assert body.index("until(c,") < body.index("c.shoot(name"), fn  # 讀回在拍之前
+    assert 'delete m[${JSON.stringify(later)}]' in common  # 大勢的稍後放回
+    main = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8")
+    x = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8")
+    assert 'await guideAck(c, "newbie_guide_ack")' in main and 'await guideShut(c, "x_guide_shut"' in x
+    rows = set((TOOL / "must_reach.txt").read_text(encoding="utf-8").splitlines())
+    assert {"main:newbie_guide_ack", "x:x_guide_shut"} <= rows
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    load = driver[driver.index("async function load("):]
+    assert load.index("await gearSeed();") < load.index("story-ok")
