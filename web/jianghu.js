@@ -334,8 +334,8 @@
   function jhEyeRank(it) {
     const k = String(it.key || "");
     if (k.startsWith("c:")) return 0;
-    // 大勢排最前面（Joy 2026-12-02）：只讓半小時就作廢的邀約先。還沒投靠、或這一步做完只等大事時（卡上沒有可做的），老石與說書人的話先
-    if (k.startsWith("ds:")) return it.ack || k === "ds:free" ? 0.8 : 0.5;
+    // 大勢排最前面（Joy 2026-12-02）：只讓半小時就作廢的邀約先。這一步做完只等大事時（卡上沒有可做的），老石與說書人的話先
+    if (k.startsWith("ds:")) return it.ack ? 0.8 : 0.5;
     if (it.guide) return 0.7;
     if (k.startsWith("l:") || k === "sides") return 1;
     if (k === "d:orders") return 2;
