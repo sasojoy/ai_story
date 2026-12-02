@@ -1667,6 +1667,11 @@ def test_the_zm_round_walks_the_four_sects():
         assert flow.index(back) < flow.rindex(shot), shot  # 最後一次出現是拍的那一行（前面的是 miss 的那一行）
     # 換掉的判定與調過的數字都放回（try/finally）
     assert "await c.py(UNRIG)" in flow and "z.duhua_full = server._qa_full" in flow and "getattr(server, '_qa_tomb', z.tomb_days)" in flow
+    # 第 308 批：註冊上限拉高之前記下原值，註冊那一圈之後在 finally 放回、讀回對不上記一行
+    reg = flow.index("server._qa_reg = server.REGISTER_LIMIT")
+    back = flow.index("server.REGISTER_LIMIT = server._qa_reg")
+    assert reg < flow.index("for (const [w, l, n, s] of ACCOUNTS)") < flow.index("} finally {", reg) < back
+    assert flow.index("zm: REGISTER_LIMIT not put back", back) > back
 
 
 # 第 301 批：大勢開著（jianghu.dashi，Joy #375）眼下那張卡第一件是大勢，老石與想起師父說過排在後面。必到的兩景照新頁面走到：
