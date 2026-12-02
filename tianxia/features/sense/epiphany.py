@@ -58,12 +58,12 @@ IMAGE = {key: f"stories/dunwu_{key}" for key in ("enter", "demon", "done", "fail
 # ── 玩家看得到的字 ──
 TITLE = "特殊頓悟"
 INTRO = "心念凝住的那一刻，四周忽然靜了下來。你沒有去畫那個形——它自己往心裡沉，沉到一個你從沒到過的地方。"
-DONE_TEXT = "心魔散去，留下的是一個從沒有人走過的境界。"
+DONE_TEXT = "那個跟你一模一樣的人倒了下去，沒有散，是化成一片光落回你心裡。原來它就是你還沒走過的那一步。"
 DONE_ANNAL = "{name}頓悟，心魔已除。"
 UNFINISHED = "{name}入了頓悟，心魔未除，到季末都沒有了結。"
 ASK_HINT = "靜心自問"
 DEMON_HINT = "去面對心魔"
-DEMON_CARD = "你在心裡看見了一個人，跟你一模一樣，朝你走過來。"
+DEMON_CARD = "你在心裡看見了一個人，跟你一模一樣，朝你走過來。那是你的心魔：贏了它，這一境才是你的。"
 # 心魔打輸了（還能再打）：跳一張卡（圖是 IMAGE["fail"]）、紀錄一行、行狀一行（Joy 2026-10-28「心魔挑戰失敗沒有明顯提示，我們不是有做圖片嗎」）
 FAIL_TITLE = "心魔未破"
 FAIL_CARD = "那個跟你一模一樣的人，這一次比你快了半步。\n\n這一關沒有過，前面問過的心、試過的手都還算數。過 {days}，可以再去面對它{weaker}。"
@@ -78,6 +78,7 @@ NAME_OWN_ASK = "（寫下你替它取的名字。）"
 NAME_TAKEN = "這一季江湖上已經有一個神品意境叫這個名字了，換一個吧。"
 GOT_LINE = "你悟得了神品意境「{name}」（屬{attribute}）！"
 ONLY_ONE = "這是今生僅見的境界——江湖上不會有第二份同名的。"
+GOT_USE = "它已經收進你的意境。到煉製頁把它裝進一門武學的意境槽，出招時就用得上；身上同時只能裝一個神品。"
 FIRST_ANNAL = "{name}頓悟，悟出神品意境「{insight}」。"
 FIRST_CHRONICLE = "{name}頓悟，悟出神品意境「{insight}」，這一季第一個走到這一境。"
 SHAPE_QUESTION = "此刻你心裡浮起一個形。它像什麼？"
@@ -87,6 +88,40 @@ SHAPE_ANSWERS = {
     "快": "一道劃過天邊的電",
     "慢": "一座千年不動的山",
 }
+# ── 過場話（story_base.QUIZ_HOOKS；Joy 2026-12-02「選完果就直接出現我最後的選項…誰知道發生什麼事」）──
+# 以前每一題答完只回「▸ 答案」、答完最後一題整段就停在那個答案上，接下來要做什麼、悟到了什麼都沒交代。
+# 現在：第一題上面先有開場，每一答有一句回應，答完心中之形有一段收尾（那個形是什麼樣子、接下來要做什麼、之後心魔會來）。
+ASK_OPEN = "黑暗裡有個聲音開口問你，問的都是你自己的事。照實答，沒有對錯。"
+REPLIES = {  # 每一答的回應：照答案的型（攻守變心），同一型兩句照第幾題輪著用
+    "攻": ("話說出口，比你想的還快。心裡有一點鋒芒，亮了一下。", "你沒有多想。那一點鋒芒自己就往前去了。"),
+    "守": ("你沒有往前，也沒有退。心裡有一道牆，穩穩地立著。", "答完，你把腳下站穩了。四周再怎麼晃，那一塊地是你的。"),
+    "變": ("這個答案你自己都沒料到。心思一轉，眼前多出一條路。", "你繞了一個彎才答。彎過去，看見的東西不一樣了。"),
+    "心": ("答完了，四周反而更靜。有一樣東西，比招式更早就在那裡。", "你沒有答對錯，只答了自己。心裡那盞燈亮了一點。"),
+}
+SHAPE_LEAD = "聲音停了一會兒，換了一種問法。"
+SHAPE_LINES = {  # 心中之形定下來的那一句
+    "剛": "它不閃也不讓，砸上來的東西都碎在它前面。",
+    "柔": "它不跟誰硬碰，碰上了就繞過去；繞到後來，石頭磨圓了，水還是水。",
+    "快": "它一閃就過去了，等你看清楚，天邊已經亮過一回。",
+    "慢": "它不動。風雨從它身上過去，過了一千年，它還在那裡。",
+}
+SHAPE_SET = "那個形在心裡定住了：{answer}。{line}"
+ASK_CLOSE = "聲音不再問了。這一念已經有了樣子，可是還沒落地——{todo}。等這件事做完，心魔會來找你；贏了它，這一境才是你的。這件事會一直掛在江湖頁上，寫著還差什麼。"
+TRIAL_TODO = {  # 收尾那一段「接下來要做什麼」（同 TRIALS 的鍵）
+    "win": "得再出手打贏一場，讓手跟上心",
+    "terrain": "得到{tag}去靜坐一回，讓它沉下來",
+    "roam": "得四處探訪三回，看它到了外面還站不站得住",
+    "wait": "什麼都別急，等它自己沉下來",
+}
+TRIAL_DONE = {  # 小試做完、心魔那一張卡最上面的那一句（同 TRIALS 的鍵）
+    "win": "那一場打完，手跟上了心。",
+    "terrain": "你在{tag}坐到天色變了，那一念沉到了底。",
+    "roam": "走了三處，這一念到哪裡都站得住。",
+    "wait": "等著等著，那一念自己沉到了底。",
+}
+RECAP = "你悟到的這一境，像{shape}：屬{attribute}，{form}。用在招裡，{desc}"
+RECAP_PLAIN = "你悟到的這一境屬{attribute}，{form}。用在招裡，{desc}"
+
 # 問心（三題，從這裡照種子挑）：每一個答案標一個型（攻守變心），有的另標正或邪
 QUESTIONS: list[tuple[str, list[tuple[str, str, str]]]] = [
     ("那日你放走的人，後來殺了人。你後悔嗎？", [
@@ -227,7 +262,7 @@ def build(state: GameState, content: Content, method: str) -> tuple[StoryDef, di
     stages = [
         StoryStage(id="ask", kind="quiz", questions=_questions(state), hint=ASK_HINT, next="trial", immediate=False),
         StoryStage(id="trial", kind="task", task=f"{KIND}:{trial}", hint=hint, next="demon"),
-        StoryStage(id="demon", kind="fight", mirror=r.demon_scale, hint=DEMON_HINT, card=DEMON_CARD, image=IMAGE["demon"],
+        StoryStage(id="demon", kind="fight", mirror=r.demon_scale, hint=DEMON_HINT, card=_demon_card(trial, hint), image=IMAGE["demon"],
                    mirror_weaken=r.demon_weaken, mirror_floor=r.demon_floor,
                    retries=10**6, retry_days=r.retry_days, win="done", lose="done",
                    fail=StoryFail(title=FAIL_TITLE, card=FAIL_CARD.replace("{weaker}", FAIL_WEAKER if r.demon_weaken > 0 else ""),
@@ -237,6 +272,24 @@ def build(state: GameState, content: Content, method: str) -> tuple[StoryDef, di
     line = StoryDef(id=f"{KIND}{n}", title=TITLE, kind=KIND, image=IMAGE["enter"], intro=INTRO, stages=stages, endings=[ending],
                     unfinished=UNFINISHED)
     return line, {f"法{method}": 1, **({TAG: tag} if tag >= 0 else {})}
+
+
+def _trial_of(line: StoryDef) -> tuple[str, str]:
+    """這條線的小試：（名字, 那一段的 hint）；找不到（不該發生）當成靜候。"""
+    stage = next((s for s in line.stages if s.task and s.task.startswith(f"{KIND}:")), None)
+    if stage is None or stage.task.partition(":")[2] not in TRIALS:
+        return WAIT, TRIALS[WAIT][0]
+    return stage.task.partition(":")[2], stage.hint
+
+
+def _tag_in(hint: str) -> str:
+    """靜坐那一種的地形（寫在 hint 裡：「到河畔靜坐」）。"""
+    return next((t for t in TERRAINS if t in hint), TERRAINS[0])
+
+
+def _demon_card(trial: str, hint: str) -> str:
+    """心魔那一關之前跳的卡：先一句小試做完了，再看見心魔（以前只有後面那一句，小試做完是靜悄悄的）。"""
+    return TRIAL_DONE[trial].format(tag=_tag_in(hint)) + "\n\n" + DEMON_CARD
 
 
 def begin(state: GameState, content: Content, method: str, place: str) -> StoryProgress | None:
@@ -308,19 +361,73 @@ def _refresh(content: Content, line: StoryDef) -> StoryDef:
     """每次讀這一條線都照此刻的設定重算心魔那一關的數字（story_base.REFRESH_HOOKS）：
     線是程式組的、整份存在 progress.custom 裡，不這樣做的話改了設定只對之後新開的線有效。"""
     r = rules(content)
+    card = _demon_card(*_trial_of(line))  # 心魔那一張卡也照此刻的字（進行中的線存的是舊的那一句）
     stages = [
         s.model_copy(update={"retry_days": r.retry_days, "mirror_weaken": r.demon_weaken,
-                             "mirror_floor": r.demon_floor, "mirror": r.demon_scale})
+                             "mirror_floor": r.demon_floor, "mirror": r.demon_scale, "card": card})
         if s.kind == "fight" and s.mirror is not None else
         # 「靜候」那一段的 hint：以前寫死「靜候一日」，等多久變成設定之後那句話會騙人（FB-902）。
         # 進行中的線 hint 是存檔裡那一份，所以這裡也換成新的那一句（還要多久由倒數寫）
         s.model_copy(update={"hint": TRIALS[WAIT][0]}) if s.task == f"{KIND}:{WAIT}" else s
         for s in line.stages
     ]
-    return line.model_copy(update={"stages": stages})
+    endings = [e.model_copy(update={"text": DONE_TEXT}) if e.id == "done" else e for e in line.endings]
+    return line.model_copy(update={"stages": stages, "endings": endings})
 
 
 story_base.REFRESH_HOOKS[KIND] = _refresh
+
+
+# ── 問心的過場話（story_base.QUIZ_HOOKS）──────────────────
+
+
+def _chosen(stage: StoryStage, step: int, text: str):
+    """第 step 題（從 0 數）裡文字是 text 的那一個答案；找不到是 None。"""
+    if not 0 <= step < len(stage.questions):
+        return None
+    return next((a for a in stage.questions[step].answers if a.text == text), None)
+
+
+def _reply(stage: StoryStage, step: int, answer) -> str:
+    """第 step 題（從 0 數）選了 answer 之後的那一句。心中之形（最後一題）另寫，不在這裡。"""
+    form = next((f for f in GOD_FORMS if answer.marks.get(f)), "心")
+    return REPLIES[form][step % len(REPLIES[form])]
+
+
+def _shape_of(answer) -> str:
+    return next((k[len(SHAPE_MARK):] for k in answer.marks if k.startswith(SHAPE_MARK)), "")
+
+
+def _close(state: GameState, content: Content, progress: StoryProgress, answer) -> str:
+    """答完心中之形的收尾：那個形是什麼樣子、接下來要做什麼、之後心魔會來。"""
+    line = story_base.definition(content, progress)
+    trial, hint = _trial_of(line) if line is not None else (WAIT, TRIALS[WAIT][0])
+    shape = _shape_of(answer)
+    head = SHAPE_SET.format(answer=answer.text, line=SHAPE_LINES.get(shape, "")) if shape else ""
+    todo = TRIAL_TODO[trial].format(tag=_tag_in(hint))
+    return "\n\n".join(x for x in (head, ASK_CLOSE.format(todo=todo)) if x)
+
+
+def _quiz(state: GameState, content: Content, progress: StoryProgress, stage: StoryStage, chosen) -> str:
+    """QUIZ_HOOKS：chosen 是剛選的答案（step 已經往後走）→ 這一答的回應，答完最後一題是收尾；
+    chosen 是 None → 這一題上面先讀的那一段（第一題是開場；之後是上一題的回應，答案記在 progress.said 的第二格起）。"""
+    last = len(stage.questions) - 1
+    if chosen is not None:
+        progress.said.append(chosen.text)  # 答了什麼：場景卡、心魔過後的收尾與取名都讀（said[0] 是在哪裡悟的）
+        done = progress.step - 1
+        if done >= last:
+            return _close(state, content, progress, chosen)
+        return _reply(stage, done, chosen) + ("\n" + SHAPE_LEAD if done + 1 == last else "")
+    step = progress.step
+    if step == 0:
+        return f"{INTRO}\n\n{ASK_OPEN}"
+    answer = _chosen(stage, step - 1, progress.said[-1]) if len(progress.said) > 1 else None
+    if answer is None:  # 這一版以前答的（said 裡沒有答案）：不硬接
+        return SHAPE_LEAD if step == last else ""
+    return _reply(stage, step - 1, answer) + ("\n" + SHAPE_LEAD if step == last else "")
+
+
+story_base.QUIZ_HOOKS[KIND] = _quiz
 
 
 # ── 心魔（story_base.FIGHT_HOOKS）──────────────────────────
@@ -400,11 +507,27 @@ def _end(state: GameState, content: Content, world: WorldStateStore, progress: S
     if god is None:
         return []
     place = progress.said[0] if progress.said else ""
-    asked = [q.text for q in (progress.custom.stages[0].questions if progress.custom else [])]
+    questions = progress.custom.stages[0].questions if progress.custom else []
+    said = progress.said[1:]
+    # 給模型取名的線索：問了什麼、答了什麼（這一版以前答的沒記答案，照舊只有題目）
+    asked = [f"{q.text}——{a}" for q, a in zip(questions, said)] if len(said) == len(questions) else [q.text for q in questions]
     state.player.god_naming = GodNaming(
         line=progress.line, god=god.id, attribute=god.attribute, lean=god.lean, place=place, answers=asked,
     )
-    return [THINK_ASK]
+    recap = recap_text(god, said[-1] if len(said) == len(questions) and said else "")
+    for card in reversed(state.player.story_cards):  # 「此事已了」那一張卡也寫悟到了什麼（以前只有心魔散去那一句）
+        if card.line == progress.line and card.kind == "end":
+            card.text = f"{card.text}\n\n{recap}"
+            break
+    return [recap, THINK_ASK]
+
+
+def recap_text(god: GodTrait, shape_answer: str = "") -> str:
+    """悟到了什麼（心魔過了的那一刻、取名那一張場景、此事已了的卡）：像心中的哪一個形、屬什麼、什麼路數、用在招裡怎樣。"""
+    form = FORM_WORDS.get(god.form, god.form)
+    if shape_answer:
+        return RECAP.format(shape=shape_answer, attribute=god.attribute, form=form, desc=god.desc)
+    return RECAP_PLAIN.format(attribute=god.attribute, form=form, desc=god.desc)
 
 
 story_base.END_HOOKS[KIND] = _end
@@ -445,7 +568,7 @@ class GodNames(BaseModel):
 NAME_PROMPT = (
     "有一個武人在{place}頓悟，打敗了自己的心魔，悟出一個從沒有人走過的意境。\n"
     "這個意境屬「{attribute}」{lean}，路數是「{form}」：{desc}\n"
-    "他頓悟時心裡問過自己：{asked}\n"
+    "他頓悟時心裡問過自己、也答了自己：{asked}\n"
     "請替這個意境取三個不同的名字，要有境界感、像一句意象，不要直接寫屬性或招式的字眼。\n"
     "names：三個名字，每個 {low}～{high} 個中文字，必須原創，不可使用金庸等武俠小說裡的專有名詞，不要標點符號。"
 )
@@ -523,7 +646,8 @@ def scene_text(state: GameState, content: Content) -> str:
     god = _god(content, naming_.god) if naming_ is not None else None
     if god is None:
         return ""
-    return f"**{TITLE}・悟成**\n\n{DONE_TEXT}\n\n> 屬{god.attribute}・{god.desc}\n\n{NAME_ASK if naming_.asked else THINK_ASK}"
+    shape = next((a.rpartition("——")[2] for a in naming_.answers[-1:] if "——" in a), "")
+    return f"**{TITLE}・悟成**\n\n{DONE_TEXT}\n\n{recap_text(god, shape)}\n\n{NAME_ASK if naming_.asked else THINK_ASK}"
 
 
 def name_problem(state: GameState, content: Content, world: WorldStateStore, name: str) -> str | None:
@@ -583,7 +707,7 @@ def grant(state: GameState, content: Content, world: WorldStateStore, name: str)
     p.insight_fx[own.id] = InsightFx(quality=insight_fx.QUALITIES[-1], general={god.general: insight_fx.MAX_LAYERS}, grand=god.id)
     p.god_naming = None
     annals.note(state, content, annals.STORY, FIRST_ANNAL.format(name=p.name, insight=name), 5)
-    msgs = [GOT_LINE.format(name=name, attribute=god.attribute), god.desc, ONLY_ONE]
+    msgs = [GOT_LINE.format(name=name, attribute=god.attribute), god.desc, ONLY_ONE, GOT_USE]
     if claimed.get("first"):
         msgs += apply_effect(Effect(chronicle=FIRST_CHRONICLE.format(name="{name}", insight=name)), state, content, world)
     return msgs

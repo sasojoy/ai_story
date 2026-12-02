@@ -195,8 +195,12 @@ def scene(ctx: Game) -> str | None:
     question = storyline.question_text(s, c) if s.player.story_open is not None else None
     if not question:
         return None
-    line = storyline.definition(c, s.player.storylines[s.player.story_open])
-    return f"**{line.title}**\n\n{question}"
+    progress = s.player.storylines[s.player.story_open]
+    line = storyline.definition(c, progress)
+    # 題目上面先讀的那一段（開場、上一題的回應；QUIZ_HOOKS，沒登記是空的）。最後一段跟題目排在同一段（換行不分段）：
+    # 新江湖頁的答題只攤最後一段、其餘收進「前文」，分成兩段的話回應會被收起來
+    lead = storyline.quiz_lead(s, c, progress)
+    return f"**{line.title}**\n\n{lead}\n{question}" if lead else f"**{line.title}**\n\n{question}"
 
 
 def deliver_story(ctx: Game) -> None:

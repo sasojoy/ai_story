@@ -7,8 +7,11 @@
   付完 Xsolla 把瀏覽器送回 /?topup=<單號>（return_url，GET，網頁輪下一條）。
 - GET /api/topup/order/{order_no}：自己的一張單現在怎樣。
 Xsolla 打回來的（不用登入：tests/core/shell_tables.NO_LOGIN_ROUTES 寫了理由；靠簽章認是 Xsolla、靠單號認是哪一張）：
-- POST /topup/xsolla：webhook。user_validation（這個玩家在不在）、payment／order_paid（付好了：比金額、入帳）、refund／order_canceled（記成退款，
-  元寶先不扣：記 log 等人工，下一批做）；其他種類回 204 不做事。
+- POST /topup/xsolla：webhook。user_validation（這個玩家在不在）、payment／order_paid（付好了：比金額、入帳）、refund／order_canceled（記成退款、
+  把入的元寶扣回〔rules.take_back；已經花掉的扣不回，差額寫在單上〕）；其他種類回 204 不做事。
+管理者（第二批）：
+- POST /api/admin/topup：最近的單（誰、多少、狀態、有沒有入帳）。
+- /api/do/topup_credit {order_no, note}：補入帳（付了錢卻沒入的：webhook 沒到、當時帳號沒有角色）；原因必填，寫在單上。
 換 token 要連網路：不拿行動鎖、不叫模型；入帳只寫帳本（核心 wallet 自己開交易）。開關關著（或商城關著）一律 404，先於登入。
 測試環境（Config.topup.sandbox）只有管理者開得了單：刷測試卡不扣真錢，不准拿來印元寶。測試付款（dry_run）不准入正式的單。
 """
@@ -18,6 +21,9 @@ import json
 import logging
 
 from fastapi import APIRouter, Body, HTTPException, Request
+
+from tianxia.core import identity_base
+from tianxia.core.features import AdminTool
 from fastapi.responses import JSONResponse, Response
 
 from . import rules, xsolla
@@ -28,6 +34,11 @@ TOO_MANY = "你還有好幾張沒付完的單，等一下再開新的。"  # 待
 SANDBOX_ONLY_ADMIN = "儲值還在測試，暫時只有管理者能用。"  # 待 joy 潤
 NO_PACK = "沒有這種面額。"  # 待 joy 潤
 NO_LINK = "付款頁暫時連不上，請稍後再試。"  # 待 joy 潤
+# 寫在單上（管理頁看得到）的幾句
+REFUND_TAKEN = "Xsolla 退款，扣回 {taken} 元寶"
+REFUND_SHORT = "Xsolla 退款，扣回 {taken} 元寶；還差 {short} 已經花掉了"
+REFUND_NONE = "Xsolla 退款（這張單沒入過帳）"
+CREDIT_NOTE = "管理者補入帳（{admin}）：{note}"
 _log = logging.getLogger(__name__)
 
 
@@ -140,8 +151,12 @@ def settle(shell, note: dict, at: float) -> tuple[int, dict | None]:
     trade_no = str(tx.get("id") or "") or None
     if kind in ("refund", "order_canceled"):
         if order["state"] == PAID:
-            store.mark(order["order_no"], REFUNDED, at, trade_no=trade_no, message="Xsolla 退款，元寶還沒扣回")
-            _log.warning("topup: order %s refunded by Xsolla; take the coins back by hand", order["order_no"])
+            result, taken, short = rules.take_back(shell.open_database(), order, at)
+            message = (REFUND_SHORT.format(taken=taken, short=short) if short else REFUND_TAKEN.format(taken=taken)) if result == "taken" \
+                else REFUND_NONE if result in ("none", "no_owner") else None
+            store.mark(order["order_no"], REFUNDED, at, trade_no=trade_no, message=message)
+            if short:
+                _log.warning("topup: order %s refunded; %s coins already spent, could not take them back", order["order_no"], short)
         elif order["state"] == CREATED:
             store.mark(order["order_no"], FAILED, at, trade_no=trade_no)
         return 204, None
@@ -159,6 +174,50 @@ def settle(shell, note: dict, at: float) -> tuple[int, dict | None]:
     if outcome == "no_owner":
         _log.warning("topup: order %s paid but the account has no character; credit it by hand", order["order_no"])
     return 204, None
+
+
+def _admin_view(order: dict, db) -> dict:
+    """管理頁的一張單：多帳號、交易序號、有沒有入帳、單上的那一句。"""
+    out = _view(order)
+    out.update({k: order.get(k) for k in ("account_id", "trade_no", "message", "updated_at")})
+    out["credited"] = rules.credited(db, order["order_no"])
+    out["owner"] = rules.owner_of(db, order["account_id"])
+    return out
+
+
+def admin_orders(shell, limit: int = 50) -> list[dict]:
+    db = shell.open_database()
+    return [_admin_view(o, db) for o in orders(shell).recent(limit)]
+
+
+def admin_credit(shell, game, order_no: str, note: str) -> list[str]:
+    """管理者補入帳：付了錢卻沒入的單（webhook 沒到、當時帳號沒有角色）。退款了的不補；已經入過的回一句；原因必填、寫在單上。
+    沒有收到付款通知的單先到 Xsolla 後台確認真的付了再按（這一支不問 Xsolla）。"""
+    if not game.is_admin():
+        return game._log(["（只有管理者能補入帳。）"])
+    note = (note or "").strip()
+    if not note:
+        return game._log(["（先填原因：會寫在單上。）"])
+    store = orders(shell)
+    order = store.get((order_no or "").strip()[:40])
+    if order is None:
+        return game._log(["（沒有這張單。）"])
+    if order["state"] == REFUNDED:
+        return game._log(["（這張單已經退款，不補。）"])
+    at = shell.time.time()
+    outcome = rules.credit(shell.open_database(), order, at)
+    if outcome == "no_owner":
+        return game._log(["（這個帳號還沒有角色，元寶沒地方入。等他建好角色再補。）"])
+    store.mark(order["order_no"], PAID, at, message=CREDIT_NOTE.format(admin=game.state.player.name, note=note[:100]))
+    if outcome == "already":
+        return game._log([f"這張單早就入過帳了（{order['coins']} 元寶），只把單記成已付。"])
+    return game._log([f"已補入帳：{order['order_no']}，{order['coins'] + int(order.get('bonus') or 0)} 元寶。"])
+
+
+def admin_tools(shell) -> dict[str, AdminTool]:
+    """管理者的儲值工具：補入帳（看單是 POST /api/admin/topup）。開關關著 404，先於登入；跟季無關，暫停中也做得了。"""
+    return {"topup_credit": AdminTool(lambda: _gate(shell), lambda g, b: admin_credit(
+        shell, g, str(b.get("order_no", ""))[:40], str(b.get("note", ""))[:100]))}
 
 
 def router(shell) -> APIRouter:
@@ -227,5 +286,14 @@ def router(shell) -> APIRouter:
             return _bad("INVALID_PARAMETER", "Bad JSON")
         status, err = settle(shell, note, shell.time.time())
         return JSONResponse(err, status_code=status) if err else Response(status_code=status)
+
+    @r.post("/api/admin/topup")
+    def api_admin_topup(request: Request):
+        """管理者看最近的單（admin_orders）。identity 開著時要密碼登入、近期驗過（同 /api/admin/mall）。"""
+        _gate(shell)
+        game = shell._game(request)
+        if not game.is_admin() or not identity_base.admin_session_ok(shell.CONTENT, request.cookies.get(shell.COOKIE), shell.time.time):
+            raise HTTPException(403)
+        return {"orders": admin_orders(shell)}
 
     return r

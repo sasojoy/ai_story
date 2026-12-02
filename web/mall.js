@@ -452,7 +452,8 @@
       <form id="ad-mall-form"><div class="row"><input class="input" id="ad-mall-name" name="name" placeholder="名號或帳號" aria-label="商城查帳的名號或帳號" value="${esc(S.adMallName || "")}"><button class="btn small" type="submit">查帳</button></div><p class="form-msg${S.adMallMsg && S.adMallOk ? " ok" : ""}" role="alert">${esc(S.adMallMsg || (r && r.refusal) || "")}</p></form>
       <div class="row ad-row">${adCoinHtml()}<input class="input" id="ad-mall-amount" type="number" min="1" step="1" value="100" aria-label="元寶數" style="max-width:96px"><input class="input" id="ad-mall-note" placeholder="原因（必填）" aria-label="原因" maxlength="100" value="${esc(S.adMallNote || "")}"></div>
       <div class="row wrap"><button class="btn small" data-act="mall-admin" data-op="mall_reissue">補發</button><button class="btn warn small" data-act="mall-admin" data-op="mall_revoke">扣回</button></div>
-      ${r && !r.refusal ? mallBookHtml(r) : ""}`;
+      ${r && !r.refusal ? mallBookHtml(r) : ""}
+      ${typeof topupAdminHtml === "function" ? topupAdminHtml() : ""}`; // 儲值單（web/topup.js）
   }
 
   // 補發、扣回哪一種（元寶拆成兩種開著才有：預設五銖，補償儲值沒入帳才選元寶）；沒拆照舊一個「元寶」的標籤

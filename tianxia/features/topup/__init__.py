@@ -1,7 +1,7 @@
 """儲值（功能包；開發規範手冊 3.2）：玩家用真錢買元寶，金流商是 Xsolla（Pay Station）。這一包做什麼、導覽在哪一節：README.md。
 
 沒有選項、沒有 PlayerState 欄位：訂單記在 <db>-topup.sqlite 小檔（store.py），元寶記在遊戲資料庫的帳本（核心 wallet，原因 topup）。
-只接 status（main.topup：萬寶閣要不要畫「儲值」那一頁）、routes、web 三樣。開關 Config.topup.enabled 預設關，也要商城開著。
+只接 status（main.topup：萬寶閣要不要畫「儲值」那一頁）、routes、admin_tools（補入帳）、web。開關 Config.topup.enabled 預設關，也要商城開著。
 不在最上層 import routes：FEATURES 登記不拖進 fastapi。
 """
 from __future__ import annotations
@@ -24,6 +24,11 @@ class TopupFeature(Feature):
 
     def status(self, ctx) -> dict:
         return {"topup": {"on": True}}  # 只在開著時才叫到（features.py：status 先問 enabled）；金鑰讀不讀得到由 /api/topup 回
+
+    def admin_tools(self, shell) -> dict:
+        from . import routes  # noqa: PLC0415
+
+        return routes.admin_tools(shell)
 
     def routes(self, shell):
         from . import routes  # noqa: PLC0415  只有殼掛路由時才 import（routes 要 fastapi）

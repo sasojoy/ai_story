@@ -183,3 +183,21 @@ def test_the_gather_say_watches_the_queue_until_it_is_done():
     start = js.index("async function gatherSay(")
     gather = js[start:js.index("\n  }\n", start)]
     assert "watchQueue(submitBtn, GATHER_SAY_WAIT)" in gather and "stop();" in gather.split("finally")[1]
+
+
+HOLD_DRIVER = r"""
+const num = (name) => `const ${name} = ${src.match(new RegExp(`const ${name} = (\\d+);`))[1]};`;
+const code = ["OUTING_AFTER_HOLD", "OUTING_AFTER_PER_CHAR"].map(num).join("\n") + fn("outingHoldMs");
+const H = new Function(code + "\nreturn { outingHoldMs };")();
+finish({ short: H.outingHoldMs({ text: "撿到驚羽。" }), long: H.outingHoldMs({ text: "字".repeat(160) }), none: H.outingHoldMs(null),
+  after: fn("outingAfter") });
+"""
+
+
+def test_a_long_result_is_shown_whole_and_held_long_enough_to_read():
+    """Joy 2026-12-02 特殊頓悟「都斷在很莫名奇妙的地方」：「果」以前超過 80 字就切成「……」、停 5 秒就自己走。
+    現在整段照寫、不切字；字長的照字數多停（短的照舊 5 秒），點一下照舊馬上走。"""
+    out = webharness.run(HOLD_DRIVER, {})
+    assert out["short"] == 5000 and out["none"] == 5000
+    assert out["long"] > 5000 * 2
+    assert "slice(" not in out["after"] and "……" not in out["after"]
