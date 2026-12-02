@@ -434,6 +434,22 @@ async function gearSeed() {
   const asked = await ev(GEAR_SEED(gearFiles)).catch(() => -1);
   if (asked > 0) await settle(120);
 }
+// Batch 302: the experience bar (web/jianghu.js jhXpHtml, #388). When the page sees the experience go up between two drawings of the status
+// line it keeps S.jhXpFx {at, gain, up, from} and, while Date.now() - at < JH_XP_MS, draws the bar with "grow", --w0, --xd and the "+N"
+// span. Under the walk Date.now() is the frozen clock (snippets.mjs freeze), so once set it stays for the whole page (--xd:-0ms on every
+// drawing until the next navigation), and whether it is set at all hangs on whether this page happened to draw the lower number first (a
+// poll or an event landing before or after a click, an api() call from the flow while the page is open). The pictures do not care (reduced
+// motion: no animation, the span display:none); the DOM and the styles do. Every document gets, before any of its own scripts, an accessor
+// on Object.prototype: reading jhXpFx gives null, writing it keeps nothing (a setter, so the strict-mode write does not throw). S is a
+// top-level const (web/state.js), not on window, and has no own jhXpFx, so the page always draws the bar at rest: --w only, the width
+// still compared. Not enumerable: for-in, Object.keys, Object.assign and JSON never see it. The cost: the walk never sees the "+N" or
+// the bar growing. After every load() XP_PROBE asks the live page whether it still holds: the accessor on Object.prototype, S without an
+// own jhXpFx (that would win over it; web/state.js growing one), S.jhXpFx reading null. If not, a "FLOW xp-at-rest" line (once a walk):
+// compare.py takes FLOW lines as the tool, so the walk is exit 2, not quietly green on both sides (batch 302 fix; tests/web/test_webqa.py
+// runs this probe on the real web/state.js).
+const XP_AT_REST = `(() => { try { Object.defineProperty(Object.prototype, "jhXpFx", { get() { return null; }, set(v) { /* batch 302: kept at rest */ }, configurable: true, enumerable: false }); } catch (e) { /* about:blank */ } })();`;
+const XP_PROBE = `(() => { if (typeof S !== "object" || !S) return ""; const d = Object.getOwnPropertyDescriptor(Object.prototype, "jhXpFx"); if (!d || typeof d.get !== "function" || typeof d.set !== "function") return "no jhXpFx accessor on Object.prototype"; if (Object.prototype.hasOwnProperty.call(S, "jhXpFx")) return "S has its own jhXpFx"; if (S.jhXpFx !== null) return "S.jhXpFx does not read null"; return ""; })()`;
+let xpBroke = false;
 async function load(path = "/", { keepCards = false } = {}) {
   await takeCov();
   await cdp("Page.navigate", { url: PAGE + path });
@@ -444,6 +460,8 @@ async function load(path = "/", { keepCards = false } = {}) {
     if (i === 47) { log("page did not settle", path); report.steps.push(`${sceneNow} page did not settle ${path}`); }
   }
   await settle(350);
+  const xpWhy = await ev(XP_PROBE).catch(() => "");
+  if (xpWhy && !xpBroke) { xpBroke = true; log("xp-at-rest", xpWhy, path); report.steps.push(`FLOW xp-at-rest ${sceneNow} ${path}: ${xpWhy}; the bar is not kept at rest`); }
   await gearSeed();
   for (let i = 0; i < 6 && !keepCards; i++) {
     const r = await ev(`(() => { const el = document.querySelector('[data-act="story-ok"]'); if (!el || el.disabled) return ""; el.click(); return "ok"; })()`);
@@ -591,6 +609,7 @@ try {
   await cdp("Fetch.enable", { patterns: [{ urlPattern: "*fonts.googleapis.com*" }, { urlPattern: "*fonts.gstatic.com*" }, { urlPattern: "*xsolla.com*" }] }); // batch 297: the last one fails
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: freeze({ mask: !process.env.QA_NO_MASK }) });
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: IMG_LOADS_WATCH }); // batch 282: what schemeFlush asks
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: XP_AT_REST }); // batch 302: the experience bar at rest
   await setView(VIEWS[0], 1);
   if (process.env.QA_RESUME) {
     for (const [w, l] of ACCOUNTS) await api(w, "/api/login", { login: l, password: PW });
