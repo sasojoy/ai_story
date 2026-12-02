@@ -13,7 +13,7 @@
 //   a little, and two 點化 at the real value never reach it).
 // - Config.zongmen.tomb_days: only if the 劍塚's window, as tomb.window_open counts it, falls after the season really ends (AW record:
 //   season21's anchor), it is lengthened by the difference; the clock never goes past the real end.
-import { CH, CHP, DUTY, EYE, SHEET, hero, quietNews } from "./common.mjs";
+import { CH, DUTY, EYE, SHEET, XK, hero, quietNews } from "./common.mjs";
 
 export const ACCOUNTS = [["admin", "qaadmin", "QAadmin", "男"],
   ["p1", "qazm1", "枯禪子", "男"], ["p2", "qazm2", "暮鼓生", "男"], ["p3", "qazm3", "渡頭人", "男"], ["p4", "qazm4", "赤幟郎", "男"],
@@ -176,7 +176,14 @@ export const flows = [
     const traitor = await c.py(`p = chars.load(${q(NAME.p5)}).player; out = [p.sect, p.zongmen.traitor if p.zongmen else None]`);
     c.report.facts.zm_traitor = traitor;
     if (!(traitor && traitor[0] === null && traitor[1] === "lulin")) miss(c, "zm_traitor_page", `not a traitor: ${JSON.stringify(traitor)}`);
-    else if (await sect(c)) await shootWhen(c, `!!document.querySelector('.xk-sheet .zm-marks-row')`, "zm_traitor_page", "p5");
+    else {
+      // the 俠客頁 shut: out of the sect with only the mark, the 師門 plaque is still drawn (web/xiake.js reads main.zongmen)
+      await c.load("/");
+      await c.tab("practice");
+      if (await c.ev(`!!document.querySelector(".xk-sheet")`)) await c.click('.xk-sheet [data-act="xk-close"]');
+      await shootWhen(c, `!!document.querySelector(${q(XK("sect"))}) && !document.querySelector(".xk-sheet")`, "zm_traitor_plaque", "p5");
+      if (await sect(c)) await shootWhen(c, `!!document.querySelector('.xk-sheet .zm-marks-row')`, "zm_traitor_page", "p5");
+    }
   }],
   // 潁川書院: 品評 on another sect's card, the line waiting for two seconds, 附議 on the 師門 page, listed, the word after his name
   ["zm_academy", async (c) => {

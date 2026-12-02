@@ -713,6 +713,7 @@ zm:zm_share_menu
 zm:zm_hall_picks
 zm:zm_leavepay_ask
 zm:zm_leave_ask
+zm:zm_traitor_plaque
 zm:zm_traitor_page
 zm:zm_card_pingping
 zm:zm_qingyi_wait
