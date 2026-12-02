@@ -1687,3 +1687,31 @@ def test_batch_301_guide_steps_and_gear_seed():
     driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
     load = driver[driver.index("async function load("):]
     assert load.index("await gearSeed();") < load.index("story-ok")
+
+
+# 第 302 批：經驗條（web/jianghu.js jhXpHtml，Joy #388）漲經驗那一下記在 S.jhXpFx；走查的時鐘定住（freeze），記上了就整頁都畫 grow、
+# --xd、浮字，記不記得上看這一頁有沒有先畫到少的那個數。driver 每一份文件先在 Object.prototype 掛 jhXpFx（讀回 null、寫不留），
+# 條永遠畫在終點。拿 jianghu.js 那一段真的跑：掛上之後漲了經驗也沒有 grow 與 --xd，寬度照漲；沒掛照舊有（這一段改了，這一條會紅）
+def test_batch_302_xp_bar_kept_at_rest():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    rest = re.search(r"const XP_AT_REST = `(.*?)`;\n", driver).group(1)
+    assert 'Page.addScriptToEvaluateOnNewDocument", { source: XP_AT_REST }' in driver  # 每一份文件都掛，不靠 load()
+    load = driver[driver.index("async function load("):]
+    assert load.index("XP_OWN") < load.index("await gearSeed();")  # S 自己長出 jhXpFx 時記一行
+    js = (ROOT / "web" / "jianghu.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    part = js[js.index("  const JH_XP_MS"):]
+    part = part[:part.index("\n  }\n", part.index("function jhXpHtml(")) + 4]
+    body = ('"use strict"; const S = {}; const pct = (a, b) => Math.round((a * 100) / b); const esc = (s) => String(s);\n' + part +
+            '\nglobalThis.out = [jhXpHtml({ name: "甲", level: 3, exp: { have: 10, need: 100 } }), jhXpHtml({ name: "甲", level: 3, exp: { have: 40, need: 100 } }),'
+            ' Object.keys(S).join(), Object.prototype.hasOwnProperty.call(S, "jhXpFx")];')
+    code = ('import vm from "node:vm"; const res = [];'
+            f'for (const on of [true, false]) {{ const ctx = vm.createContext({{}}); if (on) vm.runInContext({json.dumps(rest)}, ctx);'
+            f' vm.runInContext({json.dumps(body)}, ctx); res.push(ctx.out); }} console.log(JSON.stringify(res));')
+    out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True)
+    (on_first, on_second, on_keys, on_own), (off_first, off_second, _, _) = json.loads(out.stdout)
+    assert "grow" not in on_second and "--xd" not in on_second and "jh-xp-up" not in on_second and "--w:40%" in on_second
+    assert on_keys == "jhXp" and on_own is False and on_first == off_first
+    assert "jh-xp grow" in off_second and "--xd:-" in off_second  # 沒掛：漲經驗那一下照舊畫出來（守這一段 web 還是這個做法）
