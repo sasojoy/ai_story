@@ -414,6 +414,26 @@ async function takeCov() {
     }
   } catch (e) { /* no profiler */ }
 }
+// Batch 301: the gear pictures (web/gear.js gearImg) are drawn only once the page has tried the file in the background (gearArt: new Image,
+// onload marks GEAR_ART[src] true) and drawn again after that; the first drawing of a picture it has not tried is the plain dot. Whether a
+// poll or a second render came between the try and the picture was chance: extra 032_br_done drew mat-gang_2 as a picture on one side and a
+// dot on the other, A against A (the brewed material is drawn for the first time right then). Each load() now marks every gear picture this
+// side's own copy has (web/img/gear, read once from its server) as tried, before anything is clicked; a file the copy lacks is left to the
+// page's own try, which fails, the dot as before. When the first drawing had already asked for one of them, the page is drawn once more
+// (render(), right after the load, before story cards and clicks: what the page's own next poll would draw). The page itself is unchanged.
+let gearFiles = null;
+const GEAR_SEED = (files) => `(() => { if (typeof GEAR_ART !== "object" || !GEAR_ART || typeof S === "undefined" || S.stage !== "game") return -1; let asked = 0;
+  for (const f of ${JSON.stringify(files)}) { const src = "/static/img/gear/" + encodeURIComponent(f); if (src in GEAR_ART && GEAR_ART[src] !== true) asked++; GEAR_ART[src] = true; }
+  if (asked && typeof render === "function") render(); return asked; })()`;
+async function gearSeed() {
+  if (gearFiles === null) {
+    gearFiles = (await py("import pathlib, tianxia\nd = pathlib.Path(tianxia.__file__).resolve().parent.parent / 'web' / 'img' / 'gear'\nout = sorted(p.name for p in d.glob('*.webp'))")) || [];
+    log("gear pictures", gearFiles.length);
+  }
+  if (!gearFiles.length) return;
+  const asked = await ev(GEAR_SEED(gearFiles)).catch(() => -1);
+  if (asked > 0) await settle(120);
+}
 async function load(path = "/", { keepCards = false } = {}) {
   await takeCov();
   await cdp("Page.navigate", { url: PAGE + path });
@@ -424,6 +444,7 @@ async function load(path = "/", { keepCards = false } = {}) {
     if (i === 47) { log("page did not settle", path); report.steps.push(`${sceneNow} page did not settle ${path}`); }
   }
   await settle(350);
+  await gearSeed();
   for (let i = 0; i < 6 && !keepCards; i++) {
     const r = await ev(`(() => { const el = document.querySelector('[data-act="story-ok"]'); if (!el || el.disabled) return ""; el.click(); return "ok"; })()`);
     if (r !== "ok") break;
