@@ -1164,6 +1164,7 @@ STAGE_PACKAGES += ["tiepu"]  # 鐵匠鋪重排（scripts/new_feature.py 生的 t
 STAGE_PACKAGES += ["wanbao"]  # 萬寶閣重排（scripts/new_feature.py 生的 wanbao_stage.py）
 STAGE_PACKAGES += ["lunjian"]  # 門派論劍（scripts/new_feature.py 生的 lunjian_stage.py）
 STAGE_PACKAGES += ["topup"]  # 儲值（scripts/new_feature.py 生的 topup_stage.py）
+STAGE_PACKAGES += ["junyi"]  # 軍議（scripts/new_feature.py 生的 junyi_stage.py）
 
 
 def test_the_stage_packages_are_every_package_with_a_stage_file():

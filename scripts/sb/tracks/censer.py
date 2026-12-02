@@ -88,8 +88,12 @@ class CenserScenario(TalkScenario):
         self.main(who)
         self.saved(who, tag)
 
-    def fund(self, who: str, ref: str, amount: int = 900) -> None:
-        self.do(ADMIN, "mall_reissue", {"name": who, "amount": amount, "note": "香爐", "ref": ref})
+    def fund(self, who: str, ref: str, amount: int = 900, coin: str | None = None) -> None:
+        """管理者補發；coin 給了才寫進 body（元寶拆兩種：月卡只收元寶，補發要寫 "paid"），沒給的 body 一字不變。"""
+        body = {"name": who, "amount": amount, "note": "香爐", "ref": ref}
+        if coin is not None:
+            body["coin"] = coin
+        self.do(ADMIN, "mall_reissue", body)
 
     def buy(self, who: str, item: str, ref: str) -> None:
         self.call(who, "POST", "/api/mall/buy", {"item": item, "ref": ref})
@@ -154,7 +158,7 @@ class CenserScenario(TalkScenario):
         self.stand(who, cid)
         self.talking(who, cid)
         self.look(who, "還沒買卡")
-        self.fund(who, "censer-carded")
+        self.fund(who, "censer-carded", coin="paid")
         self.buy(who, "card_30", "censer-card")
         self.look(who, "買了月卡")
         self.choose(who, "talk:0")

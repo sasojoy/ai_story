@@ -636,6 +636,9 @@ def resolve(
         w.event_bonus[target] = w.event_bonus.get(target, 0.0) + mod
     add_world_flags(state, outcome.world_flags_add)
     text += loser_line
+    from . import chapters  # noqa: PLC0415  同 roll_chance：章回主線 import storyline → rules → 這裡
+
+    text += chapters.credit_line(w, content, event.id, _winner(content, event, full_key))  # 大事點名（關著是空的）
     w.timeline[event.id] = TimelineResult(
         key=full_key, time=w.time, locked_by=lock.name if named else None, losers=losers if named else [], text=text,
     )

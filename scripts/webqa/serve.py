@@ -119,8 +119,12 @@ if getattr(server.CONTENT.config, "intro", None) is not None:
 # have no book and see everything laid out: that is the page the other rounds walk. The uf round walks the book itself.
 if os.environ.get("QA_ROUND") != "uf" and getattr(server.CONTENT.config, "unfold", None) is not None:
     server.CONTENT.config.unfold.enabled = False
-# Batch 256, the yw round only (gate.py passes QA_ROUND to the server): the strange tales (yiwen package) are off in every profile, so no
-# other round meets one. Here they are turned on in memory before the season opens (the flow's open_season stamps WorldState.yiwen_on),
+# Batch 256, the yw round only (gate.py passes QA_ROUND to the server): the strange tales (yiwen package). Since #362 week7 and
+# season21 have yiwen.enabled on (it takes the season's stamp WorldState.yiwen_on, set when the season opens), so every other round
+# could meet one on any trip out (discover_chance 0.0002): its card then covers the 江湖 page and the clicks after it land on nothing,
+# the same on both sides, so nothing goes red. Batch 291: outside the yw round both rolls are set to 0 in memory (a commit without
+# Config.yiwen, or without one of the two fields, is left as it was); the rolls are rules.roll's own, not Game.rng, so no other die moves.
+# In the yw round they are turned on in memory before the season opens (enabled = True stays: the base may be a commit before #362),
 # and both rolls, a new tale and a tale already walked, always hit: the walk meets one on its first trip out, the real way.
 # Two more things only here, both reached through the module attributes the package reads at call time:
 # - HOLD: writer.write_scene waits while the walk has it armed (c.py("hold['armed']=True ...")), so the 等說書人 page, gone in an
@@ -131,6 +135,11 @@ YW = os.environ.get("QA_ROUND") == "yw"
 YW_BAD_WORDS = "瞎說一通"
 HOLD_SECONDS = 60
 HOLD = {"armed": False, "event": threading.Event(), "in": False}
+if not YW and getattr(server.CONTENT.config, "yiwen", None) is not None:
+    for _roll in ("discover_chance", "rewalk_chance"):
+        if hasattr(server.CONTENT.config.yiwen, _roll):
+            setattr(server.CONTENT.config.yiwen, _roll, 0.0)
+    print("webqa: yiwen rolls off (not the yw round)", flush=True)
 if YW:
     try:
         from tianxia.features.yiwen import writer as _yw_writer
@@ -144,6 +153,10 @@ if YW:
         sys.exit(3)
     _yw = server.CONTENT.config.yiwen
     _yw.enabled, _yw.discover_chance, _yw.rewalk_chance = True, 1.0, 1.0
+    # batch 288: a tale full of paths (yw_full) takes branch_cap people each opening one; 5 is too long a walk, so 2 here. None of
+    # the first 20 scenes stands where this tells (a node with a child and two paths opened). A commit before #354 has no such field
+    if hasattr(_yw, "branch_cap"):
+        _yw.branch_cap = 2
     _write_scene = _yw_writer.write_scene
 
     def _held_write_scene(*a, **k):

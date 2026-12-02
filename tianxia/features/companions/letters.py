@@ -84,7 +84,8 @@ def deliver(state: GameState, content: Content, real_now: float | None = None) -
     if errand is not None:  # 託付的信 errands.give 已經放進信箱
         p.letter_day = day
         return msgs + [errands.ARRIVED.format(who=_name(content, errand.sender))]
-    letter = _cheer_letter(state, content) or _feast_letter(state, content) or _help_letter(state, content, rng)
+    letter = (_call_letter(state, content) or _cheer_letter(state, content) or _feast_letter(state, content)
+              or _help_letter(state, content, rng))
     if letter is None:
         return msgs
     p.letter_day = day
@@ -119,6 +120,39 @@ def _cheer_letter(state: GameState, content: Content) -> Letter | None:
         if _reachable(state, content, cid):
             text = CHEER_TEXT.format(hero=gender.hero(p), about=about)
             return Letter(id=_next_id(state), kind="道賀", sender=cid, at=state.world.time, about=about, text=text)
+    return None
+
+
+CALL = "點將"  # 大事前人物來信點將（Joy 2026-12-01 提案丙）：記在 Letter.mood；about 記是哪一件大事（同一件只來一封）
+CALL_TEXT = "{hero}台鑒：{where}一帶大戰在即，正當用人之際。{hero}若肯來，帳前自有你一席。"  # 待 joy 潤：點將的固定句
+
+
+def _call_letter(state: GameState, content: Content) -> Letter | None:
+    """大事前來信點將：人物知道天下事開著（world_now），你這一軍、聯絡得上的人物守的那條線上，下一件擲骰的或決戰的大事
+    在 world_now_call_days 個遊戲日之內——他寫一封信叫你去。同一件大事只來一封。信的種類照舊是「求援」（不加新種類：舊程式讀得進），
+    沒有委託。只讀時刻表，不擲骰。"""
+    from tianxia import figures, timetable, wins  # noqa: PLC0415  共用規則層
+    from . import world_now  # noqa: PLC0415  包內
+
+    p, w = state.player, state.world
+    days = content.config.figure_life.world_now_call_days
+    mine = wins.lean_of(p, content) or p.faction
+    if not world_now.on(content) or days <= 0 or mine is None:
+        return None
+    for fid, fig in content.figures.items():
+        cid = fig.character
+        if fig.faction != mine or cid is None or not _reachable(state, content, cid):
+            continue
+        front = figures.line_of(state, content, fid)
+        nxt = timetable.next_event_on(state, content, front) if front else None
+        if nxt is None or not (nxt.kind == "showdown" or nxt.roll_side is not None):
+            continue
+        left = (timetable.when(state, content, nxt) - w.time) / DAY
+        if not 0 < left <= days or any(x.mood == CALL and x.about == nxt.id for x in p.letters):
+            continue
+        where = world_now._region(content, front) or "此間"
+        return Letter(id=_next_id(state), kind="求援", sender=cid, at=w.time, mood=CALL, about=nxt.id,
+                      text=CALL_TEXT.format(hero=gender.hero(p), where=where))
     return None
 
 
@@ -299,7 +333,10 @@ def request(state: GameState, content: Content) -> LetterNote | None:
     if letter is None or letter.written:
         return None
     ch = content.characters.get(letter.sender)
-    persona = "；".join(x for x in ((ch.personality if ch else ""), (ch.situation if ch else "")) if x)
+    from . import world_now  # noqa: PLC0415  包內；人物此刻的處境（開著而且分了段才換，治未卜先知）
+
+    situation = (world_now.bio(state, content, letter.sender) or ch.situation) if ch else ""
+    persona = "；".join(x for x in ((ch.personality if ch else ""), situation) if x)
     errand = errands.by_letter(state, letter.id) if letter.kind == "託付" and letter.task is None else None
     task = bounty_base.how(content, letter.task, state) if letter.task else errands.task_text(content, errand) if errand else ""
     return LetterNote(
@@ -313,7 +350,10 @@ def write(client, note: LetterNote) -> str:
     """B 段：請模型照他的口氣把信重寫成一段（繁體、不寫數字、一百二十字內）；不合用回空字串（照固定句）。"""
     if client is None:
         return ""
-    if note.kind == "求援":
+    if note.kind == "求援" and note.mood == CALL:  # 點將：大事還沒發生，不准預言勝負
+        what = (f"他守的這一帶數日之內就有一場大戰，他寫信點名要{note.hero}趕來助陣"
+                "（照固定句的意思寫：哪一帶、要對方來；不要預言勝負，不要寫還沒發生的事）。固定句：" + note.fixed)
+    elif note.kind == "求援":
         what = f"他此刻{note.mood}，寫信向{note.hero}求援，託的事是：{note.task}（事情要寫進信裡，可以換成他的說法）"
     elif note.kind == "託付" and note.errand:  # 減法季批 6：人物每週託的那一件（errands.py）
         what = (f"他照眼下的處境寫信託{note.hero}一件事：{note.task}（事情與地點要寫進信裡，可以換成他的說法；"
@@ -321,6 +361,8 @@ def write(client, note: LetterNote) -> str:
     elif note.kind == "託付":  # 開局第一分鐘（opening.py）：初到江湖的人，他在城門口開口託第一件事
         what = (f"{note.hero}剛到潁川、還沒投靠任何一方，他看中了這個生面孔，開口託{note.hero}一件事：{note.task}"
                 "（事情要寫進信裡，可以換成他的說法；順口說一句為什麼託給一個生面孔）")
+        if note.about:  # 開局把新人帶進第一件大事（guide 包的 opening 在 world_now 開著時記的那一帶）
+            what += f"；眼下{note.about}一帶大戰在即，信裡帶一句這一趟為什麼急（不要預言勝負）"
     elif note.kind == "邀宴":
         what = f"他在{note.about}設宴，寫信邀{note.hero}來赴宴（地點要寫進信裡）"
     elif note.kind == "道謝":

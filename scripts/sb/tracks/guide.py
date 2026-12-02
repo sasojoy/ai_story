@@ -484,5 +484,5 @@ register_track("guide", GuideScenario, (("tianxia/features/guide/newbie.py",),
                                          ("就當個散人，天下照樣走得。", "就當個散人，天下照樣走得！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore",
                        "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy", "looks",
-                       "lunjian", "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
-                       "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

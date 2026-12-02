@@ -106,7 +106,7 @@ def test_main_carries_the_switch():
 def test_the_page_and_the_token():
     client = _player()
     page = client.get("/api/topup").json()
-    assert page["ready"] and page["sandbox"] and [p["id"] for p in page["packs"]] == ["p30", "p150", "p300", "p750", "p1500"]
+    assert page["ready"] and page["sandbox"] and [p["id"] for p in page["packs"]] == ["p90", "p150", "p300", "p750", "p1500", "p3000"]
     got = _order(client)
     assert got["url"] == "https://sandbox-secure.xsolla.com/paystation4/?token=tok1"
     sent = SENT[0]

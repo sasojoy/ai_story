@@ -18,10 +18,13 @@ class AbacusScenario(Scenario):
 
     前半（舊程式）：shelf 第一次進來、沒登入 401、不是管理者 403、管理者照名號、照帳號、查無此人；grant 補發（同編號、沒原因、壞金額、不是管理者、
     沒送編號由伺服器產〔secrets 固定〕）；buying 買成、同編號重送（already）、幾件、限購夾件數、限購滿、沒這件、元寶不夠、各種效果、還沒上架的列傳那幾件、
-    暫停中被擋（管理者照做）；card 月卡回饋與今天的份；early_name 舊程式就改了名；half 停在寫到一半：硯田生買下一件、回應沒收到，易安客手上一張舊程式賣的帖，
+    暫停中被擋（管理者照做）；buying 裡墨影形象只收元寶、硯田生只有五銖被擋（元寶拆兩種的季）；coins（第 289 批）貨架上月卡、墨影形象、回體丹那三件的
+    paid、can、why、split 與兩種各剩，補發元寶（coin 寫 paid）、明寫送的、亂寫的（當送的），補了元寶之後墨影形象買成、只扣元寶，易安客送的扣到剩 50
+    （本來就不到 50 不扣）、補 100 元寶買一件 100 的：先扣 50 送的、再扣 50 元寶，帳兩列；card 月卡買成（只扣元寶）、當場回饋與今天的份記送的、看帳；early_name 舊程式就改了名；half 停在寫到一半：硯田生買下一件、回應沒收到，易安客手上一張舊程式賣的帖，
     月卡明天的份還沒領，遲歸人還沒輪到過自己（封測發放沒發）。
     後半（新程式）：resume 重新登入、舊程式買好的編號重送（already）、新程式發封測元寶（week7）、舊程式改的名照新名號讀；claim 隔天領；refund 硯田生每一筆逐一退
-    （回體丹用掉的不追、月卡少天數與回饋扣回、票與形象收回）與退不了的幾種；revoke 扣回與扣不了的幾種、管理者與本人看帳、把新手扣到 0 再買（一件的元寶不夠）；
+    （回體丹用掉的不追、月卡元寶退回元寶、少天數、回饋從送的扣回、墨影形象元寶退回元寶、形象收回）與退不了的幾種；revoke 扣回與扣不了的幾種、管理者與本人看帳、
+    把新手扣到 0 再買（一件的元寶不夠）、扣元寶那一種；
     rename 舊程式賣的帖由新程式用：沒帖、空的、太長、看不見的字元、同名、有人用、保留的名號（經 server.name_taken）、撞內容的 id、管理者、奪璽單挑還沒打完、改成、
     沒帖了；direct 不經路由直接叫包：rename_left、entry、view、records 與不給 taken 的 rename_self（actions 自己查角色表與 reserved_names：三國名人、管理者、內容人物、
     有人用、同名、改成）；bots 假人那一輪照拿封測發放（week7 帳上 5000、沒有購買紀錄）、手上有帖也不讓用；season 休季的貨架、帳上不寫季曆、紀念印上架買得到、
@@ -29,13 +32,14 @@ class AbacusScenario(Scenario):
     開關關著的設定（test）同一串 API 照打：路由與工具一律 404，直接叫包回「商城沒有開。」。
 
     這一軌走不到的：列傳插畫白送（ART_FREE：要休季得第一階；散人不賣 ART_NO_SIDE 有走到）；zhuan_art 買成（要第 3 週起，列傳一軌買過）；rename 成了之後
-    GAMES 換鍵看不出來（begin() 每一步清空 GAMES，那兩行有跑、下一步用不到）；決戰還沒打完擋改名（只走奪璽單挑那一半，兩者同一句判斷）。"""
+    GAMES 換鍵看不出來（begin() 每一步清空 GAMES，那兩行有跑、下一步用不到）；決戰還沒打完擋改名（只走奪璽單挑那一半，兩者同一句判斷）；
+    退月卡時送的不夠扣回饋、改從退回的元寶抵（硯田生送的一直夠）；畫坊自建形象、市集與招式（look_order、look_market、move_*，走查那一半）。"""
 
     PLAYERS = {"硯田生": "guan", "易安客": "huang", "守拙叟": "guan"}
     NEWBIE = "寒窗客"
     LATE = "遲歸人"
     BOT_SEATS = ["盤甲", "盤乙"]
-    PHASES_FIRST = ["setup", "shelf", "grant", "buying", "card", "early_name", "half"]
+    PHASES_FIRST = ["setup", "shelf", "grant", "buying", "coins", "card", "early_name", "half"]
     PHASES_SECOND = ["resume", "claim", "refund", "revoke", "rename", "direct", "bots", "season"]
     BUYER, NAMER, EARLY = "硯田生", "易安客", "守拙叟"
 
@@ -53,8 +57,12 @@ class AbacusScenario(Scenario):
     def ledger(self, name: str, who: str = ADMIN):
         return self.call(who, "POST", "/api/admin/mall", {"name": name})[1]
 
-    def reissue(self, name: str, amount, ref: str, note: str = "算盤", who: str = ADMIN):
-        return self.do(who, "mall_reissue", {"name": name, "amount": amount, "note": note, "ref": ref})
+    def reissue(self, name: str, amount, ref: str, note: str = "算盤", who: str = ADMIN, coin: str | None = None):
+        """管理者補發；coin 給了才寫進 body（元寶拆兩種：路由只認 "paid"，其餘都是送的那一種），沒給的 body 一字不變。"""
+        body = {"name": name, "amount": amount, "note": note, "ref": ref}
+        if coin is not None:
+            body["coin"] = coin
+        return self.do(who, "mall_reissue", body)
 
     def stranger(self, method: str, url: str, body: dict | None = None) -> None:
         """沒登入的人。"""
@@ -69,11 +77,11 @@ class AbacusScenario(Scenario):
 
         return Wallet(self.world.db).purchases(name_key(name))
 
-    def wallet_of(self, name: str) -> int:
+    def wallet_of(self, name: str, coin: str | None = None) -> int:
         from tianxia.characters import name_key
         from tianxia.wallet import Wallet
 
-        return Wallet(self.world.db).balance(name_key(name))
+        return Wallet(self.world.db).balance(name_key(name), coin)
 
     def named(self, who: str, new: str) -> str:
         """改成了就是新名號，沒改成（商城關著）還是舊的。"""
@@ -159,12 +167,33 @@ class AbacusScenario(Scenario):
         self.reissue(self.BUYER, 1, "abacus-p-2")  # 帳跟季無關：暫停中管理者照做
         self.do(ADMIN, "resume_clock")
 
+    def coins(self) -> None:
+        """元寶拆兩種（mall.two_coins）：貨架上只收元寶的那幾件寫的；補發元寶（coin 寫 paid）、明寫送的、亂寫的；補了元寶之後只收元寶的買成；
+        兩種都收的先扣送的、送的不夠再扣元寶（帳兩列）。不讀設定：開關關著（test）照打。"""
+        _, shelf = self.call(self.BUYER, "GET", "/api/mall")
+        rows = shelf.get("items", []) if isinstance(shelf, dict) else []
+        keep = ("id", "paid", "can", "why", "split")
+        emit("硯田生 貨架上的三件", [[row.get(k) for k in keep] for row in rows if isinstance(row, dict)
+                                    and row.get("id") in ("look_moying", "card_30", "pills_5")])
+        emit("硯田生 兩種各剩", shelf.get("coins") if isinstance(shelf, dict) else None)
+        self.reissue(self.BUYER, 2000, "abacus-g-paid", coin="paid")
+        self.reissue(self.BUYER, 5, "abacus-g-gift", coin="gift")
+        self.reissue(self.BUYER, 5, "abacus-g-bogus", coin="bogus")  # 不認得的當送的
+        self.buy(self.BUYER, "look_moying", "abacus-c-look")
+        left = self.wallet_of(self.NAMER, "gift")
+        if left > 50:  # 送的扣到剩 50，再補 100 元寶：一件 100 的先扣 50 送的、再扣 50 元寶
+            self.do(ADMIN, "mall_revoke", {"name": self.NAMER, "amount": left - 50, "note": "算盤", "ref": "abacus-v-gift", "coin": "gift"})
+        self.reissue(self.NAMER, 100, "abacus-g-namer-paid", coin="paid")
+        self.buy(self.NAMER, "pills_5", "abacus-c-split")
+        self.ledger(self.NAMER)
+
     def card(self) -> None:
-        """月卡：買下（當場回饋）、領今天的份、領過了、沒有卡的人。"""
+        """月卡：買下（當場回饋）、領今天的份、領過了、沒有卡的人；回饋與每天的份記哪一種看帳。"""
         self.buy(self.BUYER, "card_30", "abacus-c-1")
         self.claim_today(self.BUYER)
         self.claim_today(self.BUYER)
         self.claim_today(self.NAMER)
+        self.ledger(self.BUYER)
 
     def early_name(self) -> None:
         """舊程式就改了名：後半登入、讀帳都照新名號。"""
@@ -239,6 +268,7 @@ class AbacusScenario(Scenario):
         left = self.wallet_of(self.NEWBIE)
         self.do(ADMIN, "mall_revoke", {"name": self.NEWBIE, "amount": left, "note": "算盤", "ref": "abacus-v-5"})
         self.buy(self.NEWBIE, "pills_30", "abacus-n-2")  # 一件的元寶不夠
+        self.do(ADMIN, "mall_revoke", {"name": self.BUYER, "amount": 10, "note": "算盤", "ref": "abacus-v-6", "coin": "paid"})  # 扣元寶那一種
 
     def rename(self) -> None:
         """易名帖：沒有帖、空的、太長、看不見的字元、同名、有人用（真人、保留的名號）、撞到內容的 id、管理者、奪璽單挑還沒打完；舊程式賣的那一張由新程式改成；再改一次沒帖了。"""

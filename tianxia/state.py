@@ -665,6 +665,25 @@ class DifangWorld(BaseModel):
     affairs: list[DifangAffair] = Field(default_factory=list)  # 這一季開過的（本週的與結了的；一週一個大區一件）
 
 
+class JunyiSeat(BaseModel):
+    """軍議（features/junyi）：一場大事前、一邊的那一場會。鍵是帳號鍵（ctx._mall_owner）；玩家自己寫的那一句不存（只存歸到哪一路）。"""
+
+    inside: list[str] = Field(default_factory=list)  # 赴會進了帳的帳號鍵
+    away: list[str] = Field(default_factory=list)  # 告假的帳號鍵
+    said: dict[str, list] = Field(default_factory=dict)  # 帳號鍵 → [哪一路（無異議是空字串）, 份量, 怎麼說的（策、附、無）, 模型替主公回他的那一句（有才有）]
+    names: dict[str, str] = Field(default_factory=dict)  # 帳號鍵 → 名號（開口那一刻的；議事錄具名用）
+    tally: dict[str, float] = Field(default_factory=dict)  # 哪一路 → 份量加總
+    decided: str = ""  # 散會定了哪一路；還沒散會是空的
+    adopted: list[str] = Field(default_factory=list)  # 議事錄點名的帳號鍵（定的那一路裡份量最重的幾位）
+    told: list[str] = Field(default_factory=list)  # 議事錄已經送到的帳號鍵
+
+
+class JunyiWorld(BaseModel):
+    """軍議的全服那一份（WorldState.junyi）：None 起家、第一場要開才建；換季整個重來。"""
+
+    seats: dict[str, JunyiSeat] = Field(default_factory=dict)  # 「會 id|陣營」→ 那一場
+
+
 class LegacyBook(BaseModel):
     """傳承（tianxia/features/legacy）：正氣、邪氣、機緣只在換季那一刻結算一次（季中不動）、跨季帶著走；識海選了哪一份、封著的那一份。"""
 
@@ -2272,6 +2291,8 @@ class WorldState(BaseModel):
     # 空的時候不寫進 JSON（_drop_empty_marks_fired）
     chapter_weights: dict[str, dict[str, float]] = Field(default_factory=dict, json_schema_extra=QUIET)
     chapter_done: dict[str, int] = Field(default_factory=dict, json_schema_extra=QUIET)
+    # 大事點名（chapters.credit；Config.figure_life.beat_names）：大事 id → 「陣營|名號」→ 替那一件出的份量。公告與季末史書點名用；換季整個重來
+    beat_credit: dict[str, dict[str, float]] = Field(default_factory=dict, json_schema_extra=QUIET)
     schedule: dict[str, float] = Field(default_factory=dict)  # 決戰 id 與 "finale" → 世界秒；開季時填預設、管理者可改
     mandate: bool = False  # 天命之季（玉璽碎片設計 8.1；換季時由 seal.stamp_mandate 蓋，季的規則看它）
     mandate_result: str | None = None  # 天命之爭得天命的那一軍；"" 是天命未定；None 是還沒定（季末看它，world.evaluate_ending）
@@ -2405,6 +2426,8 @@ class WorldState(BaseModel):
     yiwen: YiwenWorld | None = Field(None, json_schema_extra=QUIET)
     # 地方大事（features/difang）：None 起家、第一次要開才建（同 yiwen 不用 default_factory）；開關 Config.difang.enabled，不蓋開季章（季中打開，下一週起有）
     difang: DifangWorld | None = Field(None, json_schema_extra=QUIET)
+    # 軍議（features/junyi）：None 起家、第一場要開才建；開關 Config.junyi.enabled，不蓋開季章
+    junyi: JunyiWorld | None = Field(None, json_schema_extra=QUIET)
     # 門派論劍（features/lunjian）：None 起家、第一次要開才建；開關 Config.lunjian.enabled，不蓋開季章（季中打開，那一週起就能報名）
     lunjian: LunjianWorld | None = Field(None, json_schema_extra=QUIET)
     guard_on: bool = Field(False, json_schema_extra=QUIET)  # 這一季開季時親衛隊長（Config.guard）是不是開著：開著的季酒肆不再招同伴（hire.on；Joy 2026-11-10「全部做完一起上」、設計稿第四批「下一季關酒肆招募」）；舊季讀檔是 False

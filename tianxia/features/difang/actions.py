@@ -21,6 +21,7 @@ from tianxia import place_state  # 共用層（沒湊滿：此地鬧饑荒）
 from tianxia import prologue  # 共用層（序章裡不算）
 from tianxia import renown  # 共用層（收場的名望）
 from tianxia import rules as core_rules  # 核心（add_rumor）
+from tianxia import timetable  # 共用層（下一件大事在哪條戰線）
 from tianxia.core import annal_base as annals  # 核心（行狀）
 from tianxia.core.option import Option
 from tianxia.state import DifangAffair, DifangWorld, Rumor
@@ -99,6 +100,20 @@ def _def(a: DifangAffair) -> dict | None:
 # ── 換週：這一週還沒開的大區開一件；上一週還開著的收成沒湊滿 ──
 
 
+def _front_first(ctx, order: list[str], week: int) -> list[str]:
+    """地方大事跟著戰線走（Joy 2026-12-01 提案丁；Config.difang.follow_front 預設關）：時刻表上下一件「在某條戰線上」的大事是哪條線，那條線上的大區排最前面
+    （一條線上有兩個大區的照週輪）；其餘照原本輪的順序。關著、沒有時刻表、下一件不在哪條線上：原樣。"""
+    if not _t(ctx).follow_front or not ctx.content.timetable:
+        return order
+    w = ctx.state.world
+    front = next((e.front for e in timetable.events(w, ctx.content) if e.id not in w.timeline and e.front), None)  # 朝廷出兵這種不在線上的跳過
+    lead = [r.id for r in ctx.content.map.regions if front is not None and r.front == front]
+    if not lead:
+        return order
+    lead = lead[week % len(lead):] + lead[:week % len(lead)]
+    return lead + [r for r in order if r not in lead]
+
+
 def roll_week(ctx) -> bool:
     """回 True＝全服那一份動了（呼叫的人負責 _save_season）。"""
     if not _running(ctx):
@@ -114,8 +129,9 @@ def roll_week(ctx) -> bool:
     if not any(a.week == week for a in dw.affairs):
         regions = [r.id for r in ctx.content.map.regions]
         start = rules.roll("地方大事輪", _season(ctx)).randrange(len(regions))
-        for step in range(len(regions)):  # 這一週輪到的大區；那一區沒有能開的就往下一區
-            region = regions[(start + week + step) % len(regions)]
+        order = [regions[(start + week + step) % len(regions)] for step in range(len(regions))]
+        order = _front_first(ctx, order, week)
+        for region in order:  # 這一週輪到的大區；那一區沒有能開的就往下一區
             d = rules.pick(region, _season(ctx), week)
             if d is None or d.get("place") not in ctx.content.locations:
                 continue

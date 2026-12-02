@@ -229,5 +229,5 @@ register_track("facade", FacadeScenario, (("web/cultivation.js", "web/app.js"), 
                        "explore", "faction", "figure_acts", "gear", "guard", "guide", "hire", "identity", "intro", "jianghu",
                        "jianwen", "jieyi", "legacy", "lingyan", "looks", "lunjian", "mail", "mall", "map", "military",
                        "news", "notify", "outlets", "peers", "seal", "sense", "smithy", "sortie", "story", "support",
-                       "tale", "tavern", "terms", "territory_acts", "tiepu", "titles", "travel", "unfold", "wanbao", "xiake",
-                       "yiwen", "zhuan", "zongmen"))
+                       "tale", "tavern", "terms", "territory_acts", "tiepu", "titles", "topup", "travel", "unfold", "wanbao",
+                       "xiake", "yiwen", "zhuan", "zongmen"))

@@ -281,3 +281,21 @@ def test_a_free_slot_wakes_the_next_waiter_even_if_the_first_waiter_woke_late():
     a_release.set()
     for thread in (*holders, first, second):
         thread.join(2)
+
+
+def test_first_goes_ahead_of_other_humans_but_not_ahead_of_whoever_is_running():
+    queue = llm_queue.LlmQueue(slots=1, bot_cap=2)
+    started, release, holder, _ = _hold(queue, "佔著的人")
+    assert started.wait(2)
+    order = []
+    late = threading.Thread(target=lambda: queue.run("潤字的", lambda: order.append("其餘"), fallback=None))
+    late.start()
+    assert _wait_until(lambda: queue.snapshot()["waiting"] == 1)
+    core = threading.Thread(target=lambda: queue.run("交談的", lambda: order.append("核心"), fallback=None, first=True))
+    core.start()
+    assert _wait_until(lambda: queue.snapshot()["waiting"] == 2)
+    assert queue.position("交談的") == 1 and queue.position("潤字的") == 2
+    release.set()
+    for t in (holder, late, core):
+        t.join(2)
+    assert order == ["核心", "其餘"]

@@ -106,3 +106,12 @@ def test_the_page_is_public_and_404_while_off(monkeypatch):
     monkeypatch.setattr(server, "_account", lambda request: "k")
     got = client.get("/lingyan")
     assert got.status_code == 200 and "回江湖" in got.text
+
+
+def test_boards_take_the_first_line_of_the_same_board():
+    """第 286 批：同一張榜出現兩行時只認第一行（`m["label"] in seen`）；比對軌守不到（江湖史裡同一季同一張榜只寫一行），由這一條守。"""
+    cells: dict = {}
+    hall._boards(["第 1 季名人榜：柳青原（名望 320）、石不移（名望 100）", "第 1 季名人榜：石不移（名望 200）",
+                  "第 1 季善人榜：石不移（善名 50）"], cells)
+    got = {c.name: [h.label for h in c.honors] for c in cells.values()}
+    assert got == {"柳青原": [hall.BOARD_HONOR["名人"]], "石不移": [hall.BOARD_HONOR["善人"]]}, "後一行的名人榜不蓋掉前一行"

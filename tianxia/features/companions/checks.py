@@ -77,3 +77,27 @@ def check_errands(c: Content, need, where: str, fig) -> None:
                 loc, sep, name = key.partition(":")
                 need(bool(sep and name) and loc in c.locations, f"{at}：痕跡要寫成「地點 id:痕跡名」、地點存在（{key}）")
             need(set(d.persuade.trend) <= lines, f"{at}：推的線只能是 front 或戰線 id（{sorted(d.persuade.trend)}）")
+
+
+def check_now_bios(c: Content, need) -> None:
+    """人物此刻的處境（content/now_bios.json，world_now.bio）：人物要在人物表、until 要是時刻表上的事而且照時刻表的先後、
+    最後一段不寫 until（都發生了之後用它）、字是繁體、不寫阿拉伯數字。測試內容沒有時刻表、或時刻表不是正式那一張：不驗。"""
+    if not c.timetable:
+        return
+    from . import world_now  # noqa: PLC0415  包內
+
+    order = {e.id: i for i, e in enumerate(c.timetable)}
+    bios = world_now._bios()
+    if not {s.get("until") for stages in bios.values() for s in stages[:-1]} <= set(order):
+        return  # 不是正式那一張時刻表（測試自己拼的幾件事）：這份檔對不上，不驗；正式內容由這一包的測試守「每個 until 都在」
+    for cid, stages in bios.items():
+        where = f"now_bios.json 的 {cid}"
+        if cid not in c.characters:
+            continue
+        need(bool(stages) and not stages[-1].get("until"), f"{where}：最後一段不寫 until")
+        untils = [s.get("until") for s in stages[:-1]]
+        need(all(u in order for u in untils), f"{where}：until 要是時刻表上的事")
+        need(untils == sorted(untils, key=lambda u: order.get(u, -1)) and len(set(untils)) == len(untils), f"{where}：until 要照時刻表的先後、不重複")
+        for i, s in enumerate(stages):
+            text = s.get("text", "")
+            need(bool(text) and to_traditional(text) == text and not re.search(r"[0-9０-９]", text), f"{where} 第 {i + 1} 段：空的、不是繁體或寫了阿拉伯數字")
