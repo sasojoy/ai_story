@@ -376,6 +376,8 @@ class StrongboxScenario(Scenario):
         except Exception:  # noqa: BLE001
             data = None
         rows = data.get("orders") if r.status_code == 200 and isinstance(data, dict) else None
+        if self.on() and who == self.A and r.status_code != 403:
+            raise RuntimeError(f"strongbox {tag}：一般帳號看單應該 403，回 {r.status_code}")
         if not isinstance(rows, list):
             emit(f"{who} {tag} 看單 {r.status_code}", data if data is not None else r.text[:200])
             return
@@ -432,6 +434,8 @@ class StrongboxScenario(Scenario):
             data = None
         said = next((data[k] for k in ("message", "error", "detail") if k in data), data) if isinstance(data, dict) else r.text[:200]
         emit(f"{who or '沒登入'} {tag} 補入帳 {no} {json.dumps(note, ensure_ascii=False)} {r.status_code}", said)
+        if tag == "儲值關著" and r.status_code != 404:
+            raise RuntimeError(f"strongbox 補入帳 {tag}：應該 404，回 {r.status_code}")
 
     def unmoved(self, tag: str, no: str, name: str | None, before: tuple) -> None:
         """單的狀態與餘額都沒動，動了 raise。before 是 snap() 的 (單的 state, 餘額)。開關關著不查。"""
@@ -733,12 +737,16 @@ class StrongboxScenario(Scenario):
             self.mend_try(ADMIN, no, why, "已經退款")
             self.unmoved("已經退款再補", no, self.B, before)
             done = self.pick(ADMIN, self.pid("large"), "paid")
+            if self.on() and done == "TQnone":
+                raise RuntimeError("strongbox 補入帳：前面段落沒留下管理者入過帳的大單，(vii) 會退化成沒這張單")
             self.order_line("入過帳的單 補之前", done, ADMIN)
             before = self.snap(done, ADMIN)
             self.mend_try(ADMIN, done, why, "早就入過帳")
             self.unmoved("早就入過帳", done, ADMIN, before)
             self.order_line("入過帳的單 補之後（照程式印）", done, ADMIN)
             failed = self.pick(ADMIN, self.pid("small"), "failed")
+            if self.on() and failed == "TQnone":
+                raise RuntimeError("strongbox 補入帳：前面段落沒留下 failed 的小單，(viii) 會退化成沒這張單")
             self.order_line("failed 的單 補之前（照程式印）", failed, ADMIN)
             self.mend_try(ADMIN, failed, why, "failed 的單（照程式印）")
             self.order_line("failed 的單 補之後（照程式印）", failed, ADMIN)
