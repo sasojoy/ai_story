@@ -39,6 +39,40 @@ def _three_way_off(cfg):
             setattr(owner, key, value)
 
 
+# 第 303 批：Joy 12/02 在 week7、season21 打開的六個開關裡，會改走法的三格在記憶體壓掉（同第 290 批壓異聞的做法），舊軌回到原本的路：
+#   junyi        junyi.enabled                      軍議整包：議帖、赴會、附議、散會改主公心意；座位按赴會（35）、附議（36）高過拜入（25）
+#   call         figure_life.world_now_call_days    點將信：排在那一天那一封信的最前面，擠掉帶委託的求援（days <= 0 就不寫）
+#   follow_front difang.follow_front                地方大事先挑時刻表下一件大事那條線上的大區（不壓就換大區、座位多按 difang:go）
+# 不壓的四格（只多字、多記帳、多一個記號，不多選項）：figure_life.world_now（開局那封信多一句、交談出力）、figure_life.beat_names（論功點名）、
+# jianghu.dashi（/api/main 的記號）、llm_queue_core_first（模型是死的、一次一個請求，看不出差）。代價：碰到這幾處的軌輸出不跟 12/02 以前逐字一樣，回來的是走法。
+# 吃得到：每一條 Scenario 軌（整段、前半、後半都各自新建一份 Scenario）與 explore-run（ExploreScenario）。吃不到：register_bots 的座位
+# （sortie、duel、arts、train 自己 load_content）、explore-bots（explore.py 自己 load_content）、battle.py、relic.py 另外載內容跑的 play_season、
+# shelf.py 的 fresh()——這幾處照舊開著六個開關走；之後要壓只要對那一份設定多叫一次 quiet_switches。
+# 舊根沒有這幾格（7c4b2b3c2 以前）：那一格或那一欄不在就跳過。設定物件是 extra="forbid"、沒開 validate_assignment，壓的值照欄位型別寫。
+QUIET_SWITCHES = {
+    "junyi": ("junyi", "enabled", False),
+    "call": ("figure_life", "world_now_call_days", 0.0),
+    "follow_front": ("difang", "follow_front", False),
+}
+
+
+def quiet_switches(config, loud=()) -> dict:
+    """把 QUIET_SWITCHES 上、不在 loud 裡的那幾格壓掉；回壓之前的原值（鍵 <格>.<欄>；那一格或那一欄不在就沒有那個鍵）。
+    loud 裡有表上沒有的名字就 ValueError（防打錯字）。"""
+    wrong = [n for n in loud if n not in QUIET_SWITCHES]
+    if wrong:
+        raise ValueError(f"QUIET_SWITCHES 沒有這幾個名字：{wrong}")
+    saved = {}
+    for name, (part, field, value) in QUIET_SWITCHES.items():
+        owner = getattr(config, part, None)
+        if owner is None or not hasattr(owner, field):
+            continue
+        saved[f"{part}.{field}"] = getattr(owner, field)
+        if name not in loud:
+            setattr(owner, field, value)
+    return saved
+
+
 class Scenario:
     """一種設定的整段情境。每一段（PHASES 的一個名字）是一個方法；段落結束寫資料庫的雜湊，最後寫整份資料庫。"""
 
@@ -73,6 +107,36 @@ class Scenario:
         if hasattr(self.c.config, "yiwen"):
             self.c.config.yiwen.discover_chance = 0.0
             self.c.config.yiwen.rewalk_chance = 0.0
+        # 第 303 批：軍議、點將信、地方大事跟著戰線預設壓掉（見 QUIET_SWITCHES）；專門的軌寫 LOUD = ("junyi",) 整軌不壓，只開一段用 self.loud(...)
+        self.quieted = quiet_switches(self.c.config, self.LOUD)
+
+    LOUD: tuple = ()  # 第 303 批：這一軌整軌不壓的那幾格（QUIET_SWITCHES 的名字）；類別屬性，整段、前半、後半三個行程都讀得到
+
+    @contextlib.contextmanager
+    def loud(self, *names):
+        """只在這一段把點名的那幾格放回壓之前的原值（self.quieted），出來壓回去。
+        後半是新的行程：切點落在打開的那一段中間的話，後半開頭（resume）要自己再開一次（同 levee.resume 的做法）。"""
+        wrong = [n for n in names if n not in QUIET_SWITCHES]
+        if wrong:
+            raise ValueError(f"QUIET_SWITCHES 沒有這幾個名字：{wrong}")
+        rows = []
+        for name in names:
+            part, field, value = QUIET_SWITCHES[name]
+            key = f"{part}.{field}"
+            if key in self.quieted:
+                rows.append((getattr(self.c.config, part), field, self.quieted[key], getattr(getattr(self.c.config, part), field)))
+        for owner, field, orig, _ in rows:
+            setattr(owner, field, orig)
+        try:
+            yield
+        finally:
+            for owner, field, _, now in rows:
+                setattr(owner, field, now)
+
+    def expect(self, ok: bool, what: str) -> None:
+        """第 303 批：要緊的一步讀回來對，沒成就停（手冊 AW 第 3 條；寫法同 battle.py，battle、yiwen 自己那一支照舊蓋過去）。"""
+        if not ok:
+            raise RuntimeError(f"{type(self).__name__}（第 {STEP[0]} 步）：{what}")
 
     # ── 打 API ──
 
@@ -1242,17 +1306,17 @@ def duel_bots_run(root: Path, profile: str, out: Path, tmp: Path) -> None:
 
 # 改一個字（selftest）：出陣回報打輸那一句
 register_track("sortie", Scenario, (("tianxia/features/sortie/rules.py",), ("這一下沒推動。", "這一下沒推動！")), "week7",
-               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
-                       "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi", "legacy", "lunjian", "mall",
-                       "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
-                       "tavern", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "explore", "faction", "figure_acts",
+                       "gear", "guard", "guide", "horses", "jianghu", "legacy", "lunjian", "mall", "military", "outlets",
+                       "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel",
+                       "unfold", "yiwen", "zhuan", "zongmen"))
 # 改一個字（selftest）：同去按第二次那一句
 register_track("duel", DuelScenario, (("tianxia/features/sortie/duel_rules.py",),
                                       ('WHY_JOINED = "已經同去了"', 'WHY_JOINED = "已經同去了！"')), "week7",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
-                       "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "junyi", "legacy", "lunjian",
-                       "mall", "map", "military", "notify", "outlets", "peers", "seal", "sense", "smithy", "socialize",
-                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "feast", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "legacy", "lunjian", "mall",
+                       "map", "military", "notify", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie",
+                       "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
 register_bots("sortie", BOT_PROFILES, bots_run,
               covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore",
                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "junyi", "looks",

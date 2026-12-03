@@ -21,6 +21,54 @@ async function hold(c, sel) {
   await c.settle(500);
   return true;
 }
+// the admin page, on one of its tabs (batch 308: from admin_six to here, as it was, so topup can use it)
+const ad = async (c, tab) => { await c.load("/admin"); if (tab) await c.click(`[data-act="ad-tab"][data-tab="${tab}"]`); };
+// batch 308: the three 儲值單 scenes (tu_ad_list, tu_ad_need_note, tu_ad_credited). Each is read back first, on the page and on the
+// server; one that did not happen is a "topup: …: <scene> not shot" line and no picture. sent() lists what the fake _post_json was sent
+async function adOrders(c, sent, A, B) {
+  const miss = (why, ...names) => { for (const n of names) c.report.steps.push(`topup: ${why}: ${n} not shot`); };
+  const ALL = ["tu_ad_list", "tu_ad_need_note", "tu_ad_credited"];
+  const CREDIT = (no) => `[data-act="topup-ad-credit"][data-no="${no}"]`;
+  const has = (sel) => c.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
+  const q = (s) => JSON.stringify(s);
+  const n0 = (await sent()).length;
+  await c.asPlayer("admin");
+  await ad(c);
+  let up = false;
+  for (let t = 0; t <= 5000 && !up; t += 250) { up = await c.ev(`!!S.admin`); if (!up) await c.sleep(250); }
+  if (!up) return miss("the admin page did not load", ...ALL);
+  if ((await c.click(`[data-act="ad-tab"][data-tab="mall"]`)) !== "ok") return miss("no 商城 tab on the admin page", ...ALL);
+  if ((await c.click(ACT("topup-ad-load"))) !== "ok") return miss("no 看儲值單 button", ...ALL);
+  const listed = await c.ev(`(() => { const o = S.adTopup; return Array.isArray(o) ? [o.length, document.querySelectorAll(".tpu-ad-os .tpu-ad-o").length] : null; })()`);
+  const aBare = !A || !(await has(CREDIT(A)));
+  if (listed && listed[0] === n0 && listed[1] === n0 && aBare) await c.shoot("tu_ad_list", { who: "admin" });
+  else miss(`the order list did not come as sent (${JSON.stringify(listed)} for ${n0}, the paid one bare ${aBare})`, "tu_ad_list");
+  if (!B) return miss("no cancelled order", "tu_ad_need_note", "tu_ad_credited");
+  if (!(await has(CREDIT(B)))) return miss("no 補入帳 on the cancelled order", "tu_ad_need_note", "tu_ad_credited");
+  const server = () => c.py(`out = [topup['order'](${q(B)})['state'], topup['credited'](${q(B)})]`);
+  // no reason: the page says so and asks nothing; the server is not asked
+  await c.ev(`(() => { const e = document.getElementById("ad-topup-note"); if (e) e.value = ""; return 1; })()`);
+  await c.click(CREDIT(B));
+  const page = await c.ev(`[S.adTopupOk === false && !!String(S.adTopupMsg || "").trim(), !!document.querySelector(".ask")]`);
+  const before = await server();
+  if (page && page[0] && !page[1] && before && before[0] === "failed" && before[1] === false) await c.shoot("tu_ad_need_note", { who: "admin" });
+  else {
+    miss(`no reason and the page did not stop it (${JSON.stringify(page)}, ${JSON.stringify(before)})`, "tu_ad_need_note");
+    if (page && page[1]) await c.click('.ask [data-act="ask-no"]'); // the ask came up: put it away before the next press
+  }
+  // a reason, set and pressed at once (every drawing of the admin page empties the box), then the ask, then yes
+  await c.ev(`(() => { const e = document.getElementById("ad-topup-note"); if (!e) return 0; e.value = "後台查過，這一張付了"; return 1; })()`);
+  if ((await c.click(CREDIT(B))) !== "ok") return miss("the 補入帳 button went", "tu_ad_credited");
+  let asked = false;
+  for (let t = 0; t <= 5000 && !asked; t += 250) { asked = await has(YES); if (!asked) await c.sleep(250); }
+  if (!asked || (await c.click(YES)) !== "ok") return miss("no ask after 補入帳 with a reason", "tu_ad_credited");
+  const after = await server();
+  const shown = await c.ev(`(() => { const o = (S.adTopup || []).find((x) => x.order_no === ${q(B)}); return [S.adTopupOk === true, !!(o && o.credited), !document.querySelector(${q(CREDIT(B))})]; })()`);
+  if (after && after[0] === "paid" && after[1] === true && shown && shown.every(Boolean)) await c.shoot("tu_ad_credited", { who: "admin" });
+  else miss(`the cancelled order was not credited (${JSON.stringify(after)}, ${JSON.stringify(shown)})`, "tu_ad_credited");
+  const n1 = (await sent()).length;
+  if (n1 !== n0) c.report.steps.push(`topup: the 儲值單 asked for a token (${n0} -> ${n1})`);
+}
 const visible = (c, sel) => c.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); return !!(r.width && r.height); })()`);
 
 export const flows = [
@@ -330,18 +378,22 @@ export const flows = [
     } finally {
       await c.py("out = topup['use'](topup['real'])");
     }
+    // batch 308 (Joy 12/02, 儲值 part two): the admin page's 儲值單 under 商城 (web/topup.js topupAdminHtml). 看儲值單 lists every order
+    // (POST /api/admin/topup), 補入帳 without a reason is stopped on the page, with one it asks once and credits B (the order Xsolla
+    // cancelled; the button stops only refunded orders). Neither route asks Xsolla: the count of what the fake was sent is the same after
+    // (n0). The admin's purse keeps B's 元寶 from here on (admin scenes after this draw it).
+    await adOrders(c, sent, A, B || null);
     await c.asPlayer("p1");
   }],
   ["admin_six", async (c) => {
     await c.asPlayer("admin");
-    const ad = async (tab) => { await c.load("/admin"); if (tab) await c.click(`[data-act="ad-tab"][data-tab="${tab}"]`); };
-    await ad();
+    await ad(c);
     const tabs = [...new Set(await c.ev(`[...document.querySelectorAll('[data-act="ad-tab"]')].map((b) => b.dataset.tab)`))];
     // the two that need a press held for a second
     for (const op of ["pause_clock", "resume_clock"]) {
       let found = false;
       for (const t of tabs) {
-        await ad(t);
+        await ad(c, t);
         if (await visible(c, `[data-act="ad-hold"][data-op="${op}"]`)) {
           found = await hold(c, `[data-act="ad-hold"][data-op="${op}"]`);
           if (found) await c.shoot(`ad_hold_${op}`, { who: "admin" });
@@ -352,7 +404,7 @@ export const flows = [
     }
     // fire: needs the select with an event in it
     for (const t of tabs) {
-      await ad(t);
+      await ad(c, t);
       if (await visible(c, "#ad-fire")) {
         const r = await c.click(OP("fire"));
         c.report.facts.admin_fire = r;
@@ -367,7 +419,7 @@ export const flows = [
     for (const op of ["summon", "give_opportunity", "give_fragment"]) {
       let got = "no panel";
       for (const t of tabs) {
-        await ad(t);
+        await ad(c, t);
         if (!(await visible(c, "#ad-player-form input[name=name]"))) continue;
         c.log("lookup", await c.fillAndSend("#ad-player-form input[name=name]", "沈浪"));
         await c.settle(700);

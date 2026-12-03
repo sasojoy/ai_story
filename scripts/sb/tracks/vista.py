@@ -212,6 +212,6 @@ class VistaScenario(StackScenario):
 register_track("vista", VistaScenario, (("tianxia/engine.py", "tianxia/features/companions/talk_actions.py"),
                                         ('"kind": "figure"', '"kind": "figurf"')), "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "jianghu", "jieyi", "junyi", "looks",
-                       "map", "military", "outlets", "peers", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
-                       "tavern", "travel", "unfold", "zhuan", "zongmen"))
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "jianghu", "jieyi", "looks", "map",
+                       "military", "outlets", "peers", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
+                       "travel", "unfold", "zhuan", "zongmen"))

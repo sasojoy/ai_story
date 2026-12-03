@@ -103,3 +103,8 @@
 - `_deed_points` 的本體在 `tianxia/core/pushing.py`（第 80 批）。
 - `check_stances`、`check_errands`、`check_companions` 在這一包的 `checks.py`，由 `figures.check_figures` 的迴圈與 `validate` 經 `check_at` 叫（第 100 批）。
 - 另外要跑的：改 `checks.py` 時 `test_for` 帶得到 `tests/core/test_content.py`（PM 定，第二輪 F 波），帶不到 `tests/core/test_content_packs.py`。
+
+## 比對軌（工具批第 303、305 批）
+
+- `companions` 軌靠 `scripts/sb/base.py` 的預設壓法（`QUIET_SWITCHES` 的 `call`：`figure_life.world_now_call_days` 壓成 0，點將信不寫）走回原本的路，自己不寫點將信；讀回（不成立就停）：柳聽泉 `letters_open` 那一封是帶委託、還開著的求援，`letters_on` 的小卡帶委託、婉拒之後那一封作罷，委託過期之前身上有一封有委託、沒作罷、沒辦成的，過期之後都作罷。守不到的：season21 被點將信換掉的是另外三位的卡（柳聽泉那一封本來就沒被換），讀回只在 week7 擋得到；委託過期那一步量到過期的是開局那一封託付，只守得到「有東西可過期」。
+- 點將信、開局那封信帶進眼前的大事、交談時的【天下此刻】與出力、論功點名由 `clarion` 軌守（`scripts/sb/tracks/clarion.py`，`LOUD = ("call",)`；走到與走不到照軌的類別說明）。細節看導覽〈量表與教訓〉「第 303～309 批」。

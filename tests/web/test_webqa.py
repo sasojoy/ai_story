@@ -1604,6 +1604,20 @@ def test_serve_fakes_xsolla_and_the_key_file_before_the_first_request(tmp_path):
                  "_tu_xsolla.signature(raw, TOPUP['secret'])", 'os.environ.get("QA_ROUND") == "extra"', "sys.exit(3)"):
         assert line in block, line
     assert text.index("# Batch 297:") < text.index("server.main("), "換在伺服器起來之前"
+    # 第 308 批：只有整包不在才放行。包在而 import 不到（ImportError 以外也算）一律 exit 3，不再「except ImportError → _tu_keys = None」
+    assert not re.search(r"except ImportError:\s*\n\s*_tu_keys = None", block)
+    assert "if not _topup_there(ROOT):" in block and "does not import:" in block
+    there_src = next(ast.get_source_segment(text, n) for n in ast.parse(text).body
+                     if isinstance(n, ast.FunctionDef) and n.name == "_topup_there")
+    import os
+
+    space = {"os": os}
+    exec(there_src, space)
+    assert space["_topup_there"](str(tmp_path)) is False  # 沒有夾
+    pkg = tmp_path / "tianxia" / "features" / "topup"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    assert space["_topup_there"](str(tmp_path)) is True  # 有夾有 __init__.py
     from tianxia.features.topup import keys, routes, rules, xsolla
 
     assert hasattr(keys, "KEY_FILE") and hasattr(rules, "secrets") and callable(rules.credited) and callable(routes.orders)
@@ -1640,13 +1654,66 @@ def test_the_yw_verdict_flow_reads_the_verdict_back_before_the_pictures():
 # 沒有歷史人物跟人走）收進去的是玩家到不了的畫面，PM 靠 facts.mate_closed 看那一行。第 285 批那條斷言拿掉之後這段接線沒人守
 # （AW 紀錄 nit）。flow 要瀏覽器、沒有假的 c，照讀 main.mjs 原文的做法：壓空白後守 stage.mate 的 why=w 被接住、接著那一句 if
 # 把 startsWith("closed ") 寫成 facts.mate_closed。三樣不在同一個 if 裡（stage.mate 在 c.py 那一行），照程式守先後
+def _strip_js_comments(text):
+    """第 308 批：拿掉 JS 的註解再比（AX 審查：708 行前面加 `// ` 舊的比法照樣綠）。一個字一個字掃，記著現在在不在字串裡
+    （'、"、` 三種，反斜線跳過下一個字）：字串外的 `/*…*/` 換成同樣多的換行，字串外的 `//` 拿掉到行尾；字串裡的 `//`、`/*` 不算註。
+    不認正規表示式字面值與樣板字串裡 `${…}` 的巢狀（main.mjs practice2 那一段兩句錨點都沒有 `//`，用不到）。"""
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in "'\"`":
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("\n" * text.count("\n", i, end))
+            i = end
+            continue
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _mate_closed_after_mate(text):
+    """main.mjs 的原文 → practice2 裡（註解拿掉之後）有沒有先問 stage.mate、再把 closed 記成 mate_closed。"""
+    text = _strip_js_comments(text.replace("\r\n", "\n"))
+    flow = next((f for f in re.split(r'\n    \["', text) if f.startswith('practice2"')), "")
+    flat = re.sub(r"\s+", " ", flow)
+    mate = flat.find("const [mateId, mateWhy] = (await c.py(\"w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]\"))")
+    closed = flat.find('if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;')
+    return 0 <= mate < closed
+
+
 def test_main_practice2_still_raises_mate_closed():
     text = (TOOL / "flows" / "main.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
-    flow = next(f for f in re.split(r'\n    \["', text) if f.startswith('practice2"'))
-    flat = re.sub(r"\s+", " ", flow)
-    mate = flat.index("const [mateId, mateWhy] = (await c.py(\"w = []; out = [stage.mate(chars, content, world, '沈浪', why=w), w]\"))")
-    closed = flat.index('if ((mateWhy || []).some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;')
-    assert mate < closed
+    assert _mate_closed_after_mate(text)
+    lines = text.split("\n")
+    at = next(i for i, l in enumerate(lines) if 'some((w) => w.startsWith("closed "))) c.report.facts.mate_closed = true;' in l)
+    mate_at = next(i for i, l in enumerate(lines) if "const [mateId, mateWhy] = (await c.py(" in l)
+    assert mate_at < at
+    commented = lines[:at] + ["// " + lines[at]] + lines[at + 1:]
+    boxed = lines[:at] + ["/* " + lines[at] + " */"] + lines[at + 1:]
+    gone = lines[:at] + lines[at + 1:]
+    moved = lines[:mate_at] + [lines[at]] + lines[mate_at:at] + lines[at + 1:]
+    for name, bad in (("commented", commented), ("boxed", boxed), ("gone", gone), ("moved", moved)):
+        assert not _mate_closed_after_mate("\n".join(bad)), name
 
 
 # 第 299 批：zm 回合（門派四門，Joy #349）。回合在、flow 檔在、站的四樣在這一份程式裡找得到；不是 --new 的回合（ROUND_PACKAGE 不加，
@@ -1667,6 +1734,11 @@ def test_the_zm_round_walks_the_four_sects():
         assert flow.index(back) < flow.rindex(shot), shot  # 最後一次出現是拍的那一行（前面的是 miss 的那一行）
     # 換掉的判定與調過的數字都放回（try/finally）
     assert "await c.py(UNRIG)" in flow and "z.duhua_full = server._qa_full" in flow and "getattr(server, '_qa_tomb', z.tomb_days)" in flow
+    # 第 308 批：註冊上限拉高之前記下原值，註冊那一圈之後在 finally 放回、讀回對不上記一行
+    reg = flow.index("server._qa_reg = server.REGISTER_LIMIT")
+    back = flow.index("server.REGISTER_LIMIT = server._qa_reg")
+    assert reg < flow.index("for (const [w, l, n, s] of ACCOUNTS)") < flow.index("} finally {", reg) < back
+    assert flow.index("zm: REGISTER_LIMIT not put back", back) > back
 
 
 # 第 301 批：大勢開著（jianghu.dashi，Joy #375）眼下那張卡第一件是大勢，老石與想起師父說過排在後面。必到的兩景照新頁面走到：
@@ -1729,3 +1801,149 @@ def test_batch_302_xp_bar_kept_at_rest():
     assert "jh-xp grow" in off_second and "--xd:-" in off_second  # 沒掛：漲經驗那一下照舊畫出來（守這一段 web 還是這個做法）
     assert off_probe == "no jhXpFx accessor on Object.prototype"
     assert grown_probe == "S has its own jhXpFx" and "jh-xp grow" in grown_second  # 自己那一格贏過原型：條又會長，探針攔得到
+
+
+# 第 307 批：jy 回合（軍議，Joy #361～#387）。回合在、flow 檔在、站的五樣在這一份程式裡找得到；不是 --new 的回合（ROUND_PACKAGE 不加）。
+# 必到的景都在 must_reach 也都在 flow 裡；每一景要緊的那一步先讀回來（手冊 AW 第 3 條），讀回寫在它最後一次 shoot 之前；調過的
+# REGISTER_LIMIT 放回；快轉不按 cancel_battle（取消的時刻表決戰不進 timeline，那一場會一直停在散會了）。
+# 訊號對原因：這一份程式缺 ROUND_NEEDS["jy"] 的哪一樣（比軍議包舊）→ base 缺是 SKIPPED、head 缺是 round-lost（REAL）；
+# 都在而這一份設定的 junyi.enabled 關著（Joy 之後關掉，或拿 12/01～12/02 上午有包還沒開的那幾筆當 base）→ jy 回合 FLOW junyi-on、exit 2
+def test_the_jy_round_walks_the_council_of_war():
+    gate = _load("gate")
+    assert "jy" in gate.ROUNDS and (TOOL / "flows" / "jy.mjs").exists()
+    assert "jy" not in gate.ROUND_PACKAGE
+    assert gate.round_cannot_walk(str(ROOT), "jy") is None
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").splitlines()
+    must = {line.split(":", 1)[1] for line in rows if line.startswith("jy:")}
+    assert {"jy_eye_call", "jy_call", "jy_away", "jy_room", "jy_formed", "jy_said_form", "jy_said_keys", "jy_record", "jy_record_away"} <= must
+    flow = (TOOL / "flows" / "jy.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert must <= set(re.findall(r'"(jy_[a-z_]+)"', flow))
+    for back, shot in (('${CARD}.phase === "open" && !${CARD}.inside', "jy_eye_call"), ("away.includes(J.key.p3)", "jy_away"),
+                       ("inside.includes(J.key.p1)", "jy_room"), ("p[t] === f[t]", "jy_formed"), ('mine.how === "陣"', "jy_said_form"),
+                       ('mine.how === "策"', "jy_said_keys"), ('mine.how !== "附"', "jy_backed"), ('mine.road !== ""', "jy_none"),
+                       ("r.road === g.decided", "jy_record"), ("!k.inside && !k.away", "jy_record_late"), ("told || []).includes(J.key.p1)", "jy_journal")):
+        assert flow.index(back) < flow.rindex(f'c.shoot("{shot}"'), shot
+    assert "server.REGISTER_LIMIT = server._qa_jy_reg" in flow and "finally" in flow  # 調過的數字放回
+    assert "/api/do/cancel_battle" not in flow
+
+
+# 第 307 批：軍議與點將信照時刻表一定出現（不是機率），別的回合一快轉就撞上：serve.py 在 jy 以外的回合把 junyi.enabled 與
+# figure_life.world_now_call_days 在記憶體壓掉（只這兩樣），jy 回合照設定檔原樣。欄位改名時這一條先紅
+def test_serve_turns_the_council_off_outside_the_jy_round():
+    text = (TOOL / "serve.py").read_text(encoding="utf-8")
+    head, rest = text.split("\nif not JY:\n", 1)
+    block = rest.split("\n# Batch 256", 1)[0]
+    assert 'JY = os.environ.get("QA_ROUND") == "jy"' in head, "先定 JY 再問"
+    assert "server.CONTENT.config.junyi.enabled = False" in block and "world_now_call_days = 0.0" in block and "hasattr(" in block
+    assert "world_now =" not in block and "world_now = " not in text  # world_now 不壓
+    assert text.count("junyi.enabled = False") == 1
+    from tianxia.core.tuning.junyi import JunyiTuning
+    from tianxia.models import FigureLifeTuning
+
+    assert {"enabled", "open_hours", "close_hours"} <= set(JunyiTuning.model_fields)
+    assert "world_now_call_days" in FigureLifeTuning.model_fields
+
+
+# 第 307 批：driver 兩道探針。JY_SERVER_PROBE 在第一個 flow 之前問活的伺服器一次，JY_PAGE_PROBE 在每次 load() 的 XP_PROBE 之後問活的頁面；
+# 都記成 FLOW 開頭（compare.py 當工具壞，exit 2）。訊號對原因：別的回合沒壓住 → FLOW junyi-off；jy 回合而這一份設定關著 → FLOW junyi-on；
+# 這一份程式沒有軍議包（Config 沒有 junyi）什麼都不記（回合本身由 ROUND_NEEDS 擋成 SKIPPED 或 round-lost）
+def test_driver_probes_the_council_both_ways():
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    server_probe = re.search(r"const JY_SERVER_PROBE = `(.*?)`;\n", driver, re.S).group(1)
+    page_probe = re.search(r"const JY_PAGE_PROBE = `(.*?)`;\n", driver, re.S).group(1)
+    assert "S.main.junyi.card" in page_probe and "world_now_call_days" in server_probe
+    load = driver[driver.index("async function load("):]
+    assert load.index("ev(XP_PROBE)") < load.index("ev(JY_PAGE_PROBE)") < load.index("await gearSeed();")
+    assert 'jyFlow("junyi-off"' in load
+    run = driver[driver.index("for (const [name, fn] of flows)") - 800:driver.index("for (const [name, fn] of flows)")]
+    assert "py(JY_SERVER_PROBE)" in run and 'jyFlow("junyi-off"' in run and 'jyFlow("junyi-on"' in run
+    assert "report.steps.push(`FLOW ${kind} " in driver
+    # 伺服器那一道照 /__qa/py 的樣子跑得起來：有軍議包、沒有軍議包
+    from types import SimpleNamespace
+
+    for cfg, want in ((SimpleNamespace(junyi=SimpleNamespace(enabled=True), figure_life=SimpleNamespace(world_now_call_days=3.0)), {"has": True, "enabled": True, "call_days": 3.0}),
+                      (SimpleNamespace(), {"has": False, "enabled": False, "call_days": 0.0})):
+        g = {"content": SimpleNamespace(config=cfg), "out": None}
+        exec(server_probe, g)
+        assert g["out"] == want
+
+
+# 第 308 批：flow 自己記的「不拍」行浮上 not_reached（只是資訊，結束碼不讀它）；FLOW 行照舊在 tool，好的走法那幾種寫法不收
+def test_flow_lines_that_did_not_shoot_are_not_reached(compare, tmp_path):
+    shot_none = ["yw: verdict not out (pending), the dot, the book and the verdict not shot",
+                 "topup: no slow line in 100 seconds: tu_slow not shot", "zm: zm_seal not shot: no ask layer",
+                 "x_peer_seal not shot: no title seal"]  # 最後一行沒有 flow 的標籤：只有「not shot」那一條規則收得到
+    fine = ["yw: type 瞎說一通 -> ok", "xc crawl: 4 keys", "003_x story-ok dismissed", "x click y -> ok"]
+    steps = [*shot_none, *fine, "FLOW x threw"]
+    out = compare.compare(_walk(tmp_path / "a", steps=steps), _walk(tmp_path / "b", steps=steps), HOSTS)
+    assert set(shot_none) <= set(out["not_reached"])
+    assert not set(fine) & set(out["not_reached"])
+    assert not [s for s in out["not_reached"] if s.startswith("FLOW")]
+    assert any("FLOW x threw" in t for t in out["tool"]) and len(out["tool"]) == 2  # 兩邊各一行
+    assert out["real"] == []
+    # 只有一邊有：照舊是 steps 的 REAL
+    one = compare.compare(_walk(tmp_path / "c", steps=shot_none[:1]), _walk(tmp_path / "d"), HOSTS)
+    assert _classes(one) == ["steps"] and shot_none[0] in one["not_reached"]
+    for s in ("jy: seat 2 not seated", "mall_buy: the other road"):
+        assert compare.flow_missed(s)
+    assert not compare.flow_missed("jy: seat 2 -> sent") and not compare.flow_missed("FLOW zm not shot")
+
+
+# 第 308 批：x_xp_gain 是唯一拍得到「經驗 +N」的一景。driver 的 XP_LIVE 只在這一份文件拿掉存取子，XP_DROP_OWN＋XP_AT_REST 裝回
+# （先刪 S 自己長出的那一格，不然探針說 S has its own jhXpFx）。跟第 302 批那一條一樣用 vm 跑真的 web/state.js 與 jianghu.js 那一段
+def test_batch_308_xp_gain_scene_takes_the_accessor_off_and_puts_it_back():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    driver = (TOOL / "driver.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    grab = lambda name: re.search(rf"const {name} = `(.*?)`;\n", driver).group(1)  # noqa: E731
+    rest, probe, live, drop = grab("XP_AT_REST"), grab("XP_PROBE"), grab("XP_LIVE"), grab("XP_DROP_OWN")
+    state = (ROOT / "web" / "state.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    js = (ROOT / "web" / "jianghu.js").read_text(encoding="utf-8").replace("\r\n", "\n")
+    part = js[js.index("  const JH_XP_MS"):]
+    part = part[:part.index("\n  }\n", part.index("function jhXpHtml(")) + 4]
+    body = '"use strict"; const pct = (a, b) => Math.round((a * 100) / b); const esc = (s) => String(s);\n' + part
+    draw = lambda n: f'jhXpHtml({{ name: "甲", level: 3, exp: {{ have: {n}, need: 100 }} }})'  # noqa: E731
+    code = ('import vm from "node:vm"; const ctx = vm.createContext({ document: { title: "" }, onAdminPath: () => false }); const run = (s) => vm.runInContext(s, ctx);'
+            f' run({json.dumps(rest)}); run({json.dumps(state)}); run({json.dumps(body)});'
+            f' const out = [run({json.dumps(draw(10))}), run({json.dumps(live)}), run({json.dumps(draw(40))})];'
+            f' run({json.dumps(drop)}); run({json.dumps(rest)}); out.push(run({json.dumps(probe)}), run({json.dumps(draw(70))}));'
+            ' console.log(JSON.stringify(out));')
+    out = subprocess.run([node, "--input-type=module"], input=code, capture_output=True, text=True, encoding="utf-8")
+    assert out.returncode == 0, out.stderr[-1500:]
+    first, came_off, grown, probe_back, after = json.loads(out.stdout)
+    assert "grow" not in first and came_off is True
+    assert "jh-xp grow" in grown and "--xd:-" in grown and "經驗 +30" in grown
+    assert probe_back == "" and "grow" not in after and "--w:70%" in after
+    # driver：ctx 有三支、setView 讀 motion、motion 預設 reduce
+    assert "xpLive, xpRest, setMotion" in driver and 'let motion = "reduce";' in driver
+    assert '{ name: "prefers-reduced-motion", value: motion }' in driver and 'value: "reduce" }' not in driver[driver.index("async function setView("):driver.index("async function setMotion(")]
+    # x.mjs 新 flow 的先後：拿掉 → 寫伺服器 → 頁面畫 → 讀回 → 拍 → finally 裡設回 reduce、寫回經驗、裝回
+    x = (TOOL / "flows" / "x.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    flow = x[x.index('["x_xp", async (c) => {'):]
+    order = ["await c.xpLive()", "await setExp(have + gain)", "applyMain(await api('/api/main'))", 'classList.contains("grow")',
+             'await c.setMotion("no-preference")', 'c.shoot("x_xp_gain"', "} finally {", 'await c.setMotion("reduce")', "await setExp(have)",
+             "await c.xpRest()", 'await c.load("/")']
+    at = [0]
+    for s in order:  # 一個接一個往後找（shoot 之後 try 裡也設回一次 reduce，finally 裡那一次排在 finally 之後）
+        at.append(flow.index(s, at[-1]))
+    assert "c.load(" not in flow[at[1]:at[6]]  # 拿掉存取子到拍完之間不換文件
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").split()
+    assert "x:x_xp_gain" in rows
+
+
+# 第 308 批：extra 的 topup 尾端拍管理頁儲值單三景；每一景要緊的那一步先讀回來，排在拍那一行之前；三景在必到
+def test_batch_308_admin_order_scenes_are_read_back_first():
+    text = (TOOL / "flows" / "extra.mjs").read_text(encoding="utf-8").replace("\r\n", "\n")
+    fn = text[text.index("async function adOrders("):]
+    fn = fn[:fn.index("\n}\n")]
+    for back, shot in (("listed[0] === n0 && listed[1] === n0 && aBare", 'c.shoot("tu_ad_list"'),
+                       ('before[0] === "failed" && before[1] === false', 'c.shoot("tu_ad_need_note"'),
+                       ('after[0] === "paid" && after[1] === true', 'c.shoot("tu_ad_credited"')):
+        assert fn.index(back) < fn.index(shot), shot
+    assert fn.index("!!S.admin") < fn.index('data-tab="mall"') < fn.index('ACT("topup-ad-load")')
+    assert fn.index('c.shoot("tu_ad_credited"') < fn.index("const n1 = (await sent()).length")
+    topup = text[text.index('["topup", async (c) => {'):text.index('["admin_six"')]
+    assert topup.index("topup['use'](topup['real'])") < topup.index("await adOrders(c, sent, A, B") < topup.rindex('await c.asPlayer("p1")')
+    rows = (TOOL / "must_reach.txt").read_text(encoding="utf-8").split()
+    assert {"extra:tu_ad_list", "extra:tu_ad_need_note", "extra:tu_ad_credited"} <= set(rows)

@@ -406,7 +406,7 @@ class StaminaScenario(WorldScenario):
 register_track("stamina", StaminaScenario, (("tianxia/features/stamina_plays/ambush_rules.py",),
                                              ("你收起埋伏，從路邊撤了回來。", "你收起埋伏，從路邊撤了回來！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "junyi",
-                       "legacy", "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion",
-                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel",
-                       "unfold", "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "jianghu", "jieyi", "legacy",
+                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "seclusion", "sense",
+                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

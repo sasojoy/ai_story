@@ -5,8 +5,41 @@ import hashlib
 import re
 
 from sb.base import Scenario
-from sb.harness import ADMIN, emit, new_web, note_new, register_track
+from sb.harness import ADMIN, STEP, emit, new_web, note_new, register_track
 from sb.tracks.map import MapScenario
+
+
+# ── 照伺服器宣告的每一支檢查（第 309 批）：吃清單、回問題清單的純函式，drape 也用；全對回空 ──
+
+
+def missing_once(declared: list[str], page: list[str]) -> list[str]:
+    """宣告的每一支在 / 上要剛好一次（css 的 link 是手寫的：沒連、連兩次、寫法認不得都在這裡）。"""
+    return [f"{name} 在 / 上 {page.count(name)} 次" for name in declared if page.count(name) != 1]
+
+
+def order_problems(declared: list[str], page: list[str]) -> list[str]:
+    """/ 上的名字與先後要等於宣告的：少、多、重複、先後不同各一條。"""
+    out = [f"宣告了、/ 上沒有：{name}" for name in declared if name not in page]
+    out += [f"/ 上有、沒有宣告：{name}" for name in page if name not in declared]
+    out += [f"/ 上重複：{name}" for name in dict.fromkeys(page) if page.count(name) > 1]
+    if not out and page != declared:
+        out.append(f"先後不同：宣告 {declared}，/ 上 {page}")
+    return out
+
+
+def unloaded(disk: list[str], page: list[str]) -> list[str]:
+    """web/ 底下有、/ 上沒載的（排序；只印、不擋）。"""
+    return sorted(set(disk) - set(page))
+
+
+def undeclared(page: list[str], declared: list[str]) -> list[str]:
+    """/ 上有、沒有任何一包宣告的（照 / 的先後；只印、不擋）。"""
+    return [name for name in page if name not in declared]
+
+
+def web_top(server, suffix: str) -> list[str]:
+    """被比的那一份 web/ 頂層、副檔名剛好是 suffix 的檔（子資料夾不看）。"""
+    return sorted(p.name for p in server.WEB.iterdir() if p.is_file() and p.suffix == suffix)
 
 # ── shell_web（全部拆包第 64 批：網頁殼化）────────────────────────────────────────
 
@@ -140,7 +173,11 @@ class FacadeScenario(Scenario):
     """網頁的門面一軌（全部拆包第 64 批；--track facade，自己一個資料庫）。班底的名字都是原創（PM 11/04）。
     這一批搬的是網頁（web/app.js 切出修練、煉製）與 / 怎麼生出來；API 一條都沒動，別的軌比的是 API，走不到這裡。
     page 三種人（沒登入、玩家、管理者）各打 / 與 /admin：狀態碼、型別、快取標頭、整份 HTML（照 _facade_page，連行尾都比）、/admin 跟 / 是不是同一份。
-    scripts 照 / 真的載入的那幾支一支一支抓：以前就有的（FACADE_SCRIPTS）寫狀態碼、型別、快取標頭；每一支的 ?v= 是不是那支檔內容的前十碼；
+    scripts 照 / 真的載入的那幾支一支一支抓：以前就有的（FACADE_SCRIPTS）照舊在原位寫狀態碼、型別、快取標頭；每一支的 ?v= 是不是那支檔內容的前十碼；
+    第 309 批在段尾接：/ 載入的 js（先後，扣 --new 的）、其餘每一支（扣 --new 的）的狀態碼、型別、快取標頭、web/ 底下沒被 / 載入的 js（不扣、只印）。
+    另外讀回來對（expect，不成立整軌失敗）：/ 上的名字與先後等於 web_scripts()、每一支 200 而且 ?v= 對、沒帶版本號的 script 是空的——這幾條是保險：
+    script 是伺服器照 web_scripts() 生的、?v= 是同一支檔現算的，只有生成那一段被改壞才會響。js 的宣告被拿掉、先後換了、web/ 多一支沒人宣告，
+    靠的是新印的那幾格在 base、head 對不上時紅，只在進來的那一波紅一次（進了 develop 兩邊一樣、照綠；長期的名單這一批不做）。
     「所有 js 的行」：每一支去掉檔頭（"use strict"; 以前的說明）之後的每一行（不含空行與 FACADE_SHELL_LINES）排序取 sha256，加上行數——
     切檔只換位置，所以這一個數字兩邊要一樣；改到任何一行就紅（selftest 的改一個字就是這一條抓的）。只驗每一行還在，不驗先後：先後由切檔腳本的逐段比對與網頁測試守。
     第 84 批把點擊的 case 從 app.js 搬進各包：case 行照舊算在這一條，放行的只有框與查表的字面（FACADE_SHELL_LINES）；map 軌比的 map.js 去掉框（MAP_CLICK_FRAME）。
@@ -148,7 +185,8 @@ class FacadeScenario(Scenario):
     第 104 批把 sayLine、gatherSay 從 app.js 搬進 companions.js、explore.js：函式的行照舊算在這一條；放行的只有拿掉恆真守衛的三行與改舊註解的四行。
     第 105 批把 wkJoinHtml、wkSidesSheetHtml 從 main.js 搬進 faction.js 並改名（factionJoinHtml、factionSidesSheetHtml，常數帶 FACTION 前綴）：其餘的行照舊算在這一條；放行的只有改名碰到的 10 行舊字＋11 行新字（FACTION_RENAMED_LINES）。
     半舊半新：這一包沒有寫到一半的狀態（/ 開機時算一次、不碰存檔）。切在玩家登入著、/ 已經拿過的那一刻；後半是新程式重新開機，同樣三種人再打一遍。
-    這一軌走不到的：瀏覽器真的執行這些檔（切檔之後的載入順序由網頁測試與波末實機驗）；/static/index.html 這個沒有人連的裸檔。
+    這一軌走不到的：瀏覽器真的執行這些檔（切檔之後的載入順序由網頁測試與波末實機驗）；/static/index.html 這個沒有人連的裸檔；
+    /journal.css、/manifest.webmanifest 的 ?v=；web/ 底下沒人載、沒人宣告的檔在 develop 上長期擋（沒有認了的名單）。
     假人：碰不到（假人只透過 Game 的公開行動做事，不抓網頁），所以沒有假人段；web/ 掃字另有測試。"""
 
     PLAYERS = {"簷下客": "guan"}
@@ -170,15 +208,29 @@ class FacadeScenario(Scenario):
     def page_again(self) -> None:
         self.page()
 
+    def expect(self, ok: bool, what: str) -> None:
+        """讀回來對（第 309 批，照 battle 軌的寫法）：不成立就停、不往下比，這一軌的子行程失敗。"""
+        if not ok:
+            raise RuntimeError(f"情境的前提不成立（第 {STEP[0]} 步）：{what}")
+
+    def expect_files(self, rows: list[tuple[str, int, bool]], kind: str) -> None:
+        """每一支（含 --new 的）GET 回 200、?v= 是內容的前十碼；錯的寫出哪一支。"""
+        bad = [f"{name}（狀態碼 {code}{'' if right else '、版本號不是內容的前十碼'}）" for name, code, right in rows if code != 200 or not right]
+        self.expect(not bad, f"/ 上的 {kind}：{'、'.join(bad)}")
+
     def scripts(self) -> None:
         self.begin()
         client = self.clients[self.GUEST]
         html = client.get("/").text
         lines: list[str] = []
         versions_ok = True
+        rows, heads = [], {}
         for name, version in re.findall(r'<script src="/static/([^"?]+)\?v=([0-9a-f]{10})"></script>', html):
             r = client.get(f"/static/{name}")
-            versions_ok &= hashlib.sha256(r.content).hexdigest()[:10] == version
+            right = hashlib.sha256(r.content).hexdigest()[:10] == version
+            versions_ok &= right
+            rows.append((name, r.status_code, right))
+            heads[name] = [r.status_code, r.headers.get("content-type"), r.headers.get("cache-control")]
             if name in FACADE_SCRIPTS:
                 emit(f"GET /static/{name}", [r.status_code, r.headers.get("content-type"), r.headers.get("cache-control")])
             if name in new_web():  # compare --new（第 106 批）：新包的 js 不算進 lines，版本號照驗
@@ -188,7 +240,19 @@ class FacadeScenario(Scenario):
                 lines += [ln for ln in body.split("\n") if ln.strip() and not FACADE_SHELL_LINES.search(ln)]
         emit("每一支的版本號都是內容的前十碼", versions_ok)
         emit("所有 js 的行（排序）", [len(lines), hashlib.sha256("\n".join(sorted(lines)).encode("utf-8")).hexdigest()])
-        emit("/ 沒帶版本號的 script", re.findall(r'<script src="([^"?]+)"></script>', html))
+        bare = re.findall(r'<script src="([^"?]+)"></script>', html)
+        emit("/ 沒帶版本號的 script", bare)
+        names, new = [name for name, _, _ in rows], new_web()
+        emit("/ 載入的 js（先後）", [name for name in names if name not in new])
+        for name in names:
+            if name not in FACADE_SCRIPTS and name not in new:
+                emit(f"GET /static/{name}", heads[name])
+        emit("web/ 底下沒被 / 載入的 js", unloaded(web_top(self.server, ".js"), names))
+        declared = list(self.server.features_core.web_scripts())
+        problems = order_problems(declared, names)
+        self.expect(not problems, "/ 的 script 跟 web_scripts() 對不上：" + "；".join(problems))
+        self.expect_files(rows, "js")
+        self.expect(not bare, f"/ 有沒帶版本號的 script：{bare}")
 
     def scripts_again(self) -> None:
         self.scripts()

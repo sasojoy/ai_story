@@ -27,7 +27,9 @@ class AllegianceScenario(EffectsScenario):
     假人：BotRunner 三個（一個站在別人的投靠點、一個站在門派所在地、一個還沒投靠站在投靠點照 bot_policy 投靠）；整季機器人在投靠點與門派眼前的選單與挑法。
     沒有陣營的內容（測試內容）：投靠、改幫、叛投、三方卡寫「這份內容沒有兩軍」，同一串 API 照打；拜入門派的鈕（sect:）要「一類一顆」開著才有，測試內容關著，
     走不到（選單上是空的）。**沒走到的**：名字還在沒打完的決戰參戰名單上不能叛投（defection.refusal 的 enlisted 那一條；決戰那一軌的人物才擺得出來）；四勝利關著時拜入曹氏莊院之後挑依附（faction_step 的 ally 支在 pending_faction 是 None 的那一段、join_actions.pending_options 的 needs_ally 第一支、p.ally 與 ALLY_DONE；pick_side 關掉四勝利那一小段沒有人拜門派）；豪強換依附的那一邊（defect:<陣營>:<依附>：「考慮改投／改依附」標題、p.pending_ally、defection.refusal／defect 帶依附、slot_label 的改依附；選單上有 defect:haoqiang:huang 但沒有人按）；豪強按了投靠但還沒挑依附（pending_ally 為空）的前半停點與接著挑依附。這幾處的本體搬過去前後用 ast 比過是一樣的，沒有 same_behavior 的軌證明；集結中投靠豪強之後名單換邊（_ally_follows_battle）由集結那一軌 muster 證明。
-    曹氏莊院要先接護院三招：這一軌把「曹家護院」的難度暫時壓到 1，讓拜入走得到。"""
+    曹氏莊院要先接護院三招：這一軌把「曹家護院」的難度暫時壓到 1，讓拜入走得到。
+    第 303 批：靠 base.py 的預設壓法（QUIET_SWITCHES 的 junyi：軍議整包關著）陣乙不再按赴會、附議，照門派包的分數拜入；讀回來對（沒成就停）：
+    陣乙眼前有拜得了的 zongmen:join:（測試內容沒有，不擋）的話，跑完那幾輪存檔的門派要是照 id 排第一個的那一門。"""
 
     G, H, Q, X = "戚承光", "樊既白", "邵雲岫", "祁望舒"
     ACCEPT, DECLINE = ("穆澄江", "習景行"), ("向晚晴", "尉遲鴻")
@@ -375,6 +377,20 @@ class AllegianceScenario(EffectsScenario):
             p.stamina = float(self.c.config.stamina_max)
             p.stats["silver"] = 300
             self.chars.save(g.state)
+        # 第 303 批：陣乙眼前有拜得了的 zongmen:join:（照能力判，不照設定名）才擋；只看一份不存的：不 begin、不 sync、不存檔、不用全域 random。
+        # 存好的那一刻他眼前是開季準備卡（growth:），假人第一輪會先按掉；這一份照 levee.make_bot 的挑法先按掉準備卡（不存）再看選單
+        seat = self.BOT_SEATS[1]
+        look = Game(self.c, self.chars.load(seat), random.Random(0), self.world)
+        look.client = None
+        prep = (f"growth:{self.c.config.attributes.v2.default_preset}", "legacy:skip")
+        for _ in range(6):
+            ids = [o.id for o in look.options(odds=False) if o.enabled]
+            first = next((i for i in ids if i.startswith("choice:")), next((i for i in prep if i in ids), None))
+            if first is None:
+                break
+            look.choose(first)
+        can_join = any(o.id.startswith("zongmen:join:") and o.enabled for o in look.options(odds=False))
+        sect_id = next(iter(sorted(self.open_sects().values(), key=lambda s: s.id))).id if can_join else None
         runner = BotRunner(self.c, self.world, self.chars, rng=random.Random(41), clock=lambda: CLOCK[0])
         tick, online = self.c.config.bot_tick_seconds, server_bots.is_online
         seeds = {191 + i for i in range(len(self.BOT_SEATS))}
@@ -389,6 +405,9 @@ class AllegianceScenario(EffectsScenario):
                 totals.update(acted=report.acted, added=report.added, skipped=report.skipped, failed=report.failed, online=report.online)
         finally:
             self.c.config.bot_tick_seconds, server_bots.is_online = tick, online
+        if can_join:
+            got = self.chars.load(seat).player.sect
+            self.expect(got == sect_id, f"bots：{seat} 站在門派所在地、眼前有拜入，跑完幾輪要拜入 {sect_id}（軍議壓住了沒有），讀到 {got}")
         emit("假人 一輪一輪", dict(sorted(totals.items())))
         for name in self.BOT_SEATS:
             s = self.chars.load(name)
@@ -436,7 +455,7 @@ class AllegianceScenario(EffectsScenario):
 # 改一個字（selftest）：按了投靠走開再確定那一句（原 Game._faction_step 確定那一支，第 35 批搬進 features/faction/join_actions.py；舊名的檔與包裡的檔兩處找）
 register_track("allegiance", AllegianceScenario, (("tianxia/engine.py", "tianxia/features/faction/join_actions.py"), ("（你已經不在投靠的地方了。）", "（你已經不在投靠的地方了！）")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "jianghu", "jieyi", "junyi", "legacy",
-                       "looks", "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy",
-                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "xiake",
-                       "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "figure_acts", "gear", "guard", "guide", "jianghu", "jieyi", "legacy", "looks",
+                       "lunjian", "mall", "map", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize",
+                       "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "xiake", "yiwen",
+                       "zhuan", "zongmen"))

@@ -455,6 +455,6 @@ class PeersScenario(Scenario):
 register_track("peers", PeersScenario, (("tianxia/features/peers/social.py",), ("那一句你不會看到。", "那一句你不會看到！")), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
                        "explore", "faction", "figure_acts", "gear", "guard", "guide", "horses", "identity", "jianghu", "jieyi",
-                       "junyi", "legacy", "looks", "lunjian", "mail", "mall", "map", "military", "outlets", "peers",
-                       "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel",
-                       "unfold", "yiwen", "zhuan", "zongmen"))
+                       "legacy", "looks", "lunjian", "mail", "mall", "map", "military", "outlets", "peers", "seal",
+                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

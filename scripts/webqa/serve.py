@@ -119,6 +119,24 @@ if getattr(server.CONTENT.config, "intro", None) is not None:
 # have no book and see everything laid out: that is the page the other rounds walk. The uf round walks the book itself.
 if os.environ.get("QA_ROUND") != "uf" and getattr(server.CONTENT.config, "unfold", None) is not None:
     server.CONTENT.config.unfold.enabled = False
+# Batch 307: the council of war (junyi package, Joy #361 to #387, on in week7 and season21) and the call letter (figure_life
+# world_now_call_days) are off too, except in the jy round. Neither is a roll: a council sits by the timetable before each great
+# event, and the call letter comes before one, so every round that fast-forwards walks into them (a card under 眼下, 赴會 and 告假,
+# a letter that takes the day's slot, two lines in the chronicle, the lord's week turned to the decided road). The jy round walks
+# the council itself and leaves both as the profile has them (driver.mjs probes both ways, FLOW junyi-off and junyi-on).
+# A commit without Config.junyi, or a figure_life without the field, is left as it was.
+JY = os.environ.get("QA_ROUND") == "jy"
+if not JY:
+    _jy_off = []
+    if getattr(server.CONTENT.config, "junyi", None) is not None and hasattr(server.CONTENT.config.junyi, "enabled"):
+        server.CONTENT.config.junyi.enabled = False
+        _jy_off.append("junyi")
+    _jy_life = getattr(server.CONTENT.config, "figure_life", None)
+    if _jy_life is not None and hasattr(_jy_life, "world_now_call_days"):
+        _jy_life.world_now_call_days = 0.0
+        _jy_off.append("call letter")
+    if _jy_off:
+        print("webqa: junyi and the call letter off (not the jy round)", flush=True)
 # Batch 256, the yw round only (gate.py passes QA_ROUND to the server): the strange tales (yiwen package). Since #362 week7 and
 # season21 have yiwen.enabled on (it takes the season's stamp WorldState.yiwen_on, set when the season opens), so every other round
 # could meet one on any trip out (discover_chance 0.0002): its card then covers the 江湖 page and the clicks after it land on nothing,
@@ -195,12 +213,25 @@ _seal.secrets = types.SimpleNamespace(token_hex=lambda n=16: "ab" * n)
 # TOPUP["hook"](note) signs a note with the made-up webhook secret and posts it to this server's own /topup/xsolla, the public route
 # Xsolla calls, and answers the status code. TOPUP["use"](path) points the key file elsewhere (the walk's 還沒開放 scene; it points it
 # back). A commit before #348 has no package: TOPUP stays None and the extra round's topup flow writes one line and goes on.
+# Batch 308: only a missing package walks on. A package that is there and does not import (a module gone, one of its names gone) stops
+# the server (3): walking on would leave KEY_FILE and _post_json as they are. The commits from 641885a78 (the 藍新 version, no xsolla.py)
+# to the one before 242a85adc stop on either side, by this rule.
+
+
+def _topup_there(root):
+    return os.path.isfile(os.path.join(root, "tianxia", "features", "topup", "__init__.py"))
+
+
 TOPUP = None
-try:
-    from tianxia.features.topup import keys as _tu_keys, routes as _tu_routes, rules as _tu_rules, xsolla as _tu_xsolla
-except ImportError:
-    _tu_keys = None
+_tu_keys = None
+if not _topup_there(ROOT):
     print("webqa: no topup package", flush=True)
+else:
+    try:
+        from tianxia.features.topup import keys as _tu_keys, routes as _tu_routes, rules as _tu_rules, xsolla as _tu_xsolla
+    except Exception as exc:  # noqa: BLE001 - any failure here means the fakes cannot be put on
+        print(f"webqa: patch targets gone: tianxia.features.topup does not import: {exc!r}", flush=True)
+        sys.exit(3)
 if _tu_keys is not None:
     import itertools
     import pathlib

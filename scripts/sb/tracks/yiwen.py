@@ -1146,6 +1146,6 @@ register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), 
                "season21",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "cultivation", "difang", "explore",
                        "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "identity", "jianghu",
-                       "junyi", "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal",
-                       "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel",
-                       "unfold", "yiwen", "zhuan", "zongmen"))
+                       "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense",
+                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

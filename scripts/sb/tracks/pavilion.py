@@ -184,6 +184,6 @@ class PavilionScenario(ZhuanScenario):
 # 改一個字（selftest）：擂主不上閣（季末第一名的那一格換成第二名的），season21 close1 那一段蘇折枝的那一格抓到
 register_track("pavilion", PavilionScenario, (("tianxia/features/lingyan/hall.py",), ("        if entry.place == 1:", "        if entry.place == 2:")), "season21",
                covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "explore", "faction", "figure_acts",
-                       "gear", "guard", "guide", "horses", "jianghu", "junyi", "legacy", "lingyan", "looks", "lunjian",
-                       "mall", "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays",
-                       "story", "tavern", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))
+                       "gear", "guard", "guide", "horses", "jianghu", "legacy", "lingyan", "looks", "lunjian", "mall",
+                       "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
+                       "tavern", "titles", "travel", "unfold", "yiwen", "zhuan", "zongmen"))

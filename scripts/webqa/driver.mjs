@@ -143,11 +143,18 @@ async function ev(expr) {
 
 const VIEWS = SHOT_VIEWS;
 let lastView = null; // [view, dpr] the browser was last set to: shoot() reads it through sameWindow
+// batch 308: prefers-reduced-motion as every setView sets it. "reduce" for every scene but x_xp_gain, which sets "no-preference" around
+// its one shot through setMotion (a scene calls setView a dozen times, each setting the whole media list again) and sets it back
+let motion = "reduce";
 async function setView(v, dpr) {
   const [, w, h, mobile, scheme] = v;
   lastView = [v, dpr];
   await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile });
-  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: "reduce" }] });
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: motion }] });
+}
+async function setMotion(value) {
+  motion = value;
+  if (lastView) await setView(...lastView);
 }
 // The page keeps working after a resize (fit.js measures, kiln folds): take nothing until four readings in a row agree and the new width has landed.
 async function stable(width, max = 3000) {
@@ -450,6 +457,36 @@ async function gearSeed() {
 const XP_AT_REST = `(() => { try { Object.defineProperty(Object.prototype, "jhXpFx", { get() { return null; }, set(v) { /* batch 302: kept at rest */ }, configurable: true, enumerable: false }); } catch (e) { /* about:blank */ } })();`;
 const XP_PROBE = `(() => { if (typeof S !== "object" || !S) return ""; const d = Object.getOwnPropertyDescriptor(Object.prototype, "jhXpFx"); if (!d || typeof d.get !== "function" || typeof d.set !== "function") return "no jhXpFx accessor on Object.prototype"; if (Object.prototype.hasOwnProperty.call(S, "jhXpFx")) return "S has its own jhXpFx"; if (S.jhXpFx !== null) return "S.jhXpFx does not read null"; return ""; })()`;
 let xpBroke = false;
+// Batch 308: x_xp_gain (flows/x.mjs) is the one scene that shows the "+N". XP_LIVE takes the accessor off on this document only (the next
+// document gets it back from addScriptToEvaluateOnNewDocument) and answers whether S now reads jhXpFx through nothing ("jhXpFx" in S
+// false). xpRest() puts it back on this document: S's own jhXpFx (grown by the page's write while the accessor was off) is deleted first,
+// else XP_PROBE says "S has its own jhXpFx", then XP_AT_REST runs again and XP_PROBE is asked.
+const XP_LIVE = `(() => { if (typeof S !== "object" || !S) return false; delete Object.prototype.jhXpFx; return !("jhXpFx" in S); })()`;
+const XP_DROP_OWN = `(() => { if (typeof S === "object" && S) delete S.jhXpFx; return 1; })()`;
+async function xpLive() { return (await ev(XP_LIVE).catch(() => false)) === true; }
+async function xpRest() {
+  await ev(XP_DROP_OWN).catch(() => 0);
+  await ev(XP_AT_REST).catch(() => 0);
+  const xpWhy = await ev(XP_PROBE).catch(() => "");
+  if (xpWhy && !xpBroke) { xpBroke = true; log("xp-at-rest", xpWhy, "xpRest"); report.steps.push(`FLOW xp-at-rest ${sceneNow} xpRest: ${xpWhy}; the bar is not kept at rest`); }
+  return !xpWhy;
+}
+// Batch 307: the council of war (junyi package) and the call letter come by the timetable, so serve.py turns both off in memory in
+// every round but jy and leaves them as the profile has them in jy. Two probes, each a FLOW line once a walk (compare.py: the tool,
+// exit 2), so a round that was not turned off (or a jy round with the council off in this copy's profile) is not quietly green on
+// both sides: JY_SERVER_PROBE asks the live server once before the first flow (a copy without Config.junyi answers has false and
+// nothing is written); JY_PAGE_PROBE asks the live page after every load() (right after XP_PROBE) whether S.main carries a council card.
+const JY_SERVER_PROBE = `_jy = getattr(content.config, "junyi", None)
+_jl = getattr(content.config, "figure_life", None)
+out = {"has": _jy is not None and hasattr(_jy, "enabled"), "enabled": bool(getattr(_jy, "enabled", False)), "call_days": float(getattr(_jl, "world_now_call_days", 0) or 0)}`;
+const JY_PAGE_PROBE = `(() => (typeof S === "object" && S && S.main && S.main.junyi && S.main.junyi.card) ? String(S.main.junyi.card.id || "card") : "")()`;
+let jyBroke = false;
+function jyFlow(kind, why) {
+  if (jyBroke) return;
+  jyBroke = true;
+  log(kind, why);
+  report.steps.push(`FLOW ${kind} ${sceneNow}: ${why}`);
+}
 async function load(path = "/", { keepCards = false } = {}) {
   await takeCov();
   await cdp("Page.navigate", { url: PAGE + path });
@@ -462,6 +499,8 @@ async function load(path = "/", { keepCards = false } = {}) {
   await settle(350);
   const xpWhy = await ev(XP_PROBE).catch(() => "");
   if (xpWhy && !xpBroke) { xpBroke = true; log("xp-at-rest", xpWhy, path); report.steps.push(`FLOW xp-at-rest ${sceneNow} ${path}: ${xpWhy}; the bar is not kept at rest`); }
+  const jyCard = ROUND === "jy" ? "" : await ev(JY_PAGE_PROBE).catch(() => "");
+  if (jyCard) jyFlow("junyi-off", `the page at ${path} carries a council card (${jyCard}) outside the jy round; serve.py did not turn junyi off`);
   await gearSeed();
   for (let i = 0; i < 6 && !keepCards; i++) {
     const r = await ev(`(() => { const el = document.querySelector('[data-act="story-ok"]'); if (!el || el.disabled) return ""; el.click(); return "ok"; })()`);
@@ -600,7 +639,7 @@ async function relogin(who) {
   const row = ACCOUNTS.find((a) => a[0] === who);
   return row ? (await api(who, "/api/login", { login: row[1], password: PW })).status : 0;
 }
-const ctx = { PAGE, shootRaw, relogin, loadRaw, drawOn, api, account, py, ev, cdp, load, asPlayer, dropCookie, shoot, step, click, crawl, settle, sleep, log, report, jars, setView, VIEWS, stable, leave, declineLetters, fillAndSend, ffBeforeSiege, tab: async (t) => { await click(`.tabs [data-act="tab"][data-tab="${t}"]`); await settle(t === "map" ? 1800 : 300); } };
+const ctx = { PAGE, shootRaw, relogin, loadRaw, drawOn, api, account, py, ev, cdp, load, asPlayer, dropCookie, shoot, step, click, crawl, settle, sleep, log, report, jars, setView, VIEWS, stable, leave, declineLetters, fillAndSend, ffBeforeSiege, xpLive, xpRest, setMotion, tab: async (t) => { await click(`.tabs [data-act="tab"][data-tab="${t}"]`); await settle(t === "map" ? 1800 : 300); } };
 let fatal = null;
 try {
   await connect();
@@ -615,6 +654,9 @@ try {
     for (const [w, l] of ACCOUNTS) await api(w, "/api/login", { login: l, password: PW });
     await asPlayer("p1");
   }
+  const jyServer = await py(JY_SERVER_PROBE).catch(() => null); // batch 307
+  if (jyServer && ROUND !== "jy" && (jyServer.enabled || jyServer.call_days > 0)) jyFlow("junyi-off", `the server has junyi.enabled ${jyServer.enabled} and world_now_call_days ${jyServer.call_days} outside the jy round; serve.py did not turn them off`);
+  if (jyServer && ROUND === "jy" && jyServer.has && !jyServer.enabled) jyFlow("junyi-on", "the jy round's server has junyi.enabled off in this copy's profile: no council to walk");
   for (const [name, fn] of flows) {
     if (ONLY.length && !ONLY.includes(name)) continue;
     log("== flow", name);

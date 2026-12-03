@@ -1,5 +1,9 @@
 """same_behavior 的調度與固定層：compare、selftest、子行程的假時鐘假模型與資料庫文字、軌的登記表（第二輪第 70 批）。
-compare --new（第 106 批）：新包帶來的差異（web 宣告的 js、css，帶包名前綴的表，新 op 與管理者動作）只在 head 的子行程扣掉，比完印成清單；base 的子行程走原路。"""
+compare --new（第 106 批）：新包帶來的差異（web 宣告的 js、css，帶包名前綴的表，新 op 與管理者動作）只在 head 的子行程扣掉，比完印成清單；base 的子行程走原路。
+selftest 改一個字那一趟（第 309 批）分開記三種結果：看出來了（跑完、輸出跟 a 不一樣）、當掉（結束碼非 0）、看不出來（跑完、輸出一樣）。
+當掉再分兩大類（kind_of_crash 讀整份 log 的最後一段 Traceback）：軌自己擋下（最後一個框在這一份 scripts/sb/ 底下、堆疊上沒有被跑的那一份根的框、
+型別不是語法與 import 那五種；小類「讀回來對」＝RuntimeError、「讀不下去」＝其他型別）算抓到；別處當掉（小類「語法或 import」「遊戲程式」「沒有 Traceback」「其他」）
+不算、selftest 不過。判不準一律落在別處。只有改一句那一趟這樣記（_child 的 keep）；a、b、前半、後半、座位與 compare 的每一步照舊非 0 就丟。"""
 from __future__ import annotations
 
 import concurrent.futures
@@ -31,6 +35,7 @@ MUTANT_PROFILE: dict[str, str] = {}
 TRACK_REQUIRES: dict[str, str] = {}  # 只有部分根起得來的軌（軌名 → 根上要有的檔）：沒有那個檔的根，compare、selftest 略過這一軌（_tracks_on）
 FULL_SAME_AS: dict[str, str] = {}  # 整段跟另一軌一模一樣的軌（軌名 → 那一軌）：compare 清單上兩軌都在時整段只跑那一軌（register_track 的 full_same_as）
 SECONDS: dict[str, float] = {}  # 這一次 compare 每個子行程跑了幾秒（log 的主檔名 → 秒）；沒跑的不在表上
+MUT_CRASH: dict[str, tuple[int, str]] = {}  # 這一次 selftest 改一個字那一趟當掉的（log 的主檔名 →〔結束碼, 整份 log〕；第 309 批）：只有帶 keep 的那一步記，selftest 開頭清
 # 每軌走到哪幾包（register_track 的 covers，寫死在各軌檔尾），量法是 scripts/sb/covers_measure.py（第 109 批）：三種設定每軌各跑一次、sys.monitoring 記
 # tianxia/ 被叫到的函式；共同組照設定各算（同一設定裡被 ≥ 90% 的軌碰到的函式：每一步的同步、選單、狀態列叫到每一包的掛鉤），扣掉之後碰到的包取聯集，
 # 再併上軌讀的 web/<包>.js|css（drape、facade 在 Python 那一側幾乎不碰包）。共同組裡的包函式都要有 ALWAYS_TRACKS 碰到（analyze 守，破了結束碼 1）：
@@ -90,12 +95,16 @@ def snapshot_db(db: Path, half: Path) -> None:
             shutil.copyfile(path, dest)
 
 
-def _child(args: list[str], log: Path) -> None:
+def _child(args: list[str], log: Path, keep: bool = False) -> None:
+    """keep（第 309 批，只有 selftest 改一個字那一趟帶）：結束碼非 0 不丟，記進 MUT_CRASH；其餘照舊非 0 就丟（_base_step 靠它，壞的結果存不進快取）。"""
     env = {**os.environ, "PYTHONHASHSEED": "0", "PYTHONIOENCODING": "utf-8"}
     started = time.monotonic()
     with log.open("w", encoding="utf-8") as fh:
         done = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "same_behavior.py"), *args], env=env, stdout=fh, stderr=subprocess.STDOUT)
     SECONDS[log.stem] = time.monotonic() - started
+    if done.returncode != 0 and keep:
+        MUT_CRASH[log.stem] = (done.returncode, log.read_text(encoding="utf-8", errors="replace"))
+        return
     if done.returncode != 0:
         tail = log.read_text(encoding="utf-8", errors="replace")[-3000:]
         raise RuntimeError(f"{' '.join(args[:3])} 結束碼 {done.returncode}：\n{tail}")
@@ -316,12 +325,86 @@ def _mutant(base: Path, tmp: Path, track: str) -> Path:
     raise RuntimeError("找不到要改的那一句")
 
 
+def _mut_key(track: str) -> str:
+    """改一個字那一趟的 log 主檔名（MUT_CRASH 的鍵）：排步、印列、快取三處都叫這一支。"""
+    return f"self_mut_{track}_{MUTANT_PROFILE[track]}"
+
+
+TB_START = "Traceback (most recent call last):"
+TB_CHAINED = ("During handling of the above exception, another exception occurred:", "The above exception was the direct cause of the following exception:")
+TB_FRAME = re.compile(r'^\s*File "(.+?)", line \d+(?:, in .+)?$')
+TB_EXC = re.compile(r"^[A-Za-z_][\w.]*(?::|$)")
+LOADING = ("SyntaxError", "IndentationError", "TabError", "ImportError", "ModuleNotFoundError")
+
+
+def _norm(path: str) -> str | None:
+    """框的路徑正規化（resolve、大小寫、斜線）；不是絕對路徑的（<frozen …>、<string>）回 None。"""
+    path = path.replace("/", os.sep).replace("\\", os.sep)
+    if not os.path.isabs(path):
+        return None
+    try:
+        path = str(Path(path).resolve())
+    except OSError:
+        path = os.path.abspath(path)
+    return os.path.normcase(path)
+
+
+def _under(path: str | None, folder: str) -> bool:
+    return path is not None and (path == folder or path.startswith(folder.rstrip(os.sep) + os.sep))
+
+
+def kind_of_crash(log: str, sb_dir: Path, root: Path) -> tuple[str, str, str]:
+    """改一個字那一趟當掉的種類（第 309 批）：回〔大類, 小類, 例外那一行〕。不開行程，讀整份 log。
+    只看最後一段 Traceback：連鎖例外（During handling…、The above exception…）取最後一段；前一行是 Exception in thread … 的整塊是背景執行緒丟的，
+    行程不因它結束，不算。軌自己擋下＝最後一個框在 sb_dir 底下、這一段沒有遊戲的框（在 root 底下而不在 sb_dir 底下）、型別不是 LOADING 那五種：
+    RuntimeError 是「讀回來對」（軌自己 raise 的），其他型別是「讀不下去」。其餘都是別處，小類照先後：語法或 import、遊戲程式、沒有 Traceback、其他。"""
+    lines = log.replace("\r\n", "\n").split("\n")
+    starts = [i for i, ln in enumerate(lines) if ln.rstrip() == TB_START]
+
+    def before(i: int) -> str:
+        j = i - 1
+        while j >= 0 and not lines[j].strip():
+            j -= 1
+        return lines[j].strip() if j >= 0 else ""
+
+    blocks: list[list[int]] = []
+    for i in starts:
+        if blocks and before(i) in TB_CHAINED:
+            blocks[-1].append(i)
+        else:
+            blocks.append([i])
+    mains = [b for b in blocks if not before(b[0]).startswith("Exception in thread")]
+    if not mains:
+        return "別處", "沒有 Traceback", ""
+    first = mains[-1][-1]
+    after = [i for i in starts if i > first]
+    seg = lines[first:after[0] if after else len(lines)]
+    frames, last = [], -1
+    for k, ln in enumerate(seg):
+        m = TB_FRAME.match(ln)
+        if m:
+            frames.append(_norm(m[1]))
+            last = k
+    exc = next((ln for ln in seg[last + 1:] if TB_EXC.match(ln)), "") if last >= 0 else ""
+    kind = exc.split(":", 1)[0].rsplit(".", 1)[-1].strip() if exc else ""
+    sb, top = os.path.normcase(str(Path(sb_dir).resolve())), os.path.normcase(str(Path(root).resolve()))
+    game = any(_under(f, top) and not _under(f, sb) for f in frames)
+    if frames and kind and _under(frames[-1], sb) and not game and kind not in LOADING:
+        return "軌自己擋下", "讀回來對" if kind == "RuntimeError" else "讀不下去", exc
+    if kind in LOADING:
+        return "別處", "語法或 import", exc
+    if game:
+        return "別處", "遊戲程式", exc
+    return "別處", "其他", exc
+
+
 def _selftest_cache(base: Path, tmp: Path, profiles: list[str], workers: int, tracks: list[str], mutants: dict[str, Path], cache_dir: Path) -> bool:
     """selftest --cache：快取本身穩不穩，每一軌在 MUTANT_PROFILE 那一種設定跑四次 compare。這幾次 compare 自己會印「不一樣」，這裡只看回傳值與命中數。
     1. compare(base, base)（快取 A）：先填，要全部一樣。
     2. 同一對再跑：要有命中、全部一樣。前半快照接後半的雜湊等於整段就是這一條。
     3. compare(base, mutant)：base 要有命中、要抓到不一樣。開快取時改一個字照樣抓得到。
-    4. compare(mutant, base)（快取 B，先抄一份 A：A 要留給下一軌；空的快取本來就全部沒命中，等於沒驗）：要全部沒命中、要抓到不一樣。base 改一個字不會假綠。"""
+    4. compare(mutant, base)（快取 B，先抄一份 A：A 要留給下一軌；空的快取本來就全部沒命中，等於沒驗）：要全部沒命中、要抓到不一樣。base 改一個字不會假綠。
+    第 309 批：改一個字那一趟當掉的軌（MUT_CRASH，不分哪一類）第 3、4 步不跑（compare 遇到子行程當掉會整個倒），印「沒跑」、算沒過（沒驗到不寫成驗到）。"""
     a, b = cache_dir / "selftest_a", cache_dir / "selftest_b"
     shutil.rmtree(a, ignore_errors=True)
     ok = True
@@ -333,6 +416,11 @@ def _selftest_cache(base: Path, tmp: Path, profiles: list[str], workers: int, tr
         filled = cache.misses
         again = compare(base, base, tmp, [p], workers, True, "selfcache2", [t], a, crossover=True)
         hit2, miss2 = cache.hits, cache.misses
+        if _mut_key(t) in MUT_CRASH:
+            ok = False
+            print(f"快取 {t} {p} 填 {filled}{'' if fill else ' 不一樣'}｜再跑命中 {hit2} 沒命中 {miss2} {'一樣' if again else '不一樣'}"
+                  f"｜改 head、改 base 沒跑（改一個字那一趟當掉）")
+            continue
         caught_head = not compare(base, mutants[t], tmp, [p], workers, True, "selfcache3", [t], a, crossover=True)
         hit3 = cache.hits
         shutil.rmtree(b, ignore_errors=True)
@@ -348,7 +436,13 @@ def _selftest_cache(base: Path, tmp: Path, profiles: list[str], workers: int, tr
 
 
 def selftest(base: Path, tmp: Path, profiles: list[str], workers: int, tracks: list[str] | None = None, cache_dir: Path | None = None) -> bool:
-    """比對本身穩不穩：同一份跑兩次一樣、前半＋後半（base 接 base）＝整段、改一個字（mutant，每一軌在 MUTANT_PROFILE 那一種設定跑）抓得到差。"""
+    """比對本身穩不穩：同一份跑兩次一樣、前半＋後半（base 接 base）＝整段、改一個字（mutant，每一軌在 MUTANT_PROFILE 那一種設定跑）抓得到差。
+    改一個字那一趟三種結果（第 309 批）：看出來了（跑完、輸出跟 a 不一樣，列尾「抓得到」）、看不出來（跑完、一樣，「抓不到」，不過）、當掉（結束碼非 0）。
+    當掉不讓整個 selftest 倒、別軌的列照印：軌自己擋下（讀回來對、讀不下去）算抓到；別處當掉（語法或 import、遊戲程式、沒有 Traceback、其他）不算、不過。
+    分類見 kind_of_crash；當掉的列下一行起縮兩格印 log 最後 12 行，log 檔留著。全部的列印完再印一行總結（這一次沒排改一句那一趟的軌不算）。
+    這一輪排了改一句的那幾格先刪輸出檔、當掉的絕不讀輸出檔（同一個 --tmp 裡舊的不算數）。同一個 --tmp 不能同時開兩個 selftest
+    （_mutant 會把同名的樹刪掉重抄、self_a_* 同名），不去擋。結束碼照舊只有 0／1（same_behavior.py 不動）。"""
+    MUT_CRASH.clear()
     tmp.mkdir(parents=True, exist_ok=True)
     tracks = tracks or list(TRACK_NAMES)
     mutants = {t: _mutant(base, tmp, t) for t in tracks}
@@ -369,7 +463,8 @@ def selftest(base: Path, tmp: Path, profiles: list[str], workers: int, tracks: l
             if not snap:
                 chains.append([(["run", str(base), p, str(o["first"]), *run, "--db", str(half), "--part", "first"], tmp / f"self_first_{n}.log"), second])
             if p == MUTANT_PROFILE[t]:
-                chains.append([(["run", str(mutants[t]), p, str(o["mut"]), *run, "--db", str(tmp / f"self_mut_{n}.db")], tmp / f"self_mut_{n}.log")])
+                o["mut"].unlink(missing_ok=True)  # 只刪這一輪排的那一格：當掉時不會讀到上一次留下的
+                chains.append([(["run", str(mutants[t]), p, str(o["mut"]), *run, "--db", str(tmp / f"self_mut_{n}.db")], tmp / f"{_mut_key(t)}.log", True)])
     bot_out = {}
     for seats, p in [r for r in _bot_runs(tracks) if r[1] in profiles]:
         n = f"{seats}_{p}"
@@ -381,6 +476,8 @@ def selftest(base: Path, tmp: Path, profiles: list[str], workers: int, tracks: l
     _run_set(chains, workers)
     print(f"跑完 {time.time() - started:.0f} 秒")
     ok = True
+    sb_dir = Path(__file__).resolve().parent
+    tally: dict[str, list[str]] = {"看出來": [], "軌自己擋下": [], "別處當掉": [], "看不出來": []}
     for (t, p), o in outs.items():
         ha, na, ba = _digest(o["a"])
         hb, _, _ = _digest(o["b"])
@@ -388,10 +485,20 @@ def selftest(base: Path, tmp: Path, profiles: list[str], workers: int, tracks: l
         ok &= ha == hb and ha == hx
         line = (f"{t:6} {p:9} {na} 行 {ba} 位元組 跑兩次 {'一樣' if ha == hb else '不一樣'}｜前半＋後半 {'一樣' if ha == hx else '不一樣'}"
                 f"（{'前半 base 整段' if not FULL_SAME_AS.get(t) else '前半另開'}）｜切點 不在請求中")  # 切點在請求中間的話子行程丟例外，到不了這裡
-        if p == MUTANT_PROFILE[t]:
+        tail: list[str] = []
+        if p == MUTANT_PROFILE[t] and _mut_key(t) in MUT_CRASH:  # 當掉：絕不讀輸出檔（不存在，或是舊的）
+            code, log = MUT_CRASH[_mut_key(t)]
+            group, kind, exc = kind_of_crash(log, sb_dir, mutants[t])
+            own = group == "軌自己擋下"
+            ok &= own
+            tally["軌自己擋下" if own else "別處當掉"].append(t)
+            line += f"｜改一個字 當掉・{group}・{kind}（結束碼 {code}：{exc[:160] or '沒有例外那一行'}）"
+            tail = log.replace("\r\n", "\n").rstrip("\n").split("\n")[-12:]
+        elif p == MUTANT_PROFILE[t]:
             hm, _, _ = _digest(o["mut"])
             caught = hm != ha
             ok &= caught
+            tally["看出來" if caught else "看不出來"].append(t)
             line += f"｜改一個字 {'抓得到' if caught else '抓不到'}"
             if caught:
                 line += "（" + _first_diff(o["a"].read_bytes(), o["mut"].read_bytes()).split("：")[0] + "）"
@@ -401,6 +508,8 @@ def selftest(base: Path, tmp: Path, profiles: list[str], workers: int, tracks: l
             ok &= alike
             line += f"｜整段同 {twin} {'一樣' if alike else '不一樣'}"
         print(line)
+        for row in tail:
+            print("  " + row)
         if ha != hb:
             print("  " + _first_diff(o["a"].read_bytes(), o["b"].read_bytes()))
         if ha != hx:
@@ -412,6 +521,8 @@ def selftest(base: Path, tmp: Path, profiles: list[str], workers: int, tracks: l
         print(f"假人 {seats:6} {p:9} {na} 行 {ba} 位元組 跑兩次 {'一樣' if ha == hb else '不一樣'}")
         if ha != hb:
             print("  " + _first_diff(o["a"].read_bytes(), o["b"].read_bytes()))
+    print("改一個字：" + "｜".join(f"{word} {len(names)} 軌" + (f"（{'、'.join(names)}）" if names and word != "看出來" else "")
+                                   for word, names in tally.items()))
     if cache_dir:
         ok &= _selftest_cache(base, tmp, profiles, workers, tracks, mutants, cache_dir)
     return ok
