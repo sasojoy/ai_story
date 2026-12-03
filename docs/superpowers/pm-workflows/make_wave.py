@@ -3920,6 +3920,69 @@ WAVES["AY"] = dict(
 # ── AY 波到這裡 ──
 
 
+# ── AY 波的審查鏡頭（第 303～309 批；收尾用）──
+AY_PM_NOTE = (
+    "**PM 的補充（合併之後，AY 的鏡頭共用）**：`wave/AY` 現在是 `1a93d9d41`＝develop `984528978`（這一波開發的七個多小時裡 Joy 沒有再合東西進 develop）＋ AY 波七批六條線（第 303～309 批，都在 develop `bf1470226` 上開發，合起來沒有衝突）"
+    "＋ PM 重量的 covers（`covers_measure.py write`：`junyi` 從 73 條軌的 covers 拿掉——`Scenario` 預設壓掉之後它們走不到了；現在動 junyi 包會挑到 `sandtable` 與 ALWAYS 那幾條加四個座位）與重建的 `coverage.json`（`coverage.py build`，十二回合；跟開發手加的那一份只差一處：`yw` 那一列少了 `web/seal.js`——這一趟 yw 沒有叫到它的函式、上一波那一趟有，別的回合照樣列著它）。"
+    "**閘門 PM 已經先跑完**（結果在派工單上）；你要跑單軌的 `run`／`compare`／`selftest --tracks <一軌>` 或單一回合的走查可以跑（別的審查員可能同時在跑：先列行程，同時最多兩件重的；暫存只放你自己的夾，`%TEMP%\\tianxia-wave-*` 一個檔都不准碰；模型網址 127.0.0.1:9，絕不連 11434；"
+    "**Xsolla 的任何網址不准真的打到；不讀、不寫任何 `.local/` 檔**——`tianxia.features.topup.keys.KEY_FILE` 預設指著真的金鑰檔，你自己寫的任何小腳本只要會打到 `/api/topup*`、`/topup/xsolla` 或 import 那一包的路由，第一件事先在記憶體把它指到你暫存夾裡不存在的檔；只用給你的埠）。"
+    "各批的差：第 303 批 `git diff bf1470226 90633793c`、第 304 批 `git diff bf1470226 6e28f9c3d`、第 305 批 `git diff bf1470226 33b46de8a`、第 306 批 `git diff bf1470226 94857fe76`、第 307 批 `git diff bf1470226 12b3e827c`、第 308 批 `git diff 12b3e827c f3004eb2b`、第 309 批 `git diff bf1470226 1738d1a48`。"
+    "計畫在 `docs/superpowers/plans/2026-12-03-工具批-第303批.md`～`…第309批.md` 七份，**先讀你那一顆鏡頭對的那幾份**（每一份最後幾節是實際量到的；跟軌碼、flow 對不上照程式）。"
+    "PM 不花 token 跑過的（**只讀、不要刪**）：合起來之後的 covers 重量在 `C:\\Ray\\aq_pm\\stepAY\\*.txt`（96 條軌三設定都跑得完、沒有一條倒；`blind1.txt` 的 b、c 兩類都是 0）；九條軌（sandtable、clarion、strongbox、companions、allegiance、primer、levee、facade、drape）三設定的 `selftest` 在 `C:\\Ray\\aq_pm\\sbAY1\\sb.txt`（全部一樣、改一個字九條都看得出來）；"
+    "整套走查自己對自己（十二回合，含新回合 `jy`）在 `C:\\Ray\\aq_pm\\walkAY1\\out\\`（`report.txt`、`summary.json`、圖）：exit 0、real 0、tool 0、必到全到；景數 main 300、x 55、y 47、z 47、v 38、c 56、cs 6、extra 100、yw 56、uf 5、zm 31、jy 20；第 308 批的新規則（flow 自己記的「不拍」行）浮上來的只有一行 `v: v_lj_wall not shot: no .lw-wall:not(.lw-blank)`。"
+    "Joy 12/02 那兩串的唯讀審查在 `C:\\Ray\\aq_pm\\reviews\\review-joy361.json`（上午：軍議、天下此刻那一串）、`review-joy388.json`（下午：儲值第二批那一串）；開發報告裡「同審查」指的就是這兩份。"
+    "**開發在遊戲那一側看到的事只確認、不修**（這一波只動工具；`tianxia/`、`web/`、`content/`、`server.py`、設定覆寫檔一個字不准動）：確認的寫法是「屬實／不屬實／只在某條件下」，附程式的檔與行、你跑出來的那一行輸出；PM 要拿去問企劃者要不要轉給 Joy，所以**不屬實的也要寫出來**。"
+    "報告與輸出有沒有任何一處分得出誰是假人、計畫檔與軌檔有沒有本機使用者資料夾的路徑，每顆鏡頭都看。用完**只刪你自己開的那一個夾**。"
+)
+
+AY_QUIET_LENS = dict(key="quiet", text=(
+    "**第 303 批與合起來之後的交互：新開關在比對軌預設壓掉，壓了之後有沒有哪裡半壓半不壓、哪裡又走空**（工具批，只該動 `scripts/sb/base.py`、`scripts/sb/tracks/companions.py`、`allegiance.py`、`primer.py`、`levee.py` 與計畫第 303 批；這一顆同時看第 304、305 批的 `LOUD` 在合起來的樹上是不是真的不壓）。先讀 `base.py` 的 `QUIET_SWITCHES`、`quiet_switches`、`Scenario.__init__`、`loud`、`expect` 與上面那一段註。親自驗："
+    "①**半壓半不壓**：註寫「吃不到」的那幾處（`register_bots` 四個座位、`explore-bots`、`battle.py` 與 `relic.py` 另外載內容跑的 `play_season`、`shelf.py` 的 `fresh()`）照舊開著。逐處讀：同一條軌、同一個行程裡有沒有「前幾步用壓過的設定、後幾步用另一份沒壓的設定」打同一個資料庫的情形（例：軌用壓過的 `self.c` 擺局面，但 `server.CONTENT`、`Game(CONTENT, …)` 用的是不是同一個物件——`git grep -n \"load_content\\|real_content\\|Content(\" -- scripts/sb` 逐筆看；`server.CONTENT.config` 與 `self.c.config` 是不是同一個）。任何一條軌的請求其實跑在沒壓的設定上，就是這一批的洞。"
+    "②**`LOUD` 真的不壓**：在 `wave/AY` 的 head 上各跑一次 `sandtable`、`clarion` 單軌（week7；`PYTHONHASHSEED=0 python scripts/same_behavior.py run …`，確切參數看 `-h`），在輸出裡找軍議的議帖與 `junyi:` 選項（sandtable）、點將信那一封與 `about`（clarion）；`clarion` 在 wk1 直接把 `follow_front` 打開、wk3 的 finally 放回——切點（前半停在第幾步）會不會落在打開的那一段中間（讀 `PHASES_FIRST`／`PHASES_SECOND` 與 resume）；`levee` 的 open、resume 各確認一次 `follow_front` 是 False 的那兩句在 `clarion` 開著的行程裡不會被打到（兩條軌各自一個行程）。"
+    "③**四條修回來的軌**：開發說壓了之後四條軌對 Joy 那一串之前的程式（`7c4b2b3c2`）請求序列全部回到一樣。挑 `companions` week7 與 `allegiance` season21 兩格自己對一次：`git archive 7c4b2b3c2` 解到你的暫存夾，用**現在的工具**（`wave/AY` 的 `scripts/`）分別對舊根與 head 跑單軌，逐步對「這一步送出的請求」（`## NNNN 名號 METHOD url body` 那些行）——第一個不同在哪、是不是只差在新加的讀回不發請求。舊根沒有那幾格設定時 `quiet_switches` 真的跳過嗎。"
+    "④**讀回是不是真的會擋**：四條軌各一句讀回，開發做了十四種改法。你另挑三種它沒做的（例：`levee` 在 week 那一段把 `a.week` 的讀回對象換成上一週；`primer` 只開 `follow_front` 一格；`companions` 讓求援那一封帶委託但不是 live），在另一份樹跑單軌看紅不紅。開發自己寫明的兩個盲區（`primer` 的讀回只在 season21 兩格一起開著時擋得到；`companions` 在 season21 被點將信換掉的是另外三位的卡、讀回守不到）各確認一次，並說值不值得下一批補。"
+    "⑤**covers 與挑軌**：`python scripts/same_behavior.py pick --covers junyi --seats`、`--covers companions`、`--covers difang`、`--covers figure_acts`、`--covers topup` 各跑一次，看動到這幾包時 `sandtable`、`clarion`、`levee`、`strongbox` 有沒有被挑到；`clarion` 守的「人物知道天下事」程式大半在 `tianxia/features/companions/` 與核心——動 `tianxia/core/` 會退回全軌，動 companions 包挑得到 `clarion` 嗎。"
+    "⑥**走查那一側的壓法（第 307 批的 `serve.py`）跟比對這一側是不是同一件事**：兩邊壓的格（走查只壓 `junyi.enabled` 與 `world_now_call_days`、不壓 `follow_front`）、各自留哪一條專門的軌／回合開著、兩道探針（`FLOW junyi-off`、`FLOW junyi-on`）——寫成一張三欄的表（格｜比對軌｜走查），不一致的地方說有沒有道理。"
+    "⑦開發記的遊戲那一側兩件各確認一次：點將信佔掉那一天的信額度、擠掉帶委託的求援（`tianxia/features/companions/letters.py` 的先後）；軍議散會會改主公這一週的心意（`junyi` 的散會那一支寫了哪一格）。"
+))
+
+AY_JUNYI_LENS = dict(key="junyi", text=(
+    "**第 304、305、307 批：軍議與「人物知道天下事」終於有軌有景——軌與景宣稱守的，是不是真的守到；開發在遊戲那一側看到的二十幾件事哪幾件屬實**（工具批，只該動 `scripts/sb/tracks/sandtable.py`〔新〕、`clarion.py`〔新〕、`scripts/webqa/` 的 `serve.py`、`driver.mjs`、`stage_lib.py`、`gate.py`、`flows/jy.mjs`〔新〕、`must_reach.txt`、`coverage.json`、`tests/web/test_webqa.py` 檔尾與三份計畫；先讀三份計畫、`tianxia/features/junyi/` 的 `actions.py`、`judge.py`、`rules.py`、`routes.py`、`bots.py`、`web/junyi.js`、`tianxia/features/companions/letters.py`、`world_now.py`〔或同名的那幾支〕、`tianxia/features/difang/actions.py` 的 `roll_week`）。親自驗："
+    "①**sandtable 的二十句、clarion 的十六句改一句會紅**是開發自己跑的。你各另挑三句它沒做的，在另一份樹（`git archive` 解到你的暫存夾）跑單軌 week7 看紅不紅、紅在哪一段（建議：`junyi` 散會時平手的判法、附議的份量上限、座次；`letters` 點將信的情誼門檻、`world_now.lend` 同一天不重記的那一句、季末點名取前三的排序）。看不出來的那一句就是軌的洞，寫清楚是哪一格沒讀回。"
+    "②**替身模型**：sandtable 包一層 `from_config` 只認 `junyi.judge` 的 Reply、答之前把 messages 整份印出來——輸出裡有沒有任何一處把替身說成不是真模型的字會流到玩家看得到的回應裡（只該在軌的輸出）；模型網址真的沒有連出去（127.0.0.1:9）；`topup` 的 `KEY_FILE` 在 `__init__` 指走、run 收尾放回——三個行程（整段、前半、後半）都指走了嗎。"
+    "③**jy 回合的 20 景抽十景對畫面**（自己跑一次 `--rounds jy` A 對 A，約 5 分鐘，`--keep` 看圖）：議帖、告假、圍桌、擺兵符、只說一句、附議、無異議、議事錄四種、見聞兩種、決戰將令——每一景拍之前讀回了什麼、沒成是記一行不拍嗎；375 寬有沒有疊字（開發說議事錄的「定策」朱印蓋到桌上地圖的地名，確認並截那一張圖的路徑）；`REGISTER_LIMIT` 的原值在 finally 放回了嗎；jy 自己寫的快轉不按 `cancel_battle`——回合最後有沒有留下沒結的決戰影響不到別的回合（每一回合自己的伺服器與資料庫嗎）。"
+    "④**兩道探針**：`JY_SERVER_PROBE`、`JY_PAGE_PROBE` 各問什麼、什麼情形記 `FLOW junyi-off`／`FLOW junyi-on`、gate 怎麼把它變成 exit 2；Joy 之後把 `junyi.enabled` 關掉或改名時，別的十一回合會紅還是照綠（讀 `serve.py` 的 getattr／hasattr 守與探針的條件）。"
+    "⑤**認了的代價**：別的十一回合不再拍帶著軍議的眼下卡、點將信與它擠掉求援之後的信件順序、江湖史議事兩行、決戰裡軍議定的將令與職位、`main.junyi` 與 `junyi:*` 選項——jy 回合與 sandtable、clarion 各補回哪幾樣、**哪幾樣現在三邊都沒有**（列出來；點將信的畫面 `jy_call_letter` 開發沒做成，寫明要擺出來得湊哪幾個條件）。"
+    "⑥**遊戲那一側的事逐件確認**（屬實／不屬實／只在某條件下，各附程式的檔與行）：(a) 一次補算同時跨過散會與大事，整場會白做（有人赴會、有附議，`decided` 卻是空的）；(b) 戰策遲到：快轉跨過散會與決戰時刻，`plans` 是空的，議事錄卻照樣寫「頭一道將令就是…」「點你為軍師」，職位生效、戰策沒進那一場；(c) 管理者取消時刻表決戰之後那一邊的卡停在「決議」、同一邊的下一場露不出來（真的季裡除了管理者取消，還有沒有別的路會讓一件大事不進 `timeline`）；(d) 只有官軍開會的那一場相剋輸了，份量加在沒開會的那一邊；(e) 沒人赴會的那一邊照史書，蓋掉先前勸出來的心意；(f) 獻策被判成「都不是」就用掉唯一一次開口、沒有提示；(g) `/api/do/junyi_speak` 開關關著回 200 而不是 404（手冊 H 波：包的路由第一行要有開關的 gate、關著回 404——這一條算不算違反，`tests/core/test_shell_stays_thin.py` 為什麼沒擋）；(h) 決戰卡上沒有畫 `PLAN_NOTE`（`web/battle.js` 的 `bpPanelHtml`）；(i) 潁川那一場大事在開季之前，什麼都沒留下；(j) 點將信被擠出 `letters_keep` 之後窗口內重寄；(k) 點將信的種類是求援卻沒有委託、婉拒回「沒有這封信」；(l) 點將信的 `about` 是英文 id、會進模型的提示；(m) `lend` 沒有時間窗；(n) 書信重寫的 persona 只取前 200 字、處境被切掉；(o) 季末點名不分陣營；(p) season21 開季就開的長社在第一個玩家選完三選一以前就自己收場。"
+    "⑦最後給一張表：軍議、點將信、天下此刻、論功點名、跟著戰線五樣，各自現在由哪一條軌的哪一段、哪一回合的哪一景守，還沒有人守的最要緊三件。"
+))
+
+AY_MONEY_LENS = dict(key="money", text=(
+    "**第 306、308 批：儲值第二批（退款扣回、管理者看單、補入帳）有軌有景——絕不連外、不碰真金鑰；錢的讀回是不是真的讀到帳上；開發看到的錢的怪事哪幾件屬實**（工具批，只該動 `scripts/sb/tracks/strongbox.py`、`scripts/webqa/` 的 `flows/extra.mjs`、`x.mjs`、`zm.mjs`、`yw.mjs`、`driver.mjs`、`serve.py`、`compare.py`、`gate.py`、`must_reach.txt`、`tests/web/test_webqa.py` 與兩份計畫；先讀計畫、`tianxia/features/topup/` 的 `routes.py`、`rules.py`、`store.py`、`keys.py`、`xsolla.py`、`web/topup.js` 的管理頁那一段、`tianxia/core/wallet.py`）。親自驗："
+    "①**不連外、不碰真金鑰**：`strongbox.py` 新加的 takeback、desk、mend 三段與 half 多開的那一張——每一個行程（整段、前半、後半、selftest 的 mutant）在第一個請求之前就把 `keys.KEY_FILE` 指離真檔了嗎；`wired(sandbox=False)` 那一段開的是「正式單」——這時換 token 的呼叫（`xsolla._post_json`）是不是照樣換成假的、有沒有任何一條路在 sandbox 關著時打到正式的網址；`serve.py` 新的 `_topup_there`：包在而 import 不到就 exit 3——這一句之前有沒有先讀到金鑰；extra 回合新三景（`tu_ad_list`、`tu_ad_need_note`、`tu_ad_credited`）只打 `POST /api/admin/topup` 與 `/api/do/topup_credit` 嗎（看 driver 的 log，`xsolla blocked` 那一行兩邊都在）。自己跑一次 `strongbox` 單軌 season21 與 extra 回合 `--only accounts,topup`（或開發用的那一組，看 `gate.py -h`），確認沒有任何對外連線的跡象。"
+    "②**錢的讀回**：退款扣回（`REFUND_TAKEN`）、花掉一半（`REFUND_SHORT`，餘額 0、沒有負的）、加贈兩種幣別各扣各的、重送不再扣（比的是那張單帳上全部的列數）、看單（單號、順序、`credited`、`owner`）、補入帳七種回法——每一格讀的是帳本（`mall_ledger`）還是只讀回應的字；軌自己下 SQL 查帳本那幾處寫死了哪些欄名（Joy 改表時會倒還是會靜靜對不上）；`pack_want(單號)` 從單上的 coins、bonus、bonus_coin 算——面額表再改一次這幾段還對嗎。"
+    "③**直接寫小檔擺的兩張單（X、Y，押匯生）**：「帳號還沒有角色就收到付款通知」這個局面真的玩家到得了嗎（註冊了帳號、沒建角色就開單——開單那一步回 409，所以真人到不了？那 X、Y 守的是哪一條真的路：管理者補入帳對沒有角色的帳號、還是 Xsolla 那邊重送舊通知）；到不了的話這兩段算不算「拍到玩家實際上到不了的局面」，寫明。"
+    "④**mutation**：開發做了十四句，⑥、⑪ 兩句不 raise、只在輸出裡看得出來（看單對一般帳號回 200、儲值關著回 200）。這兩格值不值得改成讀回 raise（輸出不同在 compare 會紅、在 selftest 的「改一個字」不算）；你另挑兩句它沒做的（例：`admin_credit` 對 `refunded` 以外的狀態的判法、看單的排序欄）在另一份樹跑單軌 season21。"
+    "⑤**走查的小件**：`x_xp_gain`（只在那一景把 reduced-motion 切成 no-preference、拿掉存取子、拍完放回——放回是在 finally 嗎、之後的 load() 探針還在問嗎；x 是最後一個 flow 嗎）；`zm` 的 `REGISTER_LIMIT` 放回並讀回；`compare.py` 的 `flow_missed`（新收兩種行，只進報告、不進結束碼——PM 整套走查那一趟浮上來的行在 `C:\\Ray\\aq_pm\\walkAY1\\out\\report.txt`，逐行看是真的沒走到還是好的走法上多記的）；`mate_closed` 的守現在認得註解（`_strip_js_comments` 不認正規表示式字面值與樣板字串——`main.mjs` 現在有沒有會讓它誤判的寫法）。"
+    "⑥**遊戲那一側的事逐件確認**（屬實／不屬實／只在某條件下，各附程式的檔與行）：(a) 先收到付款通知、當時沒有角色的單，補入帳成功之後單上的 message 還是「帳號沒有角色，元寶還沒入」、`updated_at` 沒變、管理者寫的原因寫不上（`store.mark`）；(b) 「早就入過帳了（N 元寶）」的數字只算本體、不含加贈；(c) failed 的單管理者填了原因就補得進去、原本的失敗原因被蓋掉；(d) 帳本那一列 admin 欄是空的；(e) 補入帳的單 `trade_no`、`pay_type` 一直是 null；(f) `partial_refund` 程式不認得、回 204 不做事，金額只退一半的 `refund` 整張扣回；(g) 花掉的元寶只扣到 0、不記欠；(h) 退款通知比付款通知早到的單之後照樣入帳；(i) 看單一次最多 50 張、沒有翻頁；(j) 補入帳回的 message 是 HTML；(k) 「先填原因」頁面與伺服器各有一句；(l) `dry_run` 的退款通知退得了正式單（開發說走得到、沒排——你讀程式確認這條路存不存在，**不要對任何真的網址試**）。"
+))
+
+AY_HARNESS_LENS = dict(key="harness", text=(
+    "**第 309 批：比對工具自己——selftest 把「改一句當掉」分成「軌自己擋下（算抓到）」與「別處當掉（不算）」，會不會把真的沒抓到判成抓到；facade、drape 新加的檢查會不會在好的樹上誤擋**（工具批，只該動 `scripts/sb/harness.py`、`scripts/sb/tracks/facade.py`、`drape.py`、新檔 `tests/core/test_same_behavior_selftest.py` 與計畫第 309 批；先讀計畫、`harness.py` 的 `MUT_CRASH`、`_child`、`_mut_key`、`kind_of_crash`、`selftest`、`_selftest_cache`）。背景：手冊 AX 第 5 條原本寫「登記的改一句必須全程跑得完」，PM 這一波放寬成「撞上軌自己的 raise（最後一個框在 `scripts/sb/`、堆疊上沒有遊戲的框）算抓到；別處當掉不算」。親自驗："
+    "①**判錯的方向只准往嚴**：`kind_of_crash` 判成「軌自己擋下」要四件事都成立（找得到例外那一行與型別、最後一個框在 `scripts/sb/`、堆疊上沒有遊戲的框、…照程式列）。造五種當法各跑一次真的 selftest（在另一份樹改登記的那一句；只帶一兩軌、一種設定）：(a) 軌的 `expect` raise；(b) 軌自己讀回應時 `KeyError`／`IndexError`（回應少了一格——這算「讀不下去」、算抓到：合理嗎，Joy 改了回應的形狀時這會不會讓一個其實沒人讀回的格看起來被守住）；(c) 遊戲程式裡 raise、經 TestClient 丟出來（堆疊上有遊戲的框，最後一個框在哪）；(d) mutant 的語法錯；(e) 子行程被殺、沒有 Traceback。每一種印的列尾、總結那一行、結束碼。再加一種刁鑽的：**例外在執行緒裡**（`Exception in thread` 那一塊被排掉之後還剩什麼）與**連鎖例外**（`During handling of the above exception`、`The above exception was the direct cause`——取最後一段對嗎）。"
+    "②**現在 96 條軌登記的改一句，有幾條是「當掉・軌自己擋下」才算過的**：不用全跑——讀 PM 的 `C:\\Ray\\aq_pm\\sbAY1\\sb.txt`（九條都是「抓得到」、沒有靠擋下的）與第 295 批的紀錄（yiwen 換回舊句會倒在 trail 的 expect）；另挑五條讀回多的軌（`yiwen`、`battle`、`sandtable`、`clarion`、`strongbox`）跑 `selftest --tracks <五條> --profiles week7`（或各自登記的設定），看總結那一行。"
+    "③**`--cache` 與閘門**：`_selftest_cache` 碰到當掉的軌第 3、4 步不跑、算沒過——`wave_gate.py` 有沒有哪一處讀 selftest 的輸出、因為列的格式變了而讀錯（`git grep -n \"抓得到\\|抓不到\\|改一個字\" -- docs/superpowers/pm-workflows scripts tests`）；`covers_measure.py verify` 讀的是 compare 的列，開發記的「head 子行程當掉時 verify 拿不到任何一列、判成挑到的一軌都沒紅」確認屬實，並說閘門那一側現在看到的是紅還是綠（紅就只是訊息難讀）。"
+    "④**facade、drape 的新檢查在好的樹上**：`missing_once`、`order_problems`、`unloaded`、`undeclared`、`web_top`——在 `wave/AY` 的 head 三種設定都過（PM 跑過）；**Joy 下一次加新包時**會怎樣：照開發的 --new (a)(b)、N1、N2 四種再想兩種它沒試的（新包只有 js 沒有 css；新包的 css 連了兩次；`index.html` 的 link 順序 Joy 手動調過；`web/` 底下放了一支不屬於任何包的工具檔如 `sw.js` 那一類）——各在另一份樹跑 `compare --tracks facade,drape --profiles week7 --no-bots`（有新包的帶 `--new`）。子行程倒掉時 compare 一列都不印：那一刻閘門的輸出夠不夠讓人看懂是哪一支 css 沒連（把那一段輸出貼出來）。"
+    "⑤**新測試檔**的十一條有沒有哪一條其實不會紅（把 `kind_of_crash` 的一個分支改壞、`missing_once` 改成永遠回空，各跑一次）。"
+    "⑥**沒動的同類**：`scripts/sb/tracks/explore.py` 的 explore-selftest 改一句當掉照舊整個倒、兩個 selftest 印的列不一樣；子行程沒有逾時；`same_behavior.py` 的用法說明把 `--covers`、`--crossover` 寫在 selftest 那一行底下——各確認一次，排下一批的先後（哪一件最容易在 Joy 合東西之後咬到 PM）。"
+))
+
+for _lens in (AY_QUIET_LENS, AY_JUNYI_LENS, AY_MONEY_LENS, AY_HARNESS_LENS):
+    _lens["text"] += AY_PM_NOTE
+WAVES["AY"]["extra_lenses"] += [AY_QUIET_LENS, AY_JUNYI_LENS, AY_MONEY_LENS, AY_HARNESS_LENS]
+# ── AY 波的審查鏡頭到這裡 ──
+
+
 def leftovers_for(path):
     """上一波每一批回報的 leftovers，有寫到批號的歸給那一批（一句可以歸給好幾批）。"""
     out = {}
