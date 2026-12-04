@@ -109,6 +109,15 @@ def check_chapter(c: Content, need, line) -> None:
          f"{lw}：最後一段要是 {chapters.WAIT}（task {chapters.TASK}）")
     need(all(st.id != chapters.WAIT for st in line.stages[:-1]), f"{lw}：{chapters.WAIT} 只能是最後一段")
     need(line.ending(chapters.MISSED) is not None, f"{lw}：要有 {chapters.MISSED} 結局（大事結算了還沒做成）")
+    # 章回抉擇改版（Joy 2026-12-04）：點的職位是決戰認得的、全服那一行同一件大事只寫一份、此役卡的句子不是空的
+    for mark, role in spec.role_marks.items():
+        need(role in c.config.battle.roles, f"{lw}：role_marks「{mark}」的職位 {role} 不是決戰的職位（{'、'.join(c.config.battle.roles)}）")
+    if spec.aftermath is not None:
+        others = [d.id for d in chapters.lines(c) if d.id != line.id and d.chapter.beat == spec.beat and d.chapter.aftermath is not None]
+        need(not others, f"{lw}：{spec.beat} 的全服那一行已經寫在 {'、'.join(others)}，一件大事只寫一份")
+        need(len(set(spec.aftermath.flags)) == 3, f"{lw}：aftermath 的三個旗標要不一樣")
+    for row in spec.because + spec.teaser:
+        need(bool(row.text.strip()), f"{lw}：此役卡有一句是空的")
 
 
 def check_story_place(c: Content, need, where: str, place) -> None:

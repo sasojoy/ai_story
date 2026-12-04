@@ -450,4 +450,5 @@ def chapter_tick(state: GameState, content: Content, world: WorldStateStore | No
     for line in chapters.lines(content, p.faction):
         if chapters._ready(state, content, line):  # noqa: SLF001  # 開的那一下不另寫一行、不跳卡：江湖頁最上面的章回卡換成這一回
             start(state, content, line, custom=False, card=False)
+    chapters.council_marks(state, content)  # 章回抉擇改版：在這一回接的軍議上開過口，記成這一回的記號
     return msgs

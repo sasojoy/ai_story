@@ -44,3 +44,16 @@
 .now .now-story-go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin-top: 12px; font-family: var(--serif); letter-spacing: .12em; }
 .story-card .story-later { min-height: 44px; margin-top: .3em; border-color: transparent; background: none; color: var(--ink-2); }
 .story-card.dun .story-later { color: #b9ad97; }
+
+/* 章回的此役（章回抉擇改版，Joy 2026-12-04）：結局段落上面那一塊，大事與結果（朱印）、全服一起寫的那一行、因為你；底下一格還沒完 */
+.story-battle { margin: .2em 0 .8em; }
+.story-battle .sb-beat { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 .3em; font-family: var(--kai, var(--serif)); font-size: 1.25em; }
+.story-battle .sb-seal { border: 2px solid var(--accent); color: var(--accent); border-radius: 4px; padding: 0 6px; font-size: .68em; transform: rotate(-4deg); }
+.story-battle .sb-after { margin: 0 0 .6em; font-family: var(--kai, var(--serif)); }
+.sb-box { background: var(--card-2); border-radius: 10px; padding: 8px 12px; margin: .5em 0; }
+.sb-box .sb-lab { margin: 0 0 2px; font-family: var(--kai, var(--serif)); font-weight: 700; font-size: .9em; color: var(--accent); }
+.sb-box ul { margin: 0; padding-left: 1.1em; }
+.sb-box li { margin: 2px 0; }
+.sb-box li::marker { color: var(--gold); }
+.sb-next { font-size: .95em; }
+.options .btn .opt-note.ev-stakes { color: var(--ink-2); }

@@ -29,13 +29,18 @@ def eff(text: str, story: dict | None = None, **extra) -> dict:
     return out
 
 
-def choice(text: str, effect: dict, *, check: tuple[str, int] | None = None, fail: dict | None = None,
-           combat: str | None = None, condition: dict | None = None) -> dict:
+def choice(text: str, effect: dict, *, check: tuple | None = None, fail: dict | None = None,
+           combat: str | None = None, condition: dict | None = None, stakes: str = "") -> dict:
+    """stakes 是鈕底下那一行「牽動：…」（只寫牽動誰，不寫結果；章回抉擇改版）。"""
     out = {"text": text}
+    if stakes:
+        out["stakes"] = stakes
     if condition:
         out["condition"] = condition
-    if check:
-        out["check"] = {"stat": check[0], "difficulty": check[1]}
+    if check:  # （屬性, 難度數字）或（屬性, 獎勵等級的難度名 "normal"/"easy"…[, shift]）
+        out["check"] = {"stat": check[0], "difficulty": check[1]} if isinstance(check[1], int) else {"stat": check[0], "grade": check[1]}
+        if len(check) > 2:
+            out["check"]["shift"] = check[2]
     if combat:
         out["combat"] = combat
     out["effect"] = effect

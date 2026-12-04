@@ -2306,6 +2306,8 @@ class WorldState(BaseModel):
     chapter_done: dict[str, int] = Field(default_factory=dict, json_schema_extra=QUIET)
     # 大事點名（chapters.credit；Config.figure_life.beat_names）：大事 id → 「陣營|名號」→ 替那一件出的份量。公告與季末史書點名用；換季整個重來
     beat_credit: dict[str, dict[str, float]] = Field(default_factory=dict, json_schema_extra=QUIET)
+    # 全服那一行（章回抉擇改版，Joy 2026-12-04；chapters.settle_aftermath）：大事 id → 兩邊做成那一回時帶的記號合計（正的往「多」推）。換季整個重來
+    chapter_tally: dict[str, float] = Field(default_factory=dict, json_schema_extra=QUIET)
     # 軍議替大事定下的用兵（features/junyi 寫；決戰開集結時快照主將的戰策、進場時讀親點的職位）：大事 id → 陣營 → CouncilPlan。換季整個重來
     council: dict[str, dict[str, CouncilPlan]] = Field(default_factory=dict, json_schema_extra=QUIET)
     schedule: dict[str, float] = Field(default_factory=dict)  # 決戰 id 與 "finale" → 世界秒；開季時填預設、管理者可改

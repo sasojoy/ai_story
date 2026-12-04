@@ -569,3 +569,17 @@ def test_form_beat_weight_zero_keeps_the_clash_out_of_the_beat(world, content, g
         assert game.state.world.council["changshe_fire"]["guan"].move == "奇襲"  # 主將照舊照它用兵
     finally:
         content.config.junyi.form_beat_weight = 4.0
+
+
+def test_the_meeting_keeps_the_posts_the_chapter_already_gave(world, content, game):
+    """章回抉擇改版（Joy 2026-12-04）：做成那一回時主將照你做的事點過的職位，散會不蓋掉；軍議自己點的人照軍議。"""
+    from tianxia.state import CouncilPlan
+
+    _into_window(game)
+    game.choose("junyi:go")
+    actions.form(game, "zhong=wind,qi=rear,liang=wall")
+    game.state.world.council["changshe_fire"] = {"guan": CouncilPlan(roles={"別人": "str", game._mall_owner(): "agi"})}
+    game.world.save_season(game.state.world)
+    game.sync(_beat(game) - 3600.0)
+    roles = game.state.world.council["changshe_fire"]["guan"].roles
+    assert roles == {"別人": "str", game._mall_owner(): "wis"}  # 章回點的「別人」留著；軍議點了你，照軍議
