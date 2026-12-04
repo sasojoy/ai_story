@@ -110,3 +110,7 @@
 .outing-diary.fresh { animation: asc-in .6s ease-out; }
 .outing-here { margin: 4px 0 8px; font-size: 13px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 @media (prefers-reduced-motion: reduce) { .outing-card, .outing-line, .outing-now { animation: none; } }
+/* 沿路收成一行的「途」：長進那一行（經驗、熟練練到第幾成）用金色，一眼看得到這一趟長了多少（Joy 2026-12-04） */
+.outing-line.route .k { color: var(--ink-2); }
+.outing-line small.grow { color: var(--gold); }
+.outing-line small.grow b { font: 600 11px/1.5 var(--serif); margin-right: 6px; }

@@ -201,3 +201,35 @@ def test_a_long_result_is_shown_whole_and_held_long_enough_to_read():
     assert out["short"] == 5000 and out["none"] == 5000
     assert out["long"] > 5000 * 2
     assert "slice(" not in out["after"] and "……" not in out["after"]
+
+
+ROUTE_DRIVER = r"""
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const code = ["OUTING_ROUTE", "OUTING_ROUTE_GROW"].map(konst).join("\n") + fn("outingRoutine") + fn("outingRouteHtml") + fn("outingSum") + fn("outingLedgerHtml");
+const H = new Function("esc", code + "\nreturn { outingRoutine, outingRouteHtml };")(esc);
+finish({ routine: input.beats.map((b) => H.outingRoutine(b, false)), html: H.outingRouteHtml(input.beats.filter((b) => H.outingRoutine(b, false))) });
+"""
+
+ROUTE = [
+    {"kind": "material", "text": "撿到柳絲綿。", "ledger": "得：柳絲綿 ×1", "rare": False, "won": None, "stop": False, "feat": ""},
+    {"kind": "encounter", "text": "打退了。", "ledger": "得：銀兩 +2、經驗 +2（每人）、【基礎拳腳】熟練 +8（第1成 8/10）　失：氣血 -2、內傷 +2",
+     "rare": False, "won": True, "stop": False, "feat": ""},
+    {"kind": "material", "text": "撿到柳絲綿。", "ledger": "得：柳絲綿 ×2", "rare": False, "won": None, "stop": False, "feat": ""},
+    {"kind": "encounter", "text": "又打退了。", "ledger": "得：經驗 +2（每人）、【基礎拳腳】熟練 +5（第2成 3/20）　失：氣血 -3",
+     "rare": False, "won": True, "stop": False, "feat": ""},
+    {"kind": "material", "text": "撿到玄鋼骨。", "ledger": "得：玄鋼骨 ×1", "rare": True, "won": None, "stop": False, "feat": ""},
+    {"kind": "event", "text": "碰上一樁事。", "ledger": "", "rare": False, "won": None, "stop": True, "feat": ""},
+    {"kind": "encounter", "text": "以弱勝強。", "ledger": "", "rare": False, "won": True, "stop": False, "feat": "潰營悍卒"},
+]
+
+
+def test_plain_segments_fold_into_one_line_that_shows_the_growth():
+    """Joy 2026-12-04「探索的核心應該是人物的成長」：撿一般的料、輕鬆打贏收成一行「途」，寫出一共撿了什麼、長進多少（熟練寫到第幾成）；
+    稀有的料、要選的事、以弱勝強照舊自己一行。"""
+    got = webharness.run(ROUTE_DRIVER, {"beats": ROUTE})
+    assert got["routine"] == [True, True, True, True, False, False, False]
+    html = got["html"]
+    assert "沿路撿料 2 回、打發攔路的 2 撥。" in html
+    assert '<small class="up">得：柳絲綿 ×3、銀兩 +2</small>' in html
+    assert '<small class="down">失：氣血 -5、內傷 +2</small>' in html
+    assert "<b>長進</b>經驗 +4・基礎拳腳練到第 2 成" in html
