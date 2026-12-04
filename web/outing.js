@@ -240,11 +240,19 @@
     return row;
   }
 
+  // 停在結識場面上：那個人的像、身分與一句「他是誰」（伺服器的 trip.face；不是結識場面沒有這個鍵）
+  function outingFaceHtml(m) {
+    const f = m.outing && m.outing.trip && m.outing.trip.face;
+    if (!f) return "";
+    const pic = f.src ? `<i class="pic" style="background-image:url('${esc(f.src)}')"></i>` : `<em>${esc((f.name || "").slice(0, 1))}</em>`; // 半身：立繪是全身，放大取上半
+    return `<div class="outing-face">${pic}<span><b>${esc(f.name)}</b>${f.role ? `<small>${esc(f.role)}</small>` : ""}${f.who ? `<i>${esc(f.who)}</i>` : ""}</span></div>`;
+  }
+
   // 停下來要選的事：江湖頁場景卡上的那段話（伺服器的 m.scene）＋選項，畫在走一趟這張卡上
   function outingChoiceHtml(m, answering) {
     const label = (o) => (typeof optLabelHtml === "function" ? optLabelHtml(o) : `<span>${esc(o.label)}</span>`);
     const opts = (m.options || []).filter((o) => o.id !== "act:on_road");
-    return `<div class="outing-choice">${m.scene ? `<div class="outing-ev">${m.scene}</div>` : `<p>${OUTING_WAIT}</p>`}
+    return `<div class="outing-choice">${outingFaceHtml(m)}${m.scene ? `<div class="outing-ev">${m.scene}</div>` : `<p>${OUTING_WAIT}</p>`}
       <div class="options">${opts.map((o, i) => answering && o.id === FREE_TEXT_OPTION && o.enabled ? `
         <form class="free answer" id="outing-answer"><input class="input" name="text" maxlength="20" placeholder="${esc(o.label)}（20字內）" aria-label="${esc(o.label)}"><button class="btn primary small" type="submit">說出口</button></form>` : `<button class="btn" data-act="outing-choose" data-id="${esc(o.id)}" ${o.enabled ? "" : "disabled"}><span class="k">${i + 1}</span>${label(o)}</button>`).join("")}</div></div>`;
   }
@@ -471,10 +479,59 @@
     return ledger.split("　").map((part) => `<small class="${part.startsWith("失：") ? "down" : "up"}">${esc(part)}</small>`).join("");
   }
 
+  // 沒得選、也沒出事的那一段（撿一般的料、輕鬆打贏或纏鬥一陣沒分勝負）：沿路連著的幾段收成一行「途」，
+  // 那一行寫這幾段一共撿了什麼、長進了多少（Joy 2026-12-04「探索的核心應該是人物的成長」：一段一句撿柳絲綿會膩，看得到自己在長才有勁）
+  function outingRoutine(b, lost) {
+    if (lost || b.stop || b.rare || b.feat) return false;
+    return b.kind === "material" || (b.kind === "encounter" && b.won !== null && b.won !== undefined);
+  }
+  const OUTING_ROUTE = "途";
+  const OUTING_ROUTE_GROW = "長進";
+  // 一行「途」的字：「沿路撿料 2 回、打發攔路的 1 撥。」底下一行得失、一行長進（經驗、心得、武學熟練，熟練寫到第幾成）
+  function outingRouteHtml(beats) {
+    const m = beats.filter((b) => b.kind === "material").length;
+    const w = beats.filter((b) => b.kind === "encounter" && b.won).length;
+    const d = beats.filter((b) => b.kind === "encounter" && !b.won).length;
+    const said = [m ? `撿料 ${m} 回` : "", w ? `打發攔路的 ${w} 撥` : "", d ? `跟人纏鬥 ${d} 回，沒分勝負` : ""].filter(Boolean);
+    const grow = /^(經驗|心得|【.*】熟練)/;
+    const stage = {}; // 熟練後面那段「（第3成 16/30）」：留最後一次的成數
+    const all = [];
+    for (const b of beats) {
+      for (const part of (b.ledger || "").split("　")) {
+        if (!part.startsWith("得：") && !part.startsWith("失：")) continue;
+        for (const g of part.slice(2).split("、")) {
+          if (!g) continue;
+          const st = /^(【.*】熟練).*（(第\d+成)/.exec(g);
+          if (st) stage[st[1]] = st[2];
+          all.push({ g, rare: false, lose: part.startsWith("失：") });
+        }
+      }
+    }
+    const sum = outingSum(all).filter((x) => !/[+-]0$/.test(x.g));
+    const lose = new Set(all.filter((x) => x.lose).map((x) => x.g.replace(/（.*）$/, "").replace(/\s*[×+-]\s*\d+$/, "")));
+    const gains = sum.filter((x) => !grow.test(x.name) && !lose.has(x.name)).map((x) => x.g);
+    const losses = sum.filter((x) => lose.has(x.name)).map((x) => x.g);
+    const ups = sum.filter((x) => grow.test(x.name) && x.n > 0).map((x) => stage[x.name]
+      ? `${x.name.replace(/^【(.*)】熟練$/, "$1")}練到${stage[x.name].replace(/^第(\d+)成$/, "第 $1 成")}` : x.g);
+    const ledger = [gains.length ? `得：${gains.join("、")}` : "", losses.length ? `失：${losses.join("、")}` : ""].filter(Boolean).join("　");
+    return `<span class="k">${OUTING_ROUTE}</span><span>沿路${said.join("、")}。${ledger ? outingLedgerHtml(ledger) : ""}${
+      ups.length ? `<small class="grow"><b>${OUTING_ROUTE_GROW}</b>${esc(ups.join("・"))}</small>` : ""}</span>`;
+  }
+
   function outingLine(b, lost) {
     const box = document.getElementById("outing-pop");
     if (!box) return;
     const log = box.querySelector(".outing-log");
+    if (outingRoutine(b, lost)) {
+      // 接在上一行「途」後面（中間沒有別的行）：併進去重寫；不然開新的一行
+      const last = log.lastElementChild;
+      if (OW.route && last === OW.route.row) OW.route.beats.push(b);
+      else { const row = document.createElement("p"); row.className = "outing-line route"; log.appendChild(row); OW.route = { row, beats: [b] }; }
+      OW.route.row.innerHTML = outingRouteHtml(OW.route.beats);
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    OW.route = null;
     const row = document.createElement("p");
     const trip = outingTrip();
     row.className = `outing-line${b.rare ? " rare" : ""}${lost ? " bad" : ""}${b.kind === "trace" ? " trace" : ""}`;
@@ -511,6 +568,7 @@
 
   function outingBeatTasks(b, lost) {
     const H = OW.hero;
+    if (outingRoutine(b, lost)) return outingQuickTasks(b);
     if (b.kind === "material") {
       const g = { kind: "glint", x: OUTING_W + 20, rare: b.rare };
       return [outingCall(() => OW.props.push(g)), outingRun(g, 50), outingPose("crouch", 0.45),
@@ -546,6 +604,22 @@
     return [outingRun(null, 1.3), outingCall(() => { H.bubble = mark; }), { dur: 0.6 },
       ...(b.kind === "insight" && !b.stop ? [outingPose("sit", 0.4), { dur: 1.2, start() { H.pose = "sit"; H.k = 1; H.glow = 1; H.gold = b.rare; }, end() { H.glow = 0; } }] : []),
       outingCall(() => { if (!b.stop) H.bubble = ""; })];
+  }
+
+  // 沒得選的那一段演短的（一段一秒上下）：撿料蹲一下就走、打贏一刀兩個都倒、纏鬥一招對手退走；整趟的時間留給要選的事
+  function outingQuickTasks(b) {
+    if (b.kind === "material") {
+      const g = { kind: "glint", x: OUTING_W + 20, rare: false };
+      return [outingCall(() => OW.props.push(g)), outingRun(g, 50), outingPose("crouch", 0.25),
+        outingCall(() => { g.taken = true; outingBurst(OUTING_HX + 50, OUTING_GY - 6, 10, "#fff8e6", 110); })];
+    }
+    const look = b.foe || "";
+    const foes = (look === "beast" ? [0] : [0, 1]).map((i) => ({ kind: "foe", look, x: OUTING_W + 40 + i * 80, flash: 0, fall: 0, fade: 0, dying: false, atk: 0 }));
+    const out = [outingCall(() => OW.props.push(...foes)), outingRun(foes[0], 150), outingPose("slash", 0.35),
+      outingCall(() => foes.forEach((f) => { f.flash = 1; outingBurst(f.x, OUTING_GY - 100, 8, "#8a6a48", 140); if (b.won) f.dying = true; }))];
+    out.push(b.won ? { dur: 0.4 } : { dur: 0.4, update(t, d) { foes.forEach((f) => { f.x += 300 * d; }); } },
+      outingCall(() => { OW.props = OW.props.filter((p) => !foes.includes(p)); OW.hero.pose = "idle"; }));
+    return out;
   }
 
   function outingFrame(now) {

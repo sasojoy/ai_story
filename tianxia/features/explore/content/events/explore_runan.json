@@ -1487,6 +1487,7 @@
         },
         "effect": {
           "text": "你來回背了好幾趟，雙腿像灌了鉛。汝南城外的鄉亭收留了他們。",
+          "marks": {"runan_wilds:安置": 1},
           "stats": {
             "good": 2
           },
@@ -1534,6 +1535,7 @@
         "combat": "louluo",
         "effect": {
           "text": "你在河灣追上了那夥嘍囉，把搶走的牛趕了回來。村人哭著向你叩頭。",
+          "marks": {"runan_wilds:奪牛": 1},
           "stats": {
             "good": 2,
             "fame": 1
@@ -1563,6 +1565,7 @@
         },
         "effect": {
           "text": "你在河灣追上那夥人，報出自己的來歷，罵他們壞了大賢良師的規矩。為首的低著頭把牛趕了回來。",
+          "marks": {"runan_wilds:奪牛": 1},
           "stats": {
             "good": 2,
             "fame": 1
@@ -1880,6 +1883,7 @@
         },
         "effect": {
           "text": "你摸進營裡，數清了糧倉和馬廄的位置，天亮前翻了出來，把這些畫在一塊木片上交給了官軍的斥候。",
+          "marks": {"huangjin_camp:探營": 1},
           "stats": {
             "fame": 1
           },
@@ -1930,6 +1934,7 @@
         "combat": "shuikou",
         "effect": {
           "text": "你砍翻了守門的兵卒，營裡大亂，你趁亂撤走。黃巾連夜加固了營門，好幾天不敢出營劫掠。",
+          "marks": {"huangjin_camp:破柵": 1},
           "stats": {
             "fame": 2
           },
