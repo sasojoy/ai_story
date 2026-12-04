@@ -60,13 +60,18 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* 整頁不准橫向撐寬（Joy 2026-12-03「太極爐轉的時候畫面會被縮放」）：有東西凸出右邊，手機就把整頁縮小、而且縮不回來。
+   用 clip 不用 hidden：不會變成捲動容器，sticky 照常黏。舊的 iOS（15 以前）不認 clip，凸出的源頭也要各自修掉 */
+html, body { overflow-x: clip; }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font: 15px/1.65 var(--sans);
   -webkit-tap-highlight-color: transparent;
 }
-button, input, select { font: inherit; color: inherit; }
-input, select { font-size: 16px; } /* 低於 16px 的話 iOS Safari 一聚焦就放大整頁 */
+button, input, select, textarea { font: inherit; color: inherit; }
+/* 打字的框字級不能低於 16px：低於 16px 的話 iOS Safari 一聚焦就放大整頁，打完不會自己縮回來（Joy 2026-12-03 寫信）。
+   textarea 以前漏了，瀏覽器預設 13px 左右；tests/web/test_no_zoom.py 掃各包的 css */
+input, select, textarea { font-size: 16px; }
 h1, h2, h3, h4 { font-family: var(--serif); line-height: 1.35; margin: 0.4em 0; }
 p { margin: 0.45em 0; }
 a { color: var(--accent); }
@@ -926,7 +931,7 @@ details.fold > .fold-body { border: 1px solid var(--line); border-top: 0; border
 .gear .gear-bind { margin: 2px 0 8px; display: flex; flex-direction: column; gap: 4px; }
 .gear .gear-bind small { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
 .gear .gear-bind .row { display: flex; gap: 6px; align-items: center; }
-.gear .gear-bind select { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+.gear .gear-bind select { flex: 1 1 auto; min-width: 0; font-size: 16px; }
 .gear .gear-bind .row button { flex: 0 0 auto; white-space: nowrap; }
 .gear p { margin: 4px 2px; }
 /* FB-138：身上什麼裝備都沒有時的精簡一塊——每欄一行（欄名＋空著的那一句＋哪裡買得到），自己折行 */
@@ -1809,7 +1814,7 @@ ul.board-book { list-style: none; margin: 0; padding: 0; }
 .vn-menu .options .btn[data-id="talk:leave"] { background: transparent; border: none; color: #e9dcc4; text-align: right; font-size: 13px; min-height: 34px; }
 .vn-menu .options .btn[data-id="talk:say"] { border-style: dashed; background: rgba(251, 246, 236, 0.8); }
 .vn-menu .free.answer { display: flex; gap: 6px; }
-.vn-menu .free.answer .input { flex: 1; min-width: 0; font: 14px var(--kai); }
+.vn-menu .free.answer .input { flex: 1; min-width: 0; font: 16px var(--kai); }
 /* 往來紀錄 */
 .vn-layer.log { background: #1d1812; }
 .tl-sheet { position: absolute; left: 10px; right: 10px; top: calc(24px + var(--top)); bottom: calc(16px + var(--bottom)); border-radius: 6px; background: #f8f2e6; border: 2px solid #2a231b;

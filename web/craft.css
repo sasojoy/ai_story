@@ -220,10 +220,12 @@ svg.fig .blade.bow { stroke-width: 3; }
 .fire.small svg { height: 14px; }
 .mc-verdict .fire { display: flex; flex-wrap: wrap; }
 /* 出爐的排場：爐火一閃、卡翻面、品相印最後蓋上；珍以上多一道光（一秒半，不擋操作） */
+/* 卡翻面不加透視（perspective）：透視會讓卡往前倒的那一下比手機還寬，整頁被縮小（Joy 2026-12-03「太極爐轉的時候畫面會被縮放」；
+   10/22 修掉了外框從六成大小彈出，這一段當時沒拿掉）。tests/web/test_no_page_zoom.py 守 */
 .ins-card.reveal { animation: ic-flip 0.9s ease-out both; transform-origin: 50% 0; }
 .ins-card.reveal .look { animation: ic-stamp 0.35s 0.95s ease-out both; }
 .ins-card.reveal.rare { animation: ic-flip 0.9s ease-out both, ic-glow 1.4s 0.9s ease-out; }
-@keyframes ic-flip { 0% { opacity: 0; transform: perspective(600px) rotateX(70deg); filter: brightness(2.2); } 60% { filter: brightness(1.3); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes ic-flip { 0% { opacity: 0; transform: rotateX(70deg); filter: brightness(2.2); } 60% { filter: brightness(1.3); } 100% { opacity: 1; transform: none; filter: none; } }
 @keyframes ic-stamp { 0% { opacity: 0; transform: scale(2.4); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes ic-glow { 0% { box-shadow: 0 0 0 0 rgba(255, 200, 80, 0); } 40% { box-shadow: 0 0 22px 6px rgba(255, 200, 80, 0.55); } 100% { box-shadow: 0 0 0 0 rgba(255, 200, 80, 0); } }
 @media (prefers-reduced-motion: reduce) { .ins-card.reveal, .ins-card.reveal .look { animation: none; } }
