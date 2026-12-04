@@ -21,6 +21,54 @@ async function hold(c, sel) {
   await c.settle(500);
   return true;
 }
+// the admin page, on one of its tabs (batch 308: from admin_six to here, as it was, so topup can use it)
+const ad = async (c, tab) => { await c.load("/admin"); if (tab) await c.click(`[data-act="ad-tab"][data-tab="${tab}"]`); };
+// batch 308: the three 儲值單 scenes (tu_ad_list, tu_ad_need_note, tu_ad_credited). Each is read back first, on the page and on the
+// server; one that did not happen is a "topup: …: <scene> not shot" line and no picture. sent() lists what the fake _post_json was sent
+async function adOrders(c, sent, A, B) {
+  const miss = (why, ...names) => { for (const n of names) c.report.steps.push(`topup: ${why}: ${n} not shot`); };
+  const ALL = ["tu_ad_list", "tu_ad_need_note", "tu_ad_credited"];
+  const CREDIT = (no) => `[data-act="topup-ad-credit"][data-no="${no}"]`;
+  const has = (sel) => c.ev(`!!document.querySelector(${JSON.stringify(sel)})`);
+  const q = (s) => JSON.stringify(s);
+  const n0 = (await sent()).length;
+  await c.asPlayer("admin");
+  await ad(c);
+  let up = false;
+  for (let t = 0; t <= 5000 && !up; t += 250) { up = await c.ev(`!!S.admin`); if (!up) await c.sleep(250); }
+  if (!up) return miss("the admin page did not load", ...ALL);
+  if ((await c.click(`[data-act="ad-tab"][data-tab="mall"]`)) !== "ok") return miss("no 商城 tab on the admin page", ...ALL);
+  if ((await c.click(ACT("topup-ad-load"))) !== "ok") return miss("no 看儲值單 button", ...ALL);
+  const listed = await c.ev(`(() => { const o = S.adTopup; return Array.isArray(o) ? [o.length, document.querySelectorAll(".tpu-ad-os .tpu-ad-o").length] : null; })()`);
+  const aBare = !A || !(await has(CREDIT(A)));
+  if (listed && listed[0] === n0 && listed[1] === n0 && aBare) await c.shoot("tu_ad_list", { who: "admin" });
+  else miss(`the order list did not come as sent (${JSON.stringify(listed)} for ${n0}, the paid one bare ${aBare})`, "tu_ad_list");
+  if (!B) return miss("no cancelled order", "tu_ad_need_note", "tu_ad_credited");
+  if (!(await has(CREDIT(B)))) return miss("no 補入帳 on the cancelled order", "tu_ad_need_note", "tu_ad_credited");
+  const server = () => c.py(`out = [topup['order'](${q(B)})['state'], topup['credited'](${q(B)})]`);
+  // no reason: the page says so and asks nothing; the server is not asked
+  await c.ev(`(() => { const e = document.getElementById("ad-topup-note"); if (e) e.value = ""; return 1; })()`);
+  await c.click(CREDIT(B));
+  const page = await c.ev(`[S.adTopupOk === false && !!String(S.adTopupMsg || "").trim(), !!document.querySelector(".ask")]`);
+  const before = await server();
+  if (page && page[0] && !page[1] && before && before[0] === "failed" && before[1] === false) await c.shoot("tu_ad_need_note", { who: "admin" });
+  else {
+    miss(`no reason and the page did not stop it (${JSON.stringify(page)}, ${JSON.stringify(before)})`, "tu_ad_need_note");
+    if (page && page[1]) await c.click('.ask [data-act="ask-no"]'); // the ask came up: put it away before the next press
+  }
+  // a reason, set and pressed at once (every drawing of the admin page empties the box), then the ask, then yes
+  await c.ev(`(() => { const e = document.getElementById("ad-topup-note"); if (!e) return 0; e.value = "後台查過，這一張付了"; return 1; })()`);
+  if ((await c.click(CREDIT(B))) !== "ok") return miss("the 補入帳 button went", "tu_ad_credited");
+  let asked = false;
+  for (let t = 0; t <= 5000 && !asked; t += 250) { asked = await has(YES); if (!asked) await c.sleep(250); }
+  if (!asked || (await c.click(YES)) !== "ok") return miss("no ask after 補入帳 with a reason", "tu_ad_credited");
+  const after = await server();
+  const shown = await c.ev(`(() => { const o = (S.adTopup || []).find((x) => x.order_no === ${q(B)}); return [S.adTopupOk === true, !!(o && o.credited), !document.querySelector(${q(CREDIT(B))})]; })()`);
+  if (after && after[0] === "paid" && after[1] === true && shown && shown.every(Boolean)) await c.shoot("tu_ad_credited", { who: "admin" });
+  else miss(`the cancelled order was not credited (${JSON.stringify(after)}, ${JSON.stringify(shown)})`, "tu_ad_credited");
+  const n1 = (await sent()).length;
+  if (n1 !== n0) c.report.steps.push(`topup: the 儲值單 asked for a token (${n0} -> ${n1})`);
+}
 const visible = (c, sel) => c.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); return !!(r.width && r.height); })()`);
 
 export const flows = [
@@ -239,16 +287,113 @@ export const flows = [
     c.report.facts.look_wear = wear;
     await c.asPlayer("p1");
   }],
+  // batch 297: the 儲值 page (topup package, Joy #348 and #368). serve.py keeps every call to Xsolla in memory (a made-up token, or a
+  // failure while topup["fail"] is set) and points the key file at a made-up one; its hook signs a note and posts it to this server's
+  // own /topup/xsolla; driver.mjs fails the page's move to the pay page, so the page stays. Every step that matters is read back: when
+  // it did not happen one line is written and its scene is not shot. Three orders, all the admin's: one paid, two not paid.
+  ["topup", async (c) => {
+    const on = await c.py("out = bool(topup) and topup['on']()");
+    if (on !== true) { c.report.steps.push(`topup: no 儲值 here (${on}), nothing shot`); return; }
+    const say = (kind) => `(() => { const e = document.querySelector(".tpu-say"); return !!e && typeof TOPUP_SAY !== "undefined" && e.innerText.trim() === TOPUP_SAY[${JSON.stringify(kind)}]; })()`;
+    const until = async (expr, ms) => { for (let t = 0; t < ms; t += 500) { if (await c.ev(expr)) return true; await c.sleep(500); } return !!(await c.ev(expr)); };
+    const sheet = async () => { await c.load("/"); await c.click(ACT("mall-open")); await c.click(ACT("topup-open")); };
+    const packs = () => c.ev(`[...document.querySelectorAll('[data-act="topup-pick"]')].map((e) => e.dataset.id)`);
+    const PICK = (id) => `[data-act="topup-pick"][data-id="${id}"]`;
+    const back = async (no, kind, name) => { // the pay page sends the browser back to /?topup=<no>
+      await c.load(`/?topup=${no}`);
+      if (await until(say(kind), 20000)) await c.shoot(name, { who: "admin" });
+      else c.report.steps.push(`topup: back with ${no}, no ${kind} line: ${name} not shot`);
+    };
+    // a plain player: the packs and the 測試 note, then the one line that says only the admin can pay while it is a test
+    await c.asPlayer("p1");
+    await sheet();
+    const ids = (await packs()) || [];
+    c.report.facts.topup_packs = ids;
+    c.report.facts.topup_sandbox = await c.ev(`!!document.querySelector(".tpu-sandbox")`);
+    if (!ids.length) { c.report.steps.push("topup: no packs on 沈浪's sheet, nothing shot"); await c.asPlayer("p1"); return; }
+    await c.shoot("tu_sheet", { who: "p1" });
+    const [first, second, third] = [ids[0], ids[1] || ids[0], ids[2] || ids[0]];
+    if ((await c.step(PICK(second), "tu_ask", { who: "p1" })) === "ok") {
+      await c.click(ACT("topup-go"));
+      if (await until(`!!document.querySelector(".tpu-say.no")`, 10000)) await c.shoot("tu_blocked", { who: "p1" });
+      else c.report.steps.push("topup: 沈浪 pressed 去付款 and no line came back: tu_blocked not shot");
+    }
+    // the admin: the same sheet, then an order made and the page moved (the move fails in the browser, the 前往 line stays)
+    await c.asPlayer("admin");
+    await sheet();
+    if ((await packs() || []).length) await c.shoot("tu_sheet_admin", { who: "admin" });
+    else c.report.steps.push("topup: no packs on the admin's sheet: tu_sheet_admin not shot");
+    const sent = async () => (await c.py("out = [s['body']['settings']['external_id'] for s in topup['sent']]")) || [];
+    const before = (await sent()).length;
+    let A = null;
+    if ((await c.click(PICK(second))) === "ok" && (await c.click(ACT("topup-go"))) === "ok") {
+      const now = await sent();
+      A = now.length === before + 1 ? now[now.length - 1] : null;
+      const order = A ? await c.py(`out = topup['order'](${JSON.stringify(A)})`) : null;
+      if (order && order.state === "created" && await until(say("going"), 5000)) await c.shoot("tu_going", { who: "admin" });
+      else { c.report.steps.push(`topup: the admin's order did not come out created (${JSON.stringify(order)}): tu_going not shot`); A = order && order.state === "created" ? A : null; }
+    } else c.report.steps.push("topup: the admin could not pick and press 去付款");
+    c.report.facts.topup_order_a = !!A;
+    // back from the pay page, nothing paid yet: the waiting line, then the one after 20 tries 3 seconds apart
+    if (A) {
+      await c.load(`/?topup=${A}`);
+      if (await until(say("created"), 20000)) {
+        await c.shoot("tu_wait", { who: "admin" });
+        if (await until(say("slow"), 100000)) await c.shoot("tu_slow", { who: "admin" });
+        else c.report.steps.push("topup: no slow line in 100 seconds: tu_slow not shot");
+      } else c.report.steps.push("topup: back with the admin's order, no waiting line: tu_wait not shot");
+      // paid: a signed payment note on the public route, read back (204, the order paid, the 元寶 in the ledger)
+      const paid = await c.py(`n = topup['note'](${JSON.stringify(A)}); out = [topup['hook'](n), topup['order'](${JSON.stringify(A)})['state'], topup['credited'](${JSON.stringify(A)})]`);
+      c.report.facts.topup_paid = paid;
+      if (paid && paid[0] === 204 && paid[1] === "paid" && paid[2] === true) await back(A, "paid", "tu_paid");
+      else c.report.steps.push(`topup: the payment note did not land (${JSON.stringify(paid)}): tu_paid not shot`);
+    }
+    // an order made from node (no page to move), then cancelled by Xsolla before it was paid: 沒付成
+    const r = await c.api("admin", "/api/topup/order", { pack: first });
+    const B = r.status === 200 && r.json && r.json.order_no;
+    const cancelled = B ? await c.py(`n = topup['note'](${JSON.stringify(B)}, 'order_canceled'); out = [topup['hook'](n), topup['order'](${JSON.stringify(B)})['state']]`) : null;
+    c.report.facts.topup_cancelled = cancelled;
+    if (cancelled && cancelled[0] === 204 && cancelled[1] === "failed") await back(B, "failed", "tu_failed");
+    else c.report.steps.push(`topup: the second order was not cancelled (${r.status}, ${JSON.stringify(cancelled)}): tu_failed not shot`);
+    // the token cannot be had: the order is written 沒付成 and the page says the pay page is out of reach
+    await c.py("topup['fail'] = True; out = 1");
+    try {
+      await sheet();
+      const n0 = (await sent()).length;
+      if ((await c.click(PICK(third))) === "ok" && (await c.click(ACT("topup-go"))) === "ok" && await until(`!!document.querySelector(".tpu-say.no")`, 10000)) {
+        const now = await sent();
+        const order = now.length === n0 + 1 ? await c.py(`out = topup['order'](${JSON.stringify(now[now.length - 1])})`) : null;
+        if (order && order.state === "failed") await c.shoot("tu_no_link", { who: "admin" });
+        else c.report.steps.push(`topup: the failed token did not write the order failed (${JSON.stringify(order)}): tu_no_link not shot`);
+      } else c.report.steps.push("topup: no line after a failed token: tu_no_link not shot");
+    } finally {
+      await c.py("topup['fail'] = False; out = 1");
+    }
+    // no key file: 還沒開放. The whole server reads the key file each time, so it is pointed back whatever happens
+    await c.py("out = topup['use'](topup['missing'])");
+    try {
+      await sheet();
+      if (!((await packs()) || []).length && await c.ev(`S.mallTab === "topup" && !!S.topupData && S.topupData.ready === false`)) await c.shoot("tu_not_ready", { who: "admin" });
+      else c.report.steps.push("topup: the sheet with no key file still has packs: tu_not_ready not shot");
+    } finally {
+      await c.py("out = topup['use'](topup['real'])");
+    }
+    // batch 308 (Joy 12/02, 儲值 part two): the admin page's 儲值單 under 商城 (web/topup.js topupAdminHtml). 看儲值單 lists every order
+    // (POST /api/admin/topup), 補入帳 without a reason is stopped on the page, with one it asks once and credits B (the order Xsolla
+    // cancelled; the button stops only refunded orders). Neither route asks Xsolla: the count of what the fake was sent is the same after
+    // (n0). The admin's purse keeps B's 元寶 from here on (admin scenes after this draw it).
+    await adOrders(c, sent, A, B || null);
+    await c.asPlayer("p1");
+  }],
   ["admin_six", async (c) => {
     await c.asPlayer("admin");
-    const ad = async (tab) => { await c.load("/admin"); if (tab) await c.click(`[data-act="ad-tab"][data-tab="${tab}"]`); };
-    await ad();
+    await ad(c);
     const tabs = [...new Set(await c.ev(`[...document.querySelectorAll('[data-act="ad-tab"]')].map((b) => b.dataset.tab)`))];
     // the two that need a press held for a second
     for (const op of ["pause_clock", "resume_clock"]) {
       let found = false;
       for (const t of tabs) {
-        await ad(t);
+        await ad(c, t);
         if (await visible(c, `[data-act="ad-hold"][data-op="${op}"]`)) {
           found = await hold(c, `[data-act="ad-hold"][data-op="${op}"]`);
           if (found) await c.shoot(`ad_hold_${op}`, { who: "admin" });
@@ -259,7 +404,7 @@ export const flows = [
     }
     // fire: needs the select with an event in it
     for (const t of tabs) {
-      await ad(t);
+      await ad(c, t);
       if (await visible(c, "#ad-fire")) {
         const r = await c.click(OP("fire"));
         c.report.facts.admin_fire = r;
@@ -274,7 +419,7 @@ export const flows = [
     for (const op of ["summon", "give_opportunity", "give_fragment"]) {
       let got = "no panel";
       for (const t of tabs) {
-        await ad(t);
+        await ad(c, t);
         if (!(await visible(c, "#ad-player-form input[name=name]"))) continue;
         c.log("lookup", await c.fillAndSend("#ad-player-form input[name=name]", "沈浪"));
         await c.settle(700);

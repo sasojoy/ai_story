@@ -58,6 +58,16 @@ in the batch's plan. Then one whole walk with --write-must-reach rebuilds must_r
 diff must_reach.txt before and after: only additions, besides the ones the plan names. A NOT_ON_TABLE line goes when coverage.json lists the file.
 What the replay cannot see: its corpus is the base side's DOM, so an element only the head draws (wave AA: .sup-admin-entry) is not in it,
 and the rules written for that element are not seen there; the walk is what shows it.
+Batch 307: the jy round walks the council of war (junyi package, Joy #361 to #387, on in week7 and season21): the summons, 赴會 and 告假,
+the table with its seats, backing a colleague, laying the tokens, speaking (the dead port goes by keywords), the record after it rises.
+A council and the call letter (figure_life.world_now_call_days) come by the timetable, not by a roll, so serve.py turns both off in
+memory in every other round (a round that fast-forwards would walk into them) and leaves both as the profile has them in jy.
+driver.mjs probes it both ways, once a run, as a FLOW line (exit 2): JY_SERVER_PROBE asks the live server before the first flow,
+JY_PAGE_PROBE asks the live page at each load. Which signal is which: a copy that lacks one of ROUND_NEEDS["jy"] (older than the
+package) is SKIPPED when it is the base and round-lost (REAL) when it is the head; ROUND_NEEDS there but junyi.enabled off in that
+copy's profile (Joy turned it off, or a base from the hours the package was in but not on) is FLOW junyi-on in the jy round; another
+round that was not turned off is FLOW junyi-off. jy's fast forward never cancels a battle: a cancelled timetable battle never reaches
+the timeline, so the council stays 散會了 and the next one never comes.
 A red pixel row keeps the side-by-side and both full-size pictures (<file>__A.png, <file>__B.png) under red/ (the replay's under replay/red/);
 report.txt names them. Every noise row, walk and replay, is in summary.json noise_rows (round, file = scene__window, class, pixels, levels).
 """
@@ -77,7 +87,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 REPO = os.path.dirname(os.path.dirname(HERE))
-ROUNDS = ("main", "x", "y", "z", "v", "c", "cs", "extra", "yw", "uf")
+ROUNDS = ("main", "x", "y", "z", "v", "c", "cs", "extra", "yw", "uf", "zm", "jy")
 # Batch 256: a round that stands on a package the older commit may not have. Each (file, text) has to be in a copy for the round to walk there;
 # a side without one is not red and not the tool broken: the round is left out, summary.skipped says why (round_cannot_walk).
 ROUND_NEEDS = {
@@ -87,6 +97,19 @@ ROUND_NEEDS = {
     # batch 272: the unfolding book (Joy 2026-11-25), which serve.py leaves on only in this round, and the route that puts a dot out
     "uf": (("tianxia/features/unfold/__init__.py", "class UnfoldFeature"),
            ("tianxia/features/unfold/routes.py", '"/api/unfold/seen"')),
+    # batch 299: the four sects of #349 (zongmen package; the five small switches are on in week7 and season21): one piece of each
+    # sect's play the zm round walks, and the number it lowers in memory for the second 點化
+    "zm": (("tianxia/core/tuning/zongmen.py", "duhua_full"),
+           ("tianxia/features/zongmen/life.py", '"zongmen:share"'),
+           ("tianxia/features/zongmen/tomb.py", "def window_open"),
+           ("tianxia/features/zongmen/qingyi.py", 'KIND = "qingyi"')),
+    # batch 307: the council of war (junyi package, Joy #361 to #387): the summons, the battle it feeds, the speech route, the
+    # tokens' road and the hours the tent stands (the profile's switch is not here: Joy reordering the json would lose the round)
+    "jy": (("tianxia/features/junyi/actions.py", '"junyi:go"'),
+           ("tianxia/features/junyi/actions.py", "def battle("),
+           ("tianxia/features/junyi/routes.py", '"junyi_speak"'),
+           ("tianxia/features/junyi/rules.py", "def form_move"),
+           ("tianxia/core/tuning/junyi.py", "open_hours")),
 }
 # Batch 256: --new <pkg> with the package a round is about: that round's differences are listed (summary.new_rows), not red, except these
 ROUND_PACKAGE = {"yw": "yiwen", "uf": "unfold"}
@@ -129,7 +152,9 @@ NOT_ON_TABLE = {  # batch 110: page files no round reaches, and why; coverage.py
     "web/state.js": "top-level state only, no named function to count (every page loads it); not a package file, so a change walks every round",
     "web/tale_page.js": "its own page (/zhanji/<code>, tale_html.py), not loaded by /; no round calls its toast; not a package file, so a change walks every round",
     "web/zhuan_page.js": "its own page (zhuan_html.py), not loaded by /; no round calls its set or toast; not a package file, so a change walks every round",
-    "web/junyi.js": "the junyi package is off in every profile (Joy 2026-12-01, sample meeting only): no round has a meeting to draw; rebuild coverage when a profile turns it on",
+    # web/junyi.js left on 2026-12-02 (wave AX): Joy turned the junyi package on in week7 and season21 (#375) and every round but cs
+    # calls into the file (its eye-card item on the jianghu page); coverage.json was rebuilt from a full walk that day.
+    # Batch 307: only the jy round has a council (serve.py turns junyi off in the others); the others still call junyiEyeItem
     # batch 233: titles, terms, jieyi, mail, zongmen, guard and codex left this list: week7 and season21 turn them on (#243, codex 11/13)
     # and every round's walk calls into their page files, so coverage.json has them. web/intro.js left too: serve.py still turns the
     # intro package off for the walk (the 開場 layer would cover the clicks), but every round's page calls into the file all the same
@@ -141,7 +166,8 @@ NOT_ON_TABLE = {  # batch 110: page files no round reaches, and why; coverage.py
     # batch 275: web/jianwen.js, web/tiepu.js and web/wanbao.js left (main walks the redone 見聞頁, 鐵匠鋪 and 萬寶閣 plaque by plaque);
     # web/difang.js and web/lunjian.js left too: the v round ends with 地方大事 (stage_lib difang_here, difang_fill) and 門派論劍
     # (stage_lib sect, lunjian_when and the admin's fast forward: sign, drawn, fought)
-    "web/topup.js": "the 儲值 package (Joy 2026-11-29「金流的事情現在來處理吧」, 2026-12-01「改成用Xsolla好了」) is off in every profile until 金流 goes live: rounds only call topupOn and topupBtnHtml, which answer false and an empty string",
+    # batch 297: web/topup.js left: week7 and season21 turn the 儲值 package on (#348, #368); the extra round walks its page (serve.py
+    # fakes Xsolla and the key file, driver.mjs fails the move to the pay page), and every page load runs topupReadBack and topupBack
 }
 
 
@@ -769,7 +795,7 @@ def write_report(out_dir: str, summary: dict, per_round: dict) -> None:
         lines.append("must-reach list from a --quick walk, missed here (a warning until --write-must-reach on a real walk): " + ", ".join(summary["must_reach_quick_missing"][:40]))
     if summary["not_reached"]:
         lines.append("")
-        lines.append("not reached (both or either side; click results that differ are REAL above):")
+        lines.append("not reached (clicks that found nothing, and lines a flow wrote when it did not shoot; both or either side; click results that differ are REAL above):")
         lines += [f"  {x[:200]}" for x in summary["not_reached"]]
     with open(os.path.join(out_dir, "report.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

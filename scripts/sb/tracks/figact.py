@@ -596,7 +596,7 @@ class FigActScenario(Scenario):
 register_track("figact", FigActScenario, (("tianxia/features/figure_acts/yuedan.py",),
                                           ('HEAD = "{critic}月旦評（{week}）："', 'HEAD = "{critic}月旦評！（{week}）："')), "week7",
                covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang",
-                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "identity", "jieyi",
-                       "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense",
-                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
-                       "yiwen", "zhuan", "zongmen"))
+                       "explore", "faction", "feast", "figure_acts", "gear", "guard", "guide", "identity", "jieyi", "legacy",
+                       "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
+                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
+                       "zhuan", "zongmen"))

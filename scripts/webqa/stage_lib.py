@@ -468,3 +468,81 @@ def lunjian_next(content, world):
         if draw > t["now"]:
             return dict(t, week=week, draw=draw, fight=rules.fight_at(week, content, s))
     return None
+
+
+def junyi_when(content, world):
+    """Batch 307: the councils of war still to come, in world seconds, the way the junyi package's actions._times and mine() see them:
+    a meeting whose great event is off the timetable or already in the season's timeline is left out. Each row has the meeting's id,
+    beat, the event's kind, open (the tent goes up), close (it rises), at (the event) and its sides, each with host and host_ok (the
+    lord is on the figures table and active: mine() asks it too). Rows sorted by at; now is the season's time. None without the package.
+    Only the timeline counts, as in _times: read it after the season opened and everyone synced once (an event already past is put on
+    the timeline by the first catch-up). Read only."""
+    try:
+        rules = importlib.import_module("tianxia.features.junyi.rules")
+    except ImportError:
+        return None
+    timetable = importlib.import_module("tianxia.timetable")
+    figures = importlib.import_module("tianxia.figures")
+    s = world.get_season()
+    holder = types.SimpleNamespace(world=s)
+    rows = []
+    for m in rules.meetings():
+        event = timetable.find(content, m["beat"])
+        if event is None or event.id in s.timeline:
+            continue
+        at = float(timetable.when_in(s, content, event))
+        open_at, close_at = rules.window(content.config.junyi, at)
+        sides = {}
+        for side, sd in m["sides"].items():
+            host = sd.get("host")
+            ok = host in content.figures and figures.state_of(holder, content, host).status == "active"
+            sides[side] = {"host": host, "host_ok": bool(ok)}
+        rows.append({"id": m["id"], "beat": m["beat"], "kind": getattr(event, "kind", None), "open": float(open_at), "close": float(close_at),
+                     "at": at, "sides": sides})
+    rows.sort(key=lambda r: r["at"])
+    return {"now": float(s.time), "rows": rows}
+
+
+def junyi_seat(world, meeting, side, beat=None):
+    """Batch 307: one side's seat at one council (inside, away, said, tally, decided, adopted, told, form) and, with beat, what the
+    council left for that event's battle (council[beat][side]: move, road, roles). Nobody has gone, sent word or seen one rise yet:
+    WorldState.junyi is None, and that reads as the empty seat. Plain dicts and lists, keyed by characters.name_key. Read only."""
+    s = world.get_season()
+    jw = getattr(s, "junyi", None)
+    seat = None if jw is None else jw.seats.get(f"{meeting}|{side}")
+    fields = ("inside", "away", "said", "tally", "decided", "adopted", "told", "form")
+    out = {f: None for f in fields}
+    if seat is not None:
+        dumped = seat.model_dump(mode="json") if hasattr(seat, "model_dump") else dict(vars(seat))
+        out.update({f: dumped.get(f) for f in fields})
+    council = None
+    if beat is not None:
+        c = (getattr(s, "council", None) or {}).get(beat) or {}
+        council = c.get(side) if isinstance(c, dict) else None
+        if council is not None and hasattr(council, "model_dump"):
+            council = council.model_dump(mode="json")
+    out["council"] = council
+    return out
+
+
+def junyi_words(content, meeting, side, text):
+    """Batch 307: how the junyi package takes one sentence on the dead port: the hits per road the keyword fallback counts
+    (judge.by_keys, over that side's keys in the content file) and the line the first checks would turn it away with (judge.FOREIGN,
+    speech.word_problem at speak_max; "" when none). keys: the side's keywords as they are now (the walk builds its sentences from
+    them). None without the package. Read only."""
+    try:
+        rules = importlib.import_module("tianxia.features.junyi.rules")
+        judge = importlib.import_module("tianxia.features.junyi.judge")
+    except ImportError:
+        return None
+    speech = importlib.import_module("tianxia.speech")
+    m = next((x for x in rules.meetings() if x["id"] == meeting), None) or {}
+    keys = (m.get("sides", {}).get(side) or {}).get("keys", {}) or {}
+    hits = {r: sum(1 for k in ks if k and k in text) for r, ks in keys.items()}
+    if not text:
+        problem = ""
+    elif judge.FOREIGN.search(text):
+        problem = "foreign"
+    else:
+        problem = speech.word_problem(text, content, speech.MOTTO, int(content.config.junyi.speak_max)) or ""
+    return {"hits": hits, "problem": problem, "keys": {r: list(ks) for r, ks in keys.items()}}

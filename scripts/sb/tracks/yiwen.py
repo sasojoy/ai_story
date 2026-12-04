@@ -1,6 +1,7 @@
 """same_behavior 一軌一檔：yiwen（這一檔登記 yiwen）。"""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from sb import harness
@@ -101,7 +102,8 @@ class YiwenScenario(PeersScenario):
     """異聞的一軌（第 247 批；--track yiwen，自己一個資料庫）。借 peers 一軌的小工具（edit_state、begin 清榜單快取）。班底的名字都是原創。
     關著段（記憶體裡把開關關掉）：探索一段、/api/do/yiwen_step 回空、讀 /api/main 的 yiwen 鍵與存檔那一格。
     開著段（記憶體裡打開、這一季補蓋章、撞見機率調成 1）：甲在野地探索撞見、撞見卡、三步都按第一顆（每一幕是替身）、收起。
-    後半第一件事無條件重新登入、再打開：乙在同一處重走（重走機率調成 1）、三步重放（回聲、第一步的朱批、同一個圓章）、別人沒走過的那一顆鎖著；
+    後半第一件事無條件重新登入、再打開：乙在同一處重走（重走機率調成 1）、先按別人沒走過的那一顆（異聞三之後是 free：開自己的岔路），
+    接著兩步寫新幕（替身），第三下卡已經走完、回空；存檔的 own_from 不是 -1（第 295 批讀回來對）。重放由 omenprep、reports2 守。
     收季、開下一季：眼前那一則清空、下一季照開關蓋章。
     說書人段（第 252 批，前半最後一段 scribe）：第 269 批起走真的 writer.write_scene（整理、檢查、重問的話），假的說書人換在
     OllamaClient.from_config 那一層（SCRIBE_DRAFTS 照第幾步、第幾次問回寫死的草稿，不連網路），server.screen_text 照字回 ok／bad；
@@ -115,23 +117,28 @@ class YiwenScenario(PeersScenario):
     開過了段（第 287 批，mine）：上限放回 5；顧長風收起、重走、重放到第二步：沒人走過的那一顆是 mine、自己說 locked，按與自己說都回 mine_here；
     柳如眉在同一處是 free、開第四條（寫成）。
     全圖段（第 287 批，tree）：沈鐵衣第三步寫成、柳岸生兩幕替身，各走完印全圖（card.tree，只在走完的卡上）與 left；上限記憶體調成 4 看 branches 0；
-    沈鐵衣用易名帖改名（管理者發元寶、買帖、/api/mall/rename）：旁檔的鍵跟著換（own、left.mine），署名（by_shown）照舊。
-    尋異符段（第 287 批，seek）：新帳號沒有符按帶著回空；異聞記憶體關著買不到、打開買兩張；帶著到野地（這一季野地那一句被佔了）回 seek_none；
-    到渡口必定撞見、看開場、放下都不扣；叫不到說書人回 paid_retry 不扣；第一次不合格、重問合格＝寫成，扣一張、多 SEEK_USED；
+    沈鐵衣用易名帖改名（管理者補發五銖〔mall_reissue 不帶 coin；season21、week7 元寶拆兩種開著，易名帖與尋異符都收五銖；test 設定沒有商城〕、
+    買帖、/api/mall/rename）：旁檔的鍵跟著換（own、left.mine），署名（by_shown）照舊。
+    尋異符段（第 287 批，seek；第 295 批改）：新帳號沒有符按帶著回空；異聞記憶體關著買不到、打開買兩張（餘額印元寶、五銖兩種）；
+    帶著到野地之前，這一季野地還空著的開場先用佔位佔滿（記憶體裡寫進 world.yiwen.taken，段裡 finally 整批刪掉、讀回來跟放之前一樣）：
+    探索回 seek_none 那一句、沒有卡、符沒扣（have 2、存檔 [True, 0]）；到渡口必定撞見渡口類的一句（mark first）、看開場、放下都不扣；
+    再撞見，叫不到說書人回 paid_retry 不扣；第一次不合格、重問合格＝寫成，扣一張、多 SEEK_USED；
     一季上限記憶體調成 1 後回到原本的機率（調成 0：撞不到）；發掘天數記憶體調成 0 帶著探索回 full；收起符。
-    這一軌走不到的：測試內容（test 設定）走舊探索，撞不到異聞（總計畫「對不上的」第 13 條）：那一種設定兩邊照樣一樣；
-    真的模型、B 段排隊與 busy（佇列在測試裡守）、逾時收回（測試裡守）；C 段重數的 full_paths／mine_here 與旁檔 add_node 的 mine、full（要 A、C 之間有人搶先寫）、
+    這一軌走不到的：測試內容（test 設定）走舊探索，撞不到異聞（總計畫「對不上的」第 13 條）：那一種設定兩邊照樣一樣，第 295 批讀回來對的檢查只在
+    season21、week7 擋；真的模型、B 段排隊與 busy（佇列在測試裡守）；C 段重數的 full_paths／mine_here 與旁檔 add_node 的 mine、full（要 A、C 之間有人搶先寫）、
     taken；商品下架之後手上的符、季中關開關。
     檢舉段（#355 異聞四，reports；接在 branches 後面、mine 前面：沈鐵衣還沒改名）：岔路段那一則的第一幕，柳如眉按讀不通、三個人檢舉這一段（到門檻先遮）、
     管理頁的「異聞檢舉」、管理者看過還原。
-    定論段（#355，verdict；它把時間快轉過定論的時刻）：世界那一格定論：全服的定論記號、甲的異聞錄、那一則的全圖。
+    定論段（#355，verdict；它把時間快轉過定論的時刻）：世界那一格定論：全服的定論記號、甲的異聞錄、那一則的全圖、柳如眉那一張卡。
     以下是第 290 批補的（#355 其餘的路；verdict 之前的段一步不動，omenprep 插在 verdict 前，其餘接在後面）：
     兆頭段（omenprep）：四個新帳號投官軍、在野地重走甲那一條（重放 0、0、0）走完：定論那條路足跡五、官軍四比黃巾零＝兆頭給官軍；
     負笈生在野地撞見另一句、看開場、一幕都不寫。印野地那一條戰線、甲的名望、全服佔著的開場。
-    定論段多印：戰線推力之後（推了 omen_push）、甲的名望之後與「異聞定論」那一則紀錄、負笈生過了 pending_hours（名額放回、gone 那一句）、兆頭的人那張卡的定論框。
+    定論段多印：戰線推力之後（推了 omen_push；season21 看得出 +3，week7 那 73 小時裡戰線另外動了、看不出來）、甲的名望之後與「異聞定論」那一則紀錄、
+    負笈生過了 pending_hours（名額放回、gone 那一句）、兆頭的人那張卡的定論框。
     檢舉二段（reports2）：甲第一幕的原話三人檢舉＝先遮（卡的 pick、朱批、重放的回聲換 removed；路牌的 label 照舊是原話）；
     拂衣客重走、第二步自己說寫成一幕，他與顧長風（按 zhupi 重放）檢舉那一句（兩人，不到門檻）；不是自己說的第二步、不合法的 target／kind、
-    讀不通配 words 都 404；讀不通到門檻（三人、也過看過的人兩成）＝那一幕換梗概；別季那一則的幕 404。
+    讀不通配 words 都 404；讀不通到門檻（甲第一幕：三人、看過的九人兩成在預設值下一定過）＝那一幕換梗概；別季那一則的幕 404。
+    第 295 批段尾：甲的第二步那一幕，記憶體把 unreadable_share 調高（門檻比 unreadable_reports 多一票），三票還不是梗概、第四票才換（兩成那一半）。
     管理者段（admin）：不是管理者打五個動作各一次（400 同一句）；禁寫（預設天數）→ 卡上自己說那一格 spent、自己說回 locked 那一句、管理頁 muted；
     解禁 → open；再禁寫按一顆現成的照樣寫下去（禁寫只擋自己說）；禁寫找不到的人；下架一幕（乙開的那一條第一幕）、抹掉原話（拂衣客那一幕）、
     看過沒事（甲第一幕的原話）、下架找不到的；之後印卡、全圖、異聞錄、管理頁。
@@ -139,7 +146,10 @@ class YiwenScenario(PeersScenario):
     撤下段（takedown；撤了那一則就沒了，排在後面）：負笈生重走停在第二步、管理者撤下整則；負笈生、柳如眉、顧長風下一次同步卡清掉、紀錄多 gone 那一句；
     異聞錄與全圖只剩標題、對那一則的幕檢舉 404、撤下找不到的。
     關著二段（closed2）：記憶體關掉開關，三條路由與五個管理者動作都 404（gate 先於登入），段尾開回。
-    第 290 批走不到的：讀不通到門檻之後還原（程式沒有這條路）；禁寫跨季（季鐘）；異聞錄列出別人還在寫的則、點進去 404（這一軌沒有走在半路的發掘者）；
+    逾時公開段（第 295 批，lapse；接在最後，前面的段一步不動）：宿雁生在野地撞見、第一步寫成、卡留著（WALKING）：別人看那一則 404；
+    管理者快轉 pending_hours 多一小時（小於 verdict_hours，不碰定論）、世界那一格把它照已寫的公開：同一個 GET 200、OPEN；
+    宿雁生下一次同步卡清掉、紀錄多 gone 那一句。異聞錄 book() 不看狀態，不印。
+    第 290 批走不到的：讀不通到門檻之後還原（程式沒有這條路）；禁寫跨季（季鐘）；
     原話的 abuse 自己說那一幕到門檻（看過那一幕的只有兩個人）；test 設定照舊撞不到異聞。"""
 
     LEAD, TRAIL, SCRIBE = "霜橋客", "柳岸生", "墨池翁"
@@ -148,9 +158,10 @@ class YiwenScenario(PeersScenario):
     NEWBIE = "遠客"
     PHASES_FIRST = ["setup", "seat", "closed", "meet", "walk", "scribe"]
     PHASES_SECOND = ["resume", "trail", "season", "relay", "branches", "reports", "mine", "tree", "seek", "omenprep", "verdict",
-                     "reports2", "admin", "past", "takedown", "closed2"]  # 第 290 批：omenprep 插在 verdict 前，其餘接在後面
+                     "reports2", "admin", "past", "takedown", "closed2", "lapse"]  # 第 290 批：omenprep 插在 verdict 前，其餘接在後面；第 295 批 lapse 接在最後
     OMEN = ("鐵笛翁", "問渠生", "折柳郎", "聽潮叟")  # 第 290 批 omenprep：投官軍、重走甲那一條走完（定論那條路的足跡湊兩軍差）
-    PENDING = "負笈生"  # 第 290 批：在城鎮撞見、一幕都不寫（過了 pending_hours 名額放回）；takedown 段再重走、被整則撤下
+    PENDING = "負笈生"  # 第 290 批：在野地撞見、一幕都不寫（過了 pending_hours 名額放回）；takedown 段再重走、被整則撤下
+    LAPSER = "宿雁生"  # 第 295 批 lapse：撞見、第一步寫成、卡留著，過了 pending_hours 被照已寫的公開
     OUTSIDER = "拂衣客"  # 第 290 批：重走時自己說寫成一幕；不是管理者時打管理者動作；被禁寫與解禁
     SAID_OUT = "撿起地上的斷箭"  # 第 290 批 reports2：拂衣客第二步自己說的那一句（假的審字判 ok）
     SAID_MUTED = "朝營門喊一聲"  # 第 290 批 admin：禁寫之後自己說的那一句（A 段就擋：locked）
@@ -228,12 +239,20 @@ class YiwenScenario(PeersScenario):
         y = main.get("yiwen") if isinstance(main, dict) else None
         return y.get("card") if isinstance(y, dict) else None
 
-    def explore(self, who: str) -> None:
+    def expect(self, ok: bool, what: str) -> None:
+        """第 295 批（手冊 AW 第 3 條）：要緊的一步讀回來對；沒成就停、不往下比（兩邊一樣不等於走到了）。test 設定撞不到異聞，只在別的設定擋。"""
+        if not ok and self.profile != "test":
+            raise RuntimeError(f"yiwen 軌的前提不成立（第 {harness.STEP[0]} 步）：{what}")
+
+    def explore(self, who: str):
+        """探索一段；回探索那一下的回應（第 295 批：seek 段要讀回話；選單上沒有探索回 None）。"""
         self.edit(who, lambda p: setattr(p, "stamina", float(self.c.config.stamina_max)))
         if "act:explore" not in self.ids(self.main(who)):
             emit(f"{who} 選單上沒有探索", sorted(self.ids(self.main(who)))[:20])
-            return
-        emit(f"{who} 探索", self.choose(who, "act:explore"))
+            return None
+        got = self.choose(who, "act:explore")
+        emit(f"{who} 探索", got)
+        return got
 
     def steps(self, who: str, picks=(0, 0, 0), first=None, drafts=None):
         """照 picks 一步一步按；給了 drafts（第 269 批）就開著假的說書人，first 是第一下的第幾步，每一下多印 fallback。回最後一下假模型收到的訊息。"""
@@ -361,6 +380,8 @@ class YiwenScenario(PeersScenario):
             emit("別人沒走過的那一顆", self.do(self.TRAIL, "yiwen_step", {"tale": card["tale"], "opening": card["opening"], "node": 0, "pick": 1}))
         self.steps(self.TRAIL)
         self.yiwen_of(self.TRAIL, "重走完")
+        w = self.chars.load(self.TRAIL).player.yiwen
+        self.expect(w is not None and w.own_from != -1, "trail：按了別人沒走過的那一顆，存檔的 own_from 還是 -1（沒開成自己的岔路）")
 
     def season(self) -> None:
         if not self.live():
@@ -546,22 +567,24 @@ class YiwenScenario(PeersScenario):
 
     def roam(self, who: str) -> None:
         """探索一次；選單被別的事接管（有所感、事件）就照第一顆選掉再探（最多四次），直到撞見卡、或這一段探索走完回到閒著
-        （選單上又有探索＝異聞那一格這一下擲過了）。"""
+        （選單上又有探索＝異聞那一格這一下擲過了）。回每一下探索的回應（第 295 批：seek 段讀回話；不改這裡的步數）。"""
+        got = []
         for _ in range(4):
-            self.explore(who)
+            got.append(self.explore(who))
             main = self.main(who)
             ids = self.ids(main)
             if "act:explore" in ids or any(i.startswith("yiwen:") for i in ids):
-                return
+                return got
             for _ in range(6):
                 first = [i for i, o in ids.items() if i.startswith(("choice:", "sense:")) and o.get("enabled")]
                 if not first:
                     break
                 pick = "sense:let" if "sense:let" in first else first[0]  # 有所感的「畫下來」要另送一筆畫：順其自然
                 ids = self.ids(self.choose(who, pick))
+        return got
 
-    def seek_of(self, who: str, tag: str) -> None:
-        """main.yiwen.seek、錢包餘額、存檔的 seek_on／seeks_used。"""
+    def seek_of(self, who: str, tag: str):
+        """main.yiwen.seek、錢包兩種各剩多少（Wallet.balances：paid 元寶、gift 五銖；第 295 批起不印兩種相加）、存檔的 seek_on／seeks_used。"""
         from tianxia.characters import name_key
         from tianxia.wallet import Wallet
 
@@ -571,11 +594,55 @@ class YiwenScenario(PeersScenario):
         emit(f"{who} {tag}：main.yiwen.seek", y.get("seek") if isinstance(y, dict) else None)
         w = self.chars.load(who).player.yiwen
         emit(f"{who} {tag}：存檔", [w.seek_on, w.seeks_used] if w is not None else None)
-        emit(f"{who} {tag}：餘額", Wallet(self.world.db).balance(name_key(who)))
+        emit(f"{who} {tag}：餘額（paid 元寶、gift 五銖）", Wallet(self.world.db).balances(name_key(who)))
+        return y.get("seek") if isinstance(y, dict) else None
+
+    PLACEHOLDER = "sb295-佔位-"  # 第 295 批 seek 段：佔滿野地開場的那幾筆 claim 的 by（段尾整批刪掉）
+
+    def fill_wild(self) -> list[str]:
+        """第 295 批：這一季野地還空著的開場（擺法同 actions._discover：不在旁檔這一季的則、也不在 world.yiwen.taken），各放一筆佔位的 claim。
+        為什麼不走公開的路：要九個帳號各在野地撞見一次、卡都留著不放下，還要調 free_per_player／free_daily_cap，步數太多。
+        at 用現在的季鐘：world_step 只把 tale 0、過了 pending_hours 的放回，段裡不快轉，佔位不會被當逾時放回。回放了哪幾句。"""
+        from tianxia.core import explore_base
+        from tianxia.features.yiwen import rules, store
+        from tianxia.state import YiwenClaim, YiwenWorld
+
+        kind = explore_base.kind_of(self.c.config.jianfa, self.c.locations[self.wild()]).kind
+        season = int(self.chars.load(self.SEEKER).player.season_number or 0)
+        side = store.store_of_world(self.world)
+        used = {x["opening"] for x in (side.tales(season) if side is not None else [])}
+        yw = self.world.get_season().yiwen
+        used |= set(yw.taken if yw is not None else {})
+        free = sorted(o["id"] for o in rules.openings().values() if kind in o.get("kinds", []) and o["id"] not in used)
+        taken_n = len(yw.taken) if yw is not None else 0
+        self.expect(bool(free), f"seek：野地（{kind}）這一季已經沒有空著的開場，佔不出 seek_none")
+        self.expect(taken_n + len(free) < self.c.config.yiwen.season_cap, "seek：佔滿野地之後名額到頂，回的會是 full 不是 seek_none")
+
+        def fn(st) -> None:
+            st.yiwen = st.yiwen or YiwenWorld()
+            at = rules.season_clock(st, self.c)
+            for n, oid in enumerate(free):
+                st.yiwen.taken[oid] = YiwenClaim(by=f"{self.PLACEHOLDER}{n}", at=at, seek=False)
+
+        self.world.mutate_season(fn)
+        return free
+
+    def unfill_wild(self) -> None:
+        def fn(st) -> None:
+            if st.yiwen is not None:
+                for oid in [o for o, claim in st.yiwen.taken.items() if claim.by.startswith(self.PLACEHOLDER)]:
+                    del st.yiwen.taken[oid]
+
+        self.world.mutate_season(fn)
+
+    def taken_keys(self) -> list[str]:
+        yw = getattr(self.world.get_season(), "yiwen", None)
+        return sorted(yw.taken) if yw is not None else []
 
     def seek(self) -> None:
-        """尋異符：聽松客沒有符按帶著（回空）；異聞在記憶體關著時買不到（沒上架）、打開買兩張；帶著到野地探索（野地唯一那句這一季被佔了：seek_none）；
-        到渡口探索必定撞見、看開場、放下（不扣）；再撞見，叫不到說書人回 paid_retry（不扣）、說書人第一次不合格重問合格＝寫成（扣一張、多 SEEK_USED 那一句）；
+        """尋異符：聽松客沒有符按帶著（回空）；異聞在記憶體關著時買不到（沒上架）、打開買兩張；帶著到野地探索之前，野地還空著的開場用佔位佔滿
+        （fill_wild；finally 整批刪掉）：探索回 seek_none、沒有卡、符沒扣（第 295 批改；以前只有五句開場時野地唯一那句被佔了，三十句進來之後撞見的是野地另一句）；
+        到渡口探索必定撞見渡口類的一句、看開場、放下（不扣）；再撞見，叫不到說書人回 paid_retry（不扣）、說書人第一次不合格重問合格＝寫成（扣一張、多 SEEK_USED 那一句）；
         放下（提早公開）、一季上限在記憶體調成 1：再探索回到原本的機率（調成 0：撞不到）；上限放回、季的發掘天數調成 0：帶著探索回 full 那一句；收起符。"""
         if not self.live():
             return
@@ -599,13 +666,33 @@ class YiwenScenario(PeersScenario):
                 self.call(who, "POST", "/api/mall/buy", {"item": "yiwen_seek_1", "ref": f"sb287-seek-{n}"})
             self.seek_of(who, "買了兩張")
             emit(f"{who} 帶著", self.choose(who, "yiwen:seek:on"))
-            self.roam(who)
-            emit(f"{who} 野地的卡", self.card(who))
-            self.seek_of(who, "野地撞不到")
-            self.place(who, self.place_of("ford"))
+            from tianxia.features.yiwen import rules as yiwen_rules
+
+            before = self.taken_keys()
+            try:
+                emit(f"{who} 野地佔滿的開場", self.fill_wild())
+                got = self.roam(who)
+                card = self.card(who)
+                emit(f"{who} 野地被佔滿了的卡", card)
+                seek = self.seek_of(who, "野地被佔滿了")
+                self.expect(isinstance(seek, dict) and seek.get("have") == 2 and seek.get("on") is True, f"seek：seek_none 之後符不是兩張、帶著（{seek}）")
+                said = json.dumps(got, ensure_ascii=False)
+                self.expect(card is None, f"seek：野地佔滿了還撞見 {card and card.get('opening')}")
+                self.expect(any(x in said for x in yiwen_rules.lines()["seek_none"]), "seek：野地佔滿了，探索的回話沒有 seek_none 那一句")
+                w = self.chars.load(who).player.yiwen
+                self.expect(w is not None and [w.seek_on, w.seeks_used] == [True, 0], "seek：seek_none 之後存檔不是 [True, 0]")
+            finally:
+                self.unfill_wild()
+            self.expect(self.taken_keys() == before, "seek：佔位刪完，全服佔著的開場跟放之前不一樣")
+            ford = self.place_of("ford")
+            self.place(who, ford)
             self.roam(who)
             card = self.card(who)
-            emit(f"{who} 渡口的卡", [card.get("mark"), card.get("opening"), card.get("tale")] if card else None)
+            emit(f"{who} 渡口撞見的卡", [card.get(k) for k in ("place", "kind", "mark", "opening", "tale")] if card else None)
+            opening = yiwen_rules.openings().get(card.get("opening")) if card else None
+            self.expect(card is not None and card.get("place") == ford and card.get("mark") == "first"
+                        and opening is not None and card.get("kind") in opening.get("kinds", []),
+                        f"seek：帶符到渡口沒有撞見渡口類的一句（{card and [card.get('place'), card.get('mark'), card.get('opening')]}）")
             self.seek_of(who, "撞見")
             emit(f"{who} 看開場", self.choose(who, "yiwen:open"))
             emit(f"{who} 放下", self.choose(who, "yiwen:drop"))
@@ -853,6 +940,36 @@ class YiwenScenario(PeersScenario):
             paths = view.get("tree", {}).get("paths", []) if isinstance(view, dict) else []
             first = paths[0]["steps"][0]["node"] if paths and paths[0].get("steps") else None
             emit(f"{self.LEAD} 別季那一則的第一幕檢舉", self.report_of(self.LEAD, first, "scene", "abuse"))
+        self.unreadable_share(side, card, lead_second)
+
+    def unreadable_share(self, side, card, nid) -> None:
+        """第 295 批：讀不通「也要過看過的人幾成」那一半（甲第一幕看過九人、三票過 1.8，那一半永遠成立，不動那一格）：甲的第二步那一幕
+        （甲與兆頭四人看過），記憶體把 unreadable_share 調成（unreadable_reports＋0.5）／看過人數，門檻多一票；看過的人照順序按，
+        到 unreadable_reports 票還不是梗概、多一票才換。段尾放回。"""
+        from tianxia.characters import name_key
+
+        t = self.c.config.yiwen
+        tid = int(card["tale"]) if card else None
+        seen = side.viewers(tid, nid) if side is not None and tid is not None and nid is not None else set()
+        emit(f"{self.LEAD} 第二步那一幕看過的人數", len(seen))
+        self.expect(len(seen) > t.unreadable_reports, f"reports2：甲第二步那一幕看過的只有 {len(seen)} 人，排不出兩成那一半")
+        voters = [x for x in (self.LEAD, *self.OMEN) if name_key(x) in seen][: t.unreadable_reports + 1]
+        if len(voters) <= t.unreadable_reports:
+            emit("讀不通兩成：看過的人不夠", len(voters))
+            return
+        real = t.unreadable_share
+        t.unreadable_share = (t.unreadable_reports + 0.5) / len(seen)
+        try:
+            emit("讀不通兩成：記憶體調成", round(t.unreadable_share, 4))
+            for x in voters[:-1]:
+                emit(f"{x} 第二步那一幕讀不通", self.report_of(x, nid, "scene", "unreadable"))
+            self.scenes_of(self.OMEN[0])
+            self.expect("unreadable" not in side.marks(nid), "reports2：票數到 unreadable_reports、還沒過看過的人那一成，那一幕就換了梗概")
+            emit(f"{voters[-1]} 第二步那一幕讀不通", self.report_of(voters[-1], nid, "scene", "unreadable"))
+            self.scenes_of(self.OMEN[0])
+            self.expect("unreadable" in side.marks(nid), "reports2：多一票過了看過的人那一成，那一幕還沒換梗概")
+        finally:
+            t.unreadable_share = real
 
     def admin(self) -> None:
         """管理者五個動作：拂衣客不是管理者各打一次；禁寫拂衣客（預設天數）→ 卡上自己說那一格、自己說一句（擋）；解禁 → 那一格；
@@ -963,12 +1080,72 @@ class YiwenScenario(PeersScenario):
         finally:
             t.enabled = True
 
+    def lapse(self) -> None:
+        """第 295 批（world_step 的逾時公開：WALKING → OPEN）：宿雁生在野地撞見（記憶體撞見機率 1、重走 0、每天與每人的名額調高，段尾放回），
+        第一步寫成（RELAY_DRAFTS 的第一步，第一次就合格）、卡留著：旁檔那一則 WALKING，甲 GET 那一則 404；管理者快轉 pending_hours 多一小時
+        （小於 verdict_hours，不碰定論；verdict 那一次快轉不拆）、甲同步一下讓世界那一格走：同一個 GET 200、OPEN；宿雁生下一次同步卡清掉、
+        紀錄多 gone 那一句。異聞錄 book() 不看狀態、兩邊都列，不印。"""
+        if not self.live():
+            return
+        from tianxia.characters import name_key
+        from tianxia.features.yiwen import rules as yiwen_rules
+        from tianxia.features.yiwen import store
 
-# 改一個字（selftest）：重走的擲骰反過來，乙永遠撞不到那一則，season21 trail 那一段抓到
-register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), ("if old and r_walk < t.rewalk_chance:", "if old and r_walk > t.rewalk_chance:")),
+        t = self.c.config.yiwen
+        who = self.LAPSER
+        real = (t.discover_chance, t.rewalk_chance, t.free_daily_cap, t.free_per_player)
+        t.discover_chance, t.rewalk_chance, t.free_daily_cap, t.free_per_player = 1.0, 0.0, 9, 9
+        try:
+            self.late_player(who)
+            self.main(who)
+            self.settle_choices(who)
+            self.place(who, self.wild())
+            self.edit(who, lambda p: setattr(p.member, "level", 20))
+            self.find_card(who)
+            card = self.card(who)
+            emit(f"{who} 撞見的卡", [card.get(k) for k in ("place", "mark", "opening", "tale")] if card else None)
+            self.expect(card is not None and card.get("mark") == "first", f"lapse：宿雁生在野地沒有撞見新的一則（{card}）")
+            if card is None:
+                return
+            self.steps(who, (0,), 1, RELAY_DRAFTS)
+        finally:
+            t.discover_chance, t.rewalk_chance, t.free_daily_cap, t.free_per_player = real
+        w = self.chars.load(who).player.yiwen
+        tid = int(w.tale) if w is not None and w.tale else None
+        side = store.store_of_world(self.world)
+        row = side.tale(tid) if side is not None and tid else None
+        emit(f"{who} 寫了第一幕：那一則", [tid, row["status"] if row else None, row["discoverer"] == name_key(who) if row else None])
+        self.expect(row is not None and row["status"] == yiwen_rules.WALKING, f"lapse：第一步寫成之後那一則不是 WALKING（{row and row['status']}）")
+        got = self.brief(self.call(self.LEAD, "GET", f"/api/yiwen/tale/{tid}"))
+        emit(f"{self.LEAD} 看還在寫的那一則", got)
+        self.expect(got[0] == 404, f"lapse：別人看還在寫的那一則不是 404（{got[0]}）")
+        self.yiwen_of(who, "寫了第一幕")
+        hours = int(t.pending_hours) + 1
+        self.expect(hours < t.verdict_hours, f"lapse：快轉 {hours} 小時會碰到定論（verdict_hours {t.verdict_hours}）")
+        self.do(ADMIN, "fast_forward", {"hours": hours})
+        self.main(self.LEAD)  # 世界那一格走一步
+        self.expect(not self.world.get_season().ended, "lapse：快轉之後這一季收了，逾時公開看不到")
+        row = side.tale(tid) if side is not None else None
+        emit(f"{who} 過了 pending_hours：那一則", row["status"] if row else None)
+        self.expect(row is not None and row["status"] == yiwen_rules.OPEN, f"lapse：過了 pending_hours 那一則沒有照已寫的公開（{row and row['status']}）")
+        got = self.brief(self.call(self.LEAD, "GET", f"/api/yiwen/tale/{tid}"))
+        emit(f"{self.LEAD} 公開之後看那一則", got)
+        self.expect(got[0] == 200, f"lapse：公開之後別人看那一則不是 200（{got[0]}）")
+        self.yiwen_of(who, "公開之後")
+        self.journal_top(who, "公開之後")
+        state = self.chars.load(who)
+        gone = yiwen_rules.lines()["gone"]
+        said = json.dumps([[e.title, list(e.lines)] for e in state.journal[:3]], ensure_ascii=False)
+        self.expect(self.card(who) is None and any(x in said for x in gone), "lapse：公開之後宿雁生的卡沒清掉、或紀錄沒有 gone 那一句")
+
+
+# 改一個字（selftest）：第 295 批起改成「整則撤下之後卡還算數」（valid 拿掉 REMOVED），season21 takedown 那一段（撤下之後負笈生的卡還在）抓到。
+# 原本那一字（重走的擲骰反過來）每一段都跟著變，碰上第 295 批讀回來對的檢查（seek 段野地佔滿了還重走到別的則）mutant 那一趟丟例外，
+# selftest 的 _run_set 整個倒；改成一句只動到後面、全程跑得完的（單軌 run 實跑過：exit 0、第一個不同在 takedown）。
+register_track("yiwen", YiwenScenario, (("tianxia/features/yiwen/actions.py",), ('tale["status"] != rules.REMOVED', "True")),
                "season21",
-               covers=("admin", "battle", "bounties", "bout", "codex", "companions", "cultivation", "difang", "explore", "faction",
-                       "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "identity", "jianghu", "legacy",
-                       "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense", "smithy",
-                       "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold", "yiwen",
-                       "zhuan", "zongmen"))
+               covers=("admin", "battle", "bounties", "bout", "checkin", "codex", "companions", "cultivation", "difang", "explore",
+                       "faction", "feast", "figure_acts", "gear", "guard", "guide", "hire", "horses", "identity", "jianghu",
+                       "legacy", "looks", "lunjian", "mail", "mall", "military", "outlets", "peers", "seal", "sense",
+                       "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern", "territory_acts", "titles", "travel", "unfold",
+                       "yiwen", "zhuan", "zongmen"))

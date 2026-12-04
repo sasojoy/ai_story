@@ -81,7 +81,7 @@ async function py(code) {
 // leaves Page.captureScreenshot unanswered. The flag's own rounding (the z round's admin tab pills, 127-131 px, 2 levels) is
 // noise.py lcd-off-blend: at most 3 levels a channel, DOM and styles the same. Both sides of a walk run this one driver, so both have it.
 // Batch 277 brings it back (reverts 7600d20f3) with 1280 styles dumped on every scene (shootWindow), so "styles the same" is shown there.
-const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--disable-lcd-text", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CHROME_PORT}`, `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--disable-lcd-text", "--host-resolver-rules=MAP *.xsolla.com ~NOTFOUND", "about:blank"], { stdio: "ignore" }); // batch 297: the pay page never resolves
 let ws, seq = 0, sceneNow = "(start)";
 const pending = new Map();
 const report = { label, round: ROUND, facts: {}, console: [], exceptions: [], http: [], failed: [], statics: {}, scenes: {}, steps: [], apiCalls: [], pyErrors: [] };
@@ -116,6 +116,13 @@ async function connect() {
     }
     if (d.method === "Network.loadingFailed" && !p.canceled) report.failed.push(`${sceneNow}: ${p.errorText} ${p.type}`);
     if (d.method === "Fetch.requestPaused") { // nothing leaves this machine: the web fonts come back empty
+      // batch 297: the 儲值 page moves the whole page to Xsolla's pay page (web/topup.js topupSubmit). That move fails here, so the page
+      // stays where it was and nothing is fetched; the host-resolver rule below is the second wall.
+      if (/(^|\.)xsolla\.com$/.test((() => { try { return new URL(p.request.url).hostname; } catch (e) { return ""; } })())) {
+        report.steps.push(`${sceneNow} xsolla blocked`);
+        cdp("Fetch.failRequest", { requestId: p.requestId, errorReason: "Aborted" }).catch(() => {});
+        return;
+      }
       const css = /\.googleapis\.com|\.gstatic\.com/.test(p.request.url);
       cdp("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: css ? "text/css" : "font/woff2" }, { name: "Access-Control-Allow-Origin", value: "*" }], body: "" }).catch(() => {});
     }
@@ -136,11 +143,18 @@ async function ev(expr) {
 
 const VIEWS = SHOT_VIEWS;
 let lastView = null; // [view, dpr] the browser was last set to: shoot() reads it through sameWindow
+// batch 308: prefers-reduced-motion as every setView sets it. "reduce" for every scene but x_xp_gain, which sets "no-preference" around
+// its one shot through setMotion (a scene calls setView a dozen times, each setting the whole media list again) and sets it back
+let motion = "reduce";
 async function setView(v, dpr) {
   const [, w, h, mobile, scheme] = v;
   lastView = [v, dpr];
   await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile });
-  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: "reduce" }] });
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: motion }] });
+}
+async function setMotion(value) {
+  motion = value;
+  if (lastView) await setView(...lastView);
 }
 // The page keeps working after a resize (fit.js measures, kiln folds): take nothing until four readings in a row agree and the new width has landed.
 async function stable(width, max = 3000) {
@@ -407,6 +421,72 @@ async function takeCov() {
     }
   } catch (e) { /* no profiler */ }
 }
+// Batch 301: the gear pictures (web/gear.js gearImg) are drawn only once the page has tried the file in the background (gearArt: new Image,
+// onload marks GEAR_ART[src] true) and drawn again after that; the first drawing of a picture it has not tried is the plain dot. Whether a
+// poll or a second render came between the try and the picture was chance: extra 032_br_done drew mat-gang_2 as a picture on one side and a
+// dot on the other, A against A (the brewed material is drawn for the first time right then). Each load() now marks every gear picture this
+// side's own copy has (web/img/gear, read once from its server) as tried, before anything is clicked; a file the copy lacks is left to the
+// page's own try, which fails, the dot as before. When the first drawing had already asked for one of them, the page is drawn once more
+// (render(), right after the load, before story cards and clicks: what the page's own next poll would draw). The page itself is unchanged.
+let gearFiles = null;
+const GEAR_SEED = (files) => `(() => { if (typeof GEAR_ART !== "object" || !GEAR_ART || typeof S === "undefined" || S.stage !== "game") return -1; let asked = 0;
+  for (const f of ${JSON.stringify(files)}) { const src = "/static/img/gear/" + encodeURIComponent(f); if (src in GEAR_ART && GEAR_ART[src] !== true) asked++; GEAR_ART[src] = true; }
+  if (asked && typeof render === "function") render(); return asked; })()`;
+async function gearSeed() {
+  if (gearFiles === null) {
+    gearFiles = (await py("import pathlib, tianxia\nd = pathlib.Path(tianxia.__file__).resolve().parent.parent / 'web' / 'img' / 'gear'\nout = sorted(p.name for p in d.glob('*.webp'))")) || [];
+    log("gear pictures", gearFiles.length);
+  }
+  if (!gearFiles.length) return;
+  const asked = await ev(GEAR_SEED(gearFiles)).catch(() => -1);
+  if (asked > 0) await settle(120);
+}
+// Batch 302: the experience bar (web/jianghu.js jhXpHtml, #388). When the page sees the experience go up between two drawings of the status
+// line it keeps S.jhXpFx {at, gain, up, from} and, while Date.now() - at < JH_XP_MS, draws the bar with "grow", --w0, --xd and the "+N"
+// span. Under the walk Date.now() is the frozen clock (snippets.mjs freeze), so once set it stays for the whole page (--xd:-0ms on every
+// drawing until the next navigation), and whether it is set at all hangs on whether this page happened to draw the lower number first (a
+// poll or an event landing before or after a click, an api() call from the flow while the page is open). The pictures do not care (reduced
+// motion: no animation, the span display:none); the DOM and the styles do. Every document gets, before any of its own scripts, an accessor
+// on Object.prototype: reading jhXpFx gives null, writing it keeps nothing (a setter, so the strict-mode write does not throw). S is a
+// top-level const (web/state.js), not on window, and has no own jhXpFx, so the page always draws the bar at rest: --w only, the width
+// still compared. Not enumerable: for-in, Object.keys, Object.assign and JSON never see it. The cost: the walk never sees the "+N" or
+// the bar growing. After every load() XP_PROBE asks the live page whether it still holds: the accessor on Object.prototype, S without an
+// own jhXpFx (that would win over it; web/state.js growing one), S.jhXpFx reading null. If not, a "FLOW xp-at-rest" line (once a walk):
+// compare.py takes FLOW lines as the tool, so the walk is exit 2, not quietly green on both sides (batch 302 fix; tests/web/test_webqa.py
+// runs this probe on the real web/state.js).
+const XP_AT_REST = `(() => { try { Object.defineProperty(Object.prototype, "jhXpFx", { get() { return null; }, set(v) { /* batch 302: kept at rest */ }, configurable: true, enumerable: false }); } catch (e) { /* about:blank */ } })();`;
+const XP_PROBE = `(() => { if (typeof S !== "object" || !S) return ""; const d = Object.getOwnPropertyDescriptor(Object.prototype, "jhXpFx"); if (!d || typeof d.get !== "function" || typeof d.set !== "function") return "no jhXpFx accessor on Object.prototype"; if (Object.prototype.hasOwnProperty.call(S, "jhXpFx")) return "S has its own jhXpFx"; if (S.jhXpFx !== null) return "S.jhXpFx does not read null"; return ""; })()`;
+let xpBroke = false;
+// Batch 308: x_xp_gain (flows/x.mjs) is the one scene that shows the "+N". XP_LIVE takes the accessor off on this document only (the next
+// document gets it back from addScriptToEvaluateOnNewDocument) and answers whether S now reads jhXpFx through nothing ("jhXpFx" in S
+// false). xpRest() puts it back on this document: S's own jhXpFx (grown by the page's write while the accessor was off) is deleted first,
+// else XP_PROBE says "S has its own jhXpFx", then XP_AT_REST runs again and XP_PROBE is asked.
+const XP_LIVE = `(() => { if (typeof S !== "object" || !S) return false; delete Object.prototype.jhXpFx; return !("jhXpFx" in S); })()`;
+const XP_DROP_OWN = `(() => { if (typeof S === "object" && S) delete S.jhXpFx; return 1; })()`;
+async function xpLive() { return (await ev(XP_LIVE).catch(() => false)) === true; }
+async function xpRest() {
+  await ev(XP_DROP_OWN).catch(() => 0);
+  await ev(XP_AT_REST).catch(() => 0);
+  const xpWhy = await ev(XP_PROBE).catch(() => "");
+  if (xpWhy && !xpBroke) { xpBroke = true; log("xp-at-rest", xpWhy, "xpRest"); report.steps.push(`FLOW xp-at-rest ${sceneNow} xpRest: ${xpWhy}; the bar is not kept at rest`); }
+  return !xpWhy;
+}
+// Batch 307: the council of war (junyi package) and the call letter come by the timetable, so serve.py turns both off in memory in
+// every round but jy and leaves them as the profile has them in jy. Two probes, each a FLOW line once a walk (compare.py: the tool,
+// exit 2), so a round that was not turned off (or a jy round with the council off in this copy's profile) is not quietly green on
+// both sides: JY_SERVER_PROBE asks the live server once before the first flow (a copy without Config.junyi answers has false and
+// nothing is written); JY_PAGE_PROBE asks the live page after every load() (right after XP_PROBE) whether S.main carries a council card.
+const JY_SERVER_PROBE = `_jy = getattr(content.config, "junyi", None)
+_jl = getattr(content.config, "figure_life", None)
+out = {"has": _jy is not None and hasattr(_jy, "enabled"), "enabled": bool(getattr(_jy, "enabled", False)), "call_days": float(getattr(_jl, "world_now_call_days", 0) or 0)}`;
+const JY_PAGE_PROBE = `(() => (typeof S === "object" && S && S.main && S.main.junyi && S.main.junyi.card) ? String(S.main.junyi.card.id || "card") : "")()`;
+let jyBroke = false;
+function jyFlow(kind, why) {
+  if (jyBroke) return;
+  jyBroke = true;
+  log(kind, why);
+  report.steps.push(`FLOW ${kind} ${sceneNow}: ${why}`);
+}
 async function load(path = "/", { keepCards = false } = {}) {
   await takeCov();
   await cdp("Page.navigate", { url: PAGE + path });
@@ -417,6 +497,11 @@ async function load(path = "/", { keepCards = false } = {}) {
     if (i === 47) { log("page did not settle", path); report.steps.push(`${sceneNow} page did not settle ${path}`); }
   }
   await settle(350);
+  const xpWhy = await ev(XP_PROBE).catch(() => "");
+  if (xpWhy && !xpBroke) { xpBroke = true; log("xp-at-rest", xpWhy, path); report.steps.push(`FLOW xp-at-rest ${sceneNow} ${path}: ${xpWhy}; the bar is not kept at rest`); }
+  const jyCard = ROUND === "jy" ? "" : await ev(JY_PAGE_PROBE).catch(() => "");
+  if (jyCard) jyFlow("junyi-off", `the page at ${path} carries a council card (${jyCard}) outside the jy round; serve.py did not turn junyi off`);
+  await gearSeed();
   for (let i = 0; i < 6 && !keepCards; i++) {
     const r = await ev(`(() => { const el = document.querySelector('[data-act="story-ok"]'); if (!el || el.disabled) return ""; el.click(); return "ok"; })()`);
     if (r !== "ok") break;
@@ -554,20 +639,24 @@ async function relogin(who) {
   const row = ACCOUNTS.find((a) => a[0] === who);
   return row ? (await api(who, "/api/login", { login: row[1], password: PW })).status : 0;
 }
-const ctx = { PAGE, shootRaw, relogin, loadRaw, drawOn, api, account, py, ev, cdp, load, asPlayer, dropCookie, shoot, step, click, crawl, settle, sleep, log, report, jars, setView, VIEWS, stable, leave, declineLetters, fillAndSend, ffBeforeSiege, tab: async (t) => { await click(`.tabs [data-act="tab"][data-tab="${t}"]`); await settle(t === "map" ? 1800 : 300); } };
+const ctx = { PAGE, shootRaw, relogin, loadRaw, drawOn, api, account, py, ev, cdp, load, asPlayer, dropCookie, shoot, step, click, crawl, settle, sleep, log, report, jars, setView, VIEWS, stable, leave, declineLetters, fillAndSend, ffBeforeSiege, xpLive, xpRest, setMotion, tab: async (t) => { await click(`.tabs [data-act="tab"][data-tab="${t}"]`); await settle(t === "map" ? 1800 : 300); } };
 let fatal = null;
 try {
   await connect();
   for (const d of ["Page", "Runtime", "Log", "Network", "Profiler"]) await cdp(`${d}.enable`);
   await cdp("Profiler.startPreciseCoverage", { callCount: false, detailed: false });
-  await cdp("Fetch.enable", { patterns: [{ urlPattern: "*fonts.googleapis.com*" }, { urlPattern: "*fonts.gstatic.com*" }] });
+  await cdp("Fetch.enable", { patterns: [{ urlPattern: "*fonts.googleapis.com*" }, { urlPattern: "*fonts.gstatic.com*" }, { urlPattern: "*xsolla.com*" }] }); // batch 297: the last one fails
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: freeze({ mask: !process.env.QA_NO_MASK }) });
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: IMG_LOADS_WATCH }); // batch 282: what schemeFlush asks
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: XP_AT_REST }); // batch 302: the experience bar at rest
   await setView(VIEWS[0], 1);
   if (process.env.QA_RESUME) {
     for (const [w, l] of ACCOUNTS) await api(w, "/api/login", { login: l, password: PW });
     await asPlayer("p1");
   }
+  const jyServer = await py(JY_SERVER_PROBE).catch(() => null); // batch 307
+  if (jyServer && ROUND !== "jy" && (jyServer.enabled || jyServer.call_days > 0)) jyFlow("junyi-off", `the server has junyi.enabled ${jyServer.enabled} and world_now_call_days ${jyServer.call_days} outside the jy round; serve.py did not turn them off`);
+  if (jyServer && ROUND === "jy" && jyServer.has && !jyServer.enabled) jyFlow("junyi-on", "the jy round's server has junyi.enabled off in this copy's profile: no council to walk");
   for (const [name, fn] of flows) {
     if (ONLY.length && !ONLY.includes(name)) continue;
     log("== flow", name);

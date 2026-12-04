@@ -684,7 +684,7 @@ register_track("arts", ArtsScenario, (("tianxia/features/cultivation/actions.py"
                        "sense", "socialize", "sortie", "stamina_plays", "story", "tavern", "travel", "unfold", "xiake", "yiwen",
                        "zhuan", "zongmen"))
 register_bots("arts", ARTS_BOT_PROFILES, arts_bots_run,
-              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "explore", "faction",
-                      "feast", "figure_acts", "gear", "guard", "guide", "horses", "jieyi", "looks", "lunjian", "military",
-                      "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story", "tavern",
-                      "territory_acts", "travel", "yiwen", "zongmen"))  # 修練那一軌的假人（--seats arts）
+              covers=("battle", "bounties", "bout", "checkin", "codex", "companions", "craft", "cultivation", "difang", "explore",
+                      "faction", "feast", "figure_acts", "gear", "guard", "guide", "horses", "junyi", "looks", "lunjian",
+                      "military", "outlets", "peers", "seal", "sense", "smithy", "socialize", "sortie", "stamina_plays", "story",
+                      "tavern", "territory_acts", "travel", "yiwen", "zongmen"))  # 修練那一軌的假人（--seats arts）
