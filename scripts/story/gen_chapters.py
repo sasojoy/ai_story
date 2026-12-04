@@ -1104,11 +1104,29 @@ chapter(Q5, "haoqiang", 5, "誰的天下", "廣宗要決戰了。曹操來了信
 ], after=[Q3, Q4], after_beat="luzhi_jailed", side_marks=SIDES, sway_marks={"守莊": -1})
 
 
+# 章回的專屬圖（web/img/stories/<鍵>.webp；Joy 2026-12-04「是不是該配圖啊」→「你直接叫我主機畫」）：線 id → 段落或結局 id → 圖。
+# 段落的圖蓋過事件的類型圖（story_base.stage_art，連同它接下去的 next_event）；結局的圖畫在收尾那一張卡上。
+ART = {
+    "ch_guan_2": {"tower": "chapter2_tower", "scout": "chapter2_marsh",
+                  "win_guide": "chapter2_after", "win": "chapter2_after", "lose_guide": "chapter2_after", "lose": "chapter2_after"},
+    "ch_huang_2": {"tent": "chapter2_xiaoyi", "catch": "chapter2_catch", "flee": "chapter2_flee",
+                   "win": "chapter2_after", "lose": "chapter2_after"},
+}
+
+
+def _art(line: dict) -> dict:
+    for part in (*line["stages"], *line.get("endings", [])):
+        key = ART.get(line["id"], {}).get(part["id"])
+        if key:
+            part["image"] = f"stories/{key}"
+    return line
+
+
 def main() -> None:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".") / "content"
     (root / "events" / EVENTS_FILE).write_text(json.dumps(EVENTS, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     path = root / "storylines.json"
-    mine = {x["id"]: x for x in LINES}
+    mine = {x["id"]: _art(x) for x in LINES}
     have = json.loads(path.read_text(encoding="utf-8"))
     kept = {x["id"] for x in have}
     lines = [mine.get(x["id"], x) for x in have] + [x for x in LINES if x["id"] not in kept]  # 同 id 的換在原位（別的線的先後不動）

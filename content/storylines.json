@@ -1960,7 +1960,8 @@
           ]
         },
         "hint": "到長社城樓見皇甫嵩",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter2_tower"
       },
       {
         "id": "lei",
@@ -1982,7 +1983,8 @@
           ]
         },
         "hint": "出城看風（潁川郊野的草澤）",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter2_marsh"
       },
       {
         "id": "straw",
@@ -2041,7 +2043,8 @@
         },
         "keepsakes": [
           "長社的火摺子"
-        ]
+        ],
+        "image": "stories/chapter2_after"
       },
       {
         "id": "win",
@@ -2053,7 +2056,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter2_after"
       },
       {
         "id": "lose_guide",
@@ -2065,7 +2069,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter2_after"
       },
       {
         "id": "lose",
@@ -2077,7 +2082,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter2_after"
       },
       {
         "id": "missed",
@@ -2629,7 +2635,8 @@
           ]
         },
         "hint": "回帳篷",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter2_xiaoyi"
       },
       {
         "id": "catch",
@@ -2640,7 +2647,8 @@
           ]
         },
         "hint": "營邊有人在喊",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter2_catch"
       },
       {
         "id": "guard",
@@ -2662,7 +2670,8 @@
           ]
         },
         "hint": "今夜睡在營裡",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter2_flee"
       },
       {
         "id": "wait",
@@ -2691,7 +2700,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter2_after"
       },
       {
         "id": "win",
@@ -2703,7 +2713,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter2_after"
       },
       {
         "id": "missed",
