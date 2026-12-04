@@ -240,11 +240,19 @@
     return row;
   }
 
+  // 停在結識場面上：那個人的像、身分與一句「他是誰」（伺服器的 trip.face；不是結識場面沒有這個鍵）
+  function outingFaceHtml(m) {
+    const f = m.outing && m.outing.trip && m.outing.trip.face;
+    if (!f) return "";
+    const pic = f.src ? `<i class="pic" style="background-image:url('${esc(f.src)}')"></i>` : `<em>${esc((f.name || "").slice(0, 1))}</em>`; // 半身：立繪是全身，放大取上半
+    return `<div class="outing-face">${pic}<span><b>${esc(f.name)}</b>${f.role ? `<small>${esc(f.role)}</small>` : ""}${f.who ? `<i>${esc(f.who)}</i>` : ""}</span></div>`;
+  }
+
   // 停下來要選的事：江湖頁場景卡上的那段話（伺服器的 m.scene）＋選項，畫在走一趟這張卡上
   function outingChoiceHtml(m, answering) {
     const label = (o) => (typeof optLabelHtml === "function" ? optLabelHtml(o) : `<span>${esc(o.label)}</span>`);
     const opts = (m.options || []).filter((o) => o.id !== "act:on_road");
-    return `<div class="outing-choice">${m.scene ? `<div class="outing-ev">${m.scene}</div>` : `<p>${OUTING_WAIT}</p>`}
+    return `<div class="outing-choice">${outingFaceHtml(m)}${m.scene ? `<div class="outing-ev">${m.scene}</div>` : `<p>${OUTING_WAIT}</p>`}
       <div class="options">${opts.map((o, i) => answering && o.id === FREE_TEXT_OPTION && o.enabled ? `
         <form class="free answer" id="outing-answer"><input class="input" name="text" maxlength="20" placeholder="${esc(o.label)}（20字內）" aria-label="${esc(o.label)}"><button class="btn primary small" type="submit">說出口</button></form>` : `<button class="btn" data-act="outing-choose" data-id="${esc(o.id)}" ${o.enabled ? "" : "disabled"}><span class="k">${i + 1}</span>${label(o)}</button>`).join("")}</div></div>`;
   }

@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import json
 import random
 from dataclasses import dataclass
+from pathlib import Path
 
 from tianxia import battlelog  # 共用規則層（戰報：出門一趟・遭遇的標籤、拆得失）
 from tianxia.core import bounty_base
@@ -411,6 +413,37 @@ def fatigue_next(ctx) -> float:
 
 
 MEET_TAG = "結識"  # 結識大勢人物的小場面（content/events/meet.json）：不進池子（actions 是空的），由 meet_here 端
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _figure_intros() -> dict:
+    """人物簡介（content/figure_intros.json，給不熟三國的玩家看；交友包讀同一個檔）：結識卡上那一行「他是誰」。沒有這個檔是空的。"""
+    try:
+        data = json.loads((ROOT / "content" / "figure_intros.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, dict)}
+
+
+FIGURE_INTROS = _figure_intros()
+
+
+def meet_face(ctx) -> dict | None:
+    """停在結識場面上時，卡上那個人的像與一行簡介（Joy 2026-12-04「做」：讓玩家一眼記住這個人）：
+    {name, role, who, src}；src 是 web/img/figures/full/<人物>.webp，檔案不在是 None（網頁照名字第一個字畫）。不是結識場面是 None。"""
+    s, c = ctx.state, ctx.content
+    event = c.events.get(s.pending_event) if s.pending_event else None
+    if event is None or MEET_TAG not in event.tags:
+        return None
+    cid = next(iter(sorted(precise.meets(event))), None)
+    if cid is None or cid not in c.characters:
+        return None
+    intro = FIGURE_INTROS.get(cid, {})
+    face = ROOT / "web" / "img" / "figures" / "full" / f"{cid}.webp"
+    return {"name": c.characters[cid].name, "role": intro.get("role", ""), "who": intro.get("who", ""),
+            "src": f"/static/img/figures/full/{cid}.webp" if face.is_file() else None}
 
 
 def meet_here(ctx, loc: Location) -> Event | None:

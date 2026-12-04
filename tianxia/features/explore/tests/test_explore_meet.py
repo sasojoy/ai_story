@@ -42,6 +42,18 @@ def test_exploring_where_the_figure_stands_meets_him_and_opens_the_audience():
     p.stamina = 100
     game.choose(IDLE_MARK)
     assert s.pending_event == "meet_bocai"
+    face = explore_actions.meet_face(game)  # 卡上畫他的像與「他是誰」
+    assert face["name"] == "波才" and face["src"] == "/static/img/figures/full/bocai.webp" and "潁川" in face["who"]
     game.choose("choice:0")
     assert f"{precise.MEET_FLAG}bocai" in p.flags and rules.can_meet(s, game.content, "bocai")
     assert explore_actions.meet_here(game, game.content.locations["huangjin_camp"]) is None  # 結識過了，不再端
+    assert explore_actions.meet_face(game) is None  # 選完了，不是結識場面
+
+
+def test_every_meet_scene_has_a_face_and_a_line_on_who_he_is():
+    c = real_content("week7")
+    for e in _meets(c):
+        (cid,) = precise.meets(e)
+        intro = explore_actions.FIGURE_INTROS.get(cid, {})
+        assert intro.get("role") and intro.get("who"), cid
+        assert (explore_actions.ROOT / "web" / "img" / "figures" / "full" / f"{cid}.webp").is_file(), cid

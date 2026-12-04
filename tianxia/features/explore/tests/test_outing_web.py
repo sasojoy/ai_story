@@ -103,7 +103,7 @@ def test_the_stele_reads_the_ink_line_or_how_many_left_the_preset():
 
 CHOICE_DRIVER = r"""
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const code = konst("OUTING_WAIT") + fn("outingChoiceHtml");
+const code = konst("OUTING_WAIT") + fn("outingFaceHtml") + fn("outingChoiceHtml");
 const H = new Function("esc", code + "\nreturn { outingChoiceHtml };")(esc);
 finish({ html: H.outingChoiceHtml(input.m) });
 """
@@ -233,3 +233,23 @@ def test_plain_segments_fold_into_one_line_that_shows_the_growth():
     assert '<small class="up">得：柳絲綿 ×3、銀兩 +2</small>' in html
     assert '<small class="down">失：氣血 -5、內傷 +2</small>' in html
     assert "<b>長進</b>經驗 +4・基礎拳腳練到第 2 成" in html
+
+
+FACE_DRIVER = r"""
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const code = konst("OUTING_WAIT") + fn("outingFaceHtml") + fn("outingChoiceHtml");
+const H = new Function("esc", code + "\nreturn { outingChoiceHtml };")(esc);
+finish({ html: H.outingChoiceHtml(input.m) });
+"""
+
+
+def test_a_meet_scene_shows_his_face_and_who_he_is():
+    """Joy 2026-12-04「做」：結識場面的卡上畫那個人的像、身分與一句「他是誰」；不是結識場面一個字都不多。"""
+    face = {"name": "波才", "role": "黃巾・潁川渠帥", "who": "潁川黃巾的頭領。", "src": "/static/img/figures/full/bocai.webp"}
+    m = {"scene": "<p>村口的粥鍋</p>", "options": [], "outing": {"trip": {"face": face}}}
+    html = webharness.run(FACE_DRIVER, {"m": m})["html"]
+    assert """<div class="outing-face"><i class="pic" style="background-image:url('/static/img/figures/full/bocai.webp')"></i><span><b>波才</b><small>黃巾・潁川渠帥</small><i>潁川黃巾的頭領。</i></span></div>""" in html
+    m["outing"]["trip"]["face"] = dict(face, src=None)
+    assert "<em>波</em>" in webharness.run(FACE_DRIVER, {"m": m})["html"]
+    m["outing"]["trip"] = {}
+    assert "outing-face" not in webharness.run(FACE_DRIVER, {"m": m})["html"]
