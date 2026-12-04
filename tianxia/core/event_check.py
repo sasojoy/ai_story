@@ -146,6 +146,8 @@ def event_option_view(ctx) -> dict[str, dict] | None:
             out[f"choice:{i}"] = {"act": act, "kind": ch.check.stat, "worry": event_rules.check_note(ch.check, s, c, ctx.world), "sure": gap >= 0}
         else:
             out[f"choice:{i}"] = {"act": act, "kind": "", "worry": "", "sure": True}
+        if ch.stakes:  # 這一步牽動誰（章回抉擇改版，Joy 2026-12-04）：沒寫的選項不多這個鍵
+            out[f"choice:{i}"]["stakes"] = ch.stakes
     return out
 
 
