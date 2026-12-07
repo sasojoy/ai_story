@@ -72,6 +72,13 @@
 .outing-card.choosing .outing-foot { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .outing-card.choosing .outing-log { min-height: 56px; max-height: 96px; }
 .outing-choice > p { margin: 0 0 8px; font-size: 13.5px; }
+.outing-face { display: flex; gap: 10px; align-items: center; margin: 0 2px 8px; padding: 6px 8px 6px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card-2); }
+.outing-face .pic, .outing-face em { flex: none; width: 60px; height: 68px; border-radius: 6px; background: var(--card) no-repeat 50% 4% / 190% auto; }
+.outing-face em { display: grid; place-items: center; font: 600 24px var(--serif); font-style: normal; color: var(--gold); }
+.outing-face span { min-width: 0; display: grid; gap: 1px; }
+.outing-face b { font: 600 15px var(--serif); color: var(--ink); }
+.outing-face small { font-size: 12px; color: var(--gold); }
+.outing-face span i { font-style: normal; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
 .outing-ev { font-size: 13.5px; line-height: 1.7; margin: 0 2px 8px; }
 .outing-ev p { margin: 0 0 6px; }
 .outing-ev img { display: none; }
@@ -110,3 +117,7 @@
 .outing-diary.fresh { animation: asc-in .6s ease-out; }
 .outing-here { margin: 4px 0 8px; font-size: 13px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 @media (prefers-reduced-motion: reduce) { .outing-card, .outing-line, .outing-now { animation: none; } }
+/* 沿路收成一行的「途」：長進那一行（經驗、熟練練到第幾成）用金色，一眼看得到這一趟長了多少（Joy 2026-12-04） */
+.outing-line.route .k { color: var(--ink-2); }
+.outing-line small.grow { color: var(--gold); }
+.outing-line small.grow b { font: 600 11px/1.5 var(--serif); margin-right: 6px; }

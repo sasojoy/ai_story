@@ -1313,5 +1313,815 @@
         }
       }
     ]
+  },
+  {
+    "id": "mk_changshe_carters",
+    "title": "車夫結隊",
+    "image": "road",
+    "locations": [
+      "changshe"
+    ],
+    "condition": {
+      "marks_min": {
+        "changshe:救車夫": 6
+      }
+    },
+    "text": "往官軍營裡送糧的車夫如今結成了隊，十幾輛牛車首尾相接。前後有{marks:changshe:救車夫}從黃巾手裡把車夫扛回營柵，車夫們記著這份情，見了外人也肯搭話。領頭的老車夫說，營裡的左中郎將皇甫嵩，就是朝廷派來平黃巾的那位，下令今晚把糧運進城，可城外那片焦土，黃巾的哨探天天在轉。",
+    "choices": [
+      {
+        "text": "跟車隊走一趟，替他們看著兩側",
+        "check": {
+          "stat": "agi",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你走在車隊最外側，兩回看見草裡有人影，喊一聲車夫就加鞭。車隊進了城，老車夫往你手裡塞了一串錢，說是大夥湊的。",
+          "stats": {
+            "good": 1,
+            "silver": 15
+          },
+          "marks": {
+            "changshe:救車夫": 1
+          }
+        },
+        "fail_effect": {
+          "text": "車隊走到一半，後頭一輛車陷進了溝。你幫著推了半天，車隊進城時天已大亮，老車夫直嘆氣。",
+          "stamina": -10
+        }
+      },
+      {
+        "text": "教車夫們遇上截車時怎麼護住自己",
+        "check": {
+          "stat": "wis",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你把怎麼卸轅、怎麼躲到牛後頭一樣樣比畫給他們看。老車夫聽得仔細，說往後丟了糧也要把人帶回來。",
+          "stats": {
+            "good": 1,
+            "xinde": 6
+          }
+        },
+        "fail_effect": {
+          "text": "你講得太快，車夫們面面相覷，只記住了一句「跑」。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "營裡的事少管，自己走開",
+        "effect": {
+          "text": "車隊在你身後吱吱呀呀地動了起來。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_changshe_hungry",
+    "title": "斷了糧的黃巾",
+    "image": "camp",
+    "locations": [
+      "changshe"
+    ],
+    "condition": {
+      "marks_min": {
+        "changshe:奪糧": 6
+      }
+    },
+    "text": "長社城外，黃巾的營火比前些日子稀了。前後有{marks:changshe:奪糧}把被截的糧車搶了回去，圍城的黃巾斷了糧，聽說渠帥波才，就是領著潁川黃巾圍住長社的那個黑臉漢子，下令四出搜糧。路邊一個頭裹黃巾的少年攥著把鐮刀，盯著你腰上的乾糧袋，手在發抖。",
+    "choices": [
+      {
+        "text": "把乾糧分他一半",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "少年接過乾糧，一口還沒嚥下就哭了，說營裡三天沒煮過米。他把鐮刀扔進溝裡，往潁水那頭走了。",
+          "stats": {
+            "good": 2,
+            "silver": -5
+          }
+        }
+      },
+      {
+        "text": "問他營裡的糧還撐得幾天",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "少年說營後頭的草料堆得比人高，糧卻只剩幾袋。你把話記下，回頭說給了城頭的守卒。",
+          "stats": {
+            "fame": 1,
+            "xinde": 4
+          }
+        },
+        "fail_effect": {
+          "text": "少年以為你是官軍的探子，轉身就跑，一下鑽進了蘆葦。",
+          "stats": {
+            "xinde": 1
+          }
+        }
+      },
+      {
+        "text": "奪下他的鐮刀，趕他走",
+        "check": {
+          "stat": "str",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "少年鐮刀脫手，跌跌撞撞地跑了。你掂了掂那把鐮刀，刃口都鈍了。",
+          "stats": {
+            "evil": 1
+          }
+        },
+        "fail_effect": {
+          "text": "少年發了狠，鐮刀擦著你的胳膊劃過去，劃開一道口子，人也跑了。",
+          "stamina": -10
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_camp_scouts",
+    "title": "斥候的木片",
+    "image": "night",
+    "locations": [
+      "huangjin_camp"
+    ],
+    "condition": {
+      "marks_min": {
+        "huangjin_camp:探營": 6
+      }
+    },
+    "text": "山谷口的樹下蹲著幾個官軍斥候，地上攤著一疊木片，畫著營寨的糧倉、馬廄、望樓，筆跡各不相同。前後已有{marks:huangjin_camp:探營}摸進營裡畫過圖。為首的斥候說，營裡的黃巾渠帥是跟著張角起事的老人，最會換營門，木片上的圖得有人去對一對。",
+    "choices": [
+      {
+        "text": "再摸進去一趟，把圖對一對",
+        "check": {
+          "stat": "agi",
+          "grade": "normal",
+          "shift": 1
+        },
+        "effect": {
+          "text": "你在營裡繞了半夜，把兩處換過位置的糧倉改了過來。斥候看了圖，說這下夜裡放火有了準頭。",
+          "stats": {
+            "fame": 2,
+            "xinde": 4
+          },
+          "marks": {
+            "huangjin_camp:探營": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你剛翻過柵欄就被巡夜的撞見，鑼聲一響，你只好丟下木片逃回來。",
+          "stamina": -15
+        }
+      },
+      {
+        "text": "把木片排一排，看出哪裡畫錯了",
+        "check": {
+          "stat": "wis",
+          "grade": "normal",
+          "shift": 1,
+          "by": "self"
+        },
+        "effect": {
+          "text": "你把十幾塊木片拼在一起，挑出三處對不上的地方。斥候拍著你的肩說，讀過書的就是不一樣。",
+          "stats": {
+            "xinde": 8
+          }
+        },
+        "fail_effect": {
+          "text": "木片上的圖越拼越亂，你看得眼花，也說不出哪一塊錯了。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "跟他們說一聲，自己走開",
+        "effect": {
+          "text": "斥候點點頭，又低頭去看那疊木片。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_camp_woodcut",
+    "title": "砍木頭的人",
+    "image": "camp",
+    "locations": [
+      "huangjin_camp"
+    ],
+    "condition": {
+      "marks_min": {
+        "huangjin_camp:破柵": 6
+      }
+    },
+    "text": "營寨外圍多出了一道新柵。前後有{marks:huangjin_camp:破柵}砍開過營門，黃巾不敢再大意，抓了附近村裡的男丁上山砍木頭。山坡上十幾個人揮著斧頭，兩個頭纏黃巾的監工拿著鞭子來回走，一個老漢砍不動了，跪在樹根旁喘氣。",
+    "choices": [
+      {
+        "text": "衝上去打跑監工，放人下山",
+        "check": {
+          "stat": "str",
+          "grade": "normal",
+          "shift": 1
+        },
+        "effect": {
+          "text": "兩個監工見你來勢兇，丟下鞭子就往營裡跑。男丁們扛起斧頭一哄而散，那道新柵少說要晚十天才立得起來。",
+          "stats": {
+            "good": 2,
+            "fame": 1
+          },
+          "marks": {
+            "huangjin_camp:破柵": 1
+          }
+        },
+        "fail_effect": {
+          "text": "監工吹了一聲哨，營裡湧出一隊人。你只好拉著那個老漢往林子裡退，其他人沒能帶走。",
+          "stats": {
+            "good": 1
+          },
+          "stamina": -15
+        }
+      },
+      {
+        "text": "扶起老漢，替他把這一天的木頭砍完",
+        "check": {
+          "stat": "con",
+          "grade": "normal",
+          "shift": 1
+        },
+        "effect": {
+          "text": "你砍到天黑，木頭堆得比旁人都高。監工沒多看你一眼，老漢偷偷塞給你一個煮熟的雞蛋。",
+          "stats": {
+            "good": 1
+          },
+          "stamina": -10
+        },
+        "fail_effect": {
+          "text": "斧頭砍偏了，震得你虎口發麻，砍到天黑也沒砍夠，老漢還是挨了一鞭。",
+          "stamina": -15
+        }
+      },
+      {
+        "text": "遠遠看著，不惹事",
+        "effect": {
+          "text": "山坡上的斧聲一直響到天黑。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_runan_ting",
+    "title": "擠滿的鄉亭",
+    "image": "refugees",
+    "locations": [
+      "runan_wilds"
+    ],
+    "condition": {
+      "marks_min": {
+        "runan_wilds:安置": 6
+      }
+    },
+    "text": "汝南城外的鄉亭擠得滿滿的。前後有{marks:runan_wilds:安置}把劫後的婦孺背到這裡，亭長收得頭都大了，院子裡搭滿了草棚。他說汝南的黃巾頭目劉辟還在荒野一帶出沒，這些人回不了村，可亭裡的糧只夠吃到月底。",
+    "choices": [
+      {
+        "text": "帶幾個婦人去荒野裡挖野菜、拾柴",
+        "check": {
+          "stat": "agi",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你領著她們在荒野走了一天，挖回兩大筐野菜，路上沒碰上黃巾。亭長說這樣還能多撐半個月。",
+          "stats": {
+            "good": 2
+          },
+          "marks": {
+            "runan_wilds:安置": 1
+          }
+        },
+        "fail_effect": {
+          "text": "半路撞見一夥黃巾散部，你護著婦人們退回亭裡，筐子全丟了。",
+          "stamina": -10
+        }
+      },
+      {
+        "text": "替亭長寫一封求糧的信送進汝南城",
+        "check": {
+          "stat": "wis",
+          "grade": "normal"
+        },
+        "effect": {
+          "text": "你把亭裡幾口人、還差多少糧寫得清清楚楚。郡裡撥下來三十石粟，亭長拿著回文看了又看。",
+          "stats": {
+            "good": 1,
+            "fame": 1
+          }
+        },
+        "fail_effect": {
+          "text": "信送進去就沒了消息，亭長說郡裡的人只認錢。",
+          "stamina": -5
+        }
+      },
+      {
+        "text": "留下一點錢",
+        "condition": {
+          "min_stats": {
+            "silver": 10
+          }
+        },
+        "effect": {
+          "text": "亭長接過錢，朝你拱了拱手。",
+          "stats": {
+            "silver": -10,
+            "good": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_runan_ox",
+    "title": "來討牛的人",
+    "image": "village",
+    "locations": [
+      "runan_wilds"
+    ],
+    "condition": {
+      "marks_min": {
+        "runan_wilds:奪牛": 6
+      }
+    },
+    "text": "河灣邊的耕牛又多了幾頭。前後有{marks:runan_wilds:奪牛}從嘍囉手裡把牛搶了回來。這天村口來了三個黃巾，沒帶刀，為首的說他們是劉辟的人，劉辟就是汝南這一帶的黃巾頭目，營裡的人也要吃飯，問村裡能不能借一頭牛，秋後還兩頭。",
+    "choices": [
+      {
+        "text": "替村人跟他們講價",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "normal"
+        },
+        "effect": {
+          "text": "你說牛不能借，倒是村裡有半倉陳粟可以換他們不再來。為首的黃巾想了想，點頭答應，扛著粟走了。",
+          "stats": {
+            "good": 1,
+            "fame": 1
+          }
+        },
+        "fail_effect": {
+          "text": "說到後來兩邊都紅了臉，黃巾罵罵咧咧地走了，臨走踢翻了村口的水缸。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "拔刀把他們趕走",
+        "check": {
+          "stat": "str",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "三個黃巾見你拔刀，扭頭就跑。村人鬆了一口氣，可有個老人說，下回來的就不是三個了。",
+          "stats": {
+            "fame": 1
+          },
+          "marks": {
+            "runan_wilds:奪牛": 1
+          }
+        },
+        "fail_effect": {
+          "text": "為首的那個黃巾身手不差，你們過了幾招，他也沒討到便宜，罵了一句帶人退走。",
+          "stamina": -10
+        }
+      },
+      {
+        "text": "這是村裡的事，你不插手",
+        "effect": {
+          "text": "你走遠了，聽見身後村人跟黃巾還在吵。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_songshan_herbstall",
+    "title": "山腳的藥攤",
+    "image": "forest",
+    "locations": [
+      "songshan_foot"
+    ],
+    "condition": {
+      "marks_min": {
+        "songshan_foot:識藥": 6
+      }
+    },
+    "text": "嵩山腳下的路口擺出了一個藥攤，竹匾裡曬著葉背帶紫的草。前後有{marks:songshan_foot:識藥}教採藥人認過這株治蛇毒的草，如今山腳的人都叫它「紫背草」。攤前排著幾個纏著布的官軍傷兵，說是從長社那邊下來的，長社被黃巾圍了一個多月，城裡的藥早就用光了。",
+    "choices": [
+      {
+        "text": "幫攤主替傷兵換藥",
+        "check": {
+          "stat": "wis",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你替傷兵洗了傷口、換了藥，一直忙到天黑。一個傷兵說，等回了營要跟皇甫將軍說說山下有這麼個地方。",
+          "stats": {
+            "good": 2,
+            "xinde": 4
+          },
+          "marks": {
+            "songshan_foot:識藥": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你手生，藥敷得太厚，傷兵疼得直咬牙，攤主只好讓你去曬草。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "上山再採一簍紫背草",
+        "check": {
+          "stat": "con",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你在山裡找了大半天，採回滿滿一簍。攤主說這簍草夠送一趟進長社了。",
+          "stats": {
+            "good": 1,
+            "silver": 10
+          },
+          "stamina": -10
+        },
+        "fail_effect": {
+          "text": "山路太陡，你採了半簍就滑了一跤，草撒了一地。",
+          "stamina": -15
+        }
+      },
+      {
+        "text": "買一包草藥帶在身上",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "攤主包了一小包給你，說遇上蛇咬就嚼爛了敷。",
+          "stats": {
+            "silver": -5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_songshan_son",
+    "title": "來找恩人的少年",
+    "image": "road",
+    "locations": [
+      "songshan_foot"
+    ],
+    "condition": {
+      "marks_min": {
+        "songshan_foot:背傷": 6
+      }
+    },
+    "text": "下山的小路被人跑出了一道硬土。前後有{marks:songshan_foot:背傷}背著被蛇咬的人跑下山。路口站著一個背弓的少年，見人就問是不是背過他娘下山。他說他想投軍去長社，跟著朱儁將軍打黃巾，可他娘不准，除非有個恩人肯替他說句話。",
+    "choices": [
+      {
+        "text": "陪他回家，跟他娘說說",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "他娘聽完你說的，沉默了半晌，從床底下翻出一雙新鞋給兒子。少年朝你磕了個頭，第二天一早就往長社去了。",
+          "stats": {
+            "good": 1,
+            "fame": 1
+          },
+          "marks": {
+            "songshan_foot:背傷": 1
+          }
+        },
+        "fail_effect": {
+          "text": "他娘聽到一半就哭了，說家裡只剩這一個。少年低著頭，說再等一年。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "先看看他的弓練得怎樣",
+        "check": {
+          "stat": "agi",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "少年連發五箭，有四箭中了樹幹。你替他調了調弓弦、改了改站法，他說這下心裡有底了。",
+          "stats": {
+            "xinde": 6
+          }
+        },
+        "fail_effect": {
+          "text": "你改了他的站法，他反倒射歪了兩箭，悶悶地收起了弓。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "跟他說戰場不是好去處",
+        "effect": {
+          "text": "少年聽完沒說話，拉了拉弓弦，往山上走了。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_yingchuan_scribetable",
+    "title": "郡府外的代書桌",
+    "image": "office",
+    "locations": [
+      "yingchuan"
+    ],
+    "condition": {
+      "marks_min": {
+        "yingchuan:代筆": 6
+      }
+    },
+    "text": "陽翟郡府門外多了一張桌子，一個老書生坐在後頭，替人寫訴狀，一張只收兩個錢。前後有{marks:yingchuan:代筆}替人把狀子寫得句句扣住律條，郡府收得不敢怠慢。這天桌前來了幾個豪強的家奴，說這桌子擋了道，要老書生收攤。",
+    "choices": [
+      {
+        "text": "坐下來，跟老書生一起寫",
+        "check": {
+          "stat": "wis",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你們兩人寫了一整天，桌前的人排到了街角。家奴站了半天，見圍著的人越來越多，悻悻地走了。",
+          "stats": {
+            "good": 1,
+            "fame": 1
+          },
+          "marks": {
+            "yingchuan:代筆": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你寫得慢，桌前的人等得不耐煩，家奴趁亂把桌子掀了一角。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "擋在桌前，跟家奴講理",
+        "check": {
+          "stat": "str",
+          "grade": "normal"
+        },
+        "effect": {
+          "text": "你指著郡府的門說，這條路是官道，誰擋了誰還不一定。家奴看看門口的戟，嘀咕著走開了。",
+          "stats": {
+            "fame": 1
+          }
+        },
+        "fail_effect": {
+          "text": "家奴人多，推推搡搡間你被擠到了街心，老書生的筆墨灑了一地。",
+          "stamina": -5
+        }
+      },
+      {
+        "text": "請老書生替你寫一封家書",
+        "condition": {
+          "min_stats": {
+            "silver": 2
+          }
+        },
+        "effect": {
+          "text": "老書生寫得很快，字一個個方方正正。你付了兩個錢。",
+          "stats": {
+            "silver": -2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_yingchuan_jungcheng",
+    "title": "郡丞的召見",
+    "image": "office",
+    "locations": [
+      "yingchuan"
+    ],
+    "condition": {
+      "marks_min": {
+        "yingchuan:闖署": 6
+      }
+    },
+    "text": "郡府的側門多派了一個門吏。前後有{marks:yingchuan:闖署}帶著告狀的人闖進過郡府，郡丞都記住了。這天門吏攔住你，說郡丞要見你。郡丞是個瘦長的中年人，說如今黃巾圍了長社，城裡人心浮動，他要幾個膽大的人替他去城外看看豪強的莊子是不是在私藏兵器。",
+    "choices": [
+      {
+        "text": "答應下來，替他走一趟",
+        "check": {
+          "stat": "agi",
+          "grade": "normal"
+        },
+        "effect": {
+          "text": "你在城外的莊子轉了一圈，看見莊後的倉房裡堆著新打的槍頭。郡丞聽完，提筆記下了莊主的名字。",
+          "stats": {
+            "fame": 2,
+            "silver": 15
+          },
+          "marks": {
+            "yingchuan:闖署": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你剛靠近莊子就被狗咬了一口，莊丁追了你半里路。郡丞聽完只是擺擺手。",
+          "stamina": -10
+        }
+      },
+      {
+        "text": "問他：查出來了又怎樣",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "郡丞看了你半晌，笑了，說查出來就收進郡庫，拿去守長社。你點點頭，他給你寫了一塊出城的木牌。",
+          "stats": {
+            "xinde": 6
+          }
+        },
+        "fail_effect": {
+          "text": "郡丞臉色一沉，說你是來問話的還是來辦事的，叫門吏送客。",
+          "stats": {
+            "fame": -1
+          }
+        }
+      },
+      {
+        "text": "推說還有事，告辭",
+        "effect": {
+          "text": "郡丞也不留你，低頭繼續看他的文書。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_ycwilds_harvest",
+    "title": "秋收",
+    "image": "field",
+    "locations": [
+      "yingchuan_wilds"
+    ],
+    "condition": {
+      "marks_min": {
+        "yingchuan_wilds:田有人耕": 6
+      }
+    },
+    "text": "潁川郊野的荒田又長出了麥子。前後有{marks:yingchuan_wilds:田有人耕}幫著老漢們下了種，如今麥穗壓彎了稈。可收割那天，田頭來了一隊頭纏黃巾的人，說是波才渠帥的令，潁川的田每畝要繳三斗糧給黃巾，不繳就燒田。",
+    "choices": [
+      {
+        "text": "幫老漢們搶在天黑前割完",
+        "check": {
+          "stat": "con",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你割得腰都直不起來，麥子總算在黃巾回來前收進了倉。老漢說今年冬天不用餓肚子了。",
+          "stats": {
+            "good": 2
+          },
+          "stamina": -10,
+          "marks": {
+            "yingchuan_wilds:田有人耕": 1
+          }
+        },
+        "fail_effect": {
+          "text": "割到一半天就黑了，剩下的半畝讓黃巾點了火，老漢在田頭坐了一夜。",
+          "stamina": -15
+        }
+      },
+      {
+        "text": "跟領頭的黃巾說：三斗太多",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "normal"
+        },
+        "effect": {
+          "text": "領頭的黃巾聽你說完，抓了抓頭，說那就一斗，再多他也做不了主。鄉民們鬆了一口氣。",
+          "stats": {
+            "good": 1,
+            "fame": 1
+          }
+        },
+        "fail_effect": {
+          "text": "領頭的黃巾冷笑一聲，說他只認渠帥的令，你一個外人管不著。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "把領頭的打出田去",
+        "check": {
+          "stat": "str",
+          "grade": "normal"
+        },
+        "effect": {
+          "text": "你一拳把領頭的打翻在田埂上，黃巾們扶起他就跑了。鄉民們卻沒有笑，說波才的人會再來。",
+          "stats": {
+            "fame": 1,
+            "evil": 1
+          }
+        },
+        "fail_effect": {
+          "text": "黃巾人多，你被圍在中間打了一頓，好不容易才衝出來。",
+          "stamina": -15
+        }
+      }
+    ]
+  },
+  {
+    "id": "mk_ycwilds_returned",
+    "title": "回來的散兵",
+    "image": "village",
+    "locations": [
+      "yingchuan_wilds"
+    ],
+    "condition": {
+      "marks_min": {
+        "yingchuan_wilds:散兵退了": 6
+      }
+    },
+    "text": "潁川郊野搶牛的散兵很久沒露面了。前後有{marks:yingchuan_wilds:散兵退了}把他們追得不敢再來。這天破廟外蹲著兩個瘦得脫了形的漢子，頭上的黃巾已經扯掉了。他們說長社打得太兇，黃巾的營裡吃不飽，他們逃了出來，想跟村裡討口飯，可村人一見他們就關門。",
+    "choices": [
+      {
+        "text": "替他們去跟村人說",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你跟里正說，兩個人肯出力就給口飯。里正答應讓他們去修水渠。兩個漢子扛起鋤頭，跟你說了好幾聲謝。",
+          "stats": {
+            "good": 2
+          }
+        },
+        "fail_effect": {
+          "text": "里正搖頭，說上回搶牛的就有這兩張臉。兩個漢子低著頭，往別處去了。",
+          "stats": {
+            "xinde": 2
+          }
+        }
+      },
+      {
+        "text": "押他們去郡府",
+        "effect": {
+          "text": "兩個漢子沒有反抗，跟著你走到陽翟。郡府的人收下他們，賞了你幾個錢。",
+          "stats": {
+            "silver": 10,
+            "fame": 1,
+            "evil": 1
+          },
+          "marks": {
+            "yingchuan_wilds:散兵退了": 1
+          }
+        }
+      },
+      {
+        "text": "分他們一點乾糧就走",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "兩個漢子接過乾糧，蹲在廟門口吃了起來。",
+          "stats": {
+            "silver": -5,
+            "good": 1
+          }
+        }
+      }
+    ]
   }
 ]

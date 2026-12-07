@@ -137,6 +137,10 @@ class JianfaNumbers(_Strict):
     outing_trace_chance: float = Field(default=0.2, ge=0, le=1)
     outing_trace_custom: float = Field(default=2.0, ge=1)
     outing_tale_seconds: float = Field(default=20.0, ge=0)  # 遊記：請模型寫最多等幾秒（鎖外）；叫不動就用模板【預設】
+    # 結識大勢人物（Joy 2026-12-04「參考三國無雙起源，跟三國武將一個小事件建立初始認識跟連結，後面才能互動」）：探索時這一處站著還沒結識的
+    # 大勢人物、他有結識的小場面（探索包 content/events/meet.json，標「結識」）時，這一趟照這個機率就是那個場面。結識了求見不看名望
+    # （rules.can_meet，企劃者 2026-10-02 定的那一條）。0＝關（config.json 那一層；week7、season21 打開）
+    meet_chance: float = Field(default=0.0, ge=0, le=1)
     town_foes: list[str] = Field(default_factory=lambda: ["dipi"], min_length=1)
     town_loot_scale: float = Field(default=0.5, ge=0, le=1)
     # 自家營寨的遭遇是跟同袍比劃（不打、不掉東西）：給 _sortie_host 那一路心得、經驗的幾成（再乘三道閘的倍數）【暫】

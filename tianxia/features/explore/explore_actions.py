@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import json
 import random
 from dataclasses import dataclass
+from pathlib import Path
 
 from tianxia import battlelog  # 共用規則層（戰報：出門一趟・遭遇的標籤、拆得失）
 from tianxia.core import bounty_base
@@ -27,6 +29,7 @@ from tianxia import growth  # 共用規則層（三道閘：今天第幾場、�
 from tianxia import insights  # 共用規則層（悟不悟得出）
 from tianxia import journal, team
 from tianxia import materials  # 共用規則層（素材的發放）
+from tianxia import precise  # 共用規則層（這一則結識得到誰）
 from tianxia import prologue as prologue_rules  # 共用規則層（序章裡探索照舊是寫好的那幾步）
 from tianxia import renown  # 共用規則層（名聲：頭目的倍數）
 from tianxia import story_base  # 共用規則層（一條線的底座：開頭擲不擲中）
@@ -35,8 +38,8 @@ from tianxia.core.option import Option
 from tianxia.core.services import PILL_FOUND, checkin_on  # 核心（回體丹那一句、簽到開著沒）
 from tianxia.core.explore_base import LOSE_WORD  # 勝算的「必敗」（輿圖包也讀；全部拆包第 49 批搬到核心的服務檔、第 50 批移到核心的 core/explore_base.py）
 from tianxia.events import event_candidates, pick_event  # 共用規則層（事件：候選、抽一則）
-from tianxia.models import DuelBoss, Location, Squad
-from tianxia.rules import day_turn, jianfa
+from tianxia.models import DuelBoss, Event, Location, Squad
+from tianxia.rules import check_condition, day_turn, jianfa
 
 from . import explore_rules, howto, outing_rules
 
@@ -255,6 +258,13 @@ def explore_one(ctx) -> list[str]:
     strand = story_base.roll_start(s, c, roll("奇事"), boost=boost)
     if strand is not None:
         beat = explore_rules.EVENT
+    # 結識大勢人物（Joy 2026-12-04）：這裡站著還沒結識的人物、他有結識的場面，照 meet_chance 擲中了這一趟就是那個場面
+    # （討伐懸賞、頭目擋路的趟不換；沒有可結識的人不擲，別的亂數一個都不動）
+    meet = meet_here(ctx, loc) if strand is None and weights != explore_rules.encounter_only() else None
+    if meet is not None and roll("結識").random() < cfg.meet_chance:
+        beat = explore_rules.EVENT
+    else:
+        meet = None
     say, lines = roll("段落"), c.outing_lines
     story = [explore_rules.line(lines, "open", plan.kind, say, place=loc.name)]
     if ctx._draft is not None and not ctx._draft.tag:
@@ -293,7 +303,10 @@ def explore_one(ctx) -> list[str]:
             out += msgs
             got_any = won
     elif beat == explore_rules.EVENT:  # 要選的：事件（野類偏旅人那一類）；擲中了一條線就是那條線的第一段
-        msgs = ctx._story_begin(strand) if strand is not None else outing_event(ctx, loc, plan.kind, rng, boost)
+        if meet is not None:
+            ctx._beat["rare"] = True  # 走一趟那一行亮金：碰上的是一位大勢人物
+        msgs = ctx._story_begin(strand) if strand is not None else ctx._present(meet) if meet is not None \
+            else outing_event(ctx, loc, plan.kind, rng, boost)
         p.outing_event = s.pending_event or ""  # 這一趟端出來的那一則（一條線的第一段也算）：了結時給經驗（event_exp）
         if msgs:
             story.append(explore_rules.line(lines, "event", "lead", say, place=loc.name))
@@ -397,6 +410,56 @@ def fatigue_next(ctx) -> float:
     p = s.player
     n = growth.nth_fight(fight_day=p.fight_day, fights_today=p.fights_today, today=ctx._pill_day())
     return growth.fatigue_factor(c.config.jianfa, n)
+
+
+MEET_TAG = "結識"  # 結識大勢人物的小場面（content/events/meet.json）：不進池子（actions 是空的），由 meet_here 端
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _figure_intros() -> dict:
+    """人物簡介（content/figure_intros.json，給不熟三國的玩家看；交友包讀同一個檔）：結識卡上那一行「他是誰」。沒有這個檔是空的。"""
+    try:
+        data = json.loads((ROOT / "content" / "figure_intros.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, dict)}
+
+
+FIGURE_INTROS = _figure_intros()
+
+
+def meet_face(ctx) -> dict | None:
+    """停在結識場面上時，卡上那個人的像與一行簡介（Joy 2026-12-04「做」：讓玩家一眼記住這個人）：
+    {name, role, who, src}；src 是 web/img/figures/full/<人物>.webp，檔案不在是 None（網頁照名字第一個字畫）。不是結識場面是 None。"""
+    s, c = ctx.state, ctx.content
+    event = c.events.get(s.pending_event) if s.pending_event else None
+    if event is None or MEET_TAG not in event.tags:
+        return None
+    cid = next(iter(sorted(precise.meets(event))), None)
+    if cid is None or cid not in c.characters:
+        return None
+    intro = FIGURE_INTROS.get(cid, {})
+    face = ROOT / "web" / "img" / "figures" / "full" / f"{cid}.webp"
+    return {"name": c.characters[cid].name, "role": intro.get("role", ""), "who": intro.get("who", ""),
+            "src": f"/static/img/figures/full/{cid}.webp" if face.is_file() else None}
+
+
+def meet_here(ctx, loc: Location) -> Event | None:
+    """這一處此刻站著、還沒結識的大勢人物的結識場面（照內容順序第一則）；meet_chance 是 0（關著）、沒有人、都結識過是 None。
+    人物站在哪照 ctx._figures_here()（求見名單同一份），條件照事件自己寫的（flags_none 結識:X：結識過就不再端）。"""
+    s, c = ctx.state, ctx.content
+    if c.config.jianfa.meet_chance <= 0:
+        return None
+    here = set(ctx._figures_here())
+    if not here:
+        return None
+    hidden = event_rules.hidden_events(s, c)
+    for event in c.events.values():
+        if MEET_TAG in event.tags and event.id not in hidden and precise.meets(event) & here and check_condition(event.condition, s, c):
+            return event
+    return None
 
 
 def outing_event(ctx, loc: Location, kind: str, rng: random.Random, boost: float = 1.0) -> list[str]:
