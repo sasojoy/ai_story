@@ -25,7 +25,9 @@ import math
 from typing import TYPE_CHECKING
 
 from . import calendar, deeds, story_base, wins
+from .characters import name_key
 from .rules import jianfa
+from .state import CouncilPlan
 
 if TYPE_CHECKING:
     from .models import Content, StoryDef, TimetableEvent
@@ -127,6 +129,8 @@ def after(state: GameState, content: Content) -> list[str]:
             book[side] = book.get(side, 0.0) + weight(line, progress)
             credit(w, content, spec.beat, side, p.name, weight(line, progress))
         w.chapter_done[line.id] = w.chapter_done.get(line.id, 0) + 1
+        _tally(w, spec, progress)
+        _appoint(w, spec, progress, side or p.faction, name_key(p.name))
         points = content.config.jianfa.chapter_contribution
         wins.credit(p, content, w, calendar.point(w.time, content, w).week, points, side=side)
         beat = _beat_title(content, spec.beat)
@@ -159,6 +163,123 @@ def _beat_task(state: GameState, content: Content, world: WorldStateStore, progr
 
 
 story_base.TASKS[TASK] = _beat_task
+
+
+# ── 章回抉擇改版（Joy 2026-12-04 選「照這份,先做第二回兩邊」）────────────────
+
+COUNCIL = "議"  # 在這一回接的那一場軍議上開過口
+COUNCIL_ROAD = "議{road}"  # 主張的是哪一路（記號不帶冒號：段落的 {?線.記號:…} 用冒號分）
+COUNCIL_ADOPTED = "議採"  # 議事錄點了你的名
+
+
+def _has(progress: StoryProgress, marks: dict[str, int]) -> bool:
+    return all(progress.marks.get(k, 0) >= v for k, v in marks.items())
+
+
+def _tally(w: WorldState, spec, progress: StoryProgress) -> None:
+    """做成這一回：帶著的記號照 tally_marks 加進全服那一行（正的往「多」推）。"""
+    amount = sum(v for k, v in spec.tally_marks.items() if progress.marks.get(k, 0) > 0)
+    if amount:
+        w.chapter_tally[spec.beat] = w.chapter_tally.get(spec.beat, 0.0) + amount
+
+
+def role_of(spec, progress: StoryProgress) -> str:
+    """帶著的記號換成那一件決戰的職位（BattleTuning.roles 的鍵）：照 role_marks 寫的順序第一個；沒有是空字串。"""
+    return next((role for mark, role in spec.role_marks.items() if progress.marks.get(mark, 0) > 0), "")
+
+
+def _appoint(w: WorldState, spec, progress: StoryProgress, side: str | None, key: str) -> None:
+    """做成這一回：主將照你在這一回做的事點你當那一個職位（寫進 WorldState.council 那一邊的 roles；軍議已經點過你的照軍議，不蓋掉）。"""
+    role = role_of(spec, progress)
+    if not role or side not in ("guan", "huang"):
+        return
+    plan = w.council.setdefault(spec.beat, {}).setdefault(side, CouncilPlan())
+    plan.roles.setdefault(key, role)
+
+
+def council_marks(state: GameState, content: Content) -> None:
+    """手上還沒做成的章回接了軍議（ChapterSpec.council）：你在那一場會上開過口，就把「議」「議<路>」（點了名再加「議採」）
+    記成這一回的記號，後面幾幕的選項照它變。每次同步叫（一條線包的 chapter_tick），記過的不再動。"""
+    if not on(content, state.world) or state.world.junyi is None:
+        return
+    key = name_key(state.player.name)
+    for progress in story_base.active(state):
+        line = story_base.definition(content, progress)
+        if line is None or line.chapter is None or line.chapter.council is None or progress.marks.get(COUNCIL, 0) > 0:
+            continue
+        side = state.player.faction or ""
+        seat = state.world.junyi.seats.get(f"{line.chapter.council}|{side}")
+        said = seat.said.get(key) if seat is not None else None
+        if not said:
+            continue
+        progress.marks[COUNCIL] = 1
+        if said[0]:
+            progress.marks[COUNCIL_ROAD.format(road=said[0])] = 1
+        if key in seat.adopted:
+            progress.marks[COUNCIL_ADOPTED] = 1
+
+
+def aftermath_of(content: Content, beat: str):
+    """這件大事的全服那一行（第一個寫了 aftermath 的章回）；沒有是 None。"""
+    return next((d.chapter.aftermath for d in lines(content) if d.chapter.beat == beat and d.chapter.aftermath is not None), None)
+
+
+def aftermath_band(w: WorldState, content: Content, beat: str, key: str) -> int | None:
+    """全服那一行落在第幾段（0 少、1 中、2 多）：起點照結果鍵的開頭，兩邊的記號合計每滿 chapter_tally_step 推一段。沒有這一行是 None。"""
+    spec = aftermath_of(content, beat)
+    if spec is None:
+        return None
+    start = next((v for k, v in spec.start.items() if key.startswith(k)), 1)
+    step = content.config.jianfa.chapter_tally_step
+    tally = w.chapter_tally.get(beat, 0.0)
+    shift = int(tally / step) if tally >= 0 else -int(-tally / step)
+    return max(0, min(2, start + shift))
+
+
+def settle_aftermath(w: WorldState, content: Content, beat: str, key: str) -> str:
+    """大事結算那一刻（timetable.resolve）：定全服那一行落在哪一段、立那一段的全服旗標，回公告要接的那一句。關著、沒有這一行是空的。"""
+    if not on(content, w):
+        return ""
+    band = aftermath_band(w, content, beat, key)
+    if band is None:
+        return ""
+    spec = aftermath_of(content, beat)
+    w.flags.add(spec.flags[band])
+    return spec.lines[band]
+
+
+def battle_view(state: GameState, content: Content, progress: StoryProgress, line: StoryDef) -> dict | None:
+    """此役卡（章回收在一個結局那一張「此事已了」上面多的一塊）：{beat, result, aftermath, because, role, teaser}。
+    結果是那一件大事公告的頭一句；because 是記號對得上的最多 3 句；role 是主將點你的職位名字（沒有是空的）。沒做成（missed）、不是章回是 None。"""
+    from . import timetable  # noqa: PLC0415
+
+    spec = line.chapter
+    if spec is None or progress.ending is None or progress.ending == MISSED or progress.marks.get(DONE, 0) <= 0:
+        return None
+    w = state.world
+    result = w.timeline.get(spec.beat)
+    event = timetable.find(content, spec.beat)
+    after = aftermath_of(content, spec.beat)
+    band = next((i for i, f in enumerate(after.flags) if f in w.flags), None) if after is not None else None
+    plan = w.council.get(spec.beat, {}).get(state.player.faction or "")
+    role = plan.roles.get(name_key(state.player.name), "") if plan is not None else ""
+    return {
+        "beat": event.title if event is not None else spec.beat,
+        "result": _result_text(content, result.key) if result is not None else "",
+        "aftermath": after.lines[band] if band is not None else "",
+        "because": [b.text for b in spec.because if _has(progress, b.when)][:3],
+        "role": content.config.battle.roles.get(role, ""),
+        "teaser": next((t.text for t in spec.teaser if _has(progress, t.when)), ""),
+    }
+
+
+def _result_text(content: Content, key: str) -> str:
+    """結果鍵寫成一句：決戰「官軍大勝」、擲骰的「成」「不成」照原本的鍵（章回的結局段落自己寫是怎麼回事）。"""
+    parts = key.split(":")
+    for i, part in enumerate(parts):
+        if part in ("guan", "huang") and i + 1 < len(parts):
+            return _side_name(content, part) + parts[i + 1]
+    return ""
 
 
 # ── 點名 ──────────────────────────────────────────────────

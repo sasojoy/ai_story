@@ -638,6 +638,7 @@ def resolve(
     text += loser_line
     from . import chapters  # noqa: PLC0415  同 roll_chance：章回主線 import storyline → rules → 這裡
 
+    text += chapters.settle_aftermath(w, content, event.id, full_key)  # 全服一起寫的那一行（章回抉擇改版；這件大事沒有是空的）
     text += chapters.credit_line(w, content, event.id, _winner(content, event, full_key))  # 大事點名（關著是空的）
     w.timeline[event.id] = TimelineResult(
         key=full_key, time=w.time, locked_by=lock.name if named else None, losers=losers if named else [], text=text,
