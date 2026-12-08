@@ -130,7 +130,7 @@ def after(state: GameState, content: Content) -> list[str]:
             credit(w, content, spec.beat, side, p.name, weight(line, progress))
         w.chapter_done[line.id] = w.chapter_done.get(line.id, 0) + 1
         _tally(w, spec, progress)
-        _appoint(w, spec, progress, side or p.faction, name_key(p.name))
+        _appoint(state, spec, progress, side or p.faction, name_key(p.name))
         points = content.config.jianfa.chapter_contribution
         wins.credit(p, content, w, calendar.point(w.time, content, w).week, points, side=side)
         beat = _beat_title(content, spec.beat)
@@ -172,8 +172,26 @@ COUNCIL_ROAD = "議{road}"  # 主張的是哪一路（記號不帶冒號：段�
 COUNCIL_ADOPTED = "議採"  # 議事錄點了你的名
 
 
-def _has(progress: StoryProgress, marks: dict[str, int]) -> bool:
-    return all(progress.marks.get(k, 0) >= v for k, v in marks.items())
+WORLD = "世."  # 記號的鍵寫「世.<旗標>」讀全服的旗標；寫「<線 id>:<記號>」讀那一回的記號（第三批）
+END = "結."  # 「結.<結局 id>」：這一回收在那一個結局（季末那一頁用）
+
+
+def _mark(state: GameState | None, progress: StoryProgress | None, key: str) -> int:
+    """一個記號的數：「結.<結局>」看這一回收在哪、「世.<旗標>」看全服旗標（有是 1）、「<線 id>:<記號>」看那一回、其餘看這一回。"""
+    if key.startswith(END):
+        return int(progress is not None and progress.ending == key[len(END):])
+    if key.startswith(WORLD):
+        return int(state is not None and key[len(WORLD):] in state.world.flags)
+    if ":" in key:
+        line_id, mark = key.split(":", 1)
+        other = state.player.storylines.get(line_id) if state is not None else None
+        return _mark(None, other, mark) if other is not None else 0
+    return progress.marks.get(key, 0) if progress is not None else 0
+
+
+def _has(progress: StoryProgress | None, marks: dict[str, int], state: GameState | None = None) -> bool:
+    """記號都對得上：值是 0 的要「沒有」，其餘要至少到那個數。"""
+    return all((_mark(state, progress, k) >= v) if v > 0 else _mark(state, progress, k) <= 0 for k, v in marks.items())
 
 
 def _tally(w: WorldState, spec, progress: StoryProgress) -> None:
@@ -183,14 +201,16 @@ def _tally(w: WorldState, spec, progress: StoryProgress) -> None:
         w.chapter_tally[spec.beat] = w.chapter_tally.get(spec.beat, 0.0) + amount
 
 
-def role_of(spec, progress: StoryProgress) -> str:
-    """帶著的記號換成那一件決戰的職位（BattleTuning.roles 的鍵）：照 role_marks 寫的順序第一個；沒有是空字串。"""
-    return next((role for mark, role in spec.role_marks.items() if progress.marks.get(mark, 0) > 0), "")
+def role_of(spec, progress: StoryProgress, state: GameState | None = None) -> str:
+    """帶著的記號換成那一件決戰的職位（BattleTuning.roles 的鍵）：照 role_marks 寫的順序第一個；沒有是空字串。
+    鍵可以讀前幾回（「<線 id>:<記號>」）；職位寫空字串是「主將不點你」（第五回求情准了），排在前面就擋掉後面的。"""
+    return next((role for mark, role in spec.role_marks.items() if _mark(state, progress, mark) > 0), "")
 
 
-def _appoint(w: WorldState, spec, progress: StoryProgress, side: str | None, key: str) -> None:
+def _appoint(state: GameState, spec, progress: StoryProgress, side: str | None, key: str) -> None:
     """做成這一回：主將照你在這一回做的事點你當那一個職位（寫進 WorldState.council 那一邊的 roles；軍議已經點過你的照軍議，不蓋掉）。"""
-    role = role_of(spec, progress)
+    w = state.world
+    role = role_of(spec, progress, state)
     if not role or side not in ("guan", "huang"):
         return
     plan = w.council.setdefault(spec.beat, {}).setdefault(side, CouncilPlan())
@@ -270,10 +290,50 @@ def battle_view(state: GameState, content: Content, progress: StoryProgress, lin
         "beat": event.title if event is not None else spec.beat,
         "result": _result_text(content, result.key) if result is not None else "",
         "aftermath": after.lines[band] if band is not None else "",
-        "because": [b.text for b in spec.because if _has(progress, b.when)][:3],
+        "because": [b.text for b in spec.because if _has(progress, b.when, state)][:3],
         "role": content.config.battle.roles.get(role, ""),
-        "teaser": next((t.text for t in spec.teaser if _has(progress, t.when)), ""),
+        "teaser": next((t.text for t in spec.teaser if _has(progress, t.when, state)), ""),
     }
+
+
+# ── 季末「這一季的章回」與「他們後來」（第三批，設計稿 v1 畫面草圖右邊那一張；江湖錄「奇遇」最上面）──
+
+SAGA_HEAD = "{side}・{all}回做了{n}回"  # 待 joy 潤：季末那一頁
+SAGA_ON = "還在做。"  # 待 joy 潤
+SAGA_MISSED = "沒趕上。"  # 待 joy 潤
+
+
+def saga(state: GameState, content: Content) -> dict | None:
+    """這一季你那一方的章回，一回一句（ChapterSpec.recap，沒寫照結局標題）；寫了 later 的那一回收了，多一段「他們後來」。
+    還沒開過任何一回是 None。只讀這一季的線（換季清掉了就沒有）。"""
+    if not on(content, state.world):
+        return None
+    side = state.player.faction or ""
+    mine = lines(content, side)
+    rows, done, later = [], 0, []
+    for line in mine:
+        progress = state.player.storylines.get(line.id)
+        if progress is None:
+            continue
+        spec = line.chapter
+        if progress.ending is None:
+            text = SAGA_ON
+        elif progress.ending in (MISSED, LEFT):
+            text = SAGA_MISSED
+        else:
+            done += 1
+            end = line.ending(progress.ending)
+            text = next((r.text for r in spec.recap if _has(progress, r.when, state)), end.title if end is not None else "")
+        rows.append({"no": numeral(spec.no), "title": line.title, "text": text})
+        if progress.ending is not None and spec.later:
+            for ways in spec.later.values():
+                pick = next((r.text for r in ways if _has(progress, r.when, state)), "")
+                if pick:
+                    later.append(pick)
+    if not rows:
+        return None
+    return {"head": SAGA_HEAD.format(side=_side_name(content, side), all=numeral(len(mine)), n=numeral(done) if done else "零"),
+            "rows": rows, "later": later}
 
 
 def _result_text(content: Content, key: str) -> str:

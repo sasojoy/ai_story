@@ -323,3 +323,166 @@ def test_huang_wancheng_reads_the_grain_and_people_brought_from_changshe():
     assert marks["帶糧"] == marks["報"] == marks["帶人"] == 1
     assert w.chapter_weights[WAN] == {"huang": 3.0}  # 1 ＋ 報 1 ＋ 帶糧 0.5 ＋ 帶人 0.5
     assert w.chapter_tally[WAN] == -1.0
+
+
+# ── 第三批（12/8）：第四回、第五回兩邊＋季末「這一季的章回」與「他們後來」──
+
+G4, G5, H4, H5 = "ch_guan_4", "ch_guan_5", "ch_huang_4", "ch_huang_5"
+H1_ = "ch_huang_1"
+JAIL, GZ = "luzhi_jailed", "guangzong"
+BEFORE_CH4 = (("bocai_routs_zhujun", "成"), (BEAT, "guan:險勝"))
+BEFORE_CH5 = (*BEFORE_CH4, ("luzhi_siege", "成"), (WAN, "甲:guan:險勝"), (JAIL, "不成"))
+
+
+def _done(game, line: str, ending: str, **marks: int) -> None:
+    from tianxia.state import StoryProgress
+
+    game.state.player.storylines[line] = StoryProgress(line=line, marks={**marks, chapters.DONE: 1}, ending=ending)
+
+
+def test_guan_chapter_four_bribe_weighs_most_but_luzhi_hates_it_and_liubei_is_met():
+    game = _late("guan", "luzhi_camp", BEFORE_CH4)
+    s, w = game.state, game.state.world
+    assert G4 in s.player.storylines
+    _scene(game, "chg4_luzhi")
+    _pick(game, "去監軍帳見左豐")
+    view = {v["act"]: v.get("stakes") for v in event_option_view(game).values()}
+    assert view["自己湊錢，背著盧植送去（銀兩 60）"] == "盧植・這一件事"
+    _pick(game, "自己湊錢")
+    _scene(game, "chg4_liubei")
+    _pick(game, "「我也肯。」")
+    assert "結識:liubei" in s.player.flags
+    assert w.chapter_weights[JAIL] == {"guan": 2.5}  # 1 ＋ 行賄 1.5
+    s.player.affinities["luzhi"] = 30
+    lines = timetable.resolve(s, game.content, timetable.find(game.content, JAIL), random.Random(1), key="不成")
+    assert lines and "luzhi_stayed" in w.flags
+    game._story_tick()  # noqa: SLF001
+    assert s.player.storylines[G4].ending == "alt_bribe"
+    assert s.player.affinities["luzhi"] == 15
+
+
+def test_guan_chapter_four_doing_nothing_pulls_toward_jail_and_luzhi_names_you_in_chapter_five():
+    game = _late("guan", "luzhi_camp", BEFORE_CH4)
+    _scene(game, "chg4_luzhi")
+    _pick(game, "去監軍帳見左豐")
+    _pick(game, "什麼都不做")
+    _scene(game, "chg4_liubei")
+    _pick(game, "我學盧中郎")
+    assert game.state.world.chapter_weights[JAIL] == {"guan": 0.5}  # 1 － 不做 0.5
+    assert game.state.player.affinities.get("luzhi", 0) > 0
+
+
+def _guan_ch5(**g4_marks: int):
+    game = _late("guan", "luzhi_camp", BEFORE_CH5)
+    game.state.world.flags.add("luzhi_stayed")
+    _done(game, G4, "alt", **g4_marks)
+    game._story_tick()  # noqa: SLF001
+    assert G5 in game.state.player.storylines
+    return game
+
+
+def test_guan_chapter_five_has_no_vanguard_pick_and_luzhi_puts_you_at_his_side():
+    game = _guan_ch5(不做=1)
+    _scene(game, "chg5_muster")
+    labels = _labels(game)
+    assert not any(x in label for label in labels for x in ("前鋒", "中軍護旗", "後營"))
+    _pick(game, "站到盧植身邊")
+    assert game.state.pending_event is None or game.state.pending_event == "chg5_prisoners"
+    _scene(game, "chg5_prisoners") if game.state.pending_event is None else None
+    plea = [c for c in game.content.events["chg5_prisoners"].choices
+            if c.text == "替他求情" and check_condition(c.condition, game.state, game.content)]
+    assert len(plea) == 1 and plea[0].check.grade == "easy"  # 盧植記得你：求情容易
+    _pick(game, "什麼都不做")
+    _scene(game, "chg5_eve")
+    _pick(game, "跑一趟")
+    s, w = game.state, game.state.world
+    assert w.council[GZ]["guan"].roles[name_key(s.player.name)] == "wis"
+    assert w.chapter_weights[GZ] == {"guan": 1.5}  # 1 ＋ 盧植點 0.5
+
+
+def test_guan_chapter_five_plea_granted_keeps_you_off_the_front_whatever_came_before():
+    game = _guan_ch5()
+    _done(game, G2, "win_guide", 帶路=1)
+    spec = game.content.storylines[G5].chapter
+    progress = game.state.player.storylines[G5]
+    assert chapters.role_of(spec, progress, game.state) == "str"  # 長社摸過風口：先鋒
+    progress.marks["准"] = 1
+    assert chapters.role_of(spec, progress, game.state) == ""  # 求情准了：主將不點你上前
+    plea = [c for c in game.content.events["chg5_prisoners"].choices
+            if c.text == "替他求情" and check_condition(c.condition, game.state, game.content)]
+    assert len(plea) == 1 and plea[0].check.grade == "normal" and plea[0].check.shift == 0  # 帶過路：主將聽得進去
+
+
+def test_guan_chapter_five_caught_freeing_him_counts_for_nothing():
+    game = _guan_ch5()
+    progress = game.state.player.storylines[G5]
+    progress.marks.update({"放走": 1, "被查": 1})
+    assert chapters.weight(game.content.storylines[G5], progress) == 0.0
+
+
+def test_huang_chapter_four_owning_up_gives_the_washed_scarf_and_paying_off_costs_weight():
+    game = _late("huang", "luoyang_palace", (("bocai_routs_zhujun", "成"), (BEAT, "huang:險勝")))
+    s, w = game.state, game.state.world
+    assert H4 in s.player.storylines
+    _scene(game, "chh4_liu")
+    _pick(game, "什麼都不必說")
+    _scene(game, "chh4_price")
+    view = {v["act"]: v.get("stakes") for v in event_option_view(game).values()}
+    assert view["走過去，說是你"] == "柳嫗・你的體力"
+    _pick(game, "走過去，說是你")
+    assert s.player.affinities.get("zhangliang", 0) > 0
+    timetable.resolve(s, game.content, timetable.find(game.content, JAIL), random.Random(1), key="成")
+    game._story_tick()  # noqa: SLF001
+    assert s.player.storylines[H4].ending == "hist_scarf"
+    assert "柳嫗洗的黃巾" in str(s.player.keepsakes)
+    spec = game.content.storylines[H4]
+    from tianxia.state import StoryProgress
+
+    assert chapters.weight(spec, StoryProgress(line=H4, marks={"流言": 1, "塞錢": 1})) == 1.5
+
+
+def test_huang_chapter_five_reads_the_altar_and_the_scarf_and_the_drug_has_a_price():
+    game = _late("huang", "guangzong", (("bocai_routs_zhujun", "成"), (BEAT, "huang:險勝"), ("luzhi_siege", "成"),
+                                        (WAN, "甲:huang:險勝"), (JAIL, "成")))
+    s, w = game.state, game.state.world
+    _done(game, H1_, "hist", 道壇=1)
+    _done(game, H4, "hist_scarf", 認=1)
+    game._story_tick()  # noqa: SLF001
+    assert H5 in s.player.storylines
+    from tianxia.features.story import storyline
+
+    text = storyline.vary(game.content.events["chh5_bed"].text, s)
+    assert "道壇念經的那一個" in text and "宮裡的人洗的" in text
+    _scene(game, "chh5_bed")
+    _pick(game, "「我知道。」")
+    _scene(game, "chh5_drug")
+    view = {v["act"]: v.get("stakes") for v in event_option_view(game).values()}
+    assert view["從傷兵營拿藥"] == "大賢良師・傷兵營・這一仗"
+    _pick(game, "從傷兵營拿藥")
+    _scene(game, "chh5_eve")
+    _pick(game, "跑一趟")
+    assert w.chapter_weights[GZ] == {"huang": 0.5}  # 1 － 拿藥 0.5
+    assert w.council[GZ]["huang"].roles[name_key(s.player.name)] == "wis"  # 道壇：大賢良師記得你
+
+
+def test_season_page_lists_each_chapter_and_what_became_of_them():
+    game = _guan_ch5()
+    _done(game, "ch_guan_1", "alt", 陽翟=1, 勸朱=1)
+    _done(game, G2, "win", 傳話=1)
+    _done(game, G3, "win_kept", 應三娘=1, 清路=1, 果guan=1)
+    _done(game, G4, "alt", 不做=1)
+    _done(game, G5, "win_lei", 准=1, 果guan=1)
+    view = chapters.saga(game.state, game.content)
+    assert view["head"] == "官軍・五回做了五回"
+    texts = [r["text"] for r in view["rows"]]
+    assert texts[0] == "你先送了信，朱儁挪了營。那一家人往陽翟去了。"
+    assert texts[1] == "火燒草澤"  # 第二回沒有對得上的那一句：照結局的標題
+    assert texts[2] == "你答應了韋三娘。城破那天，校尉聽了你的。"
+    later = " ".join(view["later"])
+    assert "北門三個人站崗" in later  # 傳了話、黃巾那邊沒人帶他往西：小乙已經回了北門，柵欄裡是阿禾
+    assert "韋三娘的餅鋪又開了。" in later and "盧植打完廣宗" in later
+    game.state.world.flags.add("ch_xiaoyi_west")
+    later = " ".join(chapters.saga(game.state, game.content)["later"])
+    assert "雷七、雷小乙在北門站崗。" in later
+    game.state.player.storylines[G5].ending = None
+    assert chapters.saga(game.state, game.content)["later"] == []  # 第五回還沒收：沒有「他們後來」

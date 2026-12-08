@@ -9,6 +9,7 @@
   const CX_TAB = "江湖錄";
   const CX_SEGS = [["qy", "奇遇"], ["tj", "圖鑑"]];
   const CX_CATS = [["people", "人物"], ["things", "器物"], ["gods", "意境"], ["ends", "結局"]];
+  const CX_SAGA = "這一季的章回", CX_LATER = "他們後來";
   const CX_ON = "正在走";
   const CX_DONE = "已了";
   const CX_PAST = "往季";
@@ -85,10 +86,18 @@
       + `<span class="bd"><b class="nm">${esc(q.title)}<em>${esc(q.who || q.kind)}</em></b>${sub}</span><span class="go" aria-hidden="true">›</span></button>`;
   }
 
+  // 季末那一頁（章回抉擇改版第三批）：一回一句，第五回收了多一段「他們後來」
+  function cxSaga(g) {
+    if (!g || !g.rows || !g.rows.length) return "";
+    const rows = g.rows.map((r) => `<li><span class="n">${esc(r.no)}</span><b>${esc(r.title)}</b><span class="t">${esc(r.text)}</span></li>`).join("");
+    const later = g.later && g.later.length ? `<div class="cx-later"><b>${CX_LATER}</b>${g.later.map((x) => `<p>${esc(x)}</p>`).join("")}</div>` : "";
+    return `<section class="cx-saga"><h4 class="cx-sec">${CX_SAGA}<small>${esc(g.head)}</small></h4><ol>${rows}</ol>${later}</section>`;
+  }
+
   function cxList(d) {
     const sec = (name, rows, n = rows.length) => (rows.length ? `<h4 class="cx-sec">${name}<small>${n} 件</small></h4>${rows.map(cxRow).join("")}` : "");
     const any = d.on.length + d.done.length + d.past.length;
-    return `${any ? "" : `<p class="cx-empty">${CX_EMPTY_QY}</p>`}${sec(CX_ON, d.on)}${sec(CX_DONE, d.done)}${sec(CX_PAST, d.past)}${d.ghosts.length ? `<h4 class="cx-sec">${CX_GHOST}<small>${d.ghosts.length} 件</small></h4><div class="cx-ghosts">${d.ghosts.map(cxRow).join("")}</div>` : ""}`;
+    return `${any ? "" : `<p class="cx-empty">${CX_EMPTY_QY}</p>`}${cxSaga(d.saga)}${sec(CX_ON, d.on)}${sec(CX_DONE, d.done)}${sec(CX_PAST, d.past)}${d.ghosts.length ? `<h4 class="cx-sec">${CX_GHOST}<small>${d.ghosts.length} 件</small></h4><div class="cx-ghosts">${d.ghosts.map(cxRow).join("")}</div>` : ""}`;
   }
 
   function cxEnds(q) {

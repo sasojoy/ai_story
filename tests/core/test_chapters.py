@@ -188,7 +188,7 @@ def test_text_reads_world_flags_and_history_results():
     s.world.flags.add("ch_gate_sealed")
     assert "灌了漿" in storyline.vary(fill_marks(text, s), s)
     muster = c.events["chg5_muster"].text
-    assert "長社那一夜的" in storyline.vary(muster, s)
+    assert "皇甫嵩從長社趕來" in storyline.vary(muster, s)
     s.world.timeline["luzhi_jailed"] = TimelineResult(key="不成", time=s.world.time)
     assert "盧植點將" in storyline.vary(muster, s)
 

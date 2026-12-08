@@ -717,6 +717,11 @@ class ChapterSpec(_Strict):
     council: str | None = None
     because: list[ChapterLine] = Field(default_factory=list)
     teaser: list[ChapterLine] = Field(default_factory=list)
+    # 第三批（12/8）：recap 是季末「這一季的章回」這一回寫的那一句（第一個對得上的；沒有照結局的標題）；
+    # later 是「他們後來」（寫在第五回：人 → 幾種寫法，各取第一個對得上的）。這兩樣與 role_marks 的鍵可以寫「<線 id>:<記號>」讀前幾回、
+    # 「世.<旗標>」讀全服的旗標；值寫 0 是「沒有」（because、teaser 也一樣）。
+    recap: list[ChapterLine] = Field(default_factory=list)
+    later: dict[str, list[ChapterLine]] = Field(default_factory=dict)
 
 
 class StoryDef(_Strict):

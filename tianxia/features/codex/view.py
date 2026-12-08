@@ -199,7 +199,8 @@ def quests(ctx) -> dict:
     met = {pr.line for pr in s.player.storylines.values()} | {e.line for e in b.ended} | {sc.line for sc in b.scenes}
     ghosts = [_ghost(c, line) for line in c.storylines.values()
               if line.kind == "奇事" and line.start is not None and line.id not in met]
-    return {"on": on, "done": done, "past": past, "ghosts": ghosts}
+    # 季末「這一季的章回」與「他們後來」（章回抉擇改版第三批）：這一季開過章回才有
+    return {"on": on, "done": done, "past": past, "ghosts": ghosts, "saga": chapters.saga(s, c)}
 
 
 def scene(ctx, index: int) -> dict | None:

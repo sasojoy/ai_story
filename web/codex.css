@@ -203,3 +203,14 @@
 .cx-yc.off { border: 1px solid color-mix(in srgb, var(--ink-2) 30%, var(--line)); font-weight: 400; letter-spacing: .15em; color: color-mix(in srgb, var(--ink) 40%, transparent); }
 .cx-yc.none { border: 0; }
 .cx-act .x b.off { font-weight: 400; letter-spacing: .2em; color: color-mix(in srgb, var(--ink) 45%, transparent); }
+/* 季末「這一季的章回」與「他們後來」（章回抉擇改版第三批） */
+.cx-saga { margin: 0 0 6px; }
+.cx-saga ol { list-style: none; margin: 0; padding: 4px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.cx-saga li { display: grid; grid-template-columns: 22px auto; column-gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+.cx-saga li:last-child { border-bottom: 0; }
+.cx-saga li .n { grid-row: span 2; font: 700 16px/1.5 var(--kai); color: var(--accent); }
+.cx-saga li b { font: 700 16px/1.5 var(--kai); letter-spacing: .08em; }
+.cx-saga li .t { font: 400 15px/1.7 var(--kai); color: var(--ink); }
+.cx-later { margin: 10px 0 0; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--card-2); border-radius: 0 10px 10px 0; }
+.cx-later b { display: block; margin-bottom: 4px; font: 700 15px var(--kai); letter-spacing: .14em; color: var(--accent); }
+.cx-later p { margin: 0 0 4px; font: 400 15px/1.9 var(--kai); }
