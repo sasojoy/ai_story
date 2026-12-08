@@ -1589,6 +1589,7 @@ def test_changshe_guan_lock_narrow_win_reads_named_part_then_the_narrow_sentence
         "史書上，皇甫嵩趁夜縱火，大破波才於長社。這一次，甲 讓史書沒有落空：葦束膏油早已備下，風起之時火光燭天。"
         "只是風向不定，火只燒了半座營，波才敗走陽翟。"
         "黃巾的 乙 曾看破火攻、勸波才移營，可惜晚了一步。"
+        "草澤裡的人，逃出來一半。"  # 章回抉擇改版（2026-12-04）：全服那一行，官軍險勝的起點
     )
 
 
@@ -1598,6 +1599,7 @@ def test_changshe_guan_lock_big_win_names_the_reinforcement_and_the_losers():
         "史書上，皇甫嵩趁夜縱火，大破波才於長社。這一次，甲 讓史書沒有落空：葦束膏油早已備下，風起之時火光燭天。"
         "騎都尉曹操的援兵恰好趕到，波才的草營燒成一片火海。"  # 8.11：人名寫進「這一次」那半句
         "黃巾的 乙、丙 曾看破火攻、勸波才移營，可惜晚了一步。"
+        "草澤裡的人，沒幾個逃得出來。"  # 全服那一行：官軍大勝的起點
     )
 
 
@@ -1610,9 +1612,10 @@ def test_changshe_huang_lock_big_win_says_the_northward_march_exactly_once():
         "潁川得手之後，波才分兵北上，往廣宗去了。"  # 北上是這一檔結果句的一部分（S1 表），排在搶輸的一筆前面
         "留在潁川的官軍，由朱儁收拾殘局。"  # 朱儁那筆人物效果的 note（FB-042；8.11 改字），接在這一格的 note 之後
         "官軍的 乙 費盡心思備下的火具，燒掉的只是幾頂空帳。"
+        "草澤裡的人，多半逃了出來。"  # 全服那一行：黃巾贏的起點
     )
     unlocked, _ = _announce("changshe_fire", "huang:大勝")  # 沒人鎖定的黃巾大勝：note 照樣接、也只有一次
-    assert unlocked.count("波才分兵北上") == 1 and unlocked.endswith("潁川得手之後，波才分兵北上，往廣宗去了。留在潁川的官軍，由朱儁收拾殘局。")
+    assert unlocked.count("波才分兵北上") == 1 and unlocked.endswith("潁川得手之後，波才分兵北上，往廣宗去了。留在潁川的官軍，由朱儁收拾殘局。草澤裡的人，多半逃了出來。")
 
 
 def test_changshe_huang_lock_narrow_win_has_no_northward_march():
@@ -1621,6 +1624,7 @@ def test_changshe_huang_lock_narrow_win_has_no_northward_march():
         "史書上，皇甫嵩趁夜縱火，大破波才於長社。這一次，甲 看破了火攻，先一步勸波才移營，那一夜燒的是一座空營。"
         "黃巾趁亂反撲，官軍折損甚重，皇甫嵩重挫退走。"
         "留在潁川的官軍，由朱儁收拾殘局。"  # 黃巾險勝原本沒有這一句，FB-042 一起補上（8.11 改字）
+        "草澤裡的人，多半逃了出來。"  # 全服那一行：黃巾贏的起點
     )
 
 
@@ -1880,7 +1884,7 @@ def test_changshe_huang_win_hands_yingru_to_zhujun_only_when_huangfusong_held_it
             only_if={"huangfusong": "yingru", "zhujun": "yingru"}, note="留在潁川的官軍，由朱儁收拾殘局。",
         )
     msgs = timetable.resolve(here, c, changshe, random.Random(0), key="huang:險勝")
-    assert msgs == [f"【江湖大事】{changshe.preface}這一次，火攻沒有成。黃巾死戰不退，官軍折損甚重，皇甫嵩重挫退走。留在潁川的官軍，由朱儁收拾殘局。"]
+    assert msgs == [f"【江湖大事】{changshe.preface}這一次，火攻沒有成。黃巾死戰不退，官軍折損甚重，皇甫嵩重挫退走。留在潁川的官軍，由朱儁收拾殘局。草澤裡的人，多半逃了出來。"]
     assert (here.world.figures["huangfusong"].front, here.world.figures["zhujun"].front) == ("jizhou", "yingru")
     assert here.world.figures["zhujun"].prestige == 60  # 朱儁那筆不動數字
     assert here.world.chronicle[-1].text == "長社火攻失利，皇甫嵩重挫。"
@@ -1888,7 +1892,7 @@ def test_changshe_huang_win_hands_yingru_to_zhujun_only_when_huangfusong_held_it
     _, gone = _real_s1()
     figures.apply(gone, c, "huangfusong", FigureChange(fate="退場"))  # 朱儁本來就在潁川：接下潁川
     msgs = timetable.resolve(gone, c, changshe, random.Random(0), key="huang:險勝")
-    assert msgs == [f"【江湖大事】{changshe.preface}這一次，火攻沒有成。黃巾死戰不退，官軍折損甚重，朱儁重挫退走。"]
+    assert msgs == [f"【江湖大事】{changshe.preface}這一次，火攻沒有成。黃巾死戰不退，官軍折損甚重，朱儁重挫退走。草澤裡的人，多半逃了出來。"]
     zhujun = gone.world.figures["zhujun"]
     assert (zhujun.front, zhujun.location, zhujun.prestige) == ("jizhou", "luzhi_camp", 30)  # 重挫照舊轉往冀州盧植營
     assert gone.world.chronicle[-1].text == "長社火攻失利，朱儁重挫。"

@@ -168,6 +168,7 @@
         },
         "effect": {
           "text": "你把狀子改得條理分明，門吏看了一眼，竟不敢攔，收下送了進去。老書生拉著你的手說不出話。",
+          "marks": {"yingchuan:代筆": 1},
           "stats": {
             "good": 2,
             "xinde": 10
@@ -188,6 +189,7 @@
         },
         "effect": {
           "text": "你們趁換班的空檔閃進側門，正好撞見郡丞，狀子當面遞了上去。",
+          "marks": {"yingchuan:闖署": 1},
           "stats": {
             "good": 1,
             "fame": 1
@@ -628,6 +630,7 @@
         },
         "effect": {
           "text": "你拉著犁走完一整壟，泥土翻出新的顏色。老漢硬塞給你兩個麥餅。",
+          "marks": {"yingchuan_wilds:田有人耕": 1},
           "stats": {
             "good": 2,
             "xinde": 5
@@ -647,6 +650,7 @@
         },
         "effect": {
           "text": "你在田頭打下一根木樁，把犁繩繞過去，一個人就拉得動。老漢連說這法子能傳給全村。",
+          "marks": {"yingchuan_wilds:田有人耕": 1},
           "stats": {
             "good": 1,
             "xinde": 8
@@ -662,6 +666,7 @@
         "combat": "dipi",
         "effect": {
           "text": "你在破廟後頭追上那夥流寇，把牛奪了回來。老漢牽著牛，眼淚都流下來了。",
+          "marks": {"yingchuan_wilds:散兵退了": 1},
           "stats": {
             "good": 2,
             "fame": 1
@@ -1271,6 +1276,7 @@
         "combat": "shuikou",
         "effect": {
           "text": "你衝散了卸糧的人，搶回大半車糧。營中的人都在說這件事。",
+          "marks": {"changshe:奪糧": 1},
           "stats": {
             "fame": 2,
             "silver": 15
@@ -1322,6 +1328,7 @@
         },
         "effect": {
           "text": "你扛著車夫跑回營柵，他說這輩子都記得你。糧雖然丟了，人保住了。",
+          "marks": {"changshe:救車夫": 1},
           "stats": {
             "good": 2
           }
@@ -1810,6 +1817,7 @@
         },
         "effect": {
           "text": "你認出一株葉背帶紫的草，敷上不久，她腳踝的青色就退了。她說你比山下的醫匠還懂。",
+          "marks": {"songshan_foot:識藥": 1},
           "stats": {
             "good": 2,
             "xinde": 5
@@ -1828,6 +1836,7 @@
         },
         "effect": {
           "text": "你背著她跑了三里山路，醫匠說再晚一刻就保不住那條腿了。",
+          "marks": {"songshan_foot:背傷": 1},
           "stats": {
             "good": 2
           }

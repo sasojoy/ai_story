@@ -27,6 +27,7 @@ class ExploreFeature(Feature):
         # 探索補寫的事件池（全部拆包第 63 批）
         "events/explore_jizhou.json", "events/explore_luoyang.json", "events/explore_nanyang.json",
         "events/explore_runan.json", "events/explore_yingchuan.json", "events/explore_youzhou.json",
+        "events/meet.json",  # 結識大勢人物的小場面（Joy 2026-12-04，參考《三國無雙 起源》；檔名不帶 explore_：那幾個是補寫事件池，test_explore_variety 照前綴驗）：不進池子，探索時人物在這裡才端（explore_actions.meet_here）
     )
     # 走一趟這一趟（outing）、探索一顆上一趟要選的那件事（outing_last）、第幾次探索（explore_seq）、
     # 遭遇的疲勞那一天與場數（fight_day、fights_today：三道閘的前一道，出門碰上的事件了結也記一場）、出門碰上、還沒了結的那一則事件

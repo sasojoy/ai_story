@@ -48,12 +48,27 @@
     box.innerHTML = `<div class="story-card story-${esc(c.kind)}${c.failed ? " failed" : ""}${src ? " has-art" : ""}${dun ? " dun" : ""}" role="dialog" aria-label="${esc(c.title)}">
       ${src ? `<img class="story-art" src="${esc(src)}" alt="">` : ""}
       <div class="story-body"><p class="story-head">${tsealHtml(dun ? "悟" : opening || after || retry ? "奇" : "傳")}<b>${head}</b></p>${sub}
-      <div class="story-text">${c.text}</div>
-      ${cards.length > 1 ? `<p class="muted small story-count">${at + 1}／${cards.length}</p>` : ""}
+      ${c.battle ? storyBattleHtml(c.battle) : ""}<div class="story-text">${c.text}</div>
+      ${storyTeaserHtml(c.battle)}${cards.length > 1 ? `<p class="muted small story-count">${at + 1}／${cards.length}</p>` : ""}
       <button class="btn primary" data-act="story-ok" data-last="${last ? 1 : 0}"${go ? ` data-go="${esc(go.id)}"` : ""}>${esc(btn)}</button>
       ${go ? `<button class="btn ghost story-later" data-act="story-ok" data-last="1">${STORY_LATER}</button>` : ""}</div></div>`;
   }
   const STORY_LATER = "先不打"; // 待 joy 潤
+  // 章回收在一個結局（章回抉擇改版，Joy 2026-12-04）：結局段落上面多一塊「此役」——那件大事怎麼了、全服一起寫的那一行、
+  // 因為你（照你在這一回的選擇挑的最多三句）、主將點你的職位；段落底下一行「還沒完」寫下一回會碰到什麼
+  function storyBattleHtml(b) {
+    const because = (b.because || []).concat(b.role ? [`${BATTLE_ROLE}${b.role}。`] : []);
+    return `<div class="story-battle"><p class="sb-beat"><b>${esc(b.beat)}</b>${b.result ? `<span class="sb-seal">${esc(b.result)}</span>` : ""}</p>`
+      + (b.aftermath ? `<p class="sb-after">${esc(b.aftermath)}</p>` : "")
+      + (because.length ? `<div class="sb-box"><p class="sb-lab">${BATTLE_BECAUSE}</p><ul>${because.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "")
+      + `</div>`;
+  }
+  function storyTeaserHtml(b) {
+    return b && b.teaser ? `<div class="sb-box sb-next"><p class="sb-lab">${BATTLE_NEXT}</p>${esc(b.teaser)}</div>` : "";
+  }
+  const BATTLE_BECAUSE = "因為你"; // 待 joy 潤
+  const BATTLE_ROLE = "那一仗主將點你當"; // 待 joy 潤
+  const BATTLE_NEXT = "還沒完"; // 待 joy 潤
   const last0 = (cards, at) => at >= cards.length - 1;
   async function storyClick(act, el, ev) {
     switch (act) {

@@ -446,6 +446,8 @@ class Choice(_Strict):
     combat: str | None = None  # 敵方隊伍 id：選了就自動開打
     effect: Effect = Field(default_factory=Effect)  # 檢定成功／戰鬥勝利（或無檢定時）
     fail_effect: Effect = Field(default_factory=Effect)  # 檢定失敗／戰鬥落敗
+    # 這一步牽動誰（章回抉擇改版，Joy 2026-12-04 選「照這份,先做第二回兩邊」）：江湖頁鈕底下一行「牽動：…」，只寫牽動誰、不寫結果；空的不畫
+    stakes: str = ""
     # 名聲 5.3：俠才有、寇才有的做法（路與段）。稱號不夠的人看得到、灰掉寫要什麼；名聲的 virtue_choices 關著不出現（Game.options）
     needs: VirtueNeed | None = None
 
@@ -673,6 +675,23 @@ class StoryStart(_Strict):
     chance: float = Field(default=0.08, ge=0, le=1)
 
 
+class ChapterLine(_Strict):
+    """章回「此役」卡上的一句（ChapterSpec.because／teaser）：when 的每一個記號都在才算（同 StoryRoute.when；結果的記號「果guan」也算）。"""
+
+    when: dict[str, int] = Field(default_factory=dict)
+    text: str
+
+
+class ChapterAftermath(_Strict):
+    """全服一起寫的那一行（章回抉擇改版）：這件大事結算時，天下公告多一行，寫成三段之一（lines／flags 照「少、中、多」排）。
+    起點照結果（start：結果鍵的開頭 → 第幾段，0～2；對不上是 1），兩邊玩家做成這一回時帶的記號（ChapterSpec.tally_marks）
+    合計每滿 Config.jianfa.chapter_tally_step 往上（負的往下）推一段，夾在 0～2。定了立那一段的全服旗標，後面幾回的字讀它。"""
+
+    lines: list[str] = Field(min_length=3, max_length=3)
+    flags: list[str] = Field(min_length=3, max_length=3)
+    start: dict[str, int] = Field(default_factory=dict)
+
+
 class ChapterSpec(_Strict):
     """章回主線的一回（tianxia/chapters.py）：哪一方、第幾回、什麼時候開、收在哪一件大事、做成了推誰。
     side 是陣營 id（guan、huang、haoqiang）；after 是同一方前面要先做完（或已經收了）的那幾回的線 id；after_beat 是還要等哪一件大事結算了才開。
@@ -687,6 +706,17 @@ class ChapterSpec(_Strict):
     sway: Literal["guan", "huang"] | None = None
     sway_marks: dict[str, float] = Field(default_factory=dict)
     side_marks: dict[str, Literal["guan", "huang"]] = Field(default_factory=dict)  # 帶著這個記號就推這一軍（豪強賣給誰；先於 sway）
+    # 章回抉擇改版（Joy 2026-12-04）：
+    # role_marks 帶著這個記號，那一件決戰主將點你當這個職位（BattleTuning.roles 的鍵；照寫的順序第一個；軍議點過的照軍議）；
+    # tally_marks 做成時把這些記號的數加進全服那一行（WorldState.chapter_tally[beat]；正的往「多」推）；aftermath 是那一行怎麼寫（同一件大事寫一份就好）；
+    # council 是這一回的「議」那一幕接哪一場軍議（軍議包內容的會 id）：你在會上主張哪一路，記成這一回的記號「議」「議<路>」（點了名再加「議採」）；
+    # because 是此役卡「因為你」那幾句（照順序，記號對得上的最多 3 句），teaser 是「還沒完」那一句（第一個對得上的）。
+    role_marks: dict[str, str] = Field(default_factory=dict)
+    tally_marks: dict[str, float] = Field(default_factory=dict)
+    aftermath: ChapterAftermath | None = None
+    council: str | None = None
+    because: list[ChapterLine] = Field(default_factory=list)
+    teaser: list[ChapterLine] = Field(default_factory=list)
 
 
 class StoryDef(_Strict):
@@ -3737,6 +3767,7 @@ class JianfaRules(JianfaNumbers):
     chapter_half_at: float = Field(default=9, gt=0)  # 【預設】做成的人（照份量）到幾個，那一方推到上限的一半（開根號：√n ÷（√n＋√half_at））
     chapter_edge_cap: int = Field(default=5, ge=0, le=20)  # 【預設】決戰那幾回：開打時起點最多挪幾點（大場面判讀的量級）
     chapter_contribution: int = Field(default=8, ge=0)  # 【預設】做成一回記幾點貢獻
+    chapter_tally_step: float = Field(default=3.0, gt=0)  # 【預設】全服那一行（ChapterAftermath）：兩邊的記號合計每滿幾份推一段（Joy 2026-12-04 章回抉擇改版）
     # 事件分級（企劃者 2026-10-26，事件分級設計稿；tianxia/tiers.py）：第二、三階事件照門開，抽的時候照開到第幾階的比例先挑階
     event_tiers: bool = True
     # 五道門：[第二階的門檻, 第三階的門檻]。武事是等級、名流是名望第幾段、俠義與綠林是善名、惡名第幾段（要走那一條路）、

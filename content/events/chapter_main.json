@@ -233,64 +233,32 @@
     "image": "fort",
     "title": "城樓上",
     "actions": [],
-    "text": "「波才的人依著城外的草澤紮營，連營十里。皇甫將軍要見幾個敢出城的人，我報了你的名字。　傅燮」\n\n信的背面還有一行字，寫得很急：「北門雷七找你，說有事。」\n\n皇甫嵩沒有回頭。他看著城外那片枯黃的草，草澤裡一頂一頂的帳篷，像撒了一地的麥子。風把黃巾的歌聲一陣一陣送上來。\n\n「朱儁說要等援兵。」他說，「援兵在洛陽，洛陽在算帳。我問你：城外那麼多人，你看該怎麼破？」",
+    "text": "「波才的人依著城外的草澤紮營，連營十里。皇甫將軍今夜要人出城看風，我報了你的名字。　傅燮」\n\n信的背面還有一行字，寫得很急：「北門雷七找你，說有事。」\n\n皇甫嵩站在城樓上，看著城外那片枯黃的草。草澤裡一頂一頂的帳篷，像撒了一地的麥子。風把黃巾的歌聲一陣一陣送上來。\n\n{?ch_guan_2.議chuqi:「帳裡說要放火的，是你。」他沒有回頭。「那就你去。風從哪裡進、草從哪裡密，看清楚了回來。」|{?ch_guan_2.議anmin:「帳裡說要先收人心的，是你。」他沒有回頭。「人心我也要。可是今夜，我先要一個風口。」|{?ch_guan_2.議:「你在帳裡說過話。」他沒有回頭。「說過話的人，今夜替我出城看風。」|「草是乾的，這幾天刮東北風。」他沒有回頭。「我要一個人出城，替我找風口。」}}}",
     "choices": [
       {
-        "text": "「草是乾的，風從東北來。」",
-        "check": {
-          "stat": "wis",
-          "grade": "normal"
-        },
+        "text": "「我去。」",
         "effect": {
-          "text": "皇甫嵩終於轉過身來。「傅燮說你說實話。」他說，「你說的也是實話。」他叫人把你的名字寫進今夜出城的名冊，寫在第一行。",
+          "text": "皇甫嵩點點頭，叫人把你的名字寫進今夜出城的名冊。",
+          "story": {
+            "line": "ch_guan_2",
+            "go": "lei"
+          }
+        }
+      },
+      {
+        "text": "「草澤裡還有種地的人。」",
+        "effect": {
+          "text": "「我知道。」皇甫嵩終於轉過身來，看了你一眼。「所以要快。」他還是叫人把你的名字寫進了名冊。",
           "story": {
             "line": "ch_guan_2",
             "marks": {
-              "獻策": 1
+              "問民": 1
             },
             "go": "lei"
           }
-        },
-        "fail_effect": {
-          "text": "「草是乾的。」皇甫嵩說，像是說給自己聽。「這幾天刮的是東北風。」",
-          "story": {
-            "line": "ch_guan_2",
-            "go": "lei"
-          }
-        }
-      },
-      {
-        "text": "「聽將軍的。」",
-        "effect": {
-          "text": "「草是乾的。」皇甫嵩說，像是說給自己聽。「這幾天刮的是東北風。」",
-          "story": {
-            "line": "ch_guan_2",
-            "go": "lei"
-          }
         }
       }
-    ],
-    "free_text": {
-      "prompt": "對皇甫嵩說……",
-      "stat": "wis",
-      "effect": {
-        "text": "皇甫嵩終於轉過身來。「傅燮說你說實話。」他說，「你說的也是實話。」他叫人把你的名字寫進今夜出城的名冊，寫在第一行。",
-        "story": {
-          "line": "ch_guan_2",
-          "marks": {
-            "獻策": 1
-          },
-          "go": "lei"
-        }
-      },
-      "fail_effect": {
-        "text": "「草是乾的。」皇甫嵩說，像是說給自己聽。「這幾天刮的是東北風。」",
-        "story": {
-          "line": "ch_guan_2",
-          "go": "lei"
-        }
-      }
-    }
+    ]
   },
   {
     "id": "chg2_lei",
@@ -301,6 +269,7 @@
     "choices": [
       {
         "text": "「我會跟他說。」",
+        "stakes": "雷七・雷小乙",
         "effect": {
           "text": "雷七沒有道謝。他把那碗水又往你面前推了推。",
           "story": {
@@ -314,6 +283,7 @@
       },
       {
         "text": "「我不能答應你。」",
+        "stakes": "雷七",
         "effect": {
           "text": "雷七點頭：「我知道。」他把那碗水喝了。",
           "story": {
@@ -327,31 +297,42 @@
   {
     "id": "chg2_marsh",
     "image": "forest",
-    "title": "出城看風",
+    "title": "草澤",
     "actions": [],
-    "text": "夜裡的草澤很靜。草比人高，乾得一碰就響。你貼著地往前摸，聞到的是煙和粥的味道。\n\n一個十來歲的孩子抱著一捆草從營裡出來，草比他還大。他看見你，愣住了，草掉了一地。\n\n他沒有喊。他只是看著你身上的號衣，又看看你的刀。\n\n「你是長社來的。」他小聲說，「你們今晚要來，是不是？」",
+    "text": "夜裡的草澤很靜。草比人高，乾得一碰就響。你貼著地往前摸，聞到的是煙和粥的味道。\n\n一個十來歲的孩子抱著一捆草從營裡出來，草比他還大。他看見你，愣住了，草掉了一地。\n\n他沒有喊。他只是看著你身上的號衣，又看看你的刀。\n\n「你是長社來的。」他小聲說，「你們今晚要來，是不是？」\n\n你要找的是風口，他知道在哪裡。他要是回營說了，今夜這一把火就白放了。",
     "choices": [
       {
-        "text": "放他走",
+        "text": "讓他帶你去看風口",
+        "stakes": "這一把火・小穀・你在那一仗的位置",
         "effect": {
-          "text": "他撿起草，往營裡跑。跑了幾步又回頭看你一眼。你不知道他會不會說。",
+          "text": "他帶你走到草澤的東北角，指給你看哪裡的草最乾、哪裡的帳篷最密。天亮以前你回頭找他，他不在那裡了。\n\n回城以後，你把風口一五一十報給了皇甫嵩。他聽完，把名冊上你的名字挪到了第一行。",
           "next_event": "chg2_xiaoyi",
+          "world_flags_add": [
+            "ch_xiaogu_guide"
+          ],
+          "affinity": {
+            "huangfusong": 10
+          },
           "story": {
             "line": "ch_guan_2",
             "marks": {
-              "放小穀": 1
+              "帶路": 1
             }
           }
         }
       },
       {
         "text": "帶他回城",
+        "stakes": "小穀・你今夜的時辰",
         "effect": {
-          "text": "他不哭也不鬧，只問了一句：「城裡有飯嗎？」",
+          "text": "他不哭也不鬧，只問了一句：「城裡有飯嗎？」\n\n你把他交給傅燮。傅燮看看孩子，又看看你，說：「風口呢？」你說沒找著。他沒有再問，叫人帶孩子去伙房。",
           "next_event": "chg2_xiaoyi",
           "world_flags_add": [
             "ch_xiaogu_city"
           ],
+          "affinity": {
+            "fuxie": 5
+          },
           "story": {
             "line": "ch_guan_2",
             "marks": {
@@ -361,17 +342,75 @@
         }
       },
       {
-        "text": "讓他帶你去看風口",
+        "text": "放他走",
+        "stakes": "小穀・今夜的火",
         "effect": {
-          "text": "他帶你走到草澤的東北角，指給你看哪裡的草最乾、哪裡的帳篷最密。天亮以前你回頭找他，他不在那裡了。",
+          "text": "他撿起草，往營裡跑。跑了幾步又回頭看你一眼。你知道他會說。",
           "next_event": "chg2_xiaoyi",
           "world_flags_add": [
-            "ch_xiaogu_guide"
+            "ch_xiaogu_warned"
           ],
           "story": {
             "line": "ch_guan_2",
             "marks": {
-              "帶路": 1
+              "放小穀": 1
+            }
+          }
+        }
+      },
+      {
+        "text": "叫他回去，先把老人孩子帶出草澤",
+        "stakes": "草澤裡的人・今夜的火",
+        "condition": {
+          "story_marks": {
+            "ch_guan_2:問民": 1
+          }
+        },
+        "effect": {
+          "text": "「回去跟你們營裡的老人孩子說，今夜往西邊高地睡。」他看著你，像是沒聽懂。然後他抱起草就跑。\n\n回城以後，你把這件事跟傅燮說了。傅燮沉默了很久，說：「我替你瞞著。」\n\n皇甫嵩還是知道了。他只說了一句：「你是來打仗的，還是來救人的？」",
+          "next_event": "chg2_xiaoyi",
+          "world_flags_add": [
+            "ch_xiaogu_warned",
+            "ch_marsh_told"
+          ],
+          "affinity": {
+            "fuxie": 10,
+            "huangfusong": -10
+          },
+          "story": {
+            "line": "ch_guan_2",
+            "marks": {
+              "叫走": 1
+            }
+          }
+        }
+      },
+      {
+        "text": "叫他回去，先把老人孩子帶出草澤",
+        "stakes": "草澤裡的人・今夜的火",
+        "condition": {
+          "story_marks": {
+            "ch_guan_2:議anmin": 1
+          },
+          "story_marks_max": {
+            "ch_guan_2:問民": 0
+          }
+        },
+        "effect": {
+          "text": "「回去跟你們營裡的老人孩子說，今夜往西邊高地睡。」他看著你，像是沒聽懂。然後他抱起草就跑。\n\n回城以後，你把這件事跟傅燮說了。傅燮沉默了很久，說：「我替你瞞著。」\n\n皇甫嵩還是知道了。他只說了一句：「你是來打仗的，還是來救人的？」",
+          "next_event": "chg2_xiaoyi",
+          "world_flags_add": [
+            "ch_xiaogu_warned",
+            "ch_marsh_told"
+          ],
+          "affinity": {
+            "fuxie": 10,
+            "huangfusong": -10
+          },
+          "story": {
+            "line": "ch_guan_2",
+            "marks": {
+              "叫走": 1
             }
           }
         }
@@ -387,6 +426,7 @@
     "choices": [
       {
         "text": "過去，跟他說他爹還在北門",
+        "stakes": "雷小乙・今夜的火",
         "condition": {
           "story_marks": {
             "ch_guan_2:應雷七": 1
@@ -408,10 +448,14 @@
       },
       {
         "text": "走過去，什麼也不說",
+        "stakes": "雷七",
         "effect": {
           "text": "曲子在你背後斷了一下，又接上。",
           "story": {
             "line": "ch_guan_2",
+            "marks": {
+              "走過": 1
+            },
             "go": "straw"
           }
         }
@@ -421,19 +465,20 @@
   {
     "id": "chg2_straw",
     "image": "camp",
-    "title": "束草",
+    "title": "備火",
     "actions": [],
-    "text": "火要從上風處放。每個敢出城的人都得背一束草、一罐油。城裡的草不夠，油更不夠。\n\n{?ch_guan_1.晚到:那個你帶進城的女人在灶房裡燒水，看見你，給你多塞了一罐油。}",
+    "text": "火要從上風處放。每個敢出城的人都得背一束草、一罐油。城裡的草不夠，油更不夠。\n\n{?ch_guan_1.晚到:那個你帶進城的女人在灶房裡燒水，看見你，給你多塞了一罐油。}\n\n傅燮在城門口點人，看見你，說：「三件事，挑一件。」",
     "choices": [
       {
         "text": "交一份軍需（銀兩 30）",
+        "stakes": "這一把火",
         "condition": {
           "min_stats": {
             "silver": 30
           }
         },
         "effect": {
-          "text": "你把銀子交給管軍需的人。他在冊子上記了一筆。",
+          "text": "你把銀子交給管軍需的人。他在冊子上記了一筆，換成了城頭上的油。",
           "stats": {
             "silver": -30
           },
@@ -448,13 +493,14 @@
       },
       {
         "text": "出城清一條路（打一場）",
+        "stakes": "你在那一仗的位置",
         "combat": "shanzei",
         "effect": {
-          "text": "你打完回來，身上多了幾道口子。",
+          "text": "你打完回來，身上多了幾道口子。路清出來了，傅燮把你記在斥候那一欄。",
           "story": {
             "line": "ch_guan_2",
             "marks": {
-              "出戰": 1
+              "清路": 1
             },
             "go": "wait"
           }
@@ -472,9 +518,13 @@
       },
       {
         "text": "替傅燮跑一趟（體力 8）",
+        "stakes": "傅燮",
         "effect": {
-          "text": "你跑了一趟，回來的時候天已經黑了。",
+          "text": "你跑了一趟，回來的時候天已經黑了。傅燮接過你帶回來的東西，說：「記下了。」",
           "stamina": -8,
+          "affinity": {
+            "fuxie": 10
+          },
           "story": {
             "line": "ch_guan_2",
             "marks": {
@@ -1112,13 +1162,34 @@
     "image": "camp",
     "title": "勸波才",
     "actions": [],
-    "text": "波才在帳前跟幾個頭目分地圖。彭脫也在，彭脫的聲音最大。\n\n「長社撐不過三天。」彭脫說，「三天以後，潁川就是我們的。」\n\n你走過去。所有人都看你。",
+    "text": "波才在帳前跟幾個頭目分地圖。彭脫也在，彭脫的聲音最大。\n\n「長社撐不過三天。」彭脫說，「三天以後，潁川就是我們的。」\n\n{?ch_huang_2.議:波才看見你，點點頭：「帳前說過話的。」|你走過去。所有人都看你。}",
     "choices": [
       {
+        "text": "「後營該挪到高地，帳前我說過了。」",
+        "stakes": "今夜的火・波才",
+        "condition": {
+          "story_marks": {
+            "ch_huang_2:議jieying": 1
+          }
+        },
+        "effect": {
+          "text": "波才看了你很久。他沒有理彭脫。他叫人把後營往西邊的高地挪，只挪後營。\n\n「前營不動。」他說，「前營動了，城裡就知道了。」",
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "移營": 1
+            },
+            "go": "tent"
+          }
+        }
+      },
+      {
         "text": "「草太乾了，風從東北來。後營該挪到高地。」",
+        "stakes": "今夜的火・波才",
         "condition": {
           "story_marks_max": {
-            "ch_huang_1:波才記名": 0
+            "ch_huang_1:波才記名": 0,
+            "ch_huang_2:議": 0
           }
         },
         "check": {
@@ -1145,9 +1216,13 @@
       },
       {
         "text": "「渠帥，草太乾了，風從東北來。後營該挪到高地。」",
+        "stakes": "今夜的火・波才",
         "condition": {
           "story_marks": {
             "ch_huang_1:波才記名": 1
+          },
+          "story_marks_max": {
+            "ch_huang_2:議": 0
           }
         },
         "check": {
@@ -1214,6 +1289,7 @@
     "choices": [
       {
         "text": "「往北門跑。」",
+        "stakes": "雷小乙・雷七",
         "effect": {
           "text": "他看著你。「那是官軍的門。」「那是你爹的門。」",
           "world_flags_add": [
@@ -1224,12 +1300,13 @@
             "marks": {
               "指北門": 1
             },
-            "go": "guard"
+            "go": "catch"
           }
         }
       },
       {
         "text": "「跟著我，往西邊高地。」",
+        "stakes": "雷小乙",
         "effect": {
           "text": "他點點頭。",
           "world_flags_add": [
@@ -1240,14 +1317,217 @@
             "marks": {
               "同去西": 1
             },
-            "go": "guard"
+            "go": "catch"
           }
         }
       },
       {
         "text": "「不會出事。」",
+        "stakes": "雷小乙",
         "effect": {
           "text": "他又吹起曲子，吹得很輕。",
+          "story": {
+            "line": "ch_huang_2",
+            "go": "catch"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "chh2_catch",
+    "image": "camp",
+    "title": "柱子底下",
+    "actions": [],
+    "text": "{?世.ch_xiaogu_guide:營邊吵成一團。彭脫的人把小穀按在地上，草捆散了一地。\n\n「從官軍那邊摸回來的。」彭脫說，「正好，給大夥看看。」\n\n小穀不哭。他在人群裡找到你。|{?世.ch_xiaogu_warned:小穀跑著來找你，草也不揹了，臉是白的。\n\n「有個官軍，」他喘著說，「在草澤裡碰到我，沒殺我，叫我走。他們今晚要來。」|小穀揹著草從你身邊跑過去，揹得比誰都多，揹完一捆又跑回去。\n\n他回頭朝你喊：「彭脫說，打下長社，人人有肉！」}}",
+    "choices": [
+      {
+        "text": "「他是替我揹草去的。」",
+        "stakes": "小穀・彭脫",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_guide"
+          ]
+        },
+        "effect": {
+          "text": "彭脫看了你很久，笑了一聲，鬆了手。「你的人，你自己看好。」小穀爬起來，躲到你身後。",
+          "world_flags_add": [
+            "ch_xiaogu_kept"
+          ],
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "護小穀": 1,
+              "頂彭脫": 1
+            },
+            "go": "guard"
+          }
+        }
+      },
+      {
+        "text": "「先問他看見了什麼。」",
+        "stakes": "小穀・今夜的火",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_guide"
+          ]
+        },
+        "effect": {
+          "text": "小穀說了。官軍的人摸到了東北角，問哪裡的草最乾、哪裡的帳篷最密。\n\n彭脫的人把他拖走的時候，他沒有再看你。你轉身就去找波才。",
+          "world_flags_add": [
+            "ch_xiaogu_taken"
+          ],
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "問小穀": 1
+            },
+            "go": "guard"
+          }
+        }
+      },
+      {
+        "text": "「交給渠帥。」",
+        "stakes": "小穀・波才",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_guide"
+          ],
+          "story_marks": {
+            "ch_huang_1:波才記名": 1
+          }
+        },
+        "effect": {
+          "text": "波才蹲下來，跟小穀說了幾句話。小穀說了東北角的事。\n\n波才站起來，對彭脫說：「孩子是我的。」彭脫沒有再說話。",
+          "world_flags_add": [
+            "ch_xiaogu_kept"
+          ],
+          "affinity": {
+            "bocai": 5
+          },
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "問小穀": 1,
+              "護小穀": 1
+            },
+            "go": "guard"
+          }
+        }
+      },
+      {
+        "text": "「交給渠帥。」",
+        "stakes": "小穀・波才",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_guide"
+          ],
+          "story_marks": {
+            "ch_huang_2:議採": 1
+          },
+          "story_marks_max": {
+            "ch_huang_1:波才記名": 0
+          }
+        },
+        "effect": {
+          "text": "波才蹲下來，跟小穀說了幾句話。小穀說了東北角的事。\n\n波才站起來，對彭脫說：「孩子是我的。」彭脫沒有再說話。",
+          "world_flags_add": [
+            "ch_xiaogu_kept"
+          ],
+          "affinity": {
+            "bocai": 5
+          },
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "問小穀": 1,
+              "護小穀": 1
+            },
+            "go": "guard"
+          }
+        }
+      },
+      {
+        "text": "「交給渠帥。」",
+        "stakes": "小穀・波才",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_guide"
+          ],
+          "story_marks_max": {
+            "ch_huang_1:波才記名": 0,
+            "ch_huang_2:議採": 0
+          }
+        },
+        "effect": {
+          "text": "波才看了孩子一眼，又看了你一眼。「照規矩。」他說。\n\n彭脫的人把小穀拖走了。你只聽見他喊了一聲。過了一會兒，有人來說，官軍摸過東北角。",
+          "world_flags_add": [
+            "ch_xiaogu_taken"
+          ],
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "問小穀": 1
+            },
+            "go": "guard"
+          }
+        }
+      },
+      {
+        "text": "帶他去報給渠帥",
+        "stakes": "今夜的火・小穀",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_warned"
+          ],
+          "world_flags_none": [
+            "ch_xiaogu_guide"
+          ]
+        },
+        "effect": {
+          "text": "波才聽完，摸了摸小穀的頭，叫人給他一碗肉粥。然後他把地圖攤開，指著西邊的高地。",
+          "affinity": {
+            "bocai": 5
+          },
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "報信": 1
+            },
+            "go": "guard"
+          }
+        }
+      },
+      {
+        "text": "「別跟別人說，跟著我。」",
+        "stakes": "小穀",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_warned"
+          ],
+          "world_flags_none": [
+            "ch_xiaogu_guide"
+          ]
+        },
+        "effect": {
+          "text": "他點點頭，抓住你的衣角。今夜你們兩個睡在西邊的高地上。",
+          "world_flags_add": [
+            "ch_xiaogu_kept"
+          ],
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "護小穀": 1
+            },
+            "go": "guard"
+          }
+        }
+      },
+      {
+        "text": "由他去",
+        "stakes": "小穀",
+        "effect": {
+          "text": "你沒有動。草澤裡的歌聲一陣一陣的。",
           "story": {
             "line": "ch_huang_2",
             "go": "guard"
@@ -1261,17 +1541,18 @@
     "image": "camp",
     "title": "守營",
     "actions": [],
-    "text": "城下的官軍一陣一陣出來試。營裡要糧，要人，要有人替波才跑腿。",
+    "text": "城下的官軍一陣一陣出來試。營裡要糧，要人，要有人替波才跑腿。\n\n黑三在營門口點人，看見你，說：「三件事，挑一件。」",
     "choices": [
       {
-        "text": "交一份軍需（銀兩 30）",
+        "text": "交一份糧（銀兩 30）",
+        "stakes": "今夜的火",
         "condition": {
           "min_stats": {
             "silver": 30
           }
         },
         "effect": {
-          "text": "你把銀子交給管軍需的人。他在冊子上記了一筆。",
+          "text": "你把銀子交出去，換回來一車糧，推進後營。",
           "stats": {
             "silver": -30
           },
@@ -1286,19 +1567,20 @@
       },
       {
         "text": "把城下的官軍趕回去（打一場）",
+        "stakes": "你在那一仗的位置",
         "combat": "guan_patrol",
         "effect": {
-          "text": "你打完回來，身上多了幾道口子。",
+          "text": "你打完回來，身上多了幾道口子。黑三把你記在前排擋箭的那一欄。",
           "story": {
             "line": "ch_huang_2",
             "marks": {
-              "出戰": 1
+              "守營": 1
             },
             "go": "flee"
           }
         },
         "fail_effect": {
-          "text": "你沒打贏，被人拖了回來。可是該清的路，清出了一半。",
+          "text": "你沒打贏，被人拖了回來。官軍也退了。",
           "story": {
             "line": "ch_huang_2",
             "marks": {
@@ -1310,9 +1592,13 @@
       },
       {
         "text": "替波才跑一趟（體力 8）",
+        "stakes": "波才",
         "effect": {
-          "text": "你跑了一趟，回來的時候天已經黑了。",
+          "text": "你跑了一趟，回來的時候天已經黑了。波才接過你帶回來的口信，點了點頭。",
           "stamina": -8,
+          "affinity": {
+            "bocai": 10
+          },
           "story": {
             "line": "ch_huang_2",
             "marks": {
@@ -1329,10 +1615,36 @@
     "image": "night",
     "title": "火",
     "actions": [],
-    "text": "你是被小穀搖醒的。帳篷外面是紅的。\n\n{?世.ch_xiaogu_warned:小穀一邊搖一邊喊：「有人跟我說過！有人跟我說過今晚別待在草澤裡！」}\n\n草澤燒起來的聲音像下大雨。人在喊，馬在叫，有人光著腳往外跑，腳底下的草在燒。\n\n小穀抓著你的手。雷小乙站在帳篷口，看著北邊。",
+    "text": "{?世.ch_xiaogu_kept:你是被小穀搖醒的。帳篷外面是紅的。|{?世.ch_xiaogu_taken:你是被喊聲驚醒的。帳篷外面是紅的。彭脫的營那邊，有一根柱子空了。|你是被小穀搖醒的。帳篷外面是紅的。}}\n\n{?世.ch_xiaogu_warned:小穀一邊搖一邊喊：「有人跟我說過！有人跟我說過今晚別待在草澤裡！」}\n\n草澤燒起來的聲音像下大雨。人在喊，馬在叫，有人光著腳往外跑，腳底下的草在燒。\n\n雷小乙站在帳篷口，看著北邊。",
     "choices": [
       {
         "text": "揹起小穀往西跑",
+        "stakes": "小穀",
+        "condition": {
+          "world_flags_none": [
+            "ch_xiaogu_taken"
+          ]
+        },
+        "effect": {
+          "text": "小穀很輕，輕得像一捆草。",
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "揹小穀": 1
+            },
+            "go": "wait"
+          }
+        }
+      },
+      {
+        "text": "揹起小穀往西跑",
+        "stakes": "小穀",
+        "condition": {
+          "world_flags_all": [
+            "ch_xiaogu_taken",
+            "ch_xiaogu_kept"
+          ]
+        },
         "effect": {
           "text": "小穀很輕，輕得像一捆草。",
           "story": {
@@ -1346,8 +1658,9 @@
       },
       {
         "text": "回去搶糧",
+        "stakes": "糧・小穀",
         "effect": {
-          "text": "營裡的人要吃飯。你把小穀推給雷小乙。",
+          "text": "營裡的人要吃飯。你把小穀推給雷小乙，轉身往火裡去。",
           "story": {
             "line": "ch_huang_2",
             "marks": {
@@ -1359,12 +1672,36 @@
       },
       {
         "text": "留下來斷後",
+        "stakes": "草澤裡的人・波才・你的體力",
         "effect": {
           "text": "你讓別人先跑。火光裡你看見彭脫騎著馬從你身邊衝過去，沒有回頭。",
+          "stamina": -8,
+          "affinity": {
+            "bocai": 10
+          },
           "story": {
             "line": "ch_huang_2",
             "marks": {
               "斷後": 1
+            },
+            "go": "wait"
+          }
+        }
+      },
+      {
+        "text": "帶自己那一什先上高地",
+        "stakes": "你那一什的人",
+        "condition": {
+          "story_marks": {
+            "ch_huang_2:移營": 1
+          }
+        },
+        "effect": {
+          "text": "你把那一什的人一個一個踢醒，往西邊高地跑。一個都沒少。",
+          "story": {
+            "line": "ch_huang_2",
+            "marks": {
+              "先上高地": 1
             },
             "go": "wait"
           }
@@ -2059,7 +2396,8 @@
         "text": "「黃巾。城外的人知道。」",
         "check": {
           "stat": "wis",
-          "grade": "normal", "shift": 1
+          "grade": "normal",
+          "shift": 1
         },
         "effect": {
           "text": "曹操不笑了。他把你的話重說了一遍，一個字也沒錯。「丁伯沒看錯人。」他說。",

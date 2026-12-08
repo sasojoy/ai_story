@@ -200,8 +200,12 @@ def _lay(ctx, m: dict, side: str, sd: dict, seat: JunyiSeat) -> None:
         seat.form = rules.form_text(rules.merge_forms(table, rows, _seed(ctx, m, side)))
     move, _ = _move(ctx, m, side)
     if move:
-        ctx.state.world.council.setdefault(m["beat"], {})[side] = CouncilPlan(
-            move=move, road=_road_name(ctx, sd, seat.decided), roles=rules.appoint(seat.adopted, move) if _showdown(ctx, m) else {})
+        book = ctx.state.world.council.setdefault(m["beat"], {})
+        # 章回先點過的職位（章回抉擇改版：做成那一回時照你做的事點的）留著，軍議點的蓋過去
+        kept = dict(book[side].roles) if side in book else {}
+        book[side] = CouncilPlan(
+            move=move, road=_road_name(ctx, sd, seat.decided),
+            roles={**kept, **(rules.appoint(seat.adopted, move) if _showdown(ctx, m) else {})})
 
 
 def _clash(ctx, m: dict) -> None:

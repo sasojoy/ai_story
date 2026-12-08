@@ -51,6 +51,11 @@ def story_card_view(ctx: Game) -> list[dict]:
             "line": card.line, "kind": card.kind, "sort": line.kind if line is not None else storyline.JOURNAL,
             "title": card.title, "text": card.text, "image": card.image, "ending": card.ending, "failed": card.failed,
         })
+        # 章回收在一個結局：卡上多一塊「此役」（大事的結果、全服那一行、因為你、職位、還沒完；章回抉擇改版，Joy 2026-12-04）
+        if card.kind == "end" and progress is not None and line is not None and line.chapter is not None:
+            view = chapters.battle_view(ctx.state, ctx.content, progress, line)
+            if view is not None and (view["because"] or view["aftermath"] or view["role"]):
+                out[-1]["battle"] = view
         # 段落卡後面接的是一場要打的（頓悟的心魔）、此刻就打得了：卡上的鈕直接寫那一步、按了就去打，
         # 不要按掉之後叫玩家自己去找（Joy 2026-11-14「要在事件發生時就讓玩家知道要打心魔，而不是放在一個地方讓玩家去找」）
         if card.kind == "stage" and progress is not None and progress.ending is None:

@@ -608,5 +608,557 @@
         }
       }
     ]
+  },
+  {
+    "id": "tale_yc_changshe",
+    "title": "新編長社糧道",
+    "image": "tale",
+    "actions": [
+      "socialize"
+    ],
+    "locations": [
+      "yingchuan"
+    ],
+    "condition": {
+      "any_of": [
+        {
+          "marks_min": {
+            "changshe:救車夫": 3
+          }
+        },
+        {
+          "marks_min": {
+            "changshe:奪糧": 3
+          }
+        }
+      ]
+    },
+    "text": "酒肆裡的說書人新編了一段長社城外的事：往官軍營裡送糧的車隊被黃巾截了，有{marks:changshe:救車夫}冒死把車夫扛回營柵，也有{marks:changshe:奪糧}替黃巾把糧車搶了回去。醒木一拍，他問滿堂：「諸位說，這一車糧，該餵城裡的兵，還是城外的人？」",
+    "choices": [
+      {
+        "text": "丟幾個錢，請他把後頭的事說完",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "說書人收了錢，把車夫後來結了隊、黃巾斷了糧四出搜糧的事講得清清楚楚。你聽出這段子是從長社北門的老卒那裡傳出來的。",
+          "stats": {
+            "silver": -5,
+            "xinde": 4
+          }
+        }
+      },
+      {
+        "text": "站起來替車夫說句話",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你說車夫只是趕車的，糧是誰的跟他們不相干，命總是自己的。滿堂點頭，說書人把這句記進了段子。",
+          "stats": {
+            "fame": 1,
+            "good": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你話還沒說完，鄰席一個頭上纏過黃巾的漢子冷笑：「城外的人也是人。」滿堂一靜，你只好坐下。",
+          "stats": {
+            "fame": -1
+          }
+        }
+      },
+      {
+        "text": "陪說書人喝幾碗，套他段子的來歷",
+        "check": {
+          "stat": "con",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "三碗下肚，說書人說這段子是從城外回來的人嘴裡聽來的，他只是把前後串成一段。",
+          "stats": {
+            "xinde": 5
+          }
+        },
+        "fail_effect": {
+          "text": "你先醉了，酒錢還是你付的，段子的來歷一句也沒套出來。",
+          "stats": {
+            "silver": -10
+          },
+          "stamina": -5
+        }
+      },
+      {
+        "text": "聽完就走",
+        "effect": {
+          "text": "說書人收起醒木，說長社的仗還沒打完，這段子也還沒完。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "tale_yc_petition",
+    "title": "新編郡府告狀",
+    "image": "tale",
+    "actions": [
+      "socialize"
+    ],
+    "locations": [
+      "yingchuan"
+    ],
+    "condition": {
+      "any_of": [
+        {
+          "marks_min": {
+            "yingchuan:代筆": 3
+          }
+        },
+        {
+          "marks_min": {
+            "yingchuan:闖署": 3
+          }
+        }
+      ]
+    },
+    "text": "酒肆裡的說書人新編了一段陽翟郡府門口的事：有{marks:yingchuan:代筆}替告狀的人把狀子寫得句句扣住律條，也有{marks:yingchuan:闖署}乾脆帶著人闖進側門，當面遞給郡丞。醒木一拍，他問滿堂：「諸位說，告狀是靠一支筆，還是靠一雙腿？」",
+    "choices": [
+      {
+        "text": "丟幾個錢，請他把後頭的事說完",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "說書人收了錢，把郡府外多了一張代書桌、郡丞後來召人去城外看豪強莊子的事講了一遍。你聽出這段子是從郡府門吏那裡傳出來的。",
+          "stats": {
+            "silver": -5,
+            "xinde": 4
+          }
+        }
+      },
+      {
+        "text": "站起來說說代筆的好處",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你說狀子寫得好，郡府就不敢壓著不辦，這比闖門長久。幾個書生拍桌叫好，說書人當場添了一句。",
+          "stats": {
+            "fame": 1,
+            "good": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你話說到一半，有人嚷：「寫得再好，送不進去也是廢紙。」滿堂大笑，你只好坐下。",
+          "stats": {
+            "fame": -1
+          }
+        }
+      },
+      {
+        "text": "陪說書人喝幾碗，套他段子的來歷",
+        "check": {
+          "stat": "con",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "三碗下肚，說書人說這段子是從城外回來的人嘴裡聽來的，他只是把前後串成一段。",
+          "stats": {
+            "xinde": 5
+          }
+        },
+        "fail_effect": {
+          "text": "你先醉了，酒錢還是你付的，段子的來歷一句也沒套出來。",
+          "stats": {
+            "silver": -10
+          },
+          "stamina": -5
+        }
+      },
+      {
+        "text": "聽完就走",
+        "effect": {
+          "text": "說書人收起醒木，說郡府裡的事三天兩頭有新的，明兒請早。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "tale_yc_fields",
+    "title": "新編郊野麥田",
+    "image": "tale",
+    "actions": [
+      "socialize"
+    ],
+    "locations": [
+      "yingchuan"
+    ],
+    "condition": {
+      "any_of": [
+        {
+          "marks_min": {
+            "yingchuan_wilds:田有人耕": 3
+          }
+        },
+        {
+          "marks_min": {
+            "yingchuan_wilds:散兵退了": 3
+          }
+        }
+      ]
+    },
+    "text": "酒肆裡的說書人新編了一段潁川郊野的事：荒了的田，有{marks:yingchuan_wilds:田有人耕}幫著老漢下了種；搶牛的散兵，有{marks:yingchuan_wilds:散兵退了}追得不敢再來。醒木一拍，他問滿堂：「諸位說，種田的人和拿刀的人，哪一個先回村？」",
+    "choices": [
+      {
+        "text": "丟幾個錢，請他把後頭的事說完",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "說書人收了錢，把麥子熟了、黃巾來收糧、散兵扯掉黃巾回村討飯的事講得清清楚楚。你聽出這段子是從郊野的破廟那邊傳來的。",
+          "stats": {
+            "silver": -5,
+            "xinde": 4
+          }
+        }
+      },
+      {
+        "text": "站起來說說下種那幾天",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你說那幾天大家都怕，可種子埋下去，人就不想走了。幾個從郊野進城的農人紅了眼眶，說書人把這句添了進去。",
+          "stats": {
+            "fame": 1,
+            "good": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你話說得太輕巧，有個農人站起來說：「麥子熟了，黃巾也要收三斗。」滿堂一靜，你只好坐下。",
+          "stats": {
+            "fame": -1
+          }
+        }
+      },
+      {
+        "text": "陪說書人喝幾碗，套他段子的來歷",
+        "check": {
+          "stat": "con",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "三碗下肚，說書人說這段子是從城外回來的人嘴裡聽來的，他只是把前後串成一段。",
+          "stats": {
+            "xinde": 5
+          }
+        },
+        "fail_effect": {
+          "text": "你先醉了，酒錢還是你付的，段子的來歷一句也沒套出來。",
+          "stats": {
+            "silver": -10
+          },
+          "stamina": -5
+        }
+      },
+      {
+        "text": "聽完就走",
+        "effect": {
+          "text": "說書人收起醒木，說麥子還沒收完，這段子也還沒完。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "tale_yc_songshan",
+    "title": "新編嵩山紫背草",
+    "image": "tale",
+    "actions": [
+      "socialize"
+    ],
+    "locations": [
+      "yingchuan"
+    ],
+    "condition": {
+      "any_of": [
+        {
+          "marks_min": {
+            "songshan_foot:識藥": 3
+          }
+        },
+        {
+          "marks_min": {
+            "songshan_foot:背傷": 3
+          }
+        }
+      ]
+    },
+    "text": "酒肆裡的說書人新編了一段嵩山腳下的事：有{marks:songshan_foot:識藥}教採藥人認出那株葉背帶紫、治蛇毒的草，也有{marks:songshan_foot:背傷}揹著被蛇咬的人一路跑下山。醒木一拍，他問滿堂：「諸位說，救命是靠認得藥，還是靠跑得快？」",
+    "choices": [
+      {
+        "text": "丟幾個錢，請他把後頭的事說完",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "說書人收了錢，把山腳多了藥攤、長社下來的傷兵排隊買藥、有個少年四處找恩人的事講了一遍。你聽出這段子是從山腳藥攤那裡傳出來的。",
+          "stats": {
+            "silver": -5,
+            "xinde": 4
+          }
+        }
+      },
+      {
+        "text": "站起來說說紫背草",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你說認得一株草，往後山腳的人都少死幾個，這比跑一趟長久。藥鋪的夥計連連點頭，說書人把這句記了下來。",
+          "stats": {
+            "fame": 1,
+            "good": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你說得太有把握，有個從長社下來的傷兵冷冷地說：「蛇咬了，等你認完草，人都涼了。」你只好坐下。",
+          "stats": {
+            "fame": -1
+          }
+        }
+      },
+      {
+        "text": "陪說書人喝幾碗，套他段子的來歷",
+        "check": {
+          "stat": "con",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "三碗下肚，說書人說這段子是從城外回來的人嘴裡聽來的，他只是把前後串成一段。",
+          "stats": {
+            "xinde": 5
+          }
+        },
+        "fail_effect": {
+          "text": "你先醉了，酒錢還是你付的，段子的來歷一句也沒套出來。",
+          "stats": {
+            "silver": -10
+          },
+          "stamina": -5
+        }
+      },
+      {
+        "text": "聽完就走",
+        "effect": {
+          "text": "說書人收起醒木，說嵩山腳下的人還在等那個恩人，明兒請早。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "tale_rn_wilds",
+    "title": "新編荒野耕牛",
+    "image": "tale",
+    "actions": [
+      "socialize"
+    ],
+    "locations": [
+      "runan"
+    ],
+    "condition": {
+      "any_of": [
+        {
+          "marks_min": {
+            "runan_wilds:安置": 3
+          }
+        },
+        {
+          "marks_min": {
+            "runan_wilds:奪牛": 3
+          }
+        }
+      ]
+    },
+    "text": "酒肆裡的說書人新編了一段汝南荒野的事：劫後的婦孺，有{marks:runan_wilds:安置}一趟一趟背到城外鄉亭；被搶的耕牛，有{marks:runan_wilds:奪牛}從嘍囉手裡追了回來。醒木一拍，他問滿堂：「諸位說，先救人，還是先救牛？牛沒了，明年吃什麼？」",
+    "choices": [
+      {
+        "text": "丟幾個錢，請他把後頭的事說完",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "說書人收了錢，把鄉亭擠滿了草棚、劉辟的人沒帶刀來村口借牛的事講得清清楚楚。你聽出這段子是從城外的亭長那裡傳出來的。",
+          "stats": {
+            "silver": -5,
+            "xinde": 4
+          }
+        }
+      },
+      {
+        "text": "站起來說先救人",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你說人在，牛還能再養；人沒了，田也荒了。滿堂靜了一會兒，有人說是這個理，說書人把這句添了進去。",
+          "stats": {
+            "fame": 1,
+            "good": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你話還沒說完，一個老農就搖頭：「沒牛，鄉亭裡那些人吃到月底就沒了。」滿堂一靜，你只好坐下。",
+          "stats": {
+            "fame": -1
+          }
+        }
+      },
+      {
+        "text": "陪說書人喝幾碗，套他段子的來歷",
+        "check": {
+          "stat": "con",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "三碗下肚，說書人說這段子是從城外回來的人嘴裡聽來的，他只是把前後串成一段。",
+          "stats": {
+            "xinde": 5
+          }
+        },
+        "fail_effect": {
+          "text": "你先醉了，酒錢還是你付的，段子的來歷一句也沒套出來。",
+          "stats": {
+            "silver": -10
+          },
+          "stamina": -5
+        }
+      },
+      {
+        "text": "聽完就走",
+        "effect": {
+          "text": "說書人收起醒木，說借牛的事還沒有下文，明兒請早。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "tale_rnmk_camp",
+    "title": "新編別部營寨",
+    "image": "tale",
+    "actions": [
+      "socialize"
+    ],
+    "locations": [
+      "runan_market"
+    ],
+    "condition": {
+      "any_of": [
+        {
+          "marks_min": {
+            "huangjin_camp:探營": 3
+          }
+        },
+        {
+          "marks_min": {
+            "huangjin_camp:破柵": 3
+          }
+        }
+      ]
+    },
+    "text": "集市的茶棚裡，說書人新編了一段黃巾別部營寨的事：有{marks:huangjin_camp:探營}半夜摸進營裡，把糧倉馬廄畫在木片上交給官軍；也有{marks:huangjin_camp:破柵}乾脆砍開營門，殺得營裡大亂。醒木一拍，他問滿堂：「諸位說，打仗是靠一張圖，還是靠一把刀？」",
+    "choices": [
+      {
+        "text": "丟幾個錢，請他把後頭的事說完",
+        "condition": {
+          "min_stats": {
+            "silver": 5
+          }
+        },
+        "effect": {
+          "text": "說書人收了錢，把營外多了一道新柵、黃巾抓村裡男丁上山砍木頭的事講了一遍。你聽出這段子是從山谷口的官軍斥候那裡傳出來的。",
+          "stats": {
+            "silver": -5,
+            "xinde": 4
+          }
+        }
+      },
+      {
+        "text": "站起來說說那張圖",
+        "check": {
+          "stat": "wis",
+          "v2": "cha",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "你說砍開一道門，人家明天就修好；一張圖交出去，往後每一仗都用得上。幾個趕集的老兵點頭，說書人把這句記了下來。",
+          "stats": {
+            "fame": 1,
+            "good": 1
+          }
+        },
+        "fail_effect": {
+          "text": "你說得太細，茶棚角落有人起身走了，說書人也不敢再往下講，你只好坐下。",
+          "stats": {
+            "fame": -1
+          }
+        }
+      },
+      {
+        "text": "陪說書人喝幾碗，套他段子的來歷",
+        "check": {
+          "stat": "con",
+          "grade": "easy",
+          "by": "self"
+        },
+        "effect": {
+          "text": "三碗下肚，說書人說這段子是從城外回來的人嘴裡聽來的，他只是把前後串成一段。",
+          "stats": {
+            "xinde": 5
+          }
+        },
+        "fail_effect": {
+          "text": "你先醉了，酒錢還是你付的，段子的來歷一句也沒套出來。",
+          "stats": {
+            "silver": -10
+          },
+          "stamina": -5
+        }
+      },
+      {
+        "text": "聽完就走",
+        "effect": {
+          "text": "說書人收起醒木，說營寨那邊天天換門，這段子也天天換。"
+        }
+      }
+    ]
   }
 ]
