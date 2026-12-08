@@ -1633,6 +1633,7 @@ def test_wancheng_yi_huang_lock_big_win_fills_the_commander_and_has_no_loser_lin
     assert text == (
         "圍城的黃巾糧足，城裡的官軍先斷了糧。甲 替趙弘囤下的糧，比攻城梯還管用，宛城開了門。"
         "朱儁的援軍晚到了一步。"  # {官軍主將} 填朱儁；乙版沒有搶輸的一筆，所以官軍的乙不出現
+        "宛城城南那幾條街，大半還在。"  # 章回抉擇改版（2026-12-08）：全服那一行，黃巾贏的起點
     )
     assert "{" not in text and "乙" not in text
 
@@ -1643,9 +1644,10 @@ def test_wancheng_jia_lock_cells_fill_the_commander_slot_and_keep_the_loser_line
         "史書上，孫堅先登，宛城被破。這一次，城裡的糧倉是滿的，甲 一袋一袋囤下的糧讓宛城撐過了最難的一個月。"
         "宛城守住了，只是城裡的糧也快見底了。"
         "孫堅帶著 乙 攀上東北角，城頭的守兵卻吃得飽、站得穩。"
+        "宛城城南那幾條街，大半還在。"
     )
     text, _ = _announce("wancheng", "huang:大勝", version="甲", lock=("huang", "甲"))  # 沒有主將時 {官軍主將} 填「官軍」
-    assert text.endswith("官軍的雲梯一架架被推倒，官軍的兵先散了。")
+    assert text.endswith("官軍的雲梯一架架被推倒，官軍的兵先散了。宛城城南那幾條街，大半還在。")
 
 
 def test_wancheng_guan_lock_cells_read_named_part_then_tier_sentence():
@@ -1653,12 +1655,14 @@ def test_wancheng_guan_lock_cells_read_named_part_then_tier_sentence():
     assert text == (
         "這一次，宛城在官軍手裡。黃巾圍城數十日，甲 跟著孫堅在一個雨夜縋城而出，直撲黃巾連營。"
         "黃巾的連營被衝亂，趙弘退兵三十里。"
+        "宛城城南那幾條街，燒了一半。"  # 全服那一行：官軍險勝的起點
     )
     text, _ = _announce("wancheng", "guan:大勝", version="甲", lock=("guan", "甲"), losers=[("huang", "乙")])
     assert text == (
         "史書上，孫堅身當一面，登城先入，大破宛城。這一次，甲 帶著一隊人跟在孫堅身後，從東北角新補的城牆攀了上去。"
         "城門從裡面打開，趙弘死在亂軍之中。"
         "黃巾的 乙 送進城的糧，最後沒能派上用場。"
+        "宛城城南那幾條街，沒剩下幾戶。"  # 全服那一行：官軍大勝的起點
     )
 
 
@@ -1956,7 +1960,7 @@ def test_every_person_slot_resolves_whoever_is_left():
         figure.status = "retired"
     wancheng = next(e for e in c.timetable if e.id == "wancheng")
     msgs = timetable.resolve(s, c, wancheng, random.Random(0), key="乙:guan:險勝")
-    assert msgs == ["【江湖大事】這一次，宛城在官軍手裡。黃巾的連營被官軍主將衝亂，黃巾渠帥退兵三十里。"]
+    assert msgs == ["【江湖大事】這一次，宛城在官軍手裡。黃巾的連營被官軍主將衝亂，黃巾渠帥退兵三十里。宛城城南那幾條街，燒了一半。"]
 
 
 def test_the_timetable_never_runs_with_the_switch_off():
