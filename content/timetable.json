@@ -223,7 +223,8 @@
         "locked_text": {"guan": "史書上，盧植不肯賄賂左豐，被誣下獄。這一次，{name} 把貨帳、血書與宮中的證人一併送進了大將軍府，左豐的誣告還沒出口，自己先下了獄。盧植仍在廣宗城下。"},
         "loser_text": {"guan": "黃巾的 {loser} 託人送進宮的金帛，最後成了左豐的罪證之一。"},
         "chronicle": "左豐的誣告沒有得逞，盧植續圍廣宗。",
-        "trends": {"jizhou": -5}
+        "trends": {"jizhou": -5},
+        "world_flags_add": ["luzhi_stayed"]
       }
     }
   },
