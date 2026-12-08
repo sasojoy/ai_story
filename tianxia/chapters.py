@@ -229,7 +229,10 @@ def aftermath_band(w: WorldState, content: Content, beat: str, key: str) -> int 
     spec = aftermath_of(content, beat)
     if spec is None:
         return None
-    start = next((v for k, v in spec.start.items() if key.startswith(k)), 1)
+    parts = key.split(":")  # 有版本的大事（宛城「甲:guan:大勝」）：版本拿掉再比
+    side_at = next((i for i, part in enumerate(parts) if part in ("guan", "huang")), 0)
+    bare = ":".join(parts[side_at:])
+    start = next((v for k, v in spec.start.items() if bare.startswith(k)), 1)
     step = content.config.jianfa.chapter_tally_step
     tally = w.chapter_tally.get(beat, 0.0)
     shift = int(tally / step) if tally >= 0 else -int(-tally / step)

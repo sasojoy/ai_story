@@ -10,6 +10,7 @@ from test_chapters import _do_g1, _game, _go, _pick, _scene
 
 from tianxia import chapters, timetable
 from tianxia.characters import name_key
+from tianxia.rules import check_condition
 from tianxia.core.event_check import event_option_view
 from tianxia.features.story.actions import story_card_view
 from tianxia.state import JunyiSeat, JunyiWorld, TimelineResult
@@ -177,3 +178,148 @@ def test_huang_rear_guard_takes_the_shield_post_and_pushes_the_tally_up():
     assert w.council[BEAT]["huang"].roles[name_key(s.player.name)] == "con"
     assert w.chapter_tally[BEAT] == 1.0
     assert w.chapter_weights[BEAT] == {"huang": 1.5}  # 1 ＋ 軍需 0.5
+
+
+# ── 第二批：第一回、第三回兩邊（Joy 2026-12-08 PM 轉「接著做後兩批」）──────────────────────
+
+G1, H1, G3, H3 = "ch_guan_1", "ch_huang_1", "ch_guan_3", "ch_huang_3"
+WAN = "wancheng"
+
+
+def _late(side: str, loc: str, settled: tuple[tuple[str, str], ...]):
+    """大事已經結算過才投靠：直接開那一方此刻的那一回（同 test_joining_late）。"""
+    game = ready(jianfa_game("week7"), side=side, loc=loc, level=20)
+    s = game.state
+    s.player.storylines.clear()
+    s.player.faction = None
+    for event_id, key in settled:
+        s.world.timeline[event_id] = TimelineResult(key=key, time=s.world.time)
+    s.player.faction = side
+    s.player.stats["silver"] = 500
+    game._story_tick()  # noqa: SLF001
+    return game
+
+
+def _g1_to_zhujun(game, letter: str) -> None:
+    _scene(game, "chg1_gate")
+    _pick(game, "往城隍廟去")
+    _pick(game, "沒有。我是來吃飯的")
+    _go(game, "yingchuan_wilds")
+    _scene(game, "chg1_road")
+    _pick(game, letter)
+    assert game.state.pending_event == "chg1_zhujun"
+
+
+def test_chapter_one_letter_on_time_or_late_changes_how_hard_zhu_jun_is_to_move():
+    game = _game()
+    _g1_to_zhujun(game, "帶他們回城")
+    choice = next(c for c in game.content.events["chg1_zhujun"].choices
+                  if c.text.startswith("「怕。") and check_condition(c.condition, game.state, game.content))
+    assert choice.check.shift == 1  # 晚到：難一級
+    assert "ch_family_in" in game.state.world.flags
+    game = _game()
+    _g1_to_zhujun(game, "告訴他們繞去陽翟")
+    choice = next(c for c in game.content.events["chg1_zhujun"].choices
+                  if c.text.startswith("「怕。") and check_condition(c.condition, game.state, game.content))
+    assert choice.check.shift == 0
+
+
+def test_chapter_one_council_speech_moves_zhu_jun_without_a_roll_and_huang_hears_of_it():
+    game = _game()
+    w, key = game.state.world, name_key(game.state.player.name)
+    w.junyi = JunyiWorld(seats={"yingchuan|guan": JunyiSeat(said={key: ["jianshou", 1.0, "策"]})})
+    _g1_to_zhujun(game, "告訴他們繞去陽翟")
+    _pick(game, "行軍帳裡議過了")
+    progress = game.state.player.storylines[G1]
+    assert progress.marks["勸朱"] == 1 and "ch_zhujun_moved" in w.flags
+    _go(game, "changshe")
+    _scene(game, "chg1_back")
+    _pick(game, "跟他上門樓")
+    assert game.state.world.chapter_weights["bocai_routs_zhujun"] == {"guan": 2.0}  # 1 ＋ 勸朱 1
+
+
+def test_the_family_brought_into_town_gives_oil_in_chapter_two():
+    game = _game()
+    _do_g1(game, letter="帶他們回城")
+    _scene(game, "chg2_tower")
+    _pick(game, "「我去。」")
+    _scene(game, "chg2_lei")
+    _pick(game, "我不能答應你")
+    _go(game, "yingchuan_wilds")
+    _scene(game, "chg2_marsh")
+    _pick(game, "放他走")
+    _pick(game, "走過去")
+    _go(game, "changshe")
+    _scene(game, "chg2_straw")
+    _pick(game, "把那罐油交上去")
+    assert game.state.player.storylines[G2].marks["灶房油"] == 1
+
+
+def test_huang_chapter_one_tying_up_the_headman_makes_chapter_two_easier():
+    game = ready(jianfa_game("week7"), side="huang", loc="huangjin_camp", level=20)
+    game._story_tick()  # noqa: SLF001
+    _scene(game, "chh1_gate")
+    _pick(game, "去見渠帥")
+    _pick(game, "「恨的。」")
+    assert game.state.player.storylines[H1].marks["前營"] == 1
+    _go(game, "yingchuan_wilds")
+    _scene(game, "chh1_village")
+    view = {v["act"]: v.get("stakes") for v in event_option_view(game).values()}
+    assert view["開他的倉，把糧分給喝過符水的人"] == "這一里的人・你的名字"
+    _pick(game, "把他綁回營裡")
+    assert "ch_lizheng_bound" in game.state.world.flags
+    _go(game, "huangjin_camp")
+    _scene(game, "chh1_fire")
+    _pick(game, "睡吧")
+    game.state.world.timeline["bocai_routs_zhujun"] = TimelineResult(key="成", time=game.state.world.time)
+    game._story_tick()  # noqa: SLF001
+    _go(game, "yingchuan_wilds")
+    _scene(game, "chh2_siege")
+    _pick(game, "去波才帳前")
+    assert any(label.startswith("「綁回來的里正說，這幾天刮東北風。」") for label in _labels(game))
+
+
+def test_wancheng_promise_kept_with_sway_saves_the_street_and_names_you_vanguard():
+    game = _late("guan", "nanyang_wilds", (("bocai_routs_zhujun", "成"), (BEAT, "guan:險勝")))
+    assert G3 in game.state.player.storylines
+    _scene(game, "chg3_qinjie")
+    _pick(game, "混進城去")
+    _go(game, "wan_city")
+    _scene(game, "chg3_shop")
+    view = {v["act"]: v.get("stakes") for v in event_option_view(game).values()}
+    assert view["「我答應你。」"] == "這道水門・這一條街・你在那一仗的位置"
+    _pick(game, "「我答應你。」")
+    _go(game, "nanyang_wilds")
+    _scene(game, "chg3_ladder")
+    _pick(game, "替秦頡跑一趟")
+    s, w = game.state, game.state.world
+    assert w.council[WAN]["guan"].roles[name_key(s.player.name)] == "str"  # 拿到水門：先登
+    assert w.chapter_tally[WAN] == 1.0 and w.chapter_weights[WAN] == {"guan": 2.0}
+    event = timetable.find(game.content, WAN)
+    lines = timetable.resolve(s, game.content, event, random.Random(1), key="guan:險勝")
+    assert any("宛城城南那幾條街，燒了一半。" in line for line in lines)  # 險勝起點 1，帳 1 不滿一段
+    assert "wan_south_half" in w.flags
+    game._story_tick()  # noqa: SLF001
+    progress = s.player.storylines[G3]
+    assert progress.ending == "win_kept" and "ch_wei_street_kept" in w.flags
+    assert "韋三娘的荷葉" in str(s.player.keepsakes)
+
+
+def test_huang_wancheng_reads_the_grain_and_people_brought_from_changshe():
+    from tianxia.state import StoryProgress
+
+    game = _late("huang", "wan_city", (("bocai_routs_zhujun", "成"), (BEAT, "huang:險勝")))
+    s, w = game.state, game.state.world
+    assert H3 in s.player.storylines
+    s.player.storylines[H2] = StoryProgress(line=H2, marks={"搶糧": 1, chapters.DONE: 1}, ending="win")
+    w.flags.add("changshe_out_most")
+    _scene(game, "chh3_zhang")
+    _pick(game, "把長社搶出來的糧交給他")
+    _scene(game, "chh3_shop")
+    _pick(game, "報給張曼成")
+    _scene(game, "chh3_hold")
+    _pick(game, "帶長社逃過來的人上城")
+    marks = s.player.storylines[H3].marks
+    assert marks["帶糧"] == marks["報"] == marks["帶人"] == 1
+    assert w.chapter_weights[WAN] == {"huang": 3.0}  # 1 ＋ 報 1 ＋ 帶糧 0.5 ＋ 帶人 0.5
+    assert w.chapter_tally[WAN] == -1.0
