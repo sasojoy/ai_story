@@ -178,8 +178,21 @@
     return `<div class="vn-layer log" role="dialog" aria-label="與${esc(L.name)}的往來"><div class="tl-sheet">
       <div class="tl-head">${face}<div class="tl-title"><b>與${esc(L.name)}的往來</b><small>見過 ${L.meets | 0} 次・情誼 ${L.affinity | 0}</small></div><button class="btn small ghost" data-act="fig-log-close">返回</button></div>
       <div class="tl-tabs"><button class="${L.season === "now" ? "on" : ""}" data-act="fig-log-season" data-s="now">這一季</button><button class="${L.season === "prev" ? "on" : ""}" data-act="fig-log-season" data-s="prev">上一季</button></div>
-      <div class="tl-list">${rows.length ? rows.join("") : `<p class="muted tl-empty">${L.season === "prev" ? "上一季沒有跟他說過話。" : "這一季還沒跟他說過話。"}</p>`}
+      <div class="tl-list">${figBondHtml(L)}${rows.length ? rows.join("") : `<p class="muted tl-empty">${L.season === "prev" ? "上一季沒有跟他說過話。" : "這一季還沒跟他說過話。"}</p>`}
       ${L.more ? '<button class="linkish tl-more" data-act="fig-log-more">更早的 ▾</button>' : ""}</div></div></div>`; // 待 joy 潤：兩句空的
+  }
+  // 你們之間（交情線，Joy 2026-12-09「先做甲+丙」；companions 包 bond.view）：他記得你替他做過、失約過的事，新的在上；
+  // 最近三筆攤開，其餘收在「更早的」裡。上一季那一頁只有收成的一句。伺服器沒送 bond（開關關著）就不畫
+  const BOND_HEAD = "你們之間", BOND_MORE = "更早的"; // 待 joy 潤
+  function figBondHtml(L) {
+    const b = L.bond;
+    if (!b) return "";
+    const row = (n) => `<li class="${n.miss ? "miss" : ""}"><small>${esc(n.stamp)}</small><span>${esc(n.text)}</span></li>`;
+    if (L.season === "prev") return b.past ? `<div class="tl-bond"><b>${BOND_HEAD}</b><p>${esc(b.past)}</p></div>` : "";
+    const notes = b.notes || [];
+    if (!notes.length && !b.past) return "";
+    const more = notes.length > 3 ? `<details><summary>${BOND_MORE}（${notes.length - 3}）</summary><ul>${notes.slice(3).map(row).join("")}</ul></details>` : "";
+    return `<div class="tl-bond"><b>${BOND_HEAD}</b>${notes.length ? `<ul>${notes.slice(0, 3).map(row).join("")}</ul>${more}` : ""}${b.past ? `<p class="tl-bond-past">${esc(b.past)}</p>` : ""}</div>`;
   }
   // 交談：照伺服器寫的順序按（一類一顆的交友直接開口是一下；名單是「交友」再「指名」兩下），一路不停，最後一下等人物回話
 

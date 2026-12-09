@@ -3797,6 +3797,15 @@ class JianfaRules(JianfaNumbers):
     errand_affinity: int = Field(default=20, ge=0, le=100)
     errand_stamina: int = Field(default=10, ge=0)  # 【預設】探營、勸降各花幾點體力（交信不花：走到就是那一趟）
     errands_keep: int = Field(default=12, ge=1)  # 身上留幾件託付的帳（辦完、作罷的照留到滿了才丟舊的；一季三位人物各三週）
+    # ── 交情線（Joy 2026-12-09「先做甲+丙」：認識人物之後有事可做；companions 包 errands.py 的大事託付、bond.py 的交情紀事）──
+    # 子開關：大事前人物託你一件綁在那一件大事上的事（ErrandDef.beat），辦成了替你這一軍在那一件的章回帳加 bond_weight；
+    # 人物記得你替他做過什麼（PlayerState.bond_notes，進對話提示、往來紀錄，換季收成一句帶走）。關著一個字都不變
+    bond: bool = False
+    bond_window_days: float = Field(default=2.0, gt=0)  # 【預設】那一件大事還有幾個遊戲日以內，他才託（同點將信 world_now_call_days 的量級）
+    bond_lead_hours: float = Field(default=3.0, ge=0)  # 【預設】離那一件大事不到幾個鐘頭（遊戲日的鐘點）就不託了：信到了也趕不及
+    bond_weight: float = Field(default=0.5, ge=0, le=1)  # 【預設】辦成一件大事託付記進章回帳的份量（做完一回章回是 1、交談出力 0.25）
+    bond_keep: int = Field(default=40, ge=1)  # 交情紀事一人最多留幾筆（舊的先丟）
+    bond_prompt: int = Field(default=4, ge=0)  # 對話提示帶他最近幾筆紀事
     # 勸降的成功率（整合設計 5.9「照情誼、名望、說的話；引擎再夾」）：模型只評那一句（0～100），引擎加情誼與名望的修正、夾在 floor～cap
     persuade_floor: int = Field(default=5, ge=0, le=100)  # 【預設】同隨口應對的 5～85
     persuade_cap: int = Field(default=85, ge=0, le=100)  # 【預設】
@@ -5139,6 +5148,13 @@ class ErrandDef(_Strict):
     contribution: int = Field(default=4, ge=0, le=12)  # 辦成了記幾點陣營貢獻（跟分岔、心意同一本每日上限）
     stance: str | None = None  # 辦成了替他的這個心意記一筆（心意 +1）；沒寫不記
     persuade: PersuadeDef | None = None  # 勸降才寫
+    # 交情線（Config.jianfa.bond）：綁在哪一件大事上（時刻表的 id，擲骰的或決戰）。寫了的只在那一件還沒發生、bond_window_days 以內才託，
+    # 期限不超過那一件；辦成了記進那一件的章回帳。沒寫是照舊每週輪的那種（關著時寫了 beat 的一件都不託）
+    beat: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _drop_new_defaults(self, handler):
+        return _drop_unset(handler(self), ("beat",))
 
 
 class FigureDef(_Strict):

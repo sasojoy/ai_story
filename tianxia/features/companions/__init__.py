@@ -28,9 +28,10 @@ class CompanionsFeature(Feature):
         "pending_companion", "dialogue_history", "used_dialogue_options", "last_offered_dialogue", "turns_since_consolidation",
         "talk_memos", "talk_prev", "parley_days", "parley_terms", "parley_owed", "parley_backing", "parley_debts", "parley_records",
         "parley_escort", "parley_road_leg",
+        "bond_notes",  # 你們之間（交情線，Joy 2026-12-09）：每筆記著季數，換季照帶
     )
     # 對話紀錄、說過的話、梳理的輪數換季照帶（Game._reset_player_for_new_season；history_start 是它從 dialogue_history 的長度算的，不另認領）
-    carried: tuple[str, ...] = ("dialogue_history", "used_dialogue_options", "turns_since_consolidation")
+    carried: tuple[str, ...] = ("dialogue_history", "used_dialogue_options", "turns_since_consolidation", "bond_notes")
 
     # core_content（第二輪第 100 批）：位置固定的內容驗證，先後在 content.validate 那幾行，格在核心 CONTENT_SLOTS；在叫的那一下才照模組屬性找
     def content_slots(self) -> tuple[ContentSlot, ...]:

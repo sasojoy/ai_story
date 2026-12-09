@@ -68,6 +68,10 @@ def check_errands(c: Content, need, where: str, fig) -> None:
         need(d.target in c.locations, f"{at}：地點 {d.target} 不存在")
         need(d.stance is None or d.stance in stance_ids, f"{at}：心意 {d.stance} 不是他的心意（{sorted(stance_ids)}）")
         need((d.kind == "persuade") == (d.persuade is not None), f"{at}：勸降才寫 persuade、勸降一定要寫")
+        if d.beat is not None:  # 交情線的大事託付：要綁在時刻表上一件擲骰的或決戰的大事（章回帳記得進去的那兩種）
+            beat = next((e for e in [*c.timetable, *c.mandate_timetable] if e.id == d.beat), None)
+            need(beat is not None and (beat.kind == "showdown" or beat.roll_side is not None),
+                 f"{at}：大事 {d.beat} 要是時刻表上擲骰的或決戰的那一件")
         for text in (d.task, d.text, d.to):
             need(to_traditional(text) == text, f"{at}：字只能用繁體中文（{text}）")
             need(not [s for s in re.findall(r"\{[^}]*\}", text) if s not in ERRAND_SLOTS], f"{at}：只認得 {ERRAND_SLOTS}（{text}）")

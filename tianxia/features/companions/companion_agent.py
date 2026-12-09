@@ -28,7 +28,7 @@ from tianxia.ollama_client import OllamaClient
 from tianxia.state import GameState, TalkMemo
 from tianxia.world_state import WorldStateStore
 
-from . import parley, stances, world_now
+from . import bond, parley, stances, world_now
 
 logger = logging.getLogger(__name__)
 
@@ -282,6 +282,7 @@ def build_system_prompt(
         f"{_secret_line(character, state, content, world, companion_id)}"
         f"{figure_life.prompt_lines(state, content, companion_id)}"
         f"{world_now.prompt_lines(state, content, companion_id)}"  # 人物知道天下事（Joy 2026-12-01）：剛過去與要來的大事、他那條線、玩家那一回；關著是空的
+        f"{bond.prompt_lines(state, content, companion_id, character.name)}"  # 你們之間（交情線，Joy 2026-12-09）：你替他做過、失約過的事；關著是空的
         f"{parley.prompt_lines(state, content, companion_id)}"  # NPC 智能 2.1：守約紀錄（答應幾件、做到幾件、食言、聽說的）
         f"{stances.prompt_lines(state, content, companion_id)}"  # 人物心意（減法季批 6）：他在拿的主意與要模型多填的 stance；關著是空的
         f"{persona.prompt_lines(state, content, companion_id)}"  # 人物性子（features/persona）：他如今的性子與要模型多填的 persona；關著是空的
