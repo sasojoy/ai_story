@@ -157,7 +157,10 @@ def step_items(ctx, views: list[dict]) -> list[dict]:
 def _step_order_places(ctx, o) -> set[str]:
     """這道軍令去哪裡做（只列摸清了的地方：同軍令卡，不洩漏沒摸清的地點；原本 step._order_places）。"""
     s, c = ctx.state, ctx.content
-    if o.template == "strike":
+    spots = orders.kind_spots(c, s.world, o) if o is not None else None  # 第三批新令種：同記功的地點
+    if spots is not None:
+        places = spots
+    elif o.template == "strike":
         where = atlas._strike_place(s, c, o)  # noqa: SLF001  同軍令卡的「他現在在哪」（讀人物此刻的所在）
         places = [where] if where is not None else []
     elif o.template == "siege":
@@ -246,3 +249,11 @@ def set_way(ctx, order_id: str, way: str) -> list[str]:
         return [WAY_NO]
     o.ways[s.player.name] = way
     return [WAY_SET.format(title=orders.title(c, o), way=way)]
+
+
+def kind_credit(ctx, kind: str, loc_id: str) -> list[str]:
+    """事件 outing／arrive 的 orders 那一格（軍令改版第三批）：探索一趟（kind="scout"）、走到一處（kind="arrive"）替探營、送信記一次。
+    沒有這兩種令、關著、散人回空（orders.credit 只記符合的）。"""
+    if not orders.kinds_on(ctx.state, ctx.content) or ctx.state.player.faction is None:
+        return []
+    return order_credit(ctx, kind=kind, location=loc_id, front=front_of(ctx.content, loc_id))

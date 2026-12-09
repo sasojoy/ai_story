@@ -30,7 +30,11 @@ from . import calendar, figures, push, rules, timetable
 from .models import BEATS, MOVES, Content, OrderTemplate
 from .state import GameState, Order, WorldState
 
-KIND_NAMES = {"siege": "攻城", "defend": "守城", "intercept": "截糧", "escort": "護糧", "strike": "打擊"}
+KIND_NAMES = {
+    "siege": "攻城", "defend": "守城", "intercept": "截糧", "escort": "護糧", "strike": "打擊",
+    "scout": "探營", "courier": "送信", "pursue": "追剿",  # 軍令改版第三批（Config.order_life.kinds）
+}
+NEW_KINDS = ("scout", "courier", "pursue")  # 第三批的令種：kinds 關著時一道都不發
 SIGN = {"guan": -1, "huang": 1}  # 往己方推：戰況 0 是官軍穩控、100 是黃巾控制
 ENEMY = {"guan": "huang", "huang": "guan"}
 TOP = 3  # 達成時陣營軍情列出前幾名（軍令文件第二節）
@@ -54,6 +58,11 @@ def quota(content: Content, template: OrderTemplate) -> int:
 def lively(state: GameState, content: Content) -> bool:
     """每天的軍令活起來（Config.order_life；軍令改版第一批，Joy 2026-12-09）：軍令每天一道的季、開關開著。不蓋章：下一道起照新的算。"""
     return content.config.order_life.enabled and daily(state, content)
+
+
+def kinds_on(state: GameState, content: Content) -> bool:
+    """新令種（探營、送信、追剿）與主將的口吻（軍令改版第三批）：軍令活起來開著、kinds 也開著。"""
+    return lively(state, content) and content.config.order_life.kinds
 
 
 def active_members(state: GameState, content: Content, faction: str) -> int:
@@ -138,6 +147,8 @@ def title(content: Content, order: Order) -> str:
         place = _loc_name(content, order.location)
     elif order.template == "strike":
         place = figure_name(content, order.figure)
+    elif order.template in ("scout", "courier"):
+        place = _loc_name(content, order.location if order.template == "scout" else order.end)
     else:
         place = rules.trend_name(content, order.front) if order.front else ""
     return f"{KIND_NAMES.get(order.template, order.template)}・{place}"
@@ -221,6 +232,12 @@ def _issuable(state: GameState, content: Content, t: OrderTemplate, front: str, 
         return False
     if t.kind == "defend" and not _defendable(content, state.world, t.side, front):
         return False  # 領地爭奪：那條戰線這一邊此刻沒人來推、沒得守，不發守城（Joy 2026-11-11 決定卡「兩個都做」）
+    if t.kind in NEW_KINDS:  # 第三批：開關關著一道都不發；追剿只在自家昨天在這條戰線攻城得手之後、那條線還打得到對面
+        if not kinds_on(state, content):
+            return False
+        if t.kind == "pursue" and not (_won_siege_yesterday(state, t.side, front, week)
+                                       and pursue_places(content, state.world, t.side, front)):
+            return False
     if opening and front in t.when.opening_fronts:  # 開局週：這條戰線不看局勢（FB-054；21 天季是季曆第 1 週的每一天）
         return True
     when, v = t.when, _value(state, content, front)
@@ -233,6 +250,42 @@ def _issuable(state: GameState, content: Content, t: OrderTemplate, front: str, 
     if when.losing_by is not None and _pressure(t.side, v) < 50 + when.losing_by:
         return when.or_enemy_siege and _enemy_sieged_last_week(state, t.side, front, week)
     return True
+
+
+def _won_siege_yesterday(state: GameState, side: str, front: str, day: int) -> bool:
+    """自家前一天（這一期的前一期）在這條戰線的攻城辦成了。"""
+    return any(o.faction == side and o.week == day - 1 and o.template == "siege" and o.front == front and o.done
+               for o in state.world.orders)
+
+
+def pursue_places(content: Content, world: WorldState | None, side: str | None, front: str | None) -> list[str]:
+    """追剿記得到的地點（軍令改版第三批）：領地爭奪的季是這條戰線上對面佔著（不在易手冷卻中）、出陣有對手可打的區塊——不只攻城那一塊，
+    對面佔著的每一塊都算，打贏那裡的守軍記一次（同攻城：對面陣營的兵，或那裡的中立駐軍、流寇，siege_win(garrison=True)）；
+    其他季是這條戰線上有對面陣營隊伍的地點（同舊規則的攻城，只算對面陣營的兵）。照內容檔的地點順序。"""
+    from . import conquest  # noqa: PLC0415  conquest → territory → rules：在函式裡 import
+
+    enemy = ENEMY.get(side or "")
+    if enemy is None or front is None:
+        return []
+    if conquest.on(content, world):
+        return [loc for loc in conquest.blocks(content)
+                if conquest.line_of(world, content, loc) == front and conquest.is_home(world, content, enemy, loc)
+                and conquest.sortie_foes(world, content, loc, side)]
+    return [loc_id for loc_id, loc in content.locations.items()
+            if rules.front_of(content, loc_id) == front
+            and any(content.squads[sid].faction == enemy for sid in loc.enemies if sid in content.squads)]
+
+
+def kind_spots(content: Content, world: WorldState | None, o: Order) -> list[str] | None:
+    """第三批新令種記功的地點（卡、輿圖、「你這一步」、假人與記功同一個判斷）：探營是 {地點}、送信是 {終點}、追剿是 pursue_places。
+    不是新令種回 None（照各自原本的寫法）。"""
+    if o.template == "scout":
+        return [o.location] if o.location else []
+    if o.template == "courier":
+        return [o.end] if o.end else []
+    if o.template == "pursue":
+        return pursue_places(content, world, o.faction, o.front)
+    return None
 
 
 def strike_target(state: GameState, content: Content, template: OrderTemplate) -> str | None:
@@ -313,28 +366,32 @@ def _picks(state: GameState, content: Content, faction: str, week: int) -> list[
 
 
 DAILY_TURNS = ("defend", "offense", "supply")  # 21 天季一天一道時輪流的三組：守、進攻（攻城、打擊）、補給（截糧、護糧）
+KIND_TURNS = ("defend", "offense", "supply", "errand")  # 第三批開著時多一組「差事」：探營、送信（追剿接在進攻那一組最後，多半由前一天攻城得手帶出來）
 
 
 def _turn_kinds(group: str, day: int) -> tuple[str, ...]:
-    """DAILY_TURNS 的一組這一天先後認哪幾種軍令（進攻與補給照 preferred_offense／preferred_supply 偏好那一種排前面）。"""
+    """DAILY_TURNS（KIND_TURNS）的一組這一天先後認哪幾種軍令（進攻與補給照 preferred_offense／preferred_supply 偏好那一種排前面）。
+    新令種在候選裡才有（kinds 關著時根本不發），所以多認幾種不影響關著的季。"""
     if group == "defend":
         return ("defend",)
+    if group == "errand":  # 差事這一組大約四天輪到一次：照第幾輪換先後，探營、送信輪著來
+        return ("scout", "courier") if (day // len(KIND_TURNS)) % 2 == 0 else ("courier", "scout")
     if group == "offense":
-        return (preferred_offense(day), "strike" if preferred_offense(day) == "siege" else "siege")
+        return (preferred_offense(day), "strike" if preferred_offense(day) == "siege" else "siege", "pursue")
     return (preferred_supply(day), "escort" if preferred_supply(day) == "intercept" else "intercept")
 
 
-def _daily_choice(found: list, day: int, slots: int) -> list:
+def _daily_choice(found: list, day: int, slots: int, turns: tuple[str, ...] = DAILY_TURNS) -> list:
     """21 天季一天的軍令（正式季整合設計 7.1，五種照舊）：第一格照第幾天輪流挑守、進攻、補給（進攻與補給照 preferred_offense／
     preferred_supply 偏好那一種），那一組這一天沒有候選就照優先序；其餘的格照優先序。found 已照優先序排好。"""
     if slots <= 0 or not found:
         return []
-    group = DAILY_TURNS[(day - 1) % len(DAILY_TURNS)]
+    group = turns[(day - 1) % len(turns)]
     kinds = _turn_kinds(group, day)
     first = next((item for kind in kinds for item in found if item[1].kind == kind), None)
     if first is None:  # 那一組這一天沒有候選（例：沒得守，不發守城）：退到下一組，再沒有才照優先序（Joy 2026-11-11）
-        start = DAILY_TURNS.index(group)
-        later = [_turn_kinds(DAILY_TURNS[(start + i) % len(DAILY_TURNS)], day) for i in range(1, len(DAILY_TURNS))]
+        start = turns.index(group)
+        later = [_turn_kinds(turns[(start + i) % len(turns)], day) for i in range(1, len(turns))]
         first = next((item for ks in later for kind in ks for item in found if item[1].kind == kind), found[0])
     rest = [item for item in found if item is not first][: slots - 1]
     return sorted([first, *rest], key=lambda item: item[0])
@@ -346,6 +403,7 @@ ANSWERS = {"siege": ("defend", "siege"), "intercept": ("escort",), "escort": ("i
 # 前情裡講昨天那一道是什麼事（{昨事}、{敵事}；待 joy 潤）
 DEED_WORDS = {
     "siege": "攻打{戰線}", "defend": "守{戰線}", "intercept": "截{地點}的糧", "escort": "把糧送到{終點}", "strike": "挫{人物}的銳氣",
+    "scout": "探{地點}的虛實", "courier": "把軍書送到{終點}", "pursue": "追剿{戰線}的殘兵",
 }
 
 
@@ -374,9 +432,12 @@ def _lively_choice(state: GameState, content: Content, faction: str, found: list
                 break
         if first is not None:
             break
+    if first is None:  # 第三批：自家昨天攻城得手，今天先追剿同一條戰線（_issuable 只在那時才放追剿進候選）
+        first = next((item for item in found if item[1].kind == "pursue"), None)
     fresh = [item for item in found if _key(item[1].kind, item[2], item[3]) not in recent] or found
-    turn = day + state.world.tianji % len(DAILY_TURNS)
-    rest = _daily_choice([item for item in fresh if item is not first], turn, slots - (first is not None))
+    turns = KIND_TURNS if kinds_on(state, content) else DAILY_TURNS
+    turn = day + state.world.tianji % len(turns)
+    rest = _daily_choice([item for item in fresh if item is not first], turn, slots - (first is not None), turns)
     return sorted(([first] if first is not None else []) + rest, key=lambda item: item[0])
 
 
@@ -420,13 +481,32 @@ def _lively_text(state: GameState, content: Content, t: OrderTemplate, order: Or
     模板那一句沒有 {前情}，挑到它時前情不接（照舊那一句一字不改）。"""
     lines = content.orders.lines.get(t.side)
     pool = [t.text] + (list(lines.texts.get(t.kind, [])) if lines is not None else [])
-    recent = _days(state, t.side, order.week - content.config.order_life.recent_days, order.week - 1)
+    back = content.config.order_life.recent_days * (TEXT_SPAN if kinds_on(state, content) else 1)  # 第三批：字看得更久（一種令大約四天輪到一次）
+    recent = _days(state, t.side, order.week - back, order.week - 1)
     def said(line: str, o: Order) -> bool:  # 這一句（前情前後兩截都在）是不是那一道用過的；插槽照今天的、照那一道的各填一次
         return any(all(fill(state, content, x, part) in o.text for part in line.split("{前情}") if part) for x in (order, o))
 
-    used = [line for line in pool if any(said(line, o) for o in recent)]
-    line = _pick_line(pool, used, f"軍令|{state.world.tianji}|{order.week}|{t.side}|{t.kind}")
+    seed = f"軍令|{state.world.tianji}|{order.week}|{t.side}|{t.kind}"
+    own = _voice(state, content, t, order)  # 第三批：那條戰線的主將有自己的句子，先用他的（近幾天都用過了才回到一般的）
+    fresh_own = [line for line in own if not any(said(line, o) for o in recent)]
+    if fresh_own:
+        line = _pick_line(fresh_own, [], seed)
+    else:
+        used = [line for line in pool if any(said(line, o) for o in recent)]
+        line = _pick_line(pool, used, seed)
     return fill(state, content, order, line.replace("{前情}", _foreword(state, content, order)))
+
+
+TEXT_SPAN = 3  # 第三批開著時令文避開近 recent_days × 3 天用過的字（主將自己的句子也是：一種令一位主將大約九天說一次自己的話）
+
+
+def _voice(state: GameState, content: Content, t: OrderTemplate, order: Order) -> list[str]:
+    """主將的口吻（軍令改版第三批，kinds 開著）：這一道 {主將} 是誰（那條戰線己方此刻的主將），他在 lines.<陣營>.voices 寫了這一種的句子就回那幾句。"""
+    lines = content.orders.lines.get(t.side)
+    if lines is None or not lines.voices or not kinds_on(state, content) or order.front is None:
+        return []
+    fid = figures.commander(state, content, order.front, t.side)
+    return list(lines.voices.get(fid, {}).get(t.kind, [])) if fid is not None else []
 
 
 def _caller(state: GameState, content: Content) -> str:
@@ -528,6 +608,10 @@ def _build(
     elif t.kind == "strike":
         fs = figures.state_of(state, content, fid)
         front, location = fs.front, fs.location
+    elif t.kind == "scout":  # 探營：對面糧道經過的那一處（同截糧的 {地點}），去那裡探索一趟
+        location = content.orders.slots[front][t.side].intercept
+    elif t.kind == "courier":  # 送信：把軍書送到這條戰線自家的據點（同護糧的 {終點}）
+        end = content.orders.slots[front][t.side].escort[1]
     key = fid if t.kind == "strike" else front
     order = Order(
         id=f"{week}:{t.side}:{t.kind}:{key}", template=t.kind, faction=t.side, week=week, front=front,
@@ -565,6 +649,8 @@ def _issue(state: GameState, content: Content, week: int, prefix: str, redraw: b
     """發一期軍令（issue、issue_day 共用；week 是這一期的號碼，21 天季是季曆第幾天）。"""
     w = state.world
     keep = content.config.order_life.recent_days if lively(state, content) else 0  # 活起來的季：近幾天沒達成的也留著（不重發、接前情）
+    if kinds_on(state, content):  # 第三批：令文避開更久（TEXT_SPAN），沒達成的也留那麼久
+        keep *= TEXT_SPAN
     w.orders = [o for o in w.orders if o.done or o.week >= week - keep]
     if week != period_of(state, content):
         return []
@@ -586,8 +672,12 @@ def _issue(state: GameState, content: Content, week: int, prefix: str, redraw: b
 
 
 # ── 記功與達成 ────────────────────────────────────────────
+ONCE_EACH = ("scout", "courier")  # 一人只記一次的令種（第三批）
 
-PERSONAL = {"siege": "win", "defend": "duty", "intercept": "win", "escort": "convoy", "strike": "challenge"}
+PERSONAL = {
+    "siege": "win", "defend": "duty", "intercept": "win", "escort": "convoy", "strike": "challenge",
+    "scout": "scout", "courier": "arrive", "pursue": "win",
+}
 # 領地爭奪：自家被戰書凍結的那一塊，攻城戰站守方、守住了（Game._settle_siege 替每一個守方的人記一次；FB-605）。那一塊守不動進度，
 # 在那裡出陣守、按守勢行動（duty）不算；別的守城地方反過來只認 duty
 SIEGE_GUARD = "siege_guard"
@@ -676,6 +766,13 @@ def _counts(
         return order == o.id
     if o.template == "strike":  # 挑戰那位人物本人打贏
         return figure is not None and figure == o.figure
+    if o.template in ("scout", "courier"):  # 第三批：在 {地點} 探索一趟、走到 {終點}（一人一次，見 credit）
+        return location is not None and location in (kind_spots(content, world, o) or [])
+    if o.template == "pursue":  # 第三批：在這條戰線對面佔著的地方打贏守軍（領地爭奪的季同攻城；其他季只算對面陣營的兵）
+        from . import conquest  # noqa: PLC0415
+
+        garrison = conquest.on(content, world)
+        return location in pursue_places(content, world, o.faction, o.front) and siege_win(o.faction, squad_faction, garrison=garrison)
     return False
 
 
@@ -732,11 +829,13 @@ def _complete(state: GameState, content: Content, o: Order) -> list[str]:
         o.applied = apply(siege.applied - siege.applied // 2 if siege is not None else effect.trend)
         if siege is not None:  # 真的收回多少，就從對方那一筆扣多少
             siege.applied -= o.applied
-    elif o.template in ("intercept", "escort"):
+    elif o.template in ("intercept", "escort", "scout", "courier"):  # 探營、送信同補給：推一點，那條戰線下一件大事己方加一點
         o.applied = apply(effect.trend)
         event = timetable.next_event_on(state, content, o.front)
         if event is not None and o.faction in SIGN:
             timetable.add_mod(state, content, event.id, o.faction, effect.event_mod)  # 沒有 roll_side 的大事 add_mod 自己略過
+    elif o.template == "pursue":
+        o.applied = apply(effect.trend)
     elif o.template == "strike" and o.figure is not None:
         if figures.state_of(state, content, o.figure).status == "active":  # 已經退場、下獄的不再扣（RF3）
             msgs += figures.defeat(state, content, o.figure, -effect.figure_prestige * share)
@@ -762,6 +861,8 @@ def credit(
     msgs: list[str] = []
     for o in current(state, content, faction):
         if o.done or not _counts(content, o, kind, location, front, squad, squad_faction, figure, order, state.world):
+            continue
+        if o.template in ONCE_EACH and o.progress.get(name):  # 探營、送信一人記一次（不然站在那裡一直按就湊滿了）
             continue
         n, tail = way_weight(state, content, o, name)  # 挑了做法的照做法記（第二批）；沒挑、關著是 1 次
         o.progress[name] = o.progress.get(name, 0) + weight * n
@@ -863,12 +964,14 @@ def targets(state: GameState, content: Content, faction: str | None, skip: froze
             fs = figures.state_of(state, content, o.figure)
             if fs.status == "active" and fs.location:
                 wanted.add(fs.location)
+        elif o.template in NEW_KINDS and not (o.template in ONCE_EACH and o.progress.get(p.name)):
+            wanted |= set(kind_spots(content, state.world, o) or [])
     return [loc for loc in content.locations if loc in wanted]
 
 
 # ── 內容驗證（第二輪第 96 批）──
 ORDER_SLOTS = ("{戰線}", "{地點}", "{起點}", "{終點}", "{主將}", "{人物}", "{號令}", "{本週}", "{這週}")  # 後兩個照季換字（FB-501）
-ORDER_PERSONAL = {"siege": "win", "defend": "duty", "intercept": "win", "escort": "convoy", "strike": "challenge"}
+ORDER_PERSONAL = PERSONAL
 
 
 def check_orders(c: Content, need, known, front_ids: list[str]) -> None:
@@ -923,6 +1026,16 @@ def check_orders(c: Content, need, known, front_ids: list[str]) -> None:
                 need(text.count("{前情}") == 1, f"{where}.texts.{kind}：每一句要剛好一個 {{前情}}：{text}")
                 for slot in re.findall(r"\{[^{}]*\}", text):
                     need(slot in ORDER_SLOTS or slot == "{前情}", f"{where}.texts.{kind}：不認得的插槽 {slot}")
+        for fid, by_kind in lines.voices.items():  # 主將的口吻（第三批）：人物在人物表、是這一陣營的；句子同 texts，而且開頭是 {主將}
+            fig = c.figures.get(fid)
+            need(fig is not None and fig.faction == side, f"{where}.voices：{fid} 不是這一陣營的人物")
+            for kind, texts in by_kind.items():
+                need(kind in KIND_NAMES, f"{where}.voices.{fid}：不認得的種類 {kind}")
+                for text in texts:
+                    need(text.startswith("{主將}") and text.count("{前情}") == 1,
+                         f"{where}.voices.{fid}.{kind}：要以 {{主將}} 開頭、剛好一個 {{前情}}：{text}")
+                    for slot in re.findall(r"\{[^{}]*\}", text):
+                        need(slot in ORDER_SLOTS or slot == "{前情}", f"{where}.voices.{fid}.{kind}：不認得的插槽 {slot}")
         fore = [("won", x, ("{昨事}", "{首功}")) for x in lines.won] + [("lost", x, ("{昨事}",)) for x in lines.lost]
         for kind, texts in lines.answer.items():
             need(kind in ANSWERS, f"{where}.answer：{kind} 不是要回應的種類（{'、'.join(ANSWERS)}）")

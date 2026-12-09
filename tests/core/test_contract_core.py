@@ -924,16 +924,16 @@ def test_the_bus_order_is_the_table_in_the_plan():
     （outing：打探懸賞→撿玉璽碎片；arrive：交糧車→護送懸賞；計畫 1.9 調了就抓得到）。改這張表先過 PM。"""
     assert features_core.BUS_ORDER == {
         "win": ("bounties", "horses"),  # 馬的來路（Joy 2026-11-10 選擇卡選「奪馬+馴野馬+論功賜馬」）
-        "outing": ("bounties", "seal", "guard", "yiwen"),  # 親衛隊長：探索時撞見那個孩子（Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）；異聞：探索撞見一則怪事（企劃者 2026-11-21「五處都可以」）
+        "outing": ("bounties", "seal", "guard", "yiwen", "orders"),  # 親衛隊長：探索時撞見那個孩子（Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）；異聞：探索撞見一則怪事（企劃者 2026-11-21「五處都可以」）
         "explore": ("bounties", "guard"),
-        "arrive": ("convoy", "bounties"),
+        "arrive": ("convoy", "bounties", "orders"),
         "raid_win": ("bounties", "zongmen"),
         "spar_win": ("zongmen",),  # 四門獨門玩法：劍廬試劍（Joy 2026-11-30「四個都做！」）
         "aid": ("bounties",),  # 全部拆包第 45 批：人物託付開成事件（PM 點頭，只加這一列）
         "battle_end": ("seal",),
         "showdown_pay": ("horses",),  # 馬的來路：論功賜馬（同上）
         "event_done": ("explore",),  # 出門一趟碰上的事件了結給經驗（Joy 2026-12-02「處理那些事件角色應該也要漲經驗」）
-    }
+    }  # outing、arrive 尾端的 orders：軍令改版第三批探營、送信（Joy 2026-12-09「四塊都做，分三批」）
     assert Feature().bus() == ()
 
 
@@ -1035,8 +1035,8 @@ def test_the_core_publish_points_ask_the_bus(game, monkeypatch):
     calls = []
     monkeypatch.setattr(registry, "FEATURES", [_every_bus_slot(calls)])
     got = game._arrive("lake")
-    assert calls == [("arrive", "convoy", (game, "lake")), ("arrive", "bounties", (game, "lake"))]
-    assert got[1:3] == ["arrive/convoy", "arrive/bounties"]
+    assert calls == [("arrive", "convoy", (game, "lake")), ("arrive", "bounties", (game, "lake")), ("arrive", "orders", (game, "lake"))]
+    assert got[1:4] == ["arrive/convoy", "arrive/bounties", "arrive/orders"]
     calls.clear()
     with _won():
         game._squad_encounter("thug", wild=True)
@@ -1081,9 +1081,9 @@ def test_the_explore_package_publishes_the_win_and_the_outing(monkeypatch):
     here = ("yingchuan_wilds",)
     assert calls == [("win", "bounties", (game, *here, plan.foe.id)), ("win", "horses", (game, *here, plan.foe.id)),
                      ("outing", "bounties", (game, *here)), ("outing", "seal", (game, *here)), ("outing", "guard", (game, *here)),
-                     ("outing", "yiwen", (game, *here))]
-    lines = [line for line in got if line in ("outing/bounties", "outing/seal", "outing/guard", "outing/yiwen")]
-    assert lines == ["outing/bounties", "outing/seal", "outing/guard", "outing/yiwen"]
+                     ("outing", "yiwen", (game, *here)), ("outing", "orders", (game, *here))]
+    lines = [line for line in got if line in ("outing/bounties", "outing/seal", "outing/guard", "outing/yiwen", "outing/orders")]
+    assert lines == ["outing/bounties", "outing/seal", "outing/guard", "outing/yiwen", "outing/orders"]
 
 
 def test_the_core_and_the_packages_take_every_event_slot_exactly_once():
@@ -1098,7 +1098,7 @@ def test_the_core_and_the_packages_take_every_event_slot_exactly_once():
         assert mine.keys() | engine._BUS_CORE[event].keys() == set(order), event
     fs = features_core.registered()
     assert {f.name: [(h.event, h.slot) for h in f.bus()] for f in fs if f.bus()} == {
-        "military": [("arrive", "convoy")], "seal": [("outing", "seal"), ("battle_end", "seal")],
+        "military": [("arrive", "convoy"), ("outing", "orders"), ("arrive", "orders")], "seal": [("outing", "seal"), ("battle_end", "seal")],
         # 全部拆包第 45 批：懸賞榜包登記六格（原本 engine._BUS_CORE 那五格，加 aid），_BUS_CORE 每一列都空了
         "bounties": [("win", "bounties"), ("outing", "bounties"), ("explore", "bounties"), ("arrive", "bounties"), ("raid_win", "bounties"), ("aid", "bounties")],
         # 門派第三批：截殺打贏親傳撿殘頁（Joy 2026-11-08「不錯，按照設計稿動工」）

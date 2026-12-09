@@ -39,5 +39,5 @@
  "unfold": {"enabled": true},
  "identity": {"enabled": true, "ways": ["google"], "redirect_base": "https://tianxiadashi.com"},
  "junyi": {"enabled": true},
- "order_life": {"enabled": true, "ways": true},
+ "order_life": {"enabled": true, "ways": true, "kinds": true},
  "llm_queue_core_first": true}

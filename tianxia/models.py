@@ -5398,8 +5398,9 @@ class Foreshadows(_Strict):
     guanyin: FsGuanyin | None = None
 
 
-OrderKind = Literal["siege", "defend", "intercept", "escort", "strike"]  # 攻城、守城、截糧、護糧、打擊大勢人物
-PersonalKind = Literal["win", "duty", "convoy", "challenge"]  # 遊歷打贏、守勢行動、糧車送到、挑戰打贏
+# 攻城、守城、截糧、護糧、打擊大勢人物；軍令改版第三批（Config.order_life.kinds）加探營、送信、追剿
+OrderKind = Literal["siege", "defend", "intercept", "escort", "strike", "scout", "courier", "pursue"]
+PersonalKind = Literal["win", "duty", "convoy", "challenge", "scout", "arrive"]  # 遊歷打贏、守勢行動、糧車送到、挑戰打贏；探索一趟、走到那裡
 
 
 class OrderWhen(_Strict):
@@ -5509,6 +5510,9 @@ class OrderLines(_Strict):
     won: list[str] = Field(default_factory=list)  # 前情：昨天自家的令辦成了（{昨事}、{首功}）
     lost: list[str] = Field(default_factory=list)  # 前情：昨天自家的令沒辦成（{昨事}）
     answer: dict[str, list[str]] = Field(default_factory=dict)  # 前情：對面昨天辦成了哪一種（種類 → 句子；{敵事}）
+    # 主將的口吻（軍令改版第三批）：人物 id → 種類 → 令文。那一道的主將（{主將}，黃巾的令也照那條戰線的主將）是這個人時先挑他自己的句子；
+    # 每一句要剛好一個 {前情}，開頭是 {主將}（網頁照令文開頭認是哪位人物的令）
+    voices: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
 
 
 class OrdersContent(_Strict):

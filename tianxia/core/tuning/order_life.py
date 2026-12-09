@@ -26,3 +26,5 @@ class OrderLifeTuning(BaseModel):
     way_ambush_first: int = Field(default=3, ge=1)  # 奇襲：頭一次記幾次功（之後照常 1 次）
     way_hold_pay: float = Field(default=2.0, ge=1)  # 固守：頭一回的賞乘幾倍（記功照常 1 次）
     way_beat: int = Field(default=1, ge=0)  # 剋住對面今天多半用的打法（models.BEATS）每次多記幾次；被剋住少記幾次（最少 1 次）
+    # 第三批：新令種（探營、送信、追剿）與主將的口吻（content/orders.json 的 lines.<陣營>.voices）。kinds 開著才發新令種、才挑主將自己的句子；要 enabled 也開著
+    kinds: bool = False

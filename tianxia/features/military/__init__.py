@@ -127,7 +127,14 @@ class MilitaryFeature(Feature):
         if self._bus is None:
             from . import convoy_actions  # noqa: PLC0415
 
-            self._bus = (BusHook("arrive", "convoy", lambda ctx, loc_id: convoy_actions.convoy_arrives(ctx, loc_id)),)
+            from . import order_actions  # noqa: PLC0415
+
+            self._bus = (
+                BusHook("arrive", "convoy", lambda ctx, loc_id: convoy_actions.convoy_arrives(ctx, loc_id)),
+                # 軍令改版第三批：探索一趟記探營、走到那裡記送信（BUS_ORDER 兩列的尾端；判斷都在 order_actions，關著記不到）
+                BusHook("outing", "orders", lambda ctx, loc_id: order_actions.kind_credit(ctx, "scout", loc_id)),
+                BusHook("arrive", "orders", lambda ctx, loc_id: order_actions.kind_credit(ctx, "arrive", loc_id)),
+            )
         return self._bus
 
     # core_step（全部拆包第 36 批「你這一步」）
