@@ -64,15 +64,19 @@ def order_credit(ctx, *, side: str | None = None, **kw) -> list[str]:
 PAY_HEAD = "【軍令】{who}記下了你這一份。"  # 待 joy 潤：頭一回照某一道令做到時的那一句（{who} 是下令的人或泛稱）
 
 
-def pay_amounts(ctx) -> tuple[int, int]:
-    """頭一回照某一道令做到的賞（Config.order_life）：經驗＝這一級升下一級 × exp_ratio、銀兩＝等級 × silver_per_level。"""
+def pay_amounts(ctx, o=None) -> tuple[int, int]:
+    """頭一回照某一道令做到的賞（Config.order_life）：經驗＝這一級升下一級 × exp_ratio、銀兩＝等級 × silver_per_level。
+    那一道挑了固守（第二批）：兩樣都乘 way_hold_pay。"""
     cfg, level = ctx.content.config.order_life, ctx.state.player.member.level
-    return round(team.level_cost(ctx.content.config, level) * cfg.exp_ratio), level * cfg.silver_per_level
+    exp, silver = team.level_cost(ctx.content.config, level) * cfg.exp_ratio, level * cfg.silver_per_level
+    if o is not None and orders.ways_on(ctx.state, ctx.content) and o.ways.get(ctx.state.player.name) == "固守":
+        exp, silver = exp * cfg.way_hold_pay, silver * cfg.way_hold_pay
+    return round(exp), round(silver)
 
 
-def pay_text(ctx) -> str:
+def pay_text(ctx, o=None) -> str:
     """軍令卡上那一行：頭一回照做給什麼（待 joy 潤）。"""
-    exp, silver = pay_amounts(ctx)
+    exp, silver = pay_amounts(ctx, o)
     exp_part = "心得" if team.maxed(ctx.content, ctx.state.player.member) else f"經驗 {exp}"
     return f"頭一回照做就有賞：銀兩 {silver}・{exp_part}"
 
@@ -80,7 +84,7 @@ def pay_text(ctx) -> str:
 def order_pay(ctx, o) -> list[str]:
     """發那一份賞（同懸賞交差的寫法：滿級的經驗換心得、45 級以後不是仗的那一截換心得，team.player_exp），回江湖紀錄的幾行。"""
     s, c = ctx.state, ctx.content
-    exp, silver = pay_amounts(ctx)
+    exp, silver = pay_amounts(ctx, o)
     p = s.player
     p.stats["silver"] = p.stats.get("silver", 0) + silver
     msgs = [PAY_HEAD.format(who=orders.giver(s, c, o)), f"銀兩 +{silver}"]
@@ -129,7 +133,9 @@ def orders_view(ctx) -> list[dict]:
         if not o.done and (o.template != "strike" or o.figure is not None):
             view["how"] = order_cards.order_how(s, c, o)  # 怎麼出力（FB-093；打擊另寫他在哪，FB-072）；打完的沒有這個鍵
         if not o.done and o.progress.get(name, 0) == 0 and orders.lively(s, c):
-            view["pay"] = pay_text(ctx)  # 每天的軍令活起來：頭一回照做給什麼（軍令改版第一批）；關著沒有這個鍵
+            view["pay"] = pay_text(ctx, o)  # 每天的軍令活起來：頭一回照做給什麼（軍令改版第一批）；關著沒有這個鍵
+        if not o.done and orders.ways_on(s, c):
+            view["way"] = way_view(ctx, o)  # 領令挑做法（第二批）；關著沒有這個鍵
         views.append(view)
     return views
 
@@ -182,3 +188,61 @@ def step_place(ctx, ref: tuple) -> tuple:
     places = _step_order_places(ctx, o) if o is not None else set()
     target = step_rules.place(ctx, ctx._nearest_to(places) if places else None)  # noqa: SLF001
     return ref[1], target, _step_then(ctx, o)
+
+
+# ── 領令挑做法（Config.order_life.ways；軍令改版第二批，Joy 決定卡「四塊都做，分三批」）──
+WAY_HEAD = "怎麼打"  # 待 joy 潤
+WAY_FOE = "探子回報：{foe}今天多半{way}，{beat}剋得住。"  # 待 joy 潤
+WAY_FOE_NONE = "探子還摸不清{foe}今天怎麼打。"  # 待 joy 潤
+WAY_LOCKED = "你照{way}打。"  # 待 joy 潤
+WAY_LOCKED_NONE = "你照主將的意思打，記功照常。"  # 待 joy 潤
+WAY_SET = "【軍令】你領了「{title}」：照{way}打。"  # 待 joy 潤
+WAY_NO = "這一道已經不能換做法了。"  # 待 joy 潤
+FOE_NAMES = {"guan": "官軍", "huang": "黃巾"}
+
+
+def _notes(c) -> dict[str, str]:
+    """三顆鈕底下的字（待 joy 潤；玩家下決定要用的那一個數，手機一行放得下），數字照設定寫：預設「每次記兩次功」「頭回的賞加倍」「頭回記三次功」。"""
+    cfg = c.config.order_life
+    nums = {1: "一", 2: "兩", 3: "三", 4: "四", 5: "五"}
+    hold = "加倍" if cfg.way_hold_pay == 2 else f"乘 {cfg.way_hold_pay:g} 倍"
+    return {
+        "強攻": f"每次記{nums.get(cfg.way_assault, f' {cfg.way_assault} ')}次功",
+        "固守": f"頭回的賞{hold}",
+        "奇襲": f"頭回記{nums.get(cfg.way_ambush_first, f' {cfg.way_ambush_first} ')}次功",
+    }
+
+
+def way_view(ctx, o) -> dict:
+    """軍令卡上「怎麼打」那一塊：mine 是自己挑的（沒挑是空字串）；locked 是已經照這一道記過功（不能再換）；foe 是探子回報那一行；
+    picks 是三顆鈕（locked 時是空的）。"""
+    s, c = ctx.state, ctx.content
+    name = s.player.name
+    mine = o.ways.get(name, "")
+    locked = o.progress.get(name, 0) > 0
+    enemy = FOE_NAMES.get(orders.ENEMY.get(o.faction, ""), "對面")
+    foe = orders.foe_way(s, c, o.faction)
+    if foe is None:
+        foe_line = WAY_FOE_NONE.format(foe=enemy)
+    else:
+        beat = next(m for m in orders.MOVES if orders.BEATS[m] == foe)
+        foe_line = WAY_FOE.format(foe=enemy, way=foe, beat=beat)
+    notes = _notes(c)
+    view = {"head": WAY_HEAD, "mine": mine, "locked": locked, "foe": foe_line, "picks": []}
+    if locked:
+        view["note"] = WAY_LOCKED.format(way=mine) if mine else WAY_LOCKED_NONE
+    else:
+        view["picks"] = [{"way": m, "note": notes[m], "on": m == mine} for m in orders.MOVES]
+    return view
+
+
+def set_way(ctx, order_id: str, way: str) -> list[str]:
+    """領令挑做法：自己陣營今天這一道、還沒達成、自己還沒照它記過功，才換得了。"""
+    s, c = ctx.state, ctx.content
+    if not orders.ways_on(s, c) or s.player.faction is None or way not in orders.MOVES:
+        return [WAY_NO]
+    o = next((x for x in orders.current(s, c, ctx._side()) if x.id == order_id), None)
+    if o is None or o.done or o.progress.get(s.player.name, 0) > 0:
+        return [WAY_NO]
+    o.ways[s.player.name] = way
+    return [WAY_SET.format(title=orders.title(c, o), way=way)]

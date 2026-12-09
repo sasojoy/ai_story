@@ -34,5 +34,5 @@
  "identity": {"enabled": true, "ways": ["google"], "redirect_base": "https://tianxiadashi.com"},
  "figure_life": {"world_now": true, "beat_names": true},
  "junyi": {"enabled": true},
- "order_life": {"enabled": true},
+ "order_life": {"enabled": true, "ways": true},
  "llm_queue_core_first": true}

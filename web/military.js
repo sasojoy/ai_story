@@ -14,9 +14,25 @@
         <div class="order-text">${esc(o.text)}</div>
         ${o.how ? `<div class="order-how">${esc(o.how)}</div>` : ""}
         ${o.pay ? `<div class="order-pay">${esc(o.pay)}</div>` : ""}
+        ${o.way ? orderWayHtml(o) : ""}
         <div class="order-bar" role="meter" aria-valuemin="0" aria-valuemax="${o.quota}" aria-valuenow="${o.progress}" aria-label="${esc(o.title)}"><i style="width:${pct(o.progress, o.quota)}%"></i></div>
-        <div class="order-meta">你做了 ${o.mine} 次・截止 ${esc(o.deadline)}</div>
+        <div class="order-meta">${o.way ? `你記了 ${o.mine} 次功` : `你做了 ${o.mine} 次`}・截止 ${esc(o.deadline)}</div>
       </div>`).join("");
     return `<details class="fold orders" data-week="${week}" ${S.ordersShut === week ? "" : "open"}>
       <summary>${wkWord("order_this", "本週")}軍令（${list.length}${done ? `，已達成 ${done}` : ""}）</summary><div class="fold-body">${cart}${rows}</div></details>`;
   }
+
+  // 領令挑做法（軍令改版第二批）：探子回報對面今天多半怎麼打，三顆鈕挑一種；照這一道記過功之後只寫你照哪一種打
+  function orderWayHtml(o) {
+    const w = o.way;
+    const picks = (w.picks || []).map((p) => `<button class="order-way-pick${p.on ? " on" : ""}" data-act="order-way" data-id="${esc(o.id)}" data-way="${esc(p.way)}" aria-pressed="${p.on ? "true" : "false"}"${p.on ? " disabled" : ""}><b>${esc(p.way)}</b><small>${esc(p.note)}</small></button>`).join("");
+    const body = picks ? `<div class="order-way-row" role="group" aria-label="${esc(w.head)}">${picks}</div>` : `<div class="order-way-mine">${esc(w.note || "")}</div>`;
+    return `<div class="order-way"><div class="order-way-hd"><span>${esc(w.head)}</span><small>${esc(w.foe)}</small></div>${body}</div>`;
+  }
+
+  async function militaryClick(act, el, ev) {
+    switch (act) {
+        case "order-way": await doMain("order_way", { id: el.dataset.id, way: el.dataset.way }); break;
+    } // militaryClick
+  } // militaryClick
+  registerClicks(militaryClick, ["order-way"]);

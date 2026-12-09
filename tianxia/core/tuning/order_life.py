@@ -20,3 +20,9 @@ class OrderLifeTuning(BaseModel):
     # 頭一回照某一道令做到（那一道你的次數從 0 變 1）當場給的賞：經驗＝這一級升下一級 × exp_ratio、銀兩＝等級 × silver_per_level
     exp_ratio: float = Field(default=0.06, ge=0)
     silver_per_level: int = Field(default=3, ge=0)
+    # 第二批：領令挑做法（強攻、固守、奇襲；Joy 決定卡「四塊都做，分三批」）。ways 開著才有那三顆；要 enabled 也開著
+    ways: bool = False
+    way_assault: int = Field(default=2, ge=1)  # 強攻：每做一次記幾次功
+    way_ambush_first: int = Field(default=3, ge=1)  # 奇襲：頭一次記幾次功（之後照常 1 次）
+    way_hold_pay: float = Field(default=2.0, ge=1)  # 固守：頭一回的賞乘幾倍（記功照常 1 次）
+    way_beat: int = Field(default=1, ge=0)  # 剋住對面今天多半用的打法（models.BEATS）每次多記幾次；被剋住少記幾次（最少 1 次）

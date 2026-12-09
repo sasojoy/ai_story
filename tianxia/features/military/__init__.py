@@ -246,5 +246,10 @@ class MilitaryFeature(Feature):
 
         return routes.admin_tools(shell)
 
+    def outlock(self, shell):
+        from . import routes  # noqa: PLC0415  /api/do/order_way（領令挑做法，軍令改版第二批）
+
+        return routes.outlock(shell)
+
 
 FEATURE = MilitaryFeature()

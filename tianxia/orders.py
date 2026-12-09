@@ -27,7 +27,7 @@ import random
 import re
 
 from . import calendar, figures, push, rules, timetable
-from .models import Content, OrderTemplate
+from .models import BEATS, MOVES, Content, OrderTemplate
 from .state import GameState, Order, WorldState
 
 KIND_NAMES = {"siege": "攻城", "defend": "守城", "intercept": "截糧", "escort": "護糧", "strike": "打擊"}
@@ -447,6 +447,53 @@ def giver(state: GameState, content: Content, order: Order) -> str:
     return _commander(state, content, order)
 
 
+# ── 領令挑做法（Config.order_life.ways；軍令改版第二批）──
+# 相剋照決戰與軍議同一套（models.BEATS：固守剋強攻、強攻剋奇襲、奇襲剋固守）
+
+
+def ways_on(state: GameState, content: Content) -> bool:
+    """這一季領令時挑得了做法：軍令活起來開著、ways 也開著。"""
+    return lively(state, content) and content.config.order_life.ways
+
+
+def foe_way(state: GameState, content: Content, faction: str | None) -> str | None:
+    """對面今天多半用哪一種打法：對面今天每一道令上挑了做法的人數加總，最多的那一種；平手或沒人挑是 None。"""
+    counts = {m: 0 for m in MOVES}
+    for o in current(state, content, ENEMY.get(faction or "")):
+        for way in o.ways.values():
+            if way in counts:
+                counts[way] += 1
+    best = max(counts.values())
+    tops = [m for m in MOVES if counts[m] == best]
+    return tops[0] if best > 0 and len(tops) == 1 else None
+
+
+def way_weight(state: GameState, content: Content, o: Order, name: str) -> tuple[int, str]:
+    """name 照自己挑的做法這一下記幾次功，與附在記功那一行後面的話（沒挑做法、關著：1 次、空字串）。
+    強攻每次 way_assault；奇襲頭一次 way_ambush_first、之後 1；固守 1（頭一回的賞加倍，見 military 包 pay_amounts）。
+    再照對面今天多半的打法：剋住多 way_beat、被剋少 way_beat，最少 1 次。"""
+    way = o.ways.get(name) if ways_on(state, content) else None
+    if way not in MOVES:
+        return 1, ""
+    cfg = content.config.order_life
+    n = cfg.way_assault if way == "強攻" else cfg.way_ambush_first if way == "奇襲" and not o.progress.get(name) else 1
+    foe = foe_way(state, content, o.faction)
+    tail = ""
+    if foe is not None and BEATS[way] == foe:
+        n, tail = n + cfg.way_beat, f"，剋住了對面的{foe}"
+    elif foe is not None and BEATS[foe] == way:
+        n, tail = max(1, n - cfg.way_beat), f"，被對面的{foe}剋住"
+    return n, f"・照{way}打，這一下記 {n} 次{tail}"  # 待 joy 潤
+
+
+def main_way(o: Order) -> str | None:
+    """這一道自家多半照哪一種打（達成時陣營軍情寫一句）：挑了做法的人數最多的那一種；平手、沒人挑是 None。"""
+    counts = {m: sum(1 for w in o.ways.values() if w == m) for m in MOVES}
+    best = max(counts.values())
+    tops = [m for m in MOVES if counts[m] == best]
+    return tops[0] if best > 0 and len(tops) == 1 else None
+
+
 def fill(state: GameState, content: Content, order: Order, text: str) -> str:
     """填插槽：{戰線}{地點}{起點}{終點}{人物}；{主將} 是那條戰線己方當下的主將，沒有就寫泛稱（RF3）；{號令} 是黃巾發令的人；
     {本週}{這週} 照季寫（軍令每天一道的季〔21 天季、7 天濃縮季〕寫「今日」「今天」；其他季原本的字，calendar.week_word，
@@ -695,7 +742,9 @@ def _complete(state: GameState, content: Content, o: Order) -> list[str]:
             msgs += figures.defeat(state, content, o.figure, -effect.figure_prestige * share)
     top = sorted(o.progress.items(), key=lambda item: -item[1])[:TOP]  # 同次數照先出力的順序（sorted 是穩定的）
     names = "、".join(o.shown.get(name, name) for name, _ in top)
-    news = f"{DONE}{fill(state, content, o, t.faction_rumor)}出力最多：{names}。"
+    way = main_way(o)  # 挑了做法的季：寫一句這一道多半照哪一種打（沒人挑一個字都不多）
+    how = f"此番多半照{way}打。" if way is not None else ""  # 待 joy 潤
+    news = f"{DONE}{fill(state, content, o, t.faction_rumor)}{how}出力最多：{names}。"
     _faction_news(state, o.faction, news)
     _leak(state, content, o, fill(state, content, o, t.leak_rumor))
     return [news] + msgs
@@ -714,10 +763,11 @@ def credit(
     for o in current(state, content, faction):
         if o.done or not _counts(content, o, kind, location, front, squad, squad_faction, figure, order, state.world):
             continue
-        o.progress[name] = o.progress.get(name, 0) + weight
+        n, tail = way_weight(state, content, o, name)  # 挑了做法的照做法記（第二批）；沒挑、關著是 1 次
+        o.progress[name] = o.progress.get(name, 0) + weight * n
         o.shown[name] = shown or name
         total = sum(o.progress.values())
-        msgs.append(f"（軍令「{title(content, o)}」：你 {o.progress[name]} 次，陣營 {min(total, o.quota)}／{o.quota}）")
+        msgs.append(f"（軍令「{title(content, o)}」：你 {o.progress[name]} 次，陣營 {min(total, o.quota)}／{o.quota}{tail}）")
         if total >= o.quota:
             msgs += _complete(state, content, o)
     return msgs
