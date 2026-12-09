@@ -5,6 +5,7 @@
 - 第 34 批加進來：**機緣**（情誼、累積、天時地利、拼圖、推理、集體密謀六種；`opp:` 前綴；`tianxia/opportunities.py` 搬來）與**伏筆**（聽片段、對話片段、最後一步、
   官銀、天機；`fs:` 前綴；`tianxia/foreshadow.py` 搬來），再加 5 個 `Game` 方法（`_settle_plots`、`_hear_after_stamina`、`admin_give_opportunity`、`admin_give_fragment`；
   `_foreshadow` 接 `choose` 掛鉤後沒人叫了，不留）。
+- **每天的軍令活起來**（軍令改版第一批，Joy 2026-12-09 決定卡「四塊都做，分三批」；開關 `Config.order_life`〔`tianxia/core/tuning/order_life.py`〕，week7、season21 打開、不蓋章）：額度照真的在出力的人數（`orders.quota_now`）、近三天同種同目標不重發、對面昨天辦成了先回應（`orders._lively_choice`）、令文輪著用並接昨天的事（`orders._lively_text`、`_foreword`；字在 `content/orders.json` 的 `lines`）、頭一回照某一道做到當場有賞（`order_actions.order_pay`，卡上 `pay` 那一行）。沒有新欄位；近幾天沒達成的軍令留在 `WorldState.orders`（不再隔天就清）。第二批（三種做法）、第三批（新令種、主將口吻）還沒做。
 - 導覽：`docs/guide/大勢人物與賽季.md` 的軍令與晉升那幾節
 - 設計稿：`docs/superpowers/specs/2026-10-04-第一季陣營內容-軍令.md`、第一季正式版計畫戊（第 3、4 階行動）、丁（第 4 階席次）
 

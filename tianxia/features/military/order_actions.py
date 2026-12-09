@@ -6,7 +6,7 @@ step_items、step_place，只讀；ORDER_GAIN 從 weekcard 搬來，字一個不
 """
 from __future__ import annotations
 
-from tianxia import materials
+from tianxia import materials, team
 from tianxia import atlas, orders  # 共用規則層（打擊點 _strike_place、摸清 is_known，第 50 批收進；軍令 orders）
 from tianxia import step as step_rules  # 核心本體（第 36 批收進 MODULES）：「你這一步」的 REF、place
 from tianxia.core.option import Option
@@ -49,9 +49,54 @@ def order_credit(ctx, *, side: str | None = None, **kw) -> list[str]:
     達成時陣營軍情列的前三名一律寫名號（傳聞分層第七節：陣營軍情一律具名），所以不給 shown。
     side 不給就是此刻的陣營；約戰結算（FB-856）給貼（應）約戰那一刻替哪一軍出力，豪強窗內改幫也不搬帳。"""
     s, c = ctx.state, ctx.content
-    msgs = orders.credit(s, c, side or ctx._side(), s.player.name, **kw)  # 豪強分屬兩軍：記在依附那一軍的軍令上
+    faction = side or ctx._side()
+    before = {o.id: o.progress.get(s.player.name, 0) for o in orders.current(s, c, faction)}
+    msgs = orders.credit(s, c, faction, s.player.name, **kw)  # 豪強分屬兩軍：記在依附那一軍的軍令上
+    if msgs and orders.lively(s, c):  # 每天的軍令活起來：頭一回照某一道做到，當場有一份賞（軍令改版第一批）
+        for o in orders.current(s, c, faction):
+            if before.get(o.id, 0) == 0 and o.progress.get(s.player.name, 0) > 0:
+                msgs += order_pay(ctx, o)
     if msgs:
         msgs += ctx._guide(ctx._note_action("order"))
+    return msgs
+
+
+PAY_HEAD = "【軍令】{who}記下了你這一份。"  # 待 joy 潤：頭一回照某一道令做到時的那一句（{who} 是下令的人或泛稱）
+
+
+def pay_amounts(ctx) -> tuple[int, int]:
+    """頭一回照某一道令做到的賞（Config.order_life）：經驗＝這一級升下一級 × exp_ratio、銀兩＝等級 × silver_per_level。"""
+    cfg, level = ctx.content.config.order_life, ctx.state.player.member.level
+    return round(team.level_cost(ctx.content.config, level) * cfg.exp_ratio), level * cfg.silver_per_level
+
+
+def pay_text(ctx) -> str:
+    """軍令卡上那一行：頭一回照做給什麼（待 joy 潤）。"""
+    exp, silver = pay_amounts(ctx)
+    exp_part = "心得" if team.maxed(ctx.content, ctx.state.player.member) else f"經驗 {exp}"
+    return f"頭一回照做就有賞：銀兩 {silver}・{exp_part}"
+
+
+def order_pay(ctx, o) -> list[str]:
+    """發那一份賞（同懸賞交差的寫法：滿級的經驗換心得、45 級以後不是仗的那一截換心得，team.player_exp），回江湖紀錄的幾行。"""
+    s, c = ctx.state, ctx.content
+    exp, silver = pay_amounts(ctx)
+    p = s.player
+    p.stats["silver"] = p.stats.get("silver", 0) + silver
+    msgs = [PAY_HEAD.format(who=orders.giver(s, c, o)), f"銀兩 +{silver}"]
+    if exp and team.maxed(c, p.member):
+        gained = team.maxed_xinde(s, c, exp, "order")
+        if gained:
+            msgs += [team.MAXED_XINDE.format(n=gained), f"心得 +{gained}"]
+        msgs += team.add_team_exp(s, c, ctx.world, exp, "order")
+    elif exp:
+        keep = team.player_exp(s, c, exp, "order")[0]
+        gained = team.maxed_xinde(s, c, exp, "order")
+        if gained:
+            msgs += [team.CAPPED_XINDE.format(n=gained), f"心得 +{gained}"]
+        if keep:
+            msgs.append(f"經驗 +{keep}")
+        msgs += team.add_team_exp(s, c, ctx.world, exp, "order")
     return msgs
 
 
@@ -83,6 +128,8 @@ def orders_view(ctx) -> list[dict]:
         }
         if not o.done and (o.template != "strike" or o.figure is not None):
             view["how"] = order_cards.order_how(s, c, o)  # 怎麼出力（FB-093；打擊另寫他在哪，FB-072）；打完的沒有這個鍵
+        if not o.done and o.progress.get(name, 0) == 0 and orders.lively(s, c):
+            view["pay"] = pay_text(ctx)  # 每天的軍令活起來：頭一回照做給什麼（軍令改版第一批）；關著沒有這個鍵
         views.append(view)
     return views
 

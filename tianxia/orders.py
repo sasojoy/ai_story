@@ -21,6 +21,7 @@ test_sortie_duel_map、test_sortie_duel_words；slow 的 sortie/tests/test_bot_p
 內容驗證 check_orders 也在這個檔（core_content 第二輪第 96 批，content.validate 在函式內叫）。"""
 from __future__ import annotations
 
+import hashlib
 import math
 import random
 import re
@@ -48,6 +49,28 @@ def quota(content: Content, template: OrderTemplate) -> int:
     """陣營總額度：照伺服器人數上限等比例換算（模板寫的是 3000 人的量），最少 order_quota_min。"""
     cfg = content.config
     return max(cfg.order_quota_min, math.ceil(template.quota_base * cfg.server_max_players / 3000))
+
+
+def lively(state: GameState, content: Content) -> bool:
+    """每天的軍令活起來（Config.order_life；軍令改版第一批，Joy 2026-12-09）：軍令每天一道的季、開關開著。不蓋章：下一道起照新的算。"""
+    return content.config.order_life.enabled and daily(state, content)
+
+
+def active_members(state: GameState, content: Content, faction: str) -> int:
+    """這個陣營此刻真的在出力的人數：push.active_count 那一份名單（WorldState.active_pushers，時窗 Config.active_window_days）。"""
+    w = state.world
+    window = content.config.active_window_days * calendar.DAY / calendar.cal_scale(content, w)
+    return sum(1 for last in w.active_pushers.get(faction, {}).values() if w.time - last <= window)
+
+
+def quota_now(state: GameState, content: Content, template: OrderTemplate) -> int:
+    """發令那一刻的額度：活起來的季照這一陣營真的在出力的人數算（ceil(人數 × quota_per_head)，最少 quota_floor，最多照舊的 quota），
+    人少的伺服器也湊得滿（12/9 量到 10 人的季 7 天 28 道只成 1 道）；其他季照舊。"""
+    full = quota(content, template)
+    if not lively(state, content):
+        return full
+    cfg = content.config.order_life
+    return min(full, max(cfg.quota_floor, math.ceil(active_members(state, content, template.side) * cfg.quota_per_head - 1e-9)))
 
 
 def week_of(state: GameState, content: Content) -> int:
@@ -271,6 +294,9 @@ def _picks(state: GameState, content: Content, faction: str, week: int) -> list[
             if front in content.orders.slots and _issuable(state, content, t, front, week, opening):
                 found.append(((t.priority, turn, -_pressure(faction, _value(state, content, front)), rank), t, front, None))
     found.sort(key=lambda item: item[0])
+    if lively(state, content):
+        chosen = _lively_choice(state, content, faction, found, week, content.config.season21_daily.orders_per_day)
+        return [(t, front, fid) for _, t, front, fid in chosen]
     if daily(state, content):
         chosen = _daily_choice(found, week, content.config.season21_daily.orders_per_day)
         return [(t, front, fid) for _, t, front, fid in chosen]
@@ -314,6 +340,95 @@ def _daily_choice(found: list, day: int, slots: int) -> list:
     return sorted([first, *rest], key=lambda item: item[0])
 
 
+# ── 每天的軍令活起來（Config.order_life；軍令改版第一批）──
+# 對面昨天辦成了哪一種，今天先回應哪一種（同一條戰線）：被攻了守（守不了就攻回去）、糧被截了護糧、對面的糧送到了截糧
+ANSWERS = {"siege": ("defend", "siege"), "intercept": ("escort",), "escort": ("intercept",)}
+# 前情裡講昨天那一道是什麼事（{昨事}、{敵事}；待 joy 潤）
+DEED_WORDS = {
+    "siege": "攻打{戰線}", "defend": "守{戰線}", "intercept": "截{地點}的糧", "escort": "把糧送到{終點}", "strike": "挫{人物}的銳氣",
+}
+
+
+def _key(kind: str, front: str | None, fid: str | None) -> tuple[str, str | None]:
+    """認「同一道令」的鍵：打擊認人物，其餘認戰線（同 Order.id 的寫法）。"""
+    return (kind, fid if kind == "strike" else front)
+
+
+def _days(state: GameState, faction: str, first: int, last: int) -> list[Order]:
+    return [o for o in state.world.orders if o.faction == faction and first <= o.week <= last]
+
+
+def _lively_choice(state: GameState, content: Content, faction: str, found: list, day: int, slots: int) -> list:
+    """活起來的季一天的軍令：①對面昨天辦成了什麼，先回應它（ANSWERS，同一條戰線，有候選才算）；②其餘照輪替（_daily_choice，
+    起點照這一季的天機挪，每一季不再一模一樣），但近 recent_days 天發過的同一種同一個目標先不發，都發過了才照舊。"""
+    if slots <= 0 or not found:
+        return []
+    recent = {_key(o.template, o.front, o.figure) for o in _days(state, faction, day - content.config.order_life.recent_days, day - 1)}
+    first = None
+    for o in _days(state, ENEMY.get(faction, ""), day - 1, day - 1):
+        if not o.done:
+            continue
+        for kind in ANSWERS.get(o.template, ()):
+            first = next((item for item in found if item[1].kind == kind and item[2] == o.front), None)
+            if first is not None:
+                break
+        if first is not None:
+            break
+    fresh = [item for item in found if _key(item[1].kind, item[2], item[3]) not in recent] or found
+    turn = day + state.world.tianji % len(DAILY_TURNS)
+    rest = _daily_choice([item for item in fresh if item is not first], turn, slots - (first is not None))
+    return sorted(([first] if first is not None else []) + rest, key=lambda item: item[0])
+
+
+def _pick_line(pool: list[str], used: list[str], seed: str) -> str:
+    """從 pool 挑一句：照種子排一個起點，近幾天用過的（used 裡有它填好的字）跳過，全用過了就照起點那一句。"""
+    if not pool:
+        return ""
+    start = int(hashlib.sha256(seed.encode("utf-8")).hexdigest()[:8], 16) % len(pool)
+    order = pool[start:] + pool[:start]
+    return next((line for line in order if line not in used), order[0])
+
+
+def _foreword(state: GameState, content: Content, order: Order) -> str:
+    """{前情}：對面昨天在這條戰線辦成了什麼（answer），不然是自家昨天在這條戰線（打擊認人物）的那一道辦成了沒（won／lost）；
+    沒有昨天就是空的。昨天那一道的插槽照它自己的填（{昨事}），{首功} 是它出力最多的名號。"""
+    lines = content.orders.lines.get(order.faction)
+    if lines is None:
+        return ""
+    day, seed = order.week, f"軍令前情|{state.world.tianji}|{order.week}|{order.faction}"
+    for o in _days(state, ENEMY.get(order.faction, ""), day - 1, day - 1):
+        if o.done and o.front == order.front and lines.answer.get(o.template):
+            line = _pick_line(lines.answer[o.template], [], seed)
+            return line.replace("{敵事}", fill(state, content, o, DEED_WORDS.get(o.template, "")))
+    mine = [o for o in _days(state, order.faction, day - 1, day - 1)
+            if (o.figure == order.figure if order.template == "strike" else o.front == order.front)]
+    if not mine:
+        return ""
+    o = mine[0]
+    deed = fill(state, content, o, DEED_WORDS.get(o.template, ""))
+    if o.done and lines.won:
+        top = max(o.progress.items(), key=lambda item: item[1])[0] if o.progress else ""
+        line = _pick_line(lines.won if top else [x for x in lines.won if "{首功}" not in x] or lines.won, [], seed)
+        return line.replace("{昨事}", deed).replace("{首功}", o.shown.get(top, top))
+    if not o.done and lines.lost:
+        return _pick_line(lines.lost, [], seed).replace("{昨事}", deed)
+    return ""
+
+
+def _lively_text(state: GameState, content: Content, t: OrderTemplate, order: Order) -> str:
+    """活起來的季這一道的令文：模板那一句加內容檔 lines 的幾句輪著用（近 recent_days 天這個陣營發過的字跳過），{前情} 照昨天的事接。
+    模板那一句沒有 {前情}，挑到它時前情不接（照舊那一句一字不改）。"""
+    lines = content.orders.lines.get(t.side)
+    pool = [t.text] + (list(lines.texts.get(t.kind, [])) if lines is not None else [])
+    recent = _days(state, t.side, order.week - content.config.order_life.recent_days, order.week - 1)
+    def said(line: str, o: Order) -> bool:  # 這一句（前情前後兩截都在）是不是那一道用過的；插槽照今天的、照那一道的各填一次
+        return any(all(fill(state, content, x, part) in o.text for part in line.split("{前情}") if part) for x in (order, o))
+
+    used = [line for line in pool if any(said(line, o) for o in recent)]
+    line = _pick_line(pool, used, f"軍令|{state.world.tianji}|{order.week}|{t.side}|{t.kind}")
+    return fill(state, content, order, line.replace("{前情}", _foreword(state, content, order)))
+
+
 def _caller(state: GameState, content: Content) -> str:
     """黃巾的號令：照順序第一個沒退場的人（張角→張寶→張梁）。"""
     for caller in content.orders.callers:
@@ -325,6 +440,11 @@ def _caller(state: GameState, content: Content) -> str:
 def _commander(state: GameState, content: Content, order: Order) -> str:
     fid = figures.commander(state, content, order.front, order.faction) if order.front is not None else None
     return figure_name(content, fid) if fid is not None else content.orders.commander_fallback.get(order.faction, "")
+
+
+def giver(state: GameState, content: Content, order: Order) -> str:
+    """這一道令是誰下的（頭一回照做的賞那一句）：那條戰線己方此刻的主將，沒有就寫泛稱（同 {主將}）。"""
+    return _commander(state, content, order)
 
 
 def fill(state: GameState, content: Content, order: Order, text: str) -> str:
@@ -364,9 +484,9 @@ def _build(
     key = fid if t.kind == "strike" else front
     order = Order(
         id=f"{week}:{t.side}:{t.kind}:{key}", template=t.kind, faction=t.side, week=week, front=front,
-        location=location, start=start, end=end, figure=fid, quota=quota(content, t), text="",
+        location=location, start=start, end=end, figure=fid, quota=quota_now(state, content, t), text="",
     )
-    order.text = fill(state, content, order, t.text)
+    order.text = _lively_text(state, content, t, order) if lively(state, content) else fill(state, content, order, t.text)
     return order
 
 
@@ -397,7 +517,8 @@ def issue(state: GameState, content: Content, week: int, rng: random.Random, *, 
 def _issue(state: GameState, content: Content, week: int, prefix: str, redraw: bool) -> list[str]:
     """發一期軍令（issue、issue_day 共用；week 是這一期的號碼，21 天季是季曆第幾天）。"""
     w = state.world
-    w.orders = [o for o in w.orders if o.done or o.week >= week]
+    keep = content.config.order_life.recent_days if lively(state, content) else 0  # 活起來的季：近幾天沒達成的也留著（不重發、接前情）
+    w.orders = [o for o in w.orders if o.done or o.week >= week - keep]
     if week != period_of(state, content):
         return []
     done = {o.id for o in w.orders if o.week == week and o.done}
@@ -743,3 +864,19 @@ def check_orders(c: Content, need, known, front_ids: list[str]) -> None:
         squad = c.squads.get(squad_id)
         need(squad is not None and squad.faction == side, f"orders.json 的 convoy_squads：{side} 的糧隊 {squad_id} 不存在或不屬於這個陣營")
     known("orders.json 的 callers", [x.figure for x in o.callers if x.figure is not None], c.figures, "人物")
+    for side, lines in o.lines.items():  # 每天的軍令活起來（Config.order_life；軍令改版第一批）
+        where = f"orders.json 的 lines.{side}"
+        need(side in factions, f"{where}：陣營 {side} 不在劇本裡")
+        for kind, texts in lines.texts.items():
+            need(kind in KIND_NAMES, f"{where}.texts：不認得的種類 {kind}")
+            for text in texts:
+                need(text.count("{前情}") == 1, f"{where}.texts.{kind}：每一句要剛好一個 {{前情}}：{text}")
+                for slot in re.findall(r"\{[^{}]*\}", text):
+                    need(slot in ORDER_SLOTS or slot == "{前情}", f"{where}.texts.{kind}：不認得的插槽 {slot}")
+        fore = [("won", x, ("{昨事}", "{首功}")) for x in lines.won] + [("lost", x, ("{昨事}",)) for x in lines.lost]
+        for kind, texts in lines.answer.items():
+            need(kind in ANSWERS, f"{where}.answer：{kind} 不是要回應的種類（{'、'.join(ANSWERS)}）")
+            fore += [(f"answer.{kind}", x, ("{敵事}",)) for x in texts]
+        for part, text, own in fore:
+            for slot in re.findall(r"\{[^{}]*\}", text):
+                need(slot in ORDER_SLOTS or slot in own, f"{where}.{part}：不認得的插槽 {slot}")

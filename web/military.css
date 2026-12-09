@@ -9,3 +9,6 @@
 .order-bar { height: 5px; margin-top: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .order-bar > i { display: block; height: 100%; background: var(--gold); transition: width 0.4s ease; }
 .order-meta { margin-top: 4px; font-size: 12px; color: var(--ink-2); }
+
+/* 每天的軍令活起來（軍令改版第一批）：還沒照做的那一道多一行「頭一回照做就有賞」，朱色小字，看得出是給你的 */
+.order-pay { margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--accent); overflow-wrap: anywhere; }
