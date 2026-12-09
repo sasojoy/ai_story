@@ -64,6 +64,24 @@ def weekly(fig) -> list[ErrandDef]:
     return [d for d in fig.errands if d.beat is None]
 
 
+def plan_errands(content: Content) -> dict[str, list[tuple[ErrandDef, str]]]:
+    """盤算的託付（PlanContest.errands；交情線）：寄信的人（對話人物 id）→ [(那一件, 想讓盤算成的那一方)]。beat 是那一站的 id。"""
+    out: dict[str, list[tuple[ErrandDef, str]]] = {}
+    for it in content.itineraries:
+        for st in it.stops:
+            for d in st.contest.errands if st.contest is not None else []:
+                out.setdefault(d.sender or it.who, []).append((d, st.contest.side))
+    return out
+
+
+def _plan_of(state: GameState, beat: str):
+    """那一站開著（公告了、還沒到點）的盤算；不是盤算、還沒公告、結算過了是 None。"""
+    from tianxia import plans  # noqa: PLC0415  共用規則層
+
+    plan = plans.find(state, beat)
+    return plan if plan is not None and not plan.settled else None
+
+
 def beat_event(content: Content, world, beat: str):
     from tianxia import timetable  # noqa: PLC0415  共用規則層（timetable → world → rules：延後）
 
@@ -75,7 +93,10 @@ def beat_when(state: GameState, content: Content, beat: str) -> float | None:
     from tianxia import timetable  # noqa: PLC0415
 
     event = beat_event(content, state.world, beat)
-    if event is None or beat in state.world.timeline:
+    if event is None:  # 盤算那一站：公告了、還沒到點才有，到點那一刻就是期限
+        plan = _plan_of(state, beat)
+        return plan.due if plan is not None else None
+    if beat in state.world.timeline:
         return None
     return timetable.when(state, content, event)
 
@@ -102,6 +123,18 @@ def beat_pool(state: GameState, content: Content, reachable) -> list[tuple[str, 
             if t is None or not lead <= t - w.time <= window or not reachable(fig.character):
                 continue
             rows.append((t, fid, d))
+    from tianxia import plans  # noqa: PLC0415  共用規則層
+    for key, defs in plan_errands(content).items():  # 盤算前的託付（劉備、曹操這些不是大勢人物的人；公告了才託）
+        for d, plan_side in defs:
+            if d.id in given or d.beat in taken or not (anyone or plan_side == side):
+                continue
+            plan = _plan_of(state, d.beat)
+            if plan is None or plans.joined(state, plan) is not None:
+                continue
+            t = plan.due
+            if not lead <= t - w.time <= window or not reachable(key):
+                continue
+            rows.append((t, key, d))
     if not rows:
         return []
     soon = min(t for t, _, _ in rows)
@@ -109,8 +142,11 @@ def beat_pool(state: GameState, content: Content, reachable) -> list[tuple[str, 
 
 
 def find_def(content: Content, fid: str, eid: str) -> ErrandDef | None:
+    """人物表的託付（fid 是人物表 id），或盤算的託付（fid 是寄信的對話人物 id，plan_errands）。"""
     fig = content.figures.get(fid)
-    return next((d for d in fig.errands if d.id == eid), None) if fig is not None else None
+    if fig is not None:
+        return next((d for d in fig.errands if d.id == eid), None)
+    return next((d for d, _ in plan_errands(content).get(fid, []) if d.id == eid), None)
 
 
 def find(state: GameState, errand_id: str) -> ErrandState | None:
@@ -128,7 +164,9 @@ def live(state: GameState) -> ErrandState | None:
 
 
 def who(content: Content, e: ErrandState) -> str:
-    return content.figures[e.figure].name if e.figure in content.figures else e.figure
+    if e.figure in content.figures:
+        return content.figures[e.figure].name
+    return content.characters[e.figure].name if e.figure in content.characters else e.figure
 
 
 def cid_of(content: Content, e: ErrandState) -> str:
@@ -205,7 +243,8 @@ def give(state: GameState, content: Content, fid: str, eid: str) -> Letter:
         old = next((e for e in p.errands if e.status != "open"), p.errands[0])
         p.errands.remove(old)
     text = d.text.format(hero=gender.hero(p), place=place(content, d.target))
-    letter = Letter(id=p.letter_seq, kind="託付", sender=content.figures[fid].character or fid, at=w.time, text=text)
+    fig = content.figures.get(fid)
+    letter = Letter(id=p.letter_seq, kind="託付", sender=(fig.character if fig is not None else None) or fid, at=w.time, text=text)
     p.letters.append(letter)
     del p.letters[:-content.config.figure_life.letters_keep]
     return letter
@@ -430,6 +469,8 @@ def lend(state: GameState, content: Content, e: ErrandState) -> list[str]:
 
     d = find_def(content, e.figure, e.errand)
     w = state.world
+    if d is not None and d.beat is not None and e.figure not in content.figures:  # 盤算的託付：算你助他一臂
+        return _plan_lend(state, content, e, d.beat)
     amount = content.config.jianfa.bond_weight
     if d is None or d.beat is None or amount <= 0 or not bond_on(content, w) or not chapters.on(content, w):
         return []
@@ -441,6 +482,22 @@ def lend(state: GameState, content: Content, e: ErrandState) -> list[str]:
     book[side] = book.get(side, 0.0) + amount
     chapters.credit(w, content, d.beat, side, state.player.name, amount)
     return [LENT.format(title=event.title, who=who(content, e))]
+
+
+PLAN_LENT = "（{name}在{place}那件事，算你助了一臂：{when}見分曉。）"  # 待 joy 潤：盤算的託付辦成了
+
+
+def _plan_lend(state: GameState, content: Content, e: ErrandState, beat: str) -> list[str]:
+    """盤算的託付辦成了（交情線開著、盤算還開著、你還沒插過手）：名號記進那一件的 helpers（同「助他一臂」，到點照人數擲）。"""
+    from tianxia import plans  # noqa: PLC0415  共用規則層
+
+    plan = _plan_of(state, beat)
+    if plan is None or not bond_on(content, state.world) or plans.joined(state, plan) is not None:
+        return []
+    plan.helpers.append(state.player.name)
+    when = calendar.stamp_text(plan.due, content, state.world)
+    name = content.characters[plan.who].name if plan.who in content.characters else plan.who
+    return [PLAN_LENT.format(name=name, place=place(content, plan.place), when=when)]
 
 
 def persuade_roll(state: GameState, e: ErrandState) -> float:

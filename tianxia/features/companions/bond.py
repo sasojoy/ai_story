@@ -26,7 +26,11 @@ PAST = "上一季你替{who}辦成過 {done} 件事{miss}{last}"  # 待 joy 潤�
 PAST_MISS = "，沒辦成 {n} 件"  # 待 joy 潤
 PAST_LAST = "，最後一件是{text}"  # 待 joy 潤
 PAST_NONE = "上一季{who}託過你 {n} 件事，一件也沒辦成"  # 待 joy 潤
-MISSES = ("lapsed", "declined", "failed")
+PLAN_WON = "替{who}在{place}出了一份力，那件事成了。"  # 待 joy 潤：盤算（plans）助他一臂、成了
+PLAN_LOST = "替{who}在{place}出過力，那件事沒成。"  # 待 joy 潤
+CROSSED = "在{place}壞過{who}的事。"  # 待 joy 潤：盤算壞他的事（不論成不成）
+BEATEN = "跟{who}交過手，你贏了。"  # 待 joy 潤：挑戰本人打贏（PlayerState.figure_wins）
+MISSES = ("lapsed", "declined", "failed", "crossed")
 TAIL = ("（{name}記得這些事。可以在合適的時候自然提起一兩件，像是道謝、抱怨或試探，不要逐條念出來；"
         "沒辦成的事他會放在心上。）\n")
 
@@ -45,6 +49,38 @@ def note(state: GameState, content: Content, cid: str, kind: str, text: str) -> 
     mine = [n for n in p.bond_notes if n.season == season]
     mine.append(BondNote(figure=cid, at=state.world.time, kind=kind, text=text, season=season))
     p.bond_notes = old + mine[-content.config.jianfa.bond_keep:]
+
+
+def catch_up(state: GameState, content: Content) -> None:
+    """同步時（書信那一格）補記別處發生、這一包沒有接點的事：結算了的盤算你插過手的（plans；成不成都記一次）、
+    挑戰人物本人打贏的（figure_wins 比這一季記過的 beaten 多幾次就補幾筆）。開關關著什麼都不記。"""
+    from tianxia import plans  # noqa: PLC0415  共用規則層
+
+    if not on(content, state.world):
+        return
+    joined = [(plan, how) for plan in state.world.plans if plan.settled and (how := plans.joined(state, plan)) is not None]
+    mine = {(n.figure, n.text) for n in of_season(state)} if joined else set()
+    for plan, how in joined:
+        who = content.characters[plan.who].name if plan.who in content.characters else plan.who
+        where = content.locations[plan.place].name if plan.place in content.locations else plan.place
+        kind, tmpl = ("crossed", CROSSED) if how == "block" else (("plan_won", PLAN_WON) if plan.won else ("plan_lost", PLAN_LOST))
+        text = tmpl.format(who=who, place=where)
+        if (plan.who, text) not in mine:
+            note(state, content, plan.who, kind, text)
+            mine.add((plan.who, text))
+    for fid, wins in state.player.figure_wins.items():
+        fig = content.figures.get(fid)
+        cid = fig.character if fig is not None else None
+        if not cid:
+            continue
+        had = sum(1 for n in of(state, cid) if n.kind == "beaten")
+        for _ in range(max(0, wins - had)):
+            note(state, content, cid, "beaten", BEATEN.format(who=fig.name))
+
+
+def of_season(state: GameState) -> list[BondNote]:
+    season = state.player.season_number
+    return [n for n in state.player.bond_notes if n.season == season]
 
 
 def of(state: GameState, cid: str) -> list[BondNote]:
@@ -89,7 +125,7 @@ def summary(content: Content, cid: str, notes: list[BondNote]) -> str:
     """一位人物一季的紀事收成一句：辦成幾件、失約幾次、最後辦成的那一件；一件也沒辦成只寫失約；都沒有（只有相求那幾種）是空字串。"""
     who = content.characters[cid].name if cid in content.characters else cid
     done = [n for n in notes if n.kind == "done"]
-    miss = sum(1 for n in notes if n.kind in MISSES)
+    miss = sum(1 for n in notes if n.kind in MISSES and n.kind != "crossed")  # 收成那一句只數託付沒辦成的
     if not done and miss:
         return PAST_NONE.format(who=who, n=miss) + "。"
     if not done:

@@ -122,3 +122,42 @@ def test_switched_off_nothing_changes():
     assert errands.lend(s, c, s.player.errands[-1]) == []
     dumped = s.player.model_dump(mode="json", exclude_defaults=True)
     assert "bond_notes" not in dumped
+
+
+def test_liu_bei_and_his_brothers_ask_before_his_plan_and_it_counts_as_a_hand():
+    """盤算的託付（PlanContest.errands）：劉備拒馬河那一件公告了才託（寄信的是劉備或張飛），辦成了算你助他一臂。"""
+    g = real_game("week7")
+    s, c = g.state, g.content
+    for cid in ("liubei", "zhangfei"):
+        s.player.affinities[cid] = 50
+    assert errands.beat_pool(s, c, _reach(g)) == []  # 還沒公告
+    at(g, g.now + 2 * HOUR)  # week7 開季一小時就公告，到點在第 1 天晚上
+    plan = next(p for p in s.world.plans if p.stop == "liubei_zoujing")
+    assert not plan.settled
+    [e] = s.player.errands  # 早上那封信：公告了的盤算前那一件排在最前面（劉備或張飛寄的）
+    assert e.errand in ("liubei_zoujing_scout", "zhangfei_zoujing_letter") and e.figure in ("liubei", "zhangfei")
+    assert e.expires == plan.due and errands.who(c, e) == c.characters[e.figure].name
+    assert letters.find(s, e.letter).sender == e.figure
+    assert errands.beat_pool(s, c, _reach(g)) == []  # 同一件盤算一人一件
+    s.player.location = e.target
+    msgs = g.choose(f"errand:{errands.VERBS[e.kind]}:{e.id}")
+    assert e.status == "done" and s.player.name in plan.helpers
+    assert any("拒馬河畔" in m and "助了一臂" in m for m in msgs), msgs
+    assert [n.kind for n in bond.of(s, e.figure)] == ["done"]
+    plan.settled, plan.won = True, True
+    bond.catch_up(s, c)
+    bond.catch_up(s, c)  # 只記一次
+    assert [n.text for n in bond.of(s, "liubei") if n.kind == "plan_won"] == ["替劉備在拒馬河畔出了一份力，那件事成了。"]
+
+
+def test_beating_a_figure_in_person_is_remembered_once_per_win():
+    g = real_game("week7")
+    s, c = g.state, g.content
+    s.player.figure_wins["bocai"] = 2
+    bond.catch_up(s, c)
+    bond.catch_up(s, c)
+    assert [n.kind for n in bond.of(s, "bocai")] == ["beaten", "beaten"]
+    assert not bond.view(s, c, "bocai")["notes"][0]["miss"]
+    s.player.figure_wins["bocai"] = 3
+    bond.catch_up(s, c)
+    assert len(bond.of(s, "bocai")) == 3

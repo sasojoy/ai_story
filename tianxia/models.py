@@ -1242,6 +1242,13 @@ class PlanContest(_Strict):
     # （搜書信、築城防這種不打仗的）。打過一仗時，淪陷的地方被另一方打贏就算收復
     place_win: Literal["war", "famine", "fallen", "none"] = "war"
     place_lose: Literal["war", "famine", "fallen", "none"] = "war"
+    # 交情線（Config.jianfa.bond，Joy 2026-12-09）：公告之後、到點之前，sender 那幾位（不是大勢人物的對話人物，例：劉備、關羽、曹操）託你的事；
+    # beat 一律是這一站的 id。辦成了算你助他一臂（plans 的 helpers）。關著一件都不託
+    errands: list[ErrandDef] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def _drop_new_defaults(self, handler):
+        return _drop_unset(handler(self), ("errands",))
 
 
 class ItineraryStop(_Strict):
@@ -5151,10 +5158,12 @@ class ErrandDef(_Strict):
     # 交情線（Config.jianfa.bond）：綁在哪一件大事上（時刻表的 id，擲骰的或決戰）。寫了的只在那一件還沒發生、bond_window_days 以內才託，
     # 期限不超過那一件；辦成了記進那一件的章回帳。沒寫是照舊每週輪的那種（關著時寫了 beat 的一件都不託）
     beat: str | None = None
+    # 盤算的託付（PlanContest.errands）才寫：信是誰寄的（對話人物 id；跟著帶頭的人走的關羽、張飛也行）。沒寫是行程那一位本人
+    sender: str | None = None
 
     @model_serializer(mode="wrap")
     def _drop_new_defaults(self, handler):
-        return _drop_unset(handler(self), ("beat",))
+        return _drop_unset(handler(self), ("beat", "sender"))
 
 
 class FigureDef(_Strict):

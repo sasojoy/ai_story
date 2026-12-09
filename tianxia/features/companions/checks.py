@@ -83,6 +83,29 @@ def check_errands(c: Content, need, where: str, fig) -> None:
             need(set(d.persuade.trend) <= lines, f"{at}：推的線只能是 front 或戰線 id（{sorted(d.persuade.trend)}）")
 
 
+def check_plan_errands(c: Content, need) -> None:
+    """盤算的託付（PlanContest.errands；交情線）：beat 是那一站自己的 id；寄信的人（sender，沒寫是行程那一位）是能深度對話的人物、
+    不是大勢人物的對話人物（大勢人物的託付寫在人物表）；id 跟人物表、別的盤算都不重複；送信、探營兩種（不寫勸降、心意）；地點與字同人物表。"""
+    figure_chars = {f.character for f in c.figures.values() if f.character}
+    seen = {d.id for f in c.figures.values() for d in f.errands}
+    for it in c.itineraries:
+        for st in it.stops:
+            for d in st.contest.errands if st.contest is not None else []:
+                at = f"itineraries.json 的 {st.id} 的託付 {d.id}"
+                who = d.sender or it.who
+                ch = c.characters.get(who)
+                need(ch is not None and ch.deep_interaction, f"{at}：寄信的 {who} 要是能深度對話的人物")
+                need(who not in c.figures and who not in figure_chars, f"{at}：{who} 是大勢人物，託付寫在人物表")
+                need(d.beat == st.id, f"{at}：beat 要寫這一站的 id（{st.id}）")
+                need(d.id not in seen, f"{at}：託付的 id 重複了")
+                seen.add(d.id)
+                need(d.kind in ("letter", "scout") and d.persuade is None and d.stance is None, f"{at}：只寫送信、探營，不寫勸降與心意")
+                need(d.target in c.locations, f"{at}：地點 {d.target} 不存在")
+                for text in (d.task, d.text, d.to):
+                    need(to_traditional(text) == text, f"{at}：字只能用繁體中文（{text}）")
+                    need(not [s for s in re.findall(r"\{[^}]*\}", text) if s not in ERRAND_SLOTS], f"{at}：只認得 {ERRAND_SLOTS}（{text}）")
+
+
 def check_now_bios(c: Content, need) -> None:
     """人物此刻的處境（content/now_bios.json，world_now.bio）：人物要在人物表、until 要是時刻表上的事而且照時刻表的先後、
     最後一段不寫 until（都發生了之後用它）、字是繁體、不寫阿拉伯數字。測試內容沒有時刻表、或時刻表不是正式那一張：不驗。"""

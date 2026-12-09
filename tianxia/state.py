@@ -1756,7 +1756,8 @@ class ParleyBacking(BaseModel):
 
 class BondNote(BaseModel):
     """交情紀事的一筆（companions 包 bond.py；PlayerState.bond_notes）：figure 是對話人物 id，kind 是哪一種（done 辦成、lapsed 作罷、
-    declined 婉拒、failed 沒談成、backed 陪你出陣、led 帶路、taught 指點、gave 贈物），text 是給你看、也給模型看的一句。"""
+    declined 婉拒、failed 沒談成、backed 陪你出陣、led 帶路、taught 指點、gave 贈物、
+    plan_won／plan_lost 盤算助過他、crossed 壞過他的事、beaten 打贏過他），text 是給你看、也給模型看的一句。"""
 
     figure: str
     at: float

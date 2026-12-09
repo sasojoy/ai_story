@@ -104,6 +104,7 @@ class CompanionsFeature(Feature):
         from . import checks  # noqa: PLC0415
 
         checks.check_now_bios(content, need)  # 人物此刻的處境（Joy 2026-12-01 治未卜先知）
+        checks.check_plan_errands(content, need)  # 盤算前的託付（交情線，Joy 2026-12-09）
 
     # core_step（全部拆包第 36 批「你這一步」）
     _steps: tuple[StepHook, ...] | None = None

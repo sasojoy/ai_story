@@ -390,6 +390,7 @@ def deliver_mail(ctx, now: float) -> None:
     接上人物來信、過期的委託作罷，併成一則「書信」，有字才寫。（第 19 批 mail 是呼叫端傳的；第 20 批 parley 進同一包，這一行搬進來。）"""
     mail = parley.lapse(ctx.state, ctx.content)
     mail += letters.deliver(ctx.state, ctx.content, now)
+    bond.catch_up(ctx.state, ctx.content)  # 你們之間：插過手的盤算、打贏過的人物（交情線；關著什麼都不記）
     if mail:
         ctx._write(letters.TITLE, mail)
 
