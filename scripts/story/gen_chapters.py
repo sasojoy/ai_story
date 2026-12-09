@@ -1501,6 +1501,16 @@ ART = {
                   "win_guide": "chapter2_after", "win": "chapter2_after", "lose_guide": "chapter2_after", "lose": "chapter2_after"},
     "ch_huang_2": {"tent": "chapter2_xiaoyi", "catch": "chapter2_catch", "flee": "chapter2_flee",
                    "win": "chapter2_after", "lose": "chapter2_after"},
+    # 第一、三、四、五回（Joy 2026-12-09「章回的圖你讓主機畫」；主機本機畫，分支 claude/chapter-art-1345）
+    "ch_guan_1": {"gate": "chapter1_gate", "letter": "chapter1_letter", "hist": "chapter1_after", "alt": "chapter1_after"},
+    "ch_huang_1": {"gate": "chapter1_yellow", "fire": "chapter1_fire", "hist": "chapter1_after", "alt": "chapter1_after"},
+    "ch_guan_3": {"qinjie": "chapter3_camp", "city": "chapter3_shop", "win_kept": "chapter3_after", "win": "chapter3_after", "lose": "chapter3_after"},
+    "ch_huang_3": {"shop": "chapter3_watergate", "hold": "chapter3_wall", "lose": "chapter3_after", "win": "chapter3_after"},
+    "ch_guan_4": {"camp": "chapter4_siege", "night": "chapter4_night", "hist": "chapter4_cart"},
+    "ch_huang_4": {"liu": "chapter4_laundry", "price": "chapter4_price", "hist_scarf": "chapter4_cart", "hist": "chapter4_cart"},
+    "ch_guan_5": {"muster": "chapter5_muster", "prisoners": "chapter5_prisoners", "eve": "chapter5_eve",
+                  "win_lei": "chapter5_after", "win": "chapter5_after"},
+    "ch_huang_5": {"bed": "chapter5_sickbed", "eve": "chapter5_eve", "lose": "chapter5_after"},
 }
 
 

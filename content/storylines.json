@@ -1847,7 +1847,8 @@
           ]
         },
         "hint": "到長社北門",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter1_gate"
       },
       {
         "id": "letter",
@@ -1858,7 +1859,8 @@
           ]
         },
         "hint": "替皇甫嵩把軍書送到潁川郊野的朱儁前營",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter1_letter"
       },
       {
         "id": "back",
@@ -1898,7 +1900,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter1_after"
       },
       {
         "id": "alt",
@@ -1910,7 +1913,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter1_after"
       },
       {
         "id": "missed",
@@ -2376,7 +2380,8 @@
           ]
         },
         "hint": "到南陽郊野見秦頡",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter3_camp"
       },
       {
         "id": "city",
@@ -2387,7 +2392,8 @@
           ]
         },
         "hint": "混進宛城城南",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter3_shop"
       },
       {
         "id": "ladder",
@@ -2449,7 +2455,8 @@
         },
         "keepsakes": [
           "韋三娘的荷葉"
-        ]
+        ],
+        "image": "stories/chapter3_after"
       },
       {
         "id": "win",
@@ -2461,7 +2468,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter3_after"
       },
       {
         "id": "lose",
@@ -2473,7 +2481,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter3_after"
       },
       {
         "id": "missed",
@@ -2621,7 +2630,8 @@
           ]
         },
         "hint": "到盧植營",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter4_siege"
       },
       {
         "id": "night",
@@ -2632,7 +2642,8 @@
           ]
         },
         "hint": "夜裡在營門口",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter4_night"
       },
       {
         "id": "wait",
@@ -2667,7 +2678,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter4_cart"
       },
       {
         "id": "alt_bribe",
@@ -2982,7 +2994,8 @@
           ]
         },
         "hint": "到廣宗城外的大營聽點名",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter5_muster"
       },
       {
         "id": "prisoners",
@@ -2993,7 +3006,8 @@
           ]
         },
         "hint": "後營的柵欄",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter5_prisoners"
       },
       {
         "id": "eve",
@@ -3004,7 +3018,8 @@
           ]
         },
         "hint": "決戰前夜",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter5_eve"
       },
       {
         "id": "wait",
@@ -3049,7 +3064,8 @@
         },
         "keepsakes": [
           "北門的信"
-        ]
+        ],
+        "image": "stories/chapter5_after"
       },
       {
         "id": "win",
@@ -3061,7 +3077,8 @@
             "xinde": 40,
             "fame": 2
           }
-        }
+        },
+        "image": "stories/chapter5_after"
       },
       {
         "id": "lose_lei",
@@ -3209,7 +3226,8 @@
           ]
         },
         "hint": "到黃巾別部營寨",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter1_yellow"
       },
       {
         "id": "water",
@@ -3231,7 +3249,8 @@
           ]
         },
         "hint": "回營",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter1_fire"
       },
       {
         "id": "wait",
@@ -3260,7 +3279,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter1_after"
       },
       {
         "id": "alt",
@@ -3272,7 +3292,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter1_after"
       },
       {
         "id": "missed",
@@ -3672,7 +3693,8 @@
           ]
         },
         "hint": "在城南找想開門的人",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter3_watergate"
       },
       {
         "id": "hold",
@@ -3683,7 +3705,8 @@
           ]
         },
         "hint": "守城",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter3_wall"
       },
       {
         "id": "wait",
@@ -3712,7 +3735,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter3_after"
       },
       {
         "id": "win",
@@ -3724,7 +3748,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter3_after"
       },
       {
         "id": "missed",
@@ -3823,7 +3848,8 @@
           ]
         },
         "hint": "到洛陽宮城的浣衣局找柳嫗",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter4_laundry"
       },
       {
         "id": "price",
@@ -3834,7 +3860,8 @@
           ]
         },
         "hint": "第二天再去浣衣局",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter4_price"
       },
       {
         "id": "wait",
@@ -3879,7 +3906,8 @@
         },
         "keepsakes": [
           "柳嫗洗的黃巾"
-        ]
+        ],
+        "image": "stories/chapter4_cart"
       },
       {
         "id": "alt_scarf",
@@ -3906,7 +3934,8 @@
             "xinde": 20,
             "fame": 1
           }
-        }
+        },
+        "image": "stories/chapter4_cart"
       },
       {
         "id": "alt",
@@ -4160,7 +4189,8 @@
           ]
         },
         "hint": "到廣宗道壇後殿",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter5_sickbed"
       },
       {
         "id": "drug",
@@ -4182,7 +4212,8 @@
           ]
         },
         "hint": "決戰前夜",
-        "immediate": false
+        "immediate": false,
+        "image": "stories/chapter5_eve"
       },
       {
         "id": "wait",
@@ -4211,7 +4242,8 @@
             "xinde": 40,
             "fame": 2
           }
-        }
+        },
+        "image": "stories/chapter5_after"
       },
       {
         "id": "win",
