@@ -83,6 +83,8 @@ def test_real_orders_content(real):
         ("defend", "guan"), ("defend", "huang"), ("intercept", "guan"), ("intercept", "huang"),
         ("escort", "guan"), ("escort", "huang"), ("siege", "guan"), ("siege", "huang"),
         ("strike", "guan"), ("strike", "huang"),
+        # 軍令改版第三批（Config.order_life.kinds；Joy 2026-12-09「四塊都做，分三批」）：探營、送信、追剿
+        ("scout", "guan"), ("scout", "huang"), ("courier", "guan"), ("courier", "huang"), ("pursue", "guan"), ("pursue", "huang"),
     ])  # 豪強依附兩軍之一、領那一軍的軍令，沒有自己的模板
     assert o.slots["yingru"]["guan"].intercept == "runan_wilds"  # FB-248（PM 2026-10-15）：截糧的地點一律在戰線上，以前是荒丘
     assert o.slots["nanyang"]["huang"].escort == ("nanyang_wilds", "nanyang_huangjin_camp")

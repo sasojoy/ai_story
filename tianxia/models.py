@@ -31,6 +31,7 @@ from .core.tuning.wanbao import WanbaoTuning  # 萬寶閣重排
 from .core.tuning.lunjian import LunjianTuning  # 門派論劍
 from .core.tuning.topup import TopupTuning  # 儲值
 from .core.tuning.junyi import JunyiTuning  # 軍議
+from .core.tuning.order_life import OrderLifeTuning  # 每天的軍令活起來（軍令改版第一批）
 # ── tuning import（new_feature.py 接在這一行前面）──
 
 STATS = ("str", "agi", "con", "wis", "lore", "silver", "good", "evil", "fame", "xinde")
@@ -4574,6 +4575,7 @@ class Config(_Strict):
     lunjian: LunjianTuning = Field(default_factory=LunjianTuning)  # 門派論劍（tianxia/core/tuning/lunjian.py）
     topup: TopupTuning = Field(default_factory=TopupTuning)  # 儲值（tianxia/core/tuning/topup.py）
     junyi: JunyiTuning = Field(default_factory=JunyiTuning)  # 軍議（tianxia/core/tuning/junyi.py）
+    order_life: OrderLifeTuning = Field(default_factory=OrderLifeTuning)  # 每天的軍令活起來（tianxia/core/tuning/order_life.py）
     # ── tuning 欄位（new_feature.py 接在這一行前面：新包的子模型在 tianxia/core/tuning/<包>.py）──
 
     @field_validator("world_tick_seconds")
@@ -5421,8 +5423,9 @@ class Foreshadows(_Strict):
     guanyin: FsGuanyin | None = None
 
 
-OrderKind = Literal["siege", "defend", "intercept", "escort", "strike"]  # 攻城、守城、截糧、護糧、打擊大勢人物
-PersonalKind = Literal["win", "duty", "convoy", "challenge"]  # 遊歷打贏、守勢行動、糧車送到、挑戰打贏
+# 攻城、守城、截糧、護糧、打擊大勢人物；軍令改版第三批（Config.order_life.kinds）加探營、送信、追剿
+OrderKind = Literal["siege", "defend", "intercept", "escort", "strike", "scout", "courier", "pursue"]
+PersonalKind = Literal["win", "duty", "convoy", "challenge", "scout", "arrive"]  # 遊歷打贏、守勢行動、糧車送到、挑戰打贏；探索一趟、走到那裡
 
 
 class OrderWhen(_Strict):
@@ -5524,6 +5527,19 @@ class OrderCaller(_Strict):
     text: str
 
 
+class OrderLines(_Strict):
+    """一個陣營每天的軍令活起來的字（Config.order_life；軍令改版第一批）。插槽同 OrderTemplate，多兩個：{前情}（照昨天的事接的那一句，
+    沒有就是空的）、{首功}（昨天那一道出力最多的名號）。每一句都要有 {前情}（放在誰下令之後，網頁照令文開頭認是哪位人物下的令）。"""
+
+    texts: dict[str, list[str]] = Field(default_factory=dict)  # 種類 → 令文（跟模板那一句一起輪，近幾天用過的先不用）
+    won: list[str] = Field(default_factory=list)  # 前情：昨天自家的令辦成了（{昨事}、{首功}）
+    lost: list[str] = Field(default_factory=list)  # 前情：昨天自家的令沒辦成（{昨事}）
+    answer: dict[str, list[str]] = Field(default_factory=dict)  # 前情：對面昨天辦成了哪一種（種類 → 句子；{敵事}）
+    # 主將的口吻（軍令改版第三批）：人物 id → 種類 → 令文。那一道的主將（{主將}，黃巾的令也照那條戰線的主將）是這個人時先挑他自己的句子；
+    # 每一句要剛好一個 {前情}，開頭是 {主將}（網頁照令文開頭認是哪位人物的令）
+    voices: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
+
+
 class OrdersContent(_Strict):
     """content/orders.json（計畫 T6）。不存在時是空的：沒有軍令、沒有守勢行動。"""
 
@@ -5536,6 +5552,14 @@ class OrdersContent(_Strict):
     callers: list[OrderCaller] = Field(default_factory=list)  # {號令}
     convoy_squads: dict[str, str] = Field(default_factory=dict)  # 陣營 id → 自己的運糧隊（截糧打的是對方的）
     petition: dict[str, Petition] = Field(default_factory=dict)  # 陣營 id → 請命的說法（正式版乙二；計畫己再加機密軍令）
+    lines: dict[str, OrderLines] = Field(default_factory=dict)  # 陣營 id → 每天的軍令活起來（Config.order_life）的令文與前情；沒寫是空的
+
+    @model_serializer(mode="wrap")
+    def _drop_empty_lines(self, handler):  # 沒寫 lines 的內容（測試內容）序列化一個鍵都不多
+        data = handler(self)
+        if isinstance(data, dict) and not self.lines:
+            data.pop("lines", None)
+        return data
 
 
 class PromotionCast(_Strict):

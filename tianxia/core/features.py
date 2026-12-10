@@ -1110,9 +1110,9 @@ class BusHook:
 # event_done  core/event_check.py 一則事件了結（固定選項、隨口應對；動手的那一種不算，仗自己給）     (ctx, event_id, success)           接 list[str]
 BUS_ORDER: dict[str, tuple[str, ...]] = {
     "win": ("bounties", "horses"),  # horses（馬的來路：打贏騎馬的那幾路奪馬；Joy 2026-11-10 選擇卡選「奪馬+馴野馬+論功賜馬」）
-    "outing": ("bounties", "seal", "guard", "yiwen"),  # guard（親衛隊長：探索時撞見那個孩子；Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）；yiwen（異聞：探索撞見一則怪事；企劃者 2026-11-21「五處都可以」）
+    "outing": ("bounties", "seal", "guard", "yiwen", "orders"),  # guard（親衛隊長：探索時撞見那個孩子；Joy 2026-11-10「發現他的那段應該是探索中才會觸發」）；yiwen（異聞：探索撞見一則怪事；企劃者 2026-11-21「五處都可以」）
     "explore": ("bounties", "guard"),
-    "arrive": ("convoy", "bounties"),
+    "arrive": ("convoy", "bounties", "orders"),
     "raid_win": ("bounties", "zongmen"),  # zongmen（門派第三批：截殺打贏親傳撿殘頁；Joy 2026-11-08「不錯，按照設計稿動工」，設計稿 v6 卷二）
     "spar_win": ("zongmen",),  # zongmen（四門獨門玩法：劍廬的人試劍打贏別門的親傳撿殘頁；Joy 2026-11-30「四個都做！」，設計稿 v8 往來「嵩陽劍廬・各門 試劍」）
     "aid": ("bounties",),  # bounties（全部拆包第 45 批：人物託付開成事件，PM 點頭，只加這一列）
@@ -1120,6 +1120,7 @@ BUS_ORDER: dict[str, tuple[str, ...]] = {
     "showdown_pay": ("horses",),  # horses（馬的來路：論功賜馬；Joy 2026-11-10 選擇卡選「奪馬+馴野馬+論功賜馬」）
     "event_done": ("explore",),  # explore（出門一趟碰上的事件了結給經驗；Joy 2026-12-02「處理那些事件角色應該也要漲經驗」）
 }
+# outing、arrive 尾端的 orders（military 包）：軍令改版第三批的探營（探索一趟）與送信（走到那裡）記功；Joy 2026-12-09 決定卡「四塊都做，分三批」
 
 
 def bus_hooks(event: str) -> dict[str, Callable[..., Any]]:

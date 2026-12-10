@@ -192,7 +192,9 @@ def test_orders_and_bounties_come_every_day():
     assert {"guan", "huang"} <= {o.faction for o in live} and {o.week for o in live} == {1}
     assert {b.day for b in v.world.bounties if b.day} == {1}
     _advance(v, c7, 2 * DAY + 60)
-    assert {o.week for o in v.world.orders if not o.done} == {3}
+    # 每天的軍令活起來（Config.order_life，軍令改版第一批）：近 recent_days 天沒達成的留著（不重發、接前情），今天的是第 3 天
+    assert max(o.week for o in v.world.orders if not o.done) == 3
+    assert all(o.week >= 3 - c7.config.order_life.recent_days for o in v.world.orders)
     assert 3 in {b.day for b in v.world.bounties if b.day}
 
 

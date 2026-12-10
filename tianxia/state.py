@@ -1661,6 +1661,18 @@ class Order(BaseModel):
     done: bool = False
     done_time: float | None = None
     applied: int = 0
+    # 領令挑的做法（Config.order_life.ways；軍令改版第二批）：名號 → 強攻／固守／奇襲。空的不寫鍵（關著的季 JSON 一個鍵都不多）
+    ways: dict[str, str] = Field(default_factory=dict, json_schema_extra=QUIET)
+
+    @model_serializer(mode="wrap")
+    def _drop_quiet(self, handler):
+        """標 QUIET 的那一格是空的時候不寫鍵（巢狀模型 WorldState 那一層管不到）。"""
+        data = handler(self)
+        if isinstance(data, dict):
+            for key in _quiet_fields(Order):
+                if key in data and not data[key]:
+                    del data[key]
+        return data
 
 
 RETIRED_BOUNTY_KINDS = ("art",)  # 拿掉的懸賞種類（求藝，企劃者 2026-10-21）：舊存檔裡的由 WorldState 讀進來時丟掉
