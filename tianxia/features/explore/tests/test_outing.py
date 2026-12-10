@@ -33,6 +33,8 @@ def _draws(*kinds: str, tier: str = "大勝"):
 def _game(**flags):
     game = ready(jianfa_game(**flags), side="guan", loc="yingshui")
     game.state.player.stamina = 100.0
+    # 探索空段第二輪（explore_errands）會把連著的撿料換成正事、停下來等選：這裡測的是走一趟本身（每段照 _draws 抽），關掉；那一輪在 test_explore_errands
+    game.content.config.jianfa.explore_errands = False
     return game
 
 

@@ -9,8 +9,8 @@ pytestmark = pytest.mark.skipif(webharness.NODE is None, reason="沒有 node")
 
 DRIVER = r"""
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const code = ["OUTING_CLOSE", "OUTING_AGAIN", "OUTING_SAY_HEAD", "OUTING_SAY_OWN", "OUTING_SAY_INK", "OUTING_SAY_BUY", "OUTING_SAID", "OUTING_HERE"].map(konst).join("\n")
-  + fn("outingPickerHtml") + fn("outingSum") + fn("outingResultHtml") + fn("outingLedgerHtml") + fn("outingSayHtml") + fn("outingPeopleHtml");
+const code = ["OUTING_CLOSE", "OUTING_AGAIN", "OUTING_SAY_HEAD", "OUTING_SAY_OWN", "OUTING_SAY_INK", "OUTING_SAY_BUY", "OUTING_SAID", "OUTING_HERE", "OUTING_POINT_GO", "OUTING_POINT_HEAD"].map(konst).join("\n")
+  + fn("outingPickerHtml") + fn("outingSum") + fn("outingResultHtml") + fn("outingLedgerHtml") + fn("outingSayHtml") + fn("outingPeopleHtml") + fn("outingPointHtml");
 const H = new Function("esc", code + "\nreturn { outingPickerHtml, outingSum, outingResultHtml, outingLedgerHtml };")(esc);
 finish({ picker: H.outingPickerHtml(input.m), result: H.outingResultHtml(input.trip), ledger: H.outingLedgerHtml(input.ledger),
   extra: (input.more || []).map((t) => H.outingResultHtml(t)) });
@@ -253,3 +253,11 @@ def test_a_meet_scene_shows_his_face_and_who_he_is():
     assert "<em>波</em>" in webharness.run(FACE_DRIVER, {"m": m})["html"]
     m["outing"]["trip"] = {}
     assert "outing-face" not in webharness.run(FACE_DRIVER, {"m": m})["html"]
+
+
+def test_the_result_card_points_to_where_things_are_happening():
+    """探索空段第二輪：這一處的事看完一輪、往外指的那個地方，結算卡給地名與「去那裡 ›」（照輿圖的出發走）；沒有就不畫。"""
+    out = _run(more=[{**TRIP, "point": {"place": "changshe", "name": "長社"}}])
+    assert "outing-point" not in out["result"]
+    html = out["extra"][0]
+    assert 'data-act="outing-point"' in html and 'data-dest="changshe"' in html and "長社" in html and "去那裡 ›" in html

@@ -18,7 +18,7 @@ from tianxia import speech  # 共用規則層（留言過字表）
 from tianxia.core.option import IDLE_MARK, Option
 from tianxia.state import PLAYER, JournalEntry, Outing, OutingBeat
 
-from . import explore_actions, explore_rules, outing_rules
+from . import errands, explore_actions, explore_rules, outing_rules
 
 
 def outing_go(ctx, total: int = 0) -> list[str]:
@@ -68,6 +68,9 @@ def outing_view(ctx) -> dict | None:
         face = explore_actions.meet_face(ctx)  # 停在結識場面上：卡上畫那個人的像與「他是誰」
         if face is not None:
             trip["face"] = face
+        point = errands.point_of(ctx) if errands.on(ctx) else None  # 這一處事件看完一輪、往外指的那個地方：結算卡給「去那裡 ›」
+        if point is not None and point["place"] != ctx.state.player.location:
+            trip["point"] = point
     return view
 
 

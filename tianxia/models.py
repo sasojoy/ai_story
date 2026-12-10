@@ -3756,6 +3756,9 @@ class JianfaRules(JianfaNumbers):
     explore_one: bool = True  # 4.1 探索一顆照地點抽（批 2）
     outing: bool = True  # 走一趟：探索一次走一、三、五段（tianxia/outing.py；要 explore_one 也開著）
     drill_gates: bool = True  # 4.2 三道閘、45 級後只收仗的經驗（批 2）
+    # 探索空段第二輪（Joy 2026-12-09「試試看吧 開始做 第一個採用 不要每趟都有的」；探索包 errands.py）：連兩下空段第三下一定有正事、
+    # 嘍囉見你就退、一處事件看完一輪歇到隔天並往外指。預設關（config.json 那一層）；week7、season21 打開
+    explore_errands: bool = False
     sortie_duel: bool = True  # 4.3 出陣改約戰（批 3b）
     free_text_outcomes: bool = True  # 第五章 隨口應對分岔（批 4）
     marks_visible: bool = True  # 第五章 痕跡看得見（批 4）

@@ -41,7 +41,7 @@ from tianxia.events import event_candidates, pick_event  # 共用規則層（事
 from tianxia.models import DuelBoss, Event, Location, Squad
 from tianxia.rules import check_condition, day_turn, jianfa
 
-from . import explore_rules, howto, outing_rules
+from . import errands, explore_rules, howto, outing_rules
 
 
 @dataclass(frozen=True)
@@ -265,6 +265,19 @@ def explore_one(ctx) -> list[str]:
         beat = explore_rules.EVENT
     else:
         meet = None
+    # 探索空段第二輪（errands.py，開關 jianfa.explore_errands）：這一下本來是空段（野外撿料、配不上你的嘍囉）、這一處已經連著
+    # errand_empty_max 下空段，這一下換成事件那一拍，原本那一下沿路照給（side）。頭目擋路、一條線、結識不算空段
+    errand = errands.on(ctx)
+    if errand:
+        errands.clear_point(ctx)
+    side, empty = None, False
+    if errand and strand is None and meet is None and weights != explore_rules.encounter_only():
+        boss_hit = beat == explore_rules.ENCOUNTER and plan.boss is not None and (
+            plan.foe is None or roll("結算").random() < c.config.duel.explore_chance * renown.duel_chance(s, c))
+        empty = (plan.kind != explore_rules.TOWN and beat == explore_rules.MATERIAL) or (
+            beat == explore_rules.ENCOUNTER and not boss_hit and errands.fodder(ctx, plan))
+        if empty and errands.dry_count(ctx, loc) >= cfg.errand_empty_max:
+            side, beat, empty = beat, explore_rules.EVENT, False
     say, lines = roll("段落"), c.outing_lines
     story = [explore_rules.line(lines, "open", plan.kind, say, place=loc.name)]
     if ctx._draft is not None and not ctx._draft.tag:
@@ -276,14 +289,7 @@ def explore_one(ctx) -> list[str]:
     ctx._beat = {"kind": beat, "rare": strand is not None, "won": None}  # 走一趟讀這一段是什麼（_outing_walk）
     rng = roll("結算")
     if beat == explore_rules.MATERIAL:  # 素材：找素材一定給的那一套（不展開分支；屬性照這裡的素材）
-        mids = explore_rules.gather_finds(c, loc, rng, boost=boost)
-        ctx._beat["rare"] = any(c.materials[m].tier >= 2 for m in mids if m in c.materials)
-        top = next((c.materials[m].name for m in mids if m in c.materials and c.materials[m].tier >= outing_rules.FEAT_TIER), "")
-        if top:  # 稀世的素材：這一趟收的時候記一則行狀（outing.FEAT_ANNAL）
-            ctx._beat["feat"], ctx._beat["feat_kind"] = top, outing_rules.FEAT_TREASURE
-        found = [granted for mid in mids if (granted := materials.grant(s, c, mid))]
-        found += ctx._home_gather(loc, mids)  # 領地爭奪：站在自家領地多給的那一個
-        items = explore_rules.items_of(found, materials.GRANT_PREFIX)
+        found, items = _gather(ctx, loc, rng, boost)
         if items:
             story.append(explore_rules.line(lines, "material", "found", say, place=loc.name, item=items))
             got_any = True
@@ -294,19 +300,29 @@ def explore_one(ctx) -> list[str]:
             story.append(explore_rules.line(lines, "encounter", "boss", say, place=loc.name, foe=ctx._boss_face(boss)))
             got_any = True
         elif plan.foe is not None:
-            msgs, key, won = outing_fight(ctx, loc, plan)
+            # 嘍囉見你就退（errands.flee，開關 explore_errands）：收穫照打贏打折後的、不掉血；那一場沒打贏（極少）照真的打過寫
+            fled = errands.flee(ctx, loc, plan, outing_fight, say) if errand and errands.fodder(ctx, plan) else None
+            text, msgs, key, won = fled if fled is not None else (None, *outing_fight(ctx, loc, plan))
             ctx._beat["won"], ctx._beat["lost"] = won, key in ("lose", "town_lose")
             ctx._beat["foe"] = outing_rules.foe_look(plan.foe)  # 畫面照它挑對手的圖（黃巾、官兵、家丁、盜匪、猛獸）
             if won and ctx._outing_upset:  # 開打前勝算凶險以下還打贏：以弱勝強，這一趟收的時候記一則行狀
                 ctx._beat["feat"], ctx._beat["feat_kind"] = plan.foe.name, outing_rules.FEAT_UPSET
-            story.append(explore_rules.line(lines, "encounter", key, say, place=loc.name, foe=plan.foe.name))
+            story.append(text or explore_rules.line(lines, "encounter", key, say, place=loc.name, foe=plan.foe.name))
             out += msgs
             got_any = won
     elif beat == explore_rules.EVENT:  # 要選的：事件（野類偏旅人那一類）；擲中了一條線就是那條線的第一段
         if meet is not None:
             ctx._beat["rare"] = True  # 走一趟那一行亮金：碰上的是一位大勢人物
-        msgs = ctx._story_begin(strand) if strand is not None else ctx._present(meet) if meet is not None \
-            else outing_event(ctx, loc, plan.kind, rng, boost)
+        quiet = errand and strand is None and meet is None and (errands.quiet_today(ctx, loc) or errands.round_done(ctx))
+        msgs = outing_rare(ctx, rng, boost) if quiet else []  # 歇著的地方奇遇照擲（只有可重複的那幾則歇著）
+        if quiet and not msgs:  # 這一處的事件看完一輪：歇到下一個遊戲日，這一拍往外指（errands.pointer）
+            again = errands.quiet_today(ctx, loc)  # 今天指過了：換短的一句，不把同一段話再說一次
+            errands.mark_quiet(ctx, loc)
+            story.append(errands.pointer(ctx, loc, FIGURE_INTROS, MEET_TAG, again=again, rng=say))
+            got_any = True  # 往外指就是這一下的事：不補一階素材（期望值照原本的事件那一拍，不多給料）
+        elif not quiet:
+            msgs = ctx._story_begin(strand) if strand is not None else ctx._present(meet) if meet is not None \
+                else outing_event(ctx, loc, plan.kind, rng, boost)
         p.outing_event = s.pending_event or ""  # 這一趟端出來的那一則（一條線的第一段也算）：了結時給經驗（event_exp）
         if msgs:
             story.append(explore_rules.line(lines, "event", "lead", say, place=loc.name))
@@ -316,6 +332,20 @@ def explore_one(ctx) -> list[str]:
         story.append(explore_rules.line(lines, "insight", "lead", say, place=loc.name))
         out += ctx._sense_here(loc, rng)
         got_any, choice = True, beat
+    if side == explore_rules.MATERIAL:  # 換成正事的那一下：原本抽到的料沿路照給
+        found, items = _gather(ctx, loc, roll("沿路"), boost)
+        if items:
+            story.append(errands.side_found(items))
+            got_any = True
+        out += found
+    elif side == explore_rules.ENCOUNTER:  # 原本碰上的嘍囉沿路照退
+        text, msgs, _key, won = errands.flee(ctx, loc, plan, outing_fight, say)
+        if text:
+            story.append(text)
+        out += msgs
+        got_any = got_any or won
+    if errand:
+        errands.note_dry(ctx, loc, empty)
     if boss is not None:
         out += ctx._duel_start(boss)
     if not got_any:  # 這一趟沒收穫（素材找不到料、遭遇打輸或沒對手）：補一個一階素材（設計 4.1【PM】）
@@ -337,6 +367,20 @@ def explore_one(ctx) -> list[str]:
     p.outing_last = f"{loc.id}:{choice}" if choice else ""
     ledger = outing_ledger(ctx, out + extras, before)
     return ["".join(story)] + ([ledger] if ledger else []) + out + extras
+
+
+def _gather(ctx, loc: Location, rng: random.Random, boost: float) -> tuple[list[str], str]:
+    """素材那一拍找到的（找素材一定給的那一套；稀有的亮金、四階記一則行狀）：回（訊息, 段落裡寫的那一串東西）。"""
+    s, c = ctx.state, ctx.content
+    mids = explore_rules.gather_finds(c, loc, rng, boost=boost)
+    if any(c.materials[m].tier >= 2 for m in mids if m in c.materials):
+        ctx._beat["rare"] = True
+    top = next((c.materials[m].name for m in mids if m in c.materials and c.materials[m].tier >= outing_rules.FEAT_TIER), "")
+    if top:  # 稀世的素材：這一趟收的時候記一則行狀（outing.FEAT_ANNAL）
+        ctx._beat["feat"], ctx._beat["feat_kind"] = top, outing_rules.FEAT_TREASURE
+    found = [granted for mid in mids if (granted := materials.grant(s, c, mid))]
+    found += ctx._home_gather(loc, mids)  # 領地爭奪：站在自家領地多給的那一個
+    return found, explore_rules.items_of(found, materials.GRANT_PREFIX)
 
 
 def outing_fight(ctx, loc: Location, plan: OutingPlan) -> tuple[list[str], str, bool]:
@@ -475,6 +519,16 @@ def outing_event(ctx, loc: Location, kind: str, rng: random.Random, boost: float
     event = event_rules.pick_from(s, c, travelers, "explore", rng) if travelers else None
     event = event or pick_event(s, c, "explore", rng, "common")
     return ctx._present(event, "explore") if event is not None else []
+
+
+def outing_rare(ctx, rng: random.Random, boost: float = 1.0) -> list[str]:
+    """這一處歇著時（errands.quiet_today）事件那一拍只擲奇遇（同 outing_event 前半）：擲中端出來，沒中是空的。"""
+    s, c = ctx.state, ctx.content
+    if event_candidates(s, c, "explore", "rare") and rng.random() < c.config.rare_explore_chance * boost:
+        if ctx._beat is not None:
+            ctx._beat["rare"] = True
+        return ctx._present(pick_event(s, c, "explore", rng, "rare"), "explore")
+    return []
 
 
 def event_level_exp(cfg, level: int) -> int:

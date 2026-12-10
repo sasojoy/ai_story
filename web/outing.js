@@ -439,9 +439,19 @@
       ${chips ? `<p class="outing-chips">${chips}</p>` : ""}${lost ? `<p class="outing-chips">${lost}</p>` : ""}
       ${trip.diary ? `<p class="outing-diary">${esc(trip.diary)}</p>` : ""}
       ${trip.feat_note ? `<p class="outing-feat">${esc(trip.feat_note)}</p>` : ""}
-      ${outingSayHtml(trip)}${outingPeopleHtml(trip)}
+      ${outingSayHtml(trip)}${outingPeopleHtml(trip)}${outingPointHtml(trip)}
       <div class="outing-ctl"><button class="btn" data-act="outing-close">${OUTING_CLOSE}</button>
       <button class="btn primary" data-act="outing-again">${OUTING_AGAIN}</button></div></div>`;
+  }
+
+  // 這一處的事看完一輪、往外指的那個地方（探索空段第二輪）：「去那裡 ›」收起結算卡、照輿圖的出發走（/api/travel，步行）
+  const OUTING_POINT_GO = "去那裡 ›";
+  const OUTING_POINT_FAIL = "沒能出發：";
+  const OUTING_POINT_HEAD = "聽說那邊有事・";
+  function outingPointHtml(trip) {
+    const pt = trip.point;
+    if (!pt || !pt.place) return "";
+    return `<p class="outing-point"><span>${OUTING_POINT_HEAD}${esc(pt.name)}</span><button class="btn" data-act="outing-point" data-dest="${esc(pt.place)}">${OUTING_POINT_GO}</button></p>`;
   }
 
   // 結算卡的留言格（企劃者 2026-10-29～30）：預設句免費一按就留；自己寫的用一張題壁墨（沒有就給去萬寶閣的鈕）；一趟一句
@@ -848,6 +858,19 @@
       }
       case "outing-mall": outingShut(); OW.shown = 0; await openMall(); mallPick(el.dataset.id); return true;
       case "outing-peer": outingShut(); OW.shown = 0; await openPeer(el.dataset.name); return true;
+      case "outing-point": {
+        const trip = outingTrip(), place = el.dataset.dest;
+        if (trip && trip.end) outingStore(OUTING_CLOSED_KEY, trip.n);
+        outingShut(); OW.shown = 0;
+        await busy(async () => {
+          const r = await api("/api/travel", { place, mode: "walk" });
+          setMain(r.main);
+          renderTop();
+          if (!r.arrived) toast(`${OUTING_POINT_FAIL}${r.reason}`);
+        }, WAIT_LINES.move);
+        renderPage();
+        return true;
+      }
       case "outing-erase":
         await busy(async () => { const r = await api("/api/do/outing_erase", { id: Number(el.dataset.id) }); applyMain(r.main); el.closest(".outing-line").remove(); });
         return true;

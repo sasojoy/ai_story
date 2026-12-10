@@ -1324,6 +1324,9 @@ class PlayerState(BaseModel):
     # 串下一則、別的行動端出的事件都不算
     outing_event: str = Field("", json_schema_extra=QUIET)
     outing_last: str = Field("", json_schema_extra=QUIET)  # 探索一顆（explore_one）上一趟要選的那件事（事件或感悟）：「地點 id:類」（感悟不連兩趟，explore_one.draw 的 last_choice）
+    # 探索空段第二輪（探索包 errands.py，開關 jianfa.explore_errands）：dry「地點:連著幾下空段」、quiet「地點:遊戲日」（這一處事件看完一輪、歇到下一個遊戲日）、
+    # point 這一趟往外指的地點、known 嘍囉認得你的那幾處（逗號分隔）。關著一個鍵都不寫
+    explore_errand: dict[str, str] = Field(default_factory=dict, json_schema_extra=QUIET)
     anonymous: bool = False
     # 性別（PM 2026-10-12，企劃者「創建角色時可以選擇性別」）：「男」／「女」，不影響任何數值；稱呼換字一律走 tianxia/gender.py。
     # 舊角色沒這欄是男、gender_chosen 是 False：設定頁給一次改的機會（Game.set_gender，改完記 True）；建角色時選過的直接是 True
