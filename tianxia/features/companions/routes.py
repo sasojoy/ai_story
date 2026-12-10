@@ -8,7 +8,7 @@ from tianxia import event_llm
 from tianxia.core.features import Outlock, OutlockJob
 from tianxia.core.services import not_while_preparing
 
-from . import actions, companion_agent, letters, talk_log
+from . import actions, bond, companion_agent, letters, talk_log
 
 
 def main_actions(shell) -> dict:
@@ -54,8 +54,12 @@ def router(shell) -> APIRouter:
             said = rows[i + 1] if i + 1 < len(rows) and rows[i + 1]["role"] == "user" else None  # 同一輪玩家那一句記的是動作前的情誼
             gain = row["affinity"] - said["affinity"] if said is not None and row["role"] == "assistant" else 0
             lines.append({"id": row["id"], "stamp": row["stamp"], "place": row["place"], "role": row["role"], "text": row["text"], "gain": gain})
-        return {"id": cid, "name": ch.name, "face": shell.figure_face(cid), "affinity": p.affinities.get(cid, 0),
-                "meets": store.meets(shell.name_key(p.name), cid), "lines": lines, "more": more or len(rows) > talk_log.PAGE}
+        out = {"id": cid, "name": ch.name, "face": shell.figure_face(cid), "affinity": p.affinities.get(cid, 0),
+               "meets": store.meets(shell.name_key(p.name), cid), "lines": lines, "more": more or len(rows) > talk_log.PAGE}
+        ties = bond.view(game.state, game.content, cid)  # 你們之間（交情線）：關著沒有這個鍵
+        if ties is not None:
+            out["bond"] = ties
+        return out
 
     return r
 

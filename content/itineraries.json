@@ -5,14 +5,22 @@
       "side": "guan", "announce": "{name}帶著鄉勇出涿郡，要隨校尉鄒靖在{place}截擊一股黃巾。",
       "win": "{name}的鄉勇在{place}擊破黃巾，劉關張三人的名字在幽州傳開了。",
       "lose": "{name}的鄉勇在{place}被黃巾衝散，只得退回樓桑里重整。",
-      "trends_win": {"jizhou": -2}, "lose_place": "loushang_village"}},
+      "trends_win": {"jizhou": -2}, "lose_place": "loushang_village",
+      "errands": [
+        {"id": "liubei_zoujing_scout", "kind": "scout", "target": "juma_river", "beat": "liubei_zoujing", "sender": "liubei", "affinity": 6, "task": "到{place}看清那股黃巾有多少人、紮在哪裡", "text": "{hero}，鄒校尉要我們在{place}截那股黃巾。我手下都是剛放下鋤頭的鄉親，不能糊裡糊塗地衝上去。你先替我走一趟，看清他們有多少人、紮在哪裡。"},
+        {"id": "zhangfei_zoujing_letter", "kind": "letter", "target": "zhuo_county", "to": "鄒靖校尉", "beat": "liubei_zoujing", "sender": "zhangfei", "affinity": 6, "task": "把一封信送到{place}，交給鄒靖校尉", "text": "{hero}！俺大哥寫了封信給鄒校尉，說我們幾時到、從哪條路過去。俺識字不多，跑腿倒快，可大哥要俺守著鄉勇走不開。你替俺送到{place}，親手交給鄒校尉。"}
+      ]}},
     {"id": "liubei_luzhi", "day": 3.6, "place": "luzhi_camp", "if_won": ["liubei_zoujing"], "text": "{name}帶著關羽、張飛到{place}投效。盧植認出這是當年的學生，留他在營中聽用。"},
     {"id": "liubei_regroup", "day": 3.6, "place": "zhuo_county", "if_lost": ["liubei_zoujing"], "text": "{name}在{place}重新招兵，這一回來的人少了許多。"},
     {"id": "liubei_guangzong", "day": 6.4, "place": "guangzong", "if_won": ["liubei_zoujing"], "contest": {
       "side": "guan", "announce": "{name}請纓，要帶鄉勇夜襲{place}城外的黃巾營寨。",
       "win": "{name}夜襲{place}外營得手，燒了黃巾三座糧帳。",
       "lose": "{name}夜襲{place}外營撲空，折了一半鄉勇。",
-      "base": 0.55, "trends_win": {"jizhou": -2}, "lose_place": "luzhi_camp"}}
+      "base": 0.55, "trends_win": {"jizhou": -2}, "lose_place": "luzhi_camp",
+      "errands": [
+        {"id": "guanyu_guangzong_letter", "kind": "letter", "target": "luzhi_camp", "to": "盧中郎", "beat": "liubei_guangzong", "sender": "guanyu", "affinity": 6, "task": "把一封信送到{place}，交給盧中郎", "text": "{hero}：兄長要夜襲廣宗外營，須先稟明盧中郎，免得兩軍誤認。此信煩你送到{place}，面呈盧中郎。關某在此謝過。"},
+        {"id": "liubei_guangzong_scout", "kind": "scout", "target": "guangzong", "beat": "liubei_guangzong", "sender": "liubei", "affinity": 6, "task": "到{place}城外，看清黃巾的糧帳在哪裡", "text": "{hero}，我打算夜裡去燒廣宗城外的糧帳，可哪幾座帳裡是糧、哪幾座是兵，我還摸不清。你替我到{place}城外看一看，回來告訴我。"}
+      ]}}
   ]},
   {"who": "caocao", "stops": [
     {"id": "caocao_raise", "day": 1.4, "place": "qiao_county", "text": "{name}在{place}散家財募兵，拜了騎都尉。"},
@@ -20,7 +28,11 @@
       "side": "guan", "announce": "{name}率騎兵星夜馳援{place}，要趕在城破之前到。",
       "win": "{name}的騎兵趕到{place}，與皇甫嵩合兵一處，城上的人都看見了那面旗。",
       "lose": "{name}的騎兵在潁川郊野被黃巾攔了一整夜，沒趕上{place}。",
-      "trends_win": {"yingru": -2}, "lose_place": "yingchuan_wilds"}},
+      "trends_win": {"yingru": -2}, "lose_place": "yingchuan_wilds",
+      "errands": [
+        {"id": "caocao_changshe_letter", "kind": "letter", "target": "changshe", "to": "皇甫中郎將", "beat": "caocao_changshe", "sender": "caocao", "affinity": 6, "task": "把一封信送到{place}，交給皇甫中郎將", "text": "{hero}：我的騎兵兩日內可到{place}。請皇甫將軍守住城頭，看見城外起火，便是我到了，到時裡外一起殺出。這封信要趕在我前頭送到。"},
+        {"id": "caocao_changshe_scout", "kind": "scout", "target": "yingchuan_wilds", "beat": "caocao_changshe", "sender": "caocao", "affinity": 6, "task": "到{place}，看看去長社的路上有沒有黃巾攔路", "text": "{hero}：我要星夜趕去長社，最怕半路被攔下。{place}是必經之地，你替我先去看一看，路上有沒有黃巾的人馬。"}
+      ]}},
     {"id": "caocao_chase", "day": 3.3, "place": "yingchuan", "if_won": ["caocao_changshe"], "text": "{name}與皇甫嵩追擊潁川殘賊，到了{place}。"},
     {"id": "caocao_home", "day": 3.3, "place": "qiao_county", "if_lost": ["caocao_changshe"], "text": "{name}回到{place}擴兵，說下一仗不會再晚。"}
   ]},
@@ -75,7 +87,10 @@
       "side": "guan", "place_win": "none", "place_lose": "none", "announce": "{name}要在{place}搜查黃巾往來的書信，聽說裡面有宮中的人。",
       "win": "{name}在{place}搜出張讓賓客與黃巾往來的書信，連夜封好送往洛陽。",
       "lose": "{name}的人趕到{place}時，那批書信已經被人燒了。",
-      "flag_win": "zhangrang_letters_found"}},
+      "flag_win": "zhangrang_letters_found",
+      "errands": [
+        {"id": "wangyun_letters_scout", "kind": "scout", "target": "runan_market", "beat": "wangyun_letters", "sender": "wangyun", "affinity": 6, "task": "到{place}，留意誰在替黃巾傳信", "text": "{hero}：黃巾在{place}有人往來傳信，聽說信裡牽連宮中。我要搜查，又怕打草驚蛇。你先去那裡走走，看是誰在傳、傳給誰。"}
+      ]}},
     {"id": "wangyun_court", "day": 5.0, "place": "luoyang_palace", "if_won": ["wangyun_letters"], "text": "{name}把書信呈到御前，張讓跪地叩頭謝罪。"}
   ]},
   {"who": "zhangrang", "stops": [
@@ -131,7 +146,10 @@
       "side": "huang", "place_win": "famine", "announce": "{name}要帶人下山，在{place}劫官軍北上的糧車。",
       "win": "{name}在{place}劫下官軍糧車，車上的糧一夜之間搬進了山裡。",
       "lose": "劫糧的人馬在{place}被護糧的官軍打了回去。",
-      "trends_win": {"jizhou": 2}, "lose_place": "lulin_zhai"}}
+      "trends_win": {"jizhou": 2}, "lose_place": "lulin_zhai",
+      "errands": [
+        {"id": "zhangyan_grain_scout", "kind": "scout", "target": "yanshan_foot", "beat": "zhangyan_grain", "sender": "zhangyan", "affinity": 6, "task": "到{place}，看官軍的糧車幾時經過、有多少人押", "text": "{hero}，官軍往北運糧，要經過{place}。我想帶弟兄下山劫了它，可不知道車幾時到、押車的有多少人。你替我去看看。"}
+      ]}}
   ]},
   {"who": "liupi", "stops": [
     {"id": "liupi_gather", "day": 3.4, "place": "hilltop_wilds", "text": "{name}在{place}收攏波才的散兵，人越聚越多。"}
@@ -142,7 +160,10 @@
       "side": "guan", "place_win": "none", "place_lose": "none", "announce": "黃巾派了刺客，要在{place}取{name}的性命。",
       "win": "{name}在{place}躲過了刺客，寺裡的僧人把他藏進了經閣。",
       "lose": "{name}在{place}被刺客砍傷，連夜逃進洛陽。",
-      "base": 0.5, "lose_place": "luoyang_road"}}
+      "base": 0.5, "lose_place": "luoyang_road",
+      "errands": [
+        {"id": "tangzhou_hunted_scout", "kind": "scout", "target": "baima_temple", "beat": "tangzhou_hunted", "sender": "tangzhou", "affinity": 6, "task": "到{place}，看看寺裡有沒有生面孔", "text": "{hero}……我告發了大賢良師，黃巾不會放過我。聽說他們派了人到{place}。求你替我去寺裡看看，有沒有生面孔。"}
+      ]}}
   ]},
   {"who": "xuchu", "stops": [
     {"id": "xuchu_hold", "day": 3.0, "place": "haozu_fort", "text": "{name}聚了宗族少年千餘家，在{place}堅守。"},
@@ -150,7 +171,10 @@
       "side": "guan", "place_lose": "fallen", "announce": "黃巾要攻{place}，{name}帶著宗族少年上了牆。",
       "win": "黃巾攻{place}，{name}在牆上飛石退敵，賊人不敢再近。",
       "lose": "{place}的外牆被黃巾攻破，{name}退守內堡。",
-      "trends_lose": {"yingru": 1}}}
+      "trends_lose": {"yingru": 1},
+      "errands": [
+        {"id": "xuchu_siege_letter", "kind": "letter", "target": "qiao_county", "to": "譙縣縣尉", "beat": "xuchu_siege", "sender": "xuchu", "affinity": 6, "task": "把一封信送到{place}，交給縣尉", "text": "{hero}，黃巾要來打我們的塢堡，牆上只有宗族裡的少年。這封信你送到{place}給縣尉，請他派些人來。來不了也不要緊，我們自己守。"}
+      ]}}
   ]},
   {"who": "xunyu", "stops": [
     {"id": "xunyu_talk", "day": 2.0, "place": "yingchuan_academy", "text": "{name}在{place}與門生論天下大勢，說潁川是四戰之地。"},

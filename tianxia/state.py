@@ -1432,6 +1432,9 @@ class PlayerState(BaseModel):
     stance_notes: dict[str, StanceNote] = Field(default_factory=dict, json_schema_extra=QUIET)
     persona_notes: dict[str, PersonaNote] = Field(default_factory=dict, json_schema_extra=QUIET)  # 人物性子（features/persona）：對話人物 id → 你推過他什麼
     errands: list[ErrandState] = Field(default_factory=list, json_schema_extra=QUIET)
+    # 交情紀事（Joy 2026-12-09「先做甲+丙」；companions 包 bond.py，Config.jianfa.bond）：你替哪位人物做過什麼、失約過什麼，新的在後；
+    # 每一筆記著哪一季，換季照帶（上一季的收成一句由 bond.past 現算，再早的季記下一筆時丟掉）。空的時候不寫進存檔（QUIET_DEFAULTS）
+    bond_notes: list[BondNote] = Field(default_factory=list, json_schema_extra=QUIET)
     # 上一季論功拿到的稱號（減法季設計 3.3；wins.settle 存在上一季的 WorldState.final_tiers，換季時 _reset_player_for_new_season 掛上）：
     # social.affiliation 接在後面；沒有是空字串（不寫進存檔）
     season_title: str = Field("", json_schema_extra=QUIET)
@@ -1749,6 +1752,18 @@ class ParleyBacking(BaseModel):
     region: str | None
     day: int
     plan: bool | None = None  # 出陣前跟他商量的打法（第二批）：None 沒商量、True 成了（這一仗威力加倍）、False 沒成（他這一仗打空）
+
+
+class BondNote(BaseModel):
+    """交情紀事的一筆（companions 包 bond.py；PlayerState.bond_notes）：figure 是對話人物 id，kind 是哪一種（done 辦成、lapsed 作罷、
+    declined 婉拒、failed 沒談成、backed 陪你出陣、led 帶路、taught 指點、gave 贈物、
+    plan_won／plan_lost 盤算助過他、crossed 壞過他的事、beaten 打贏過他），text 是給你看、也給模型看的一句。"""
+
+    figure: str
+    at: float
+    kind: str
+    text: str
+    season: int = 0  # 記下時是第幾季（PlayerState.season_number）
 
 
 class TalkMemo(BaseModel):
