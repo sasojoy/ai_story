@@ -68,6 +68,10 @@ def check_errands(c: Content, need, where: str, fig) -> None:
         need(d.target in c.locations, f"{at}：地點 {d.target} 不存在")
         need(d.stance is None or d.stance in stance_ids, f"{at}：心意 {d.stance} 不是他的心意（{sorted(stance_ids)}）")
         need((d.kind == "persuade") == (d.persuade is not None), f"{at}：勸降才寫 persuade、勸降一定要寫")
+        if d.beat is not None:  # 交情線的大事託付：要綁在時刻表上一件擲骰的或決戰的大事（章回帳記得進去的那兩種）
+            beat = next((e for e in [*c.timetable, *c.mandate_timetable] if e.id == d.beat), None)
+            need(beat is not None and (beat.kind == "showdown" or beat.roll_side is not None),
+                 f"{at}：大事 {d.beat} 要是時刻表上擲骰的或決戰的那一件")
         for text in (d.task, d.text, d.to):
             need(to_traditional(text) == text, f"{at}：字只能用繁體中文（{text}）")
             need(not [s for s in re.findall(r"\{[^}]*\}", text) if s not in ERRAND_SLOTS], f"{at}：只認得 {ERRAND_SLOTS}（{text}）")
@@ -77,6 +81,29 @@ def check_errands(c: Content, need, where: str, fig) -> None:
                 loc, sep, name = key.partition(":")
                 need(bool(sep and name) and loc in c.locations, f"{at}：痕跡要寫成「地點 id:痕跡名」、地點存在（{key}）")
             need(set(d.persuade.trend) <= lines, f"{at}：推的線只能是 front 或戰線 id（{sorted(d.persuade.trend)}）")
+
+
+def check_plan_errands(c: Content, need) -> None:
+    """盤算的託付（PlanContest.errands；交情線）：beat 是那一站自己的 id；寄信的人（sender，沒寫是行程那一位）是能深度對話的人物、
+    不是大勢人物的對話人物（大勢人物的託付寫在人物表）；id 跟人物表、別的盤算都不重複；送信、探營兩種（不寫勸降、心意）；地點與字同人物表。"""
+    figure_chars = {f.character for f in c.figures.values() if f.character}
+    seen = {d.id for f in c.figures.values() for d in f.errands}
+    for it in c.itineraries:
+        for st in it.stops:
+            for d in st.contest.errands if st.contest is not None else []:
+                at = f"itineraries.json 的 {st.id} 的託付 {d.id}"
+                who = d.sender or it.who
+                ch = c.characters.get(who)
+                need(ch is not None and ch.deep_interaction, f"{at}：寄信的 {who} 要是能深度對話的人物")
+                need(who not in c.figures and who not in figure_chars, f"{at}：{who} 是大勢人物，託付寫在人物表")
+                need(d.beat == st.id, f"{at}：beat 要寫這一站的 id（{st.id}）")
+                need(d.id not in seen, f"{at}：託付的 id 重複了")
+                seen.add(d.id)
+                need(d.kind in ("letter", "scout") and d.persuade is None and d.stance is None, f"{at}：只寫送信、探營，不寫勸降與心意")
+                need(d.target in c.locations, f"{at}：地點 {d.target} 不存在")
+                for text in (d.task, d.text, d.to):
+                    need(to_traditional(text) == text, f"{at}：字只能用繁體中文（{text}）")
+                    need(not [s for s in re.findall(r"\{[^}]*\}", text) if s not in ERRAND_SLOTS], f"{at}：只認得 {ERRAND_SLOTS}（{text}）")
 
 
 def check_now_bios(c: Content, need) -> None:

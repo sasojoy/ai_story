@@ -23,6 +23,7 @@ OP_OWNERS = {
     "persuade_text": "companions", "guard_say": "guard", "guard_rename": "guard", "guard_along": "guard",
     "yiwen_step": "yiwen",  # 異聞第 247 批：撞見卡上按一顆（這一批平鋪、不叫模型）
     "junyi_speak": "junyi",  # 軍議：帳內自己獻策的一句（三段式）
+    "order_way": "military",  # 軍令改版第二批：軍令卡上領令挑做法（不叫模型，進鎖就做）
 }
 
 

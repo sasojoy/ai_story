@@ -134,4 +134,20 @@ def order_how(state: GameState, content: Content, order: Order) -> str:
     if order.template == "escort":
         return (f"帶 {content.config.convoy_grain} 份糧草到{place(order.start)}接下糧車，"
                 f"送到{place(order.end)}記一次。")
+    if order.template == "scout":  # 軍令改版第三批
+        return SCOUT_HOW.format(place=place(order.location))
+    if order.template == "courier":
+        return COURIER_HOW.format(place=place(order.end))
+    if order.template == "pursue":
+        spots = orders.pursue_places(content, state.world, order.faction, order.front)
+        if 0 < len(spots) <= SIEGE_NAMED_MAX:
+            return PURSUE_AT.format(where="或".join(place(x) for x in spots))
+        return PURSUE_AREA.format(front=front)
     return ""
+
+
+# 軍令改版第三批：新令種怎麼出力（待 joy 潤）
+SCOUT_HOW = "到{place}探索一趟，摸清對面的虛實，一人記一次。"
+COURIER_HOW = "走到{place}把軍書交到營裡，一人記一次。"
+PURSUE_AT = "到對面佔著的{where}出陣，打贏那裡的守軍記一次。"
+PURSUE_AREA = "到{front}對面佔著的地方出陣，打贏那裡的守軍記一次。"

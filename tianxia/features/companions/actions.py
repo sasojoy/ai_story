@@ -15,6 +15,7 @@ from tianxia.models import Effect
 from tianxia.rules import rate_words
 from tianxia.state import PLAYER
 
+from . import bond
 from . import errands as errand_rules
 from . import letters, parley
 from . import stances as stance_rules
@@ -212,7 +213,9 @@ def figure_view(ctx, cid: str) -> dict | None:
     if fid is None:
         return None
     mind = stance_rules.view(s, c, fid)
-    jobs = errand_rules.view(s, c, fid=fid) if errand_rules.on(c, s.world) and c.figures[fid].errands else None
+    fig = c.figures[fid]  # 大事託付（ErrandDef.beat）只在交情線開著時算他有託付池
+    pool = errand_rules.weekly(fig) or (fig.errands and errand_rules.bond_on(c, s.world))
+    jobs = errand_rules.view(s, c, fid=fid) if errand_rules.on(c, s.world) and pool else None
     if mind is None and jobs is None:
         return None
     out: dict = {"id": cid, "name": c.figures[fid].name, **(mind or {})}
@@ -294,7 +297,8 @@ def errand_reward(ctx, e) -> list[str]:
         ctx._deed_points(d.contribution, capped=False)
         stance_rules.bump(s, c, e.figure, d.stance)
     annals.note(s, c, annals.ERRAND, f"替{errand_rules.who(c, e)}{errand_rules.task_text(c, e)}，辦成了。", 3, figure=cid)
-    return msgs
+    bond.note(s, c, cid, "done", bond.DONE.format(who=errand_rules.who(c, e), task=errand_rules.task_text(c, e)))
+    return msgs + errand_rules.lend(s, c, e)
 
 
 def errand_persuade(ctx, e) -> list[str]:
@@ -315,6 +319,7 @@ def errand_persuade(ctx, e) -> list[str]:
         return msgs + errand_reward(ctx, e)
     msgs.append(errand_rules.PERSUADE_LOST.format(who=who))
     errand_rules.done(s, e, "failed")
+    bond.note(s, c, errand_rules.cid_of(c, e), "failed", bond.FAILED.format(who=errand_rules.who(c, e), task=errand_rules.task_text(c, e)))
     if d is not None and d.persuade is not None and d.persuade.foe in c.squads:
         msgs += ctx._squad_encounter(d.persuade.foe, wild=True)
     return msgs
@@ -385,6 +390,7 @@ def deliver_mail(ctx, now: float) -> None:
     接上人物來信、過期的委託作罷，併成一則「書信」，有字才寫。（第 19 批 mail 是呼叫端傳的；第 20 批 parley 進同一包，這一行搬進來。）"""
     mail = parley.lapse(ctx.state, ctx.content)
     mail += letters.deliver(ctx.state, ctx.content, now)
+    bond.catch_up(ctx.state, ctx.content)  # 你們之間：插過手的盤算、打贏過的人物（交情線；關著什麼都不記）
     if mail:
         ctx._write(letters.TITLE, mail)
 
@@ -435,3 +441,4 @@ def carry_season(ctx, old, fresh) -> None:
     fresh.player.history_start = {cid: len(h) for cid, h in old.player.dialogue_history.items()}
     fresh.player.used_dialogue_options = old.player.used_dialogue_options
     fresh.player.turns_since_consolidation = old.player.turns_since_consolidation
+    fresh.player.bond_notes = old.player.bond_notes  # 你們之間（交情線）：每筆記著季數，上一季那一句由 bond.past 現算

@@ -130,5 +130,7 @@ def test_get_api_figure_reads_his_page(monkeypatch):
     server.GAMES.clear()
     figure = client.get("/api/figure", params={"id": LUZHI}).json()["figure"]
     assert figure["name"] == "盧植" and len(figure["stances"]) == 3
-    assert client.get("/api/figure", params={"id": "zhangjiao"}).json() == {"figure": None}  # 沒有心意也沒有託付
+    zhangjiao = client.get("/api/figure", params={"id": "zhangjiao"}).json()["figure"]
+    bond = server.CONTENT.config.jianfa.bond  # 沒有心意；每週的託付也沒有，只有交情線開著時大事前的那幾件
+    assert zhangjiao == ({"id": "zhangjiao", "name": "張角", "errands": []} if bond else None)
     assert client.get("/api/figure", params={"id": "nosuch"}).json() == {"figure": None}

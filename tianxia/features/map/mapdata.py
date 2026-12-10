@@ -259,7 +259,10 @@ def _order_spots(state: GameState, content: Content, faction: str | None) -> lis
         if o.done:
             continue
         spots: list[str] = []
-        if o.template == "siege" and o.front is not None:
+        new = orders.kind_spots(content, w, o)  # 軍令改版第三批的探營、送信、追剿：同記功的地點
+        if new is not None:
+            spots = new
+        elif o.template == "siege" and o.front is not None:
             spots = list(orders.siege_places(content, o.faction, o.front, w))
         elif o.template == "defend" and o.front is not None and conquest.on(content, w):
             spots = orders.defend_places(content, w, o)  # 領地爭奪：自家被推得最高的那一塊（裁決 24、FB-565：列與記同一個判斷）

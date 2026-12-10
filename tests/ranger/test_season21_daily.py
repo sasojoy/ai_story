@@ -35,7 +35,9 @@ def _advance(vehicle, content, to):
 
 
 def _live(vehicle, faction=None):
-    return [o for o in vehicle.world.orders if not o.done and (faction is None or o.faction == faction)]
+    """此刻還沒達成的軍令：只看最新那一天的（每天的軍令活起來〔Config.order_life〕近幾天沒達成的留著，不重發、接前情用，不算此刻的令）。"""
+    today = max((o.week for o in vehicle.world.orders), default=None)
+    return [o for o in vehicle.world.orders if not o.done and o.week == today and (faction is None or o.faction == faction)]
 
 
 # ── Task 1：每天一道軍令 ──
@@ -87,7 +89,7 @@ def test_a_wednesday_opening_and_a_long_catch_up_issue_only_today():
     assert {o.week for o in v.world.orders} == {3}
     _advance(v, c, 4 * DAY)  # 開季後四天：第 7 天（週日）
     assert {o.week for o in _live(v)} == {calendar.point(v.world.time, c, v.world).cal_day}
-    assert not any(o.week in (4, 5, 6) for o in v.world.orders)
+    assert orders.current(v, c, "guan") == _live(v, "guan")  # 軍令卡、記功只認今天的（第 4～6 天沒達成的只留著給不重發、接前情看）
 
 
 def _game(profile="season21", opened=MON):

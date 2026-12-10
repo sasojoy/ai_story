@@ -17,7 +17,7 @@ from tianxia.core.services import PLAN_OPTION, ROAD_SAY
 from tianxia.rules import game_day
 from tianxia.state import Journey, Letter, ParleyBacking, ParleyDebt, ParleyTerms
 
-from . import companion_agent, parley
+from . import bond, companion_agent, parley
 
 
 def settle_task(ctx, task_id: str, cid: str | None) -> bool:
@@ -143,7 +143,28 @@ def gift_check(ctx, cid: str, decision: parley.Decision, said: str, text: str) -
 
 
 def do(ctx, cid: str, ask_id: str) -> list[str]:
-    """他答應的那一件，引擎真的去做（模型只說了話，這裡才動數字與位置）。"""
+    """他答應的那一件，引擎真的去做（模型只說了話，這裡才動數字與位置）。做成了的帶路、陪出陣、指點、贈物各記一筆你們之間（bond.py）。"""
+    msgs = _do(ctx, cid, ask_id)
+    s, c = ctx.state, ctx.content
+    kind, _, rest = ask_id.partition(":")
+    name = c.characters[cid].name
+    if not msgs or msgs[0] == parley.OWED_LATER.format(name=name):
+        return msgs
+    if kind == "escort" and rest in c.locations:
+        bond.note(s, c, cid, "led", bond.LED.format(who=name, place=c.locations[rest].name))
+    elif kind == "sortie":
+        bond.note(s, c, cid, "backed", bond.BACKED.format(who=name))
+    elif kind == "spar":
+        bond.note(s, c, cid, "taught", bond.TAUGHT.format(who=name))
+    elif kind == "gift":
+        gift = parley.gift_of(s, c, cid)
+        silver = any(m.startswith("銀兩 +") for m in msgs)
+        what = f"{c.config.parley.gift_silver} 兩銀子" if silver or not gift.material else gift.name
+        bond.note(s, c, cid, "gave", bond.GAVE.format(who=name, what=what))
+    return msgs
+
+
+def _do(ctx, cid: str, ask_id: str) -> list[str]:
     s, c = ctx.state, ctx.content
     name = c.characters[cid].name
     kind, _, rest = ask_id.partition(":")

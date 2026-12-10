@@ -31,6 +31,7 @@ from .core.tuning.wanbao import WanbaoTuning  # 萬寶閣重排
 from .core.tuning.lunjian import LunjianTuning  # 門派論劍
 from .core.tuning.topup import TopupTuning  # 儲值
 from .core.tuning.junyi import JunyiTuning  # 軍議
+from .core.tuning.order_life import OrderLifeTuning  # 每天的軍令活起來（軍令改版第一批）
 # ── tuning import（new_feature.py 接在這一行前面）──
 
 STATS = ("str", "agi", "con", "wis", "lore", "silver", "good", "evil", "fame", "xinde")
@@ -1242,6 +1243,13 @@ class PlanContest(_Strict):
     # （搜書信、築城防這種不打仗的）。打過一仗時，淪陷的地方被另一方打贏就算收復
     place_win: Literal["war", "famine", "fallen", "none"] = "war"
     place_lose: Literal["war", "famine", "fallen", "none"] = "war"
+    # 交情線（Config.jianfa.bond，Joy 2026-12-09）：公告之後、到點之前，sender 那幾位（不是大勢人物的對話人物，例：劉備、關羽、曹操）託你的事；
+    # beat 一律是這一站的 id。辦成了算你助他一臂（plans 的 helpers）。關著一件都不託
+    errands: list[ErrandDef] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def _drop_new_defaults(self, handler):
+        return _drop_unset(handler(self), ("errands",))
 
 
 class ItineraryStop(_Strict):
@@ -3800,6 +3808,15 @@ class JianfaRules(JianfaNumbers):
     errand_affinity: int = Field(default=20, ge=0, le=100)
     errand_stamina: int = Field(default=10, ge=0)  # 【預設】探營、勸降各花幾點體力（交信不花：走到就是那一趟）
     errands_keep: int = Field(default=12, ge=1)  # 身上留幾件託付的帳（辦完、作罷的照留到滿了才丟舊的；一季三位人物各三週）
+    # ── 交情線（Joy 2026-12-09「先做甲+丙」：認識人物之後有事可做；companions 包 errands.py 的大事託付、bond.py 的交情紀事）──
+    # 子開關：大事前人物託你一件綁在那一件大事上的事（ErrandDef.beat），辦成了替你這一軍在那一件的章回帳加 bond_weight；
+    # 人物記得你替他做過什麼（PlayerState.bond_notes，進對話提示、往來紀錄，換季收成一句帶走）。關著一個字都不變
+    bond: bool = False
+    bond_window_days: float = Field(default=2.0, gt=0)  # 【預設】那一件大事還有幾個遊戲日以內，他才託（同點將信 world_now_call_days 的量級）
+    bond_lead_hours: float = Field(default=3.0, ge=0)  # 【預設】離那一件大事不到幾個鐘頭（遊戲日的鐘點）就不託了：信到了也趕不及
+    bond_weight: float = Field(default=0.5, ge=0, le=1)  # 【預設】辦成一件大事託付記進章回帳的份量（做完一回章回是 1、交談出力 0.25）
+    bond_keep: int = Field(default=40, ge=1)  # 交情紀事一人最多留幾筆（舊的先丟）
+    bond_prompt: int = Field(default=4, ge=0)  # 對話提示帶他最近幾筆紀事
     # 勸降的成功率（整合設計 5.9「照情誼、名望、說的話；引擎再夾」）：模型只評那一句（0～100），引擎加情誼與名望的修正、夾在 floor～cap
     persuade_floor: int = Field(default=5, ge=0, le=100)  # 【預設】同隨口應對的 5～85
     persuade_cap: int = Field(default=85, ge=0, le=100)  # 【預設】
@@ -4561,6 +4578,7 @@ class Config(_Strict):
     lunjian: LunjianTuning = Field(default_factory=LunjianTuning)  # 門派論劍（tianxia/core/tuning/lunjian.py）
     topup: TopupTuning = Field(default_factory=TopupTuning)  # 儲值（tianxia/core/tuning/topup.py）
     junyi: JunyiTuning = Field(default_factory=JunyiTuning)  # 軍議（tianxia/core/tuning/junyi.py）
+    order_life: OrderLifeTuning = Field(default_factory=OrderLifeTuning)  # 每天的軍令活起來（tianxia/core/tuning/order_life.py）
     # ── tuning 欄位（new_feature.py 接在這一行前面：新包的子模型在 tianxia/core/tuning/<包>.py）──
 
     @field_validator("world_tick_seconds")
@@ -5142,6 +5160,15 @@ class ErrandDef(_Strict):
     contribution: int = Field(default=4, ge=0, le=12)  # 辦成了記幾點陣營貢獻（跟分岔、心意同一本每日上限）
     stance: str | None = None  # 辦成了替他的這個心意記一筆（心意 +1）；沒寫不記
     persuade: PersuadeDef | None = None  # 勸降才寫
+    # 交情線（Config.jianfa.bond）：綁在哪一件大事上（時刻表的 id，擲骰的或決戰）。寫了的只在那一件還沒發生、bond_window_days 以內才託，
+    # 期限不超過那一件；辦成了記進那一件的章回帳。沒寫是照舊每週輪的那種（關著時寫了 beat 的一件都不託）
+    beat: str | None = None
+    # 盤算的託付（PlanContest.errands）才寫：信是誰寄的（對話人物 id；跟著帶頭的人走的關羽、張飛也行）。沒寫是行程那一位本人
+    sender: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _drop_new_defaults(self, handler):
+        return _drop_unset(handler(self), ("beat", "sender"))
 
 
 class FigureDef(_Strict):
@@ -5399,8 +5426,9 @@ class Foreshadows(_Strict):
     guanyin: FsGuanyin | None = None
 
 
-OrderKind = Literal["siege", "defend", "intercept", "escort", "strike"]  # 攻城、守城、截糧、護糧、打擊大勢人物
-PersonalKind = Literal["win", "duty", "convoy", "challenge"]  # 遊歷打贏、守勢行動、糧車送到、挑戰打贏
+# 攻城、守城、截糧、護糧、打擊大勢人物；軍令改版第三批（Config.order_life.kinds）加探營、送信、追剿
+OrderKind = Literal["siege", "defend", "intercept", "escort", "strike", "scout", "courier", "pursue"]
+PersonalKind = Literal["win", "duty", "convoy", "challenge", "scout", "arrive"]  # 遊歷打贏、守勢行動、糧車送到、挑戰打贏；探索一趟、走到那裡
 
 
 class OrderWhen(_Strict):
@@ -5502,6 +5530,19 @@ class OrderCaller(_Strict):
     text: str
 
 
+class OrderLines(_Strict):
+    """一個陣營每天的軍令活起來的字（Config.order_life；軍令改版第一批）。插槽同 OrderTemplate，多兩個：{前情}（照昨天的事接的那一句，
+    沒有就是空的）、{首功}（昨天那一道出力最多的名號）。每一句都要有 {前情}（放在誰下令之後，網頁照令文開頭認是哪位人物下的令）。"""
+
+    texts: dict[str, list[str]] = Field(default_factory=dict)  # 種類 → 令文（跟模板那一句一起輪，近幾天用過的先不用）
+    won: list[str] = Field(default_factory=list)  # 前情：昨天自家的令辦成了（{昨事}、{首功}）
+    lost: list[str] = Field(default_factory=list)  # 前情：昨天自家的令沒辦成（{昨事}）
+    answer: dict[str, list[str]] = Field(default_factory=dict)  # 前情：對面昨天辦成了哪一種（種類 → 句子；{敵事}）
+    # 主將的口吻（軍令改版第三批）：人物 id → 種類 → 令文。那一道的主將（{主將}，黃巾的令也照那條戰線的主將）是這個人時先挑他自己的句子；
+    # 每一句要剛好一個 {前情}，開頭是 {主將}（網頁照令文開頭認是哪位人物的令）
+    voices: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
+
+
 class OrdersContent(_Strict):
     """content/orders.json（計畫 T6）。不存在時是空的：沒有軍令、沒有守勢行動。"""
 
@@ -5514,6 +5555,14 @@ class OrdersContent(_Strict):
     callers: list[OrderCaller] = Field(default_factory=list)  # {號令}
     convoy_squads: dict[str, str] = Field(default_factory=dict)  # 陣營 id → 自己的運糧隊（截糧打的是對方的）
     petition: dict[str, Petition] = Field(default_factory=dict)  # 陣營 id → 請命的說法（正式版乙二；計畫己再加機密軍令）
+    lines: dict[str, OrderLines] = Field(default_factory=dict)  # 陣營 id → 每天的軍令活起來（Config.order_life）的令文與前情；沒寫是空的
+
+    @model_serializer(mode="wrap")
+    def _drop_empty_lines(self, handler):  # 沒寫 lines 的內容（測試內容）序列化一個鍵都不多
+        data = handler(self)
+        if isinstance(data, dict) and not self.lines:
+            data.pop("lines", None)
+        return data
 
 
 class PromotionCast(_Strict):
