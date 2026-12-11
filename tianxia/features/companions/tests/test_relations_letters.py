@@ -220,7 +220,7 @@ def test_no_invitation_with_feasts_switched_off(c):
 
 def test_a_broken_promise_shares_the_letters_journal_entry():
     """同步裡書信那一格（Game.sync → actions.deliver_mail）：前一行欠人物的事作罷的句子（parley.lapse）跟人物來信寫進同一則「書信」。"""
-    g = real_game("week7")
+    g = real_game("week7", setup=_no_call)
     s = g.state
     s.player.affinities["qinjie"] = 40
     s.player.cheers = ["qinjie|在潁川打退了黃巾"]
@@ -234,6 +234,7 @@ def test_a_broken_promise_shares_the_letters_journal_entry():
 
 def _no_call(c):
     c.config.figure_life.world_now = False  # 大事前的求援信（12/2 打開）會排在道賀前面
+    c.config.jianfa.bond = False  # 大事前的託付（交情線 12/9）排在最前面
 
 
 def test_the_watcher_skips_someone_still_in_last_season():

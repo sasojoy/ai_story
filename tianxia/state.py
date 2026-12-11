@@ -1324,6 +1324,9 @@ class PlayerState(BaseModel):
     # 串下一則、別的行動端出的事件都不算
     outing_event: str = Field("", json_schema_extra=QUIET)
     outing_last: str = Field("", json_schema_extra=QUIET)  # 探索一顆（explore_one）上一趟要選的那件事（事件或感悟）：「地點 id:類」（感悟不連兩趟，explore_one.draw 的 last_choice）
+    # 探索空段第二輪（探索包 errands.py，開關 jianfa.explore_errands）：dry「地點:連著幾下空段」、quiet「地點:遊戲日」（這一處事件看完一輪、歇到下一個遊戲日）、
+    # point 這一趟往外指的地點、known 嘍囉認得你的那幾處（逗號分隔）。關著一個鍵都不寫
+    explore_errand: dict[str, str] = Field(default_factory=dict, json_schema_extra=QUIET)
     anonymous: bool = False
     # 性別（PM 2026-10-12，企劃者「創建角色時可以選擇性別」）：「男」／「女」，不影響任何數值；稱呼換字一律走 tianxia/gender.py。
     # 舊角色沒這欄是男、gender_chosen 是 False：設定頁給一次改的機會（Game.set_gender，改完記 True）；建角色時選過的直接是 True
@@ -1432,6 +1435,9 @@ class PlayerState(BaseModel):
     stance_notes: dict[str, StanceNote] = Field(default_factory=dict, json_schema_extra=QUIET)
     persona_notes: dict[str, PersonaNote] = Field(default_factory=dict, json_schema_extra=QUIET)  # 人物性子（features/persona）：對話人物 id → 你推過他什麼
     errands: list[ErrandState] = Field(default_factory=list, json_schema_extra=QUIET)
+    # 交情紀事（Joy 2026-12-09「先做甲+丙」；companions 包 bond.py，Config.jianfa.bond）：你替哪位人物做過什麼、失約過什麼，新的在後；
+    # 每一筆記著哪一季，換季照帶（上一季的收成一句由 bond.past 現算，再早的季記下一筆時丟掉）。空的時候不寫進存檔（QUIET_DEFAULTS）
+    bond_notes: list[BondNote] = Field(default_factory=list, json_schema_extra=QUIET)
     # 上一季論功拿到的稱號（減法季設計 3.3；wins.settle 存在上一季的 WorldState.final_tiers，換季時 _reset_player_for_new_season 掛上）：
     # social.affiliation 接在後面；沒有是空字串（不寫進存檔）
     season_title: str = Field("", json_schema_extra=QUIET)
@@ -1658,6 +1664,18 @@ class Order(BaseModel):
     done: bool = False
     done_time: float | None = None
     applied: int = 0
+    # 領令挑的做法（Config.order_life.ways；軍令改版第二批）：名號 → 強攻／固守／奇襲。空的不寫鍵（關著的季 JSON 一個鍵都不多）
+    ways: dict[str, str] = Field(default_factory=dict, json_schema_extra=QUIET)
+
+    @model_serializer(mode="wrap")
+    def _drop_quiet(self, handler):
+        """標 QUIET 的那一格是空的時候不寫鍵（巢狀模型 WorldState 那一層管不到）。"""
+        data = handler(self)
+        if isinstance(data, dict):
+            for key in _quiet_fields(Order):
+                if key in data and not data[key]:
+                    del data[key]
+        return data
 
 
 RETIRED_BOUNTY_KINDS = ("art",)  # 拿掉的懸賞種類（求藝，企劃者 2026-10-21）：舊存檔裡的由 WorldState 讀進來時丟掉
@@ -1749,6 +1767,18 @@ class ParleyBacking(BaseModel):
     region: str | None
     day: int
     plan: bool | None = None  # 出陣前跟他商量的打法（第二批）：None 沒商量、True 成了（這一仗威力加倍）、False 沒成（他這一仗打空）
+
+
+class BondNote(BaseModel):
+    """交情紀事的一筆（companions 包 bond.py；PlayerState.bond_notes）：figure 是對話人物 id，kind 是哪一種（done 辦成、lapsed 作罷、
+    declined 婉拒、failed 沒談成、backed 陪你出陣、led 帶路、taught 指點、gave 贈物、
+    plan_won／plan_lost 盤算助過他、crossed 壞過他的事、beaten 打贏過他），text 是給你看、也給模型看的一句。"""
+
+    figure: str
+    at: float
+    kind: str
+    text: str
+    season: int = 0  # 記下時是第幾季（PlayerState.season_number）
 
 
 class TalkMemo(BaseModel):

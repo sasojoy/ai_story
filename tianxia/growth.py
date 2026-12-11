@@ -43,6 +43,7 @@ OTHER_KINDS = frozenset({
     "errand",  # 託付（批 6）
     "material",  # 素材拍
     "bounty",  # 懸賞交付（bounties.deliver）
+    "order",  # 軍令頭一回照做的賞（Config.order_life，軍令改版第一批）
     "hold",  # 不打的：守、攪局、守勢行動、自家隊伍的零風險操練（_drill_gains 現在的呼叫點；計畫寫 _drill_gains 歸仗，見計畫 3.0）
 })
 

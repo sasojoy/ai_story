@@ -141,6 +141,8 @@ class JianfaNumbers(_Strict):
     # 大勢人物、他有結識的小場面（探索包 content/events/meet.json，標「結識」）時，這一趟照這個機率就是那個場面。結識了求見不看名望
     # （rules.can_meet，企劃者 2026-10-02 定的那一條）。0＝關（config.json 那一層；week7、season21 打開）
     meet_chance: float = Field(default=0.0, ge=0, le=1)
+    # 探索空段第二輪（開關 explore_errands，探索包 errands.py）：同一處連著幾下空段（野外撿料、配不上你的嘍囉）之後，下一下一定是正事【預設】
+    errand_empty_max: int = Field(default=2, ge=1)
     town_foes: list[str] = Field(default_factory=lambda: ["dipi"], min_length=1)
     town_loot_scale: float = Field(default=0.5, ge=0, le=1)
     # 自家營寨的遭遇是跟同袍比劃（不打、不掉東西）：給 _sortie_host 那一路心得、經驗的幾成（再乘三道閘的倍數）【暫】

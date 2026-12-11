@@ -31,3 +31,18 @@
 .vn-menu .btn.vn-shop, .vn-menu .options .btn.vn-shop { display: flex; width: 100%; min-height: 44px; border-radius: 8px; border: 1px solid; padding: 8px 12px; font: 15px/1.4 var(--kai); text-align: left; align-items: center; justify-content: space-between; gap: 8px; background: #a8322a; border-color: #8a2620; color: #fbf6ec; }
 .vn-menu .btn.vn-shop small { font-size: 12px; opacity: .85; }
 .vn-menu .btn.vn-shop::after { content: "›"; font-size: 18px; margin-left: auto; }
+
+/* 你們之間（交情線，web/companions.js figBondHtml）：往來紀錄最上面一張宣紙卡，他記得的事一行一筆；失約的那幾筆朱色細線 */
+.tl-bond { background: #fffaf0; border: 1px solid #e0cfae; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.tl-bond > b { font: 700 15px var(--kai); color: #2a231b; letter-spacing: .1em; }
+.tl-bond ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tl-bond li { display: flex; flex-direction: column; gap: 1px; padding-left: 10px; border-left: 2px solid #c9a96a; }
+.tl-bond li.miss { border-left-color: #a8322a; }
+.tl-bond li small { font-size: 11px; color: #8a7a62; }
+.tl-bond li span { font: 14px/1.6 var(--kai); color: #2a231b; }
+.tl-bond p { margin: 0; font: 14px/1.6 var(--kai); color: #5e5245; }
+.tl-bond details summary { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: #7a5512; cursor: pointer; }
+.tl-bond details ul { margin-top: 2px; }
+/* 往來紀錄整頁是宣紙色（style.css .tl-sheet），深色模式下標題與「返回」跟著全站變淺會看不見：釘回墨色 */
+.tl-sheet { color: #2a231b; }
+.tl-head .btn.ghost { color: #2a231b; border-color: #c9b48e; }

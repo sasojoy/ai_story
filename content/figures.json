@@ -8,15 +8,37 @@
    "errands": [
     {"id": "bocai_letter", "kind": "letter", "target": "runan_wilds", "to": "劉辟", "stance": "jieying", "task": "把一封信送到{place}，交給劉辟", "text": "{hero}，我不識幾個字，請人代筆。這封信要送到{place}給劉辟，叫他把人馬帶過來會合，路上別讓官軍截了。"},
     {"id": "bocai_scout", "kind": "scout", "target": "changshe", "stance": "mengong", "task": "到{place}探一探官軍的營", "text": "{hero}，聽說朝廷的中郎將進了{place}。你替我走一趟，看看他們有多少人、誰在守。"},
-    {"id": "bocai_persuade", "kind": "persuade", "target": "yingchuan_wilds", "stance": "fuzhong", "deadline_days": 3, "affinity": 8, "contribution": 6, "task": "到{place}勸一夥山賊的頭目入夥", "text": "{hero}，{place}有一夥山賊，頭目是條漢子。你去替我說說，叫他帶人入夥，跟著黃天有飯吃。", "persuade": {"who": "潁川郊野的山賊頭目", "foe": "shanzei", "marks": {"yingchuan_wilds:band_turned": 1}, "trend": {"front": 2}}}
+    {"id": "bocai_persuade", "kind": "persuade", "target": "yingchuan_wilds", "stance": "fuzhong", "deadline_days": 3, "affinity": 8, "contribution": 6, "task": "到{place}勸一夥山賊的頭目入夥", "text": "{hero}，{place}有一夥山賊，頭目是條漢子。你去替我說說，叫他帶人入夥，跟著黃天有飯吃。", "persuade": {"who": "潁川郊野的山賊頭目", "foe": "shanzei", "marks": {"yingchuan_wilds:band_turned": 1}, "trend": {"front": 2}}},
+    {"id": "bocai_zhujun_scout", "kind": "scout", "target": "yingchuan_wilds", "beat": "bocai_routs_zhujun", "affinity": 6, "task": "到{place}看看朱儁的前軍紮在哪裡", "text": "{hero}，朝廷派了個姓朱的中郎將來，前軍已經過了潁川。你替我到{place}看看他的兵紮在哪裡、有多少人。"},
+    {"id": "bocai_fire_letter", "kind": "letter", "target": "hilltop_wilds", "to": "荒丘上的弟兄", "beat": "changshe_fire", "affinity": 6, "task": "把一封信送到{place}，叫那裡的弟兄騰出地方", "text": "{hero}，營外的草長得太深，有人說官軍會放火。這封信你帶到{place}，叫那裡的弟兄先騰出地方，我想把營往高處搬。"}
   ]},
   {"id": "pengtuo", "character": null, "name": "彭脫", "faction": "huang", "front": null, "location": "huangjin_camp", "destiny": false, "start_prestige": 40, "actions_per_day": 1, "push": 1, "successor": null, "squad": "figure_pengtuo", "active_from_week": 1, "start_status": "away"},
-  {"id": "zhangmancheng", "character": "zhangmancheng", "name": "張曼成", "faction": "huang", "front": "nanyang", "location": "nanyang_huangjin_camp", "destiny": false, "start_prestige": 50, "actions_per_day": 1, "push": 1, "successor": "zhaohong", "squad": "figure_zhangmancheng", "active_from_week": 1, "start_status": "active"},
-  {"id": "zhaohong", "character": "zhaohong", "name": "趙弘", "faction": "huang", "front": null, "location": "nanyang_huangjin_camp", "destiny": false, "start_prestige": 50, "actions_per_day": 1, "push": 1, "successor": "hanzhong", "squad": "figure_zhaohong", "active_from_week": 1, "start_status": "active"},
+  {"id": "zhangmancheng", "character": "zhangmancheng", "name": "張曼成", "faction": "huang", "front": "nanyang", "location": "nanyang_huangjin_camp", "destiny": false, "start_prestige": 50, "actions_per_day": 1, "push": 1, "successor": "zhaohong", "squad": "figure_zhangmancheng", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "zmc_wan_scout", "kind": "scout", "target": "wan_city", "beat": "zhangmancheng_wan", "affinity": 6, "task": "到{place}城下，看清褚貢的兵守在哪幾面", "text": "{hero}，宛城的褚貢關起城門死守，城上有多少人，我心裡沒底。你替我走一趟{place}，看清他的兵守在哪幾面，回來告訴我。"}
+  ]},
+  {"id": "zhaohong", "character": "zhaohong", "name": "趙弘", "faction": "huang", "front": null, "location": "nanyang_huangjin_camp", "destiny": false, "start_prestige": 50, "actions_per_day": 1, "push": 1, "successor": "hanzhong", "squad": "figure_zhaohong", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "zhaohong_wan_letter", "kind": "letter", "target": "nanyang_wilds", "to": "鄉間的黃巾頭目", "beat": "zhangmancheng_wan", "affinity": 6, "task": "把一封信送到{place}，交給鄉間的黃巾頭目", "text": "{hero}，渠帥要打宛城了，鄉間散著的弟兄還不知道。這封信你帶到{place}，叫各村的頭目把人帶來城下會合。"},
+    {"id": "zhaohong_wancheng_letter", "kind": "letter", "target": "nanyang_huangjin_camp", "to": "韓忠", "beat": "wancheng", "affinity": 6, "task": "把一封信送到{place}，交給韓忠", "text": "{hero}，官軍把宛城圍了三面，城裡缺人。這封信你帶到{place}交給韓忠，叫他把營裡能打的都帶進城來。"}
+  ]},
   {"id": "hanzhong", "character": null, "name": "韓忠", "faction": "huang", "front": null, "location": "nanyang_huangjin_camp", "destiny": false, "start_prestige": 40, "actions_per_day": 1, "push": 1, "successor": null, "squad": "figure_hanzhong", "active_from_week": 1, "start_status": "away"},
-  {"id": "zhangjiao", "character": "zhangjiao", "name": "張角", "faction": "huang", "front": "jizhou", "location": "guangzong", "destiny": false, "start_prestige": 80, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhangjiao", "active_from_week": 1, "start_status": "active"},
-  {"id": "zhangbao", "character": "zhangbao", "name": "張寶", "faction": "huang", "front": "jizhou", "location": "xiaquyang", "destiny": false, "start_prestige": 60, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhangbao", "active_from_week": 1, "start_status": "active"},
-  {"id": "zhangliang", "character": "zhangliang", "name": "張梁", "faction": "huang", "front": "jizhou", "location": "guangzong", "destiny": false, "start_prestige": 60, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhangliang", "active_from_week": 1, "start_status": "active"},
+  {"id": "zhangjiao", "character": "zhangjiao", "name": "張角", "faction": "huang", "front": "jizhou", "location": "guangzong", "destiny": false, "start_prestige": 80, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhangjiao", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "zhangjiao_siege_letter", "kind": "letter", "target": "xiaquyang", "to": "張寶", "beat": "luzhi_siege", "affinity": 6, "task": "把一封信送到{place}，請張寶出兵牽制盧植", "text": "{hero}，盧植在廣宗城外挖溝築牆，要把我們困死。這封信你帶到{place}交給張寶，請他出兵擾一擾盧植的後路。"},
+    {"id": "zhangjiao_jailed_letter", "kind": "letter", "target": "luoyang_palace", "to": "宮中的舊識", "beat": "luzhi_jailed", "affinity": 6, "task": "把一封信送到{place}，交給宮中的舊識", "text": "{hero}，宮裡有我們的舊識，監軍左豐又是個貪財的人。這封信你帶到{place}交給那位舊識，他知道該怎麼辦。"}
+  ]},
+  {"id": "zhangbao", "character": "zhangbao", "name": "張寶", "faction": "huang", "front": "jizhou", "location": "xiaquyang", "destiny": false, "start_prestige": 60, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhangbao", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "zhangbao_siege_letter", "kind": "letter", "target": "julu_altar", "to": "道壇的信眾", "beat": "luzhi_siege", "affinity": 6, "task": "把一封信送到{place}，請信眾送糧進廣宗", "text": "{hero}，廣宗被圍，城裡的糧撐不了多久。這封信你帶到{place}，請道壇的信眾湊些糧食，趁夜送進城去。"},
+    {"id": "zhangbao_dies_letter", "kind": "letter", "target": "jade_cave", "to": "南華觀的道長", "beat": "zhangjiao_dies", "affinity": 6, "task": "把一封信送到{place}，向道長求一帖藥", "text": "{hero}，大哥病得重，尋常的藥都不管用。這封信你帶到{place}，向觀裡的道長求一帖藥，求來了快些送回廣宗。"}
+  ]},
+  {"id": "zhangliang", "character": "zhangliang", "name": "張梁", "faction": "huang", "front": "jizhou", "location": "guangzong", "destiny": false, "start_prestige": 60, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhangliang", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "zhangliang_siege_scout", "kind": "scout", "target": "luzhi_camp", "beat": "luzhi_siege", "affinity": 6, "task": "摸到{place}，看看盧植的圍牆築到哪裡", "text": "{hero}，盧植的人日夜挖土，城頭上看不清他們挖到哪裡了。你替我摸到{place}，看看他的圍牆築到哪裡、哪一段最薄。"},
+    {"id": "zhangliang_dies_letter", "kind": "letter", "target": "baima_temple", "to": "華佗", "beat": "zhangjiao_dies", "affinity": 6, "task": "把一封信送到{place}，請華佗來廣宗看病", "text": "{hero}，大賢良師的病一天重過一天，城裡的醫者都沒有法子。聽說華佗在{place}，你把信送到，請他走一趟廣宗。"},
+    {"id": "zhangliang_guangzong_letter", "kind": "letter", "target": "baima_ford", "to": "卜己", "beat": "guangzong", "affinity": 6, "task": "把一封信送到{place}，請卜己回援廣宗", "text": "{hero}，官軍要來打廣宗了，城裡的兵不夠。這封信你帶到{place}交給卜己，叫他把人帶回來。"}
+  ]},
   {"id": "huangfusong", "character": "huangfusong", "name": "皇甫嵩", "faction": "guan", "front": "yingru", "location": "changshe", "destiny": false, "start_prestige": 70, "actions_per_day": 1, "push": 1, "successor": "zhujun", "squad": "figure_huangfusong", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active",
    "stances": [
     {"id": "chuqi", "name": "出奇", "hint": "勸他主動出擊、出奇制勝，趁風縱火", "action": {"push": 2}, "rumor": "皇甫嵩採納眾議，整軍出擊，潁川一帶戰事吃緊。"},
@@ -26,9 +48,17 @@
    "errands": [
     {"id": "huangfu_letter", "kind": "letter", "target": "luzhi_camp", "to": "盧植", "stance": "jianshou", "task": "把一封信送到{place}，交給盧植", "text": "{hero}見字如面：長社軍情緊急，有一封信要即刻送到{place}，面呈北中郎將盧子幹，煩{hero}辛苦一趟。"},
     {"id": "huangfu_scout", "kind": "scout", "target": "huangjin_camp", "stance": "chuqi", "task": "到{place}探一探波才的營", "text": "{hero}見字如面：波才的人馬依草結營，虛實難辨。煩{hero}潛到{place}附近，替我看清他們的營。"},
-    {"id": "huangfu_persuade", "kind": "persuade", "target": "runan_wilds", "stance": "anmin", "deadline_days": 3, "affinity": 8, "contribution": 6, "task": "到{place}勸一個黃巾的小頭目歸降", "text": "{hero}見字如面：{place}有一股黃巾，頭目原是鄉里的佃戶。煩{hero}去勸他歸降朝廷，我保他一條生路。", "persuade": {"who": "汝南荒野的黃巾小頭目", "foe": "louluo", "marks": {"runan_wilds:band_turned": 1}, "trend": {"front": -2}}}
+    {"id": "huangfu_persuade", "kind": "persuade", "target": "runan_wilds", "stance": "anmin", "deadline_days": 3, "affinity": 8, "contribution": 6, "task": "到{place}勸一個黃巾的小頭目歸降", "text": "{hero}見字如面：{place}有一股黃巾，頭目原是鄉里的佃戶。煩{hero}去勸他歸降朝廷，我保他一條生路。", "persuade": {"who": "汝南荒野的黃巾小頭目", "foe": "louluo", "marks": {"runan_wilds:band_turned": 1}, "trend": {"front": -2}}},
+    {"id": "huangfu_bocai_letter", "kind": "letter", "target": "yingchuan", "to": "潁川郡府", "beat": "bocai_routs_zhujun", "affinity": 6, "task": "把一封信送到{place}，請郡府閉城堅守", "text": "{hero}見字如面：波才的前鋒已到潁川，朱將軍孤軍在前。煩{hero}把信送到{place}，請郡府閉城堅守，別讓賊兵抄了後路。"},
+    {"id": "huangfu_fire_scout", "kind": "scout", "target": "yingchuan_wilds", "beat": "changshe_fire", "affinity": 6, "task": "到{place}看看黃巾營外的草有多深", "text": "{hero}見字如面：賊兵依草結營，這幾天風向要變。煩{hero}到{place}走一趟，看清營外的草有多深、營門朝哪一面。"},
+    {"id": "huangfu_guangzong_scout", "kind": "scout", "target": "guangzong", "beat": "guangzong", "affinity": 6, "task": "趁夜到{place}城下，看看黃巾怎麼守營", "text": "{hero}見字如面：張梁白天連連出城挑戰，夜裡卻不見動靜。煩{hero}趁夜到{place}城下，看看他們守營鬆不鬆。"}
   ]},
-  {"id": "zhujun", "character": "zhujun", "name": "朱儁", "faction": "guan", "front": "yingru", "location": "changshe", "destiny": false, "start_prestige": 60, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhujun", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active"},
+  {"id": "zhujun", "character": "zhujun", "name": "朱儁", "faction": "guan", "front": "yingru", "location": "changshe", "destiny": false, "start_prestige": 60, "actions_per_day": 0.5, "push": 1, "successor": null, "squad": "figure_zhujun", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active",
+   "errands": [
+    {"id": "zhujun_bocai_scout", "kind": "scout", "target": "huangjin_camp", "beat": "bocai_routs_zhujun", "affinity": 6, "task": "到{place}探一探波才的兵力", "text": "{hero}台鑒：波才的人馬來得太快，我軍還沒摸清他的底細。煩{hero}潛到{place}附近，數一數他的營有多少頂帳。"},
+    {"id": "zhujun_fire_letter", "kind": "letter", "target": "yingchuan", "to": "潁川郡府", "beat": "changshe_fire", "affinity": 6, "task": "把一封信送到{place}，請郡府送葦束和膏油來", "text": "{hero}台鑒：賊兵依草結營，風起之時便是破敵之日。煩{hero}把這封信送到{place}，請郡府趕緊把葦束、膏油送到長社。"},
+    {"id": "zhujun_wancheng_scout", "kind": "scout", "target": "nanyang_huangjin_camp", "beat": "wancheng", "affinity": 6, "task": "到{place}看看黃巾還剩多少人", "text": "{hero}台鑒：宛城的賊兵換了頭領，城外的營還紮著。煩{hero}走一趟{place}，看看他們還剩多少能戰的人。"}
+  ]},
   {"id": "luzhi", "character": "luzhi", "name": "盧植", "faction": "guan", "front": "jizhou", "location": "luzhi_camp", "destiny": false, "start_prestige": 70, "actions_per_day": 1, "push": 1, "successor": "dongzhuo", "squad": "figure_luzhi", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active",
    "stances": [
     {"id": "suzhan", "name": "速戰", "hint": "勸他趁黃巾未穩、速攻廣宗，別再拖延", "action": {"push": 2, "event_daily": "stance_luzhi_assault"}, "rumor": "盧植聽了眾人之勸，決意速攻廣宗。"},
@@ -38,13 +68,38 @@
    "errands": [
     {"id": "luzhi_letter", "kind": "letter", "target": "changshe", "to": "皇甫嵩", "stance": "chizhong", "task": "把一封軍書送到{place}，親手交給皇甫嵩", "text": "{hero}見字如面：廣宗城堅，賊勢未衰。煩{hero}替我把這封軍書送到{place}，親手交給皇甫中郎將。"},
     {"id": "luzhi_scout", "kind": "scout", "target": "guangzong", "stance": "suzhan", "task": "到{place}城外，探一探黃巾的營", "text": "{hero}見字如面：廣宗城中虛實不明，我軍不敢輕進。煩{hero}走一趟{place}，替我看看城外黃巾的營寨。"},
-    {"id": "luzhi_persuade", "kind": "persuade", "target": "xiaquyang", "stance": "xumin", "deadline_days": 3, "affinity": 8, "contribution": 6, "task": "到{place}勸一個黃巾的小頭目棄暗投明", "text": "{hero}見字如面：{place}有個黃巾的小頭目，本是種田的莊稼漢，被裹挾從賊。煩{hero}去勸他放下刀槍，免得多死人。", "persuade": {"who": "下曲陽的黃巾小頭目", "foe": "taiping_lishi", "marks": {"xiaquyang:band_turned": 1}, "trend": {"front": -2}}}
+    {"id": "luzhi_persuade", "kind": "persuade", "target": "xiaquyang", "stance": "xumin", "deadline_days": 3, "affinity": 8, "contribution": 6, "task": "到{place}勸一個黃巾的小頭目棄暗投明", "text": "{hero}見字如面：{place}有個黃巾的小頭目，本是種田的莊稼漢，被裹挾從賊。煩{hero}去勸他放下刀槍，免得多死人。", "persuade": {"who": "下曲陽的黃巾小頭目", "foe": "taiping_lishi", "marks": {"xiaquyang:band_turned": 1}, "trend": {"front": -2}}},
+    {"id": "luzhi_siege_letter", "kind": "letter", "target": "dajiangjun_fu", "to": "大將軍何進", "beat": "luzhi_siege", "affinity": 6, "task": "把一封信送到{place}，向大將軍催糧", "text": "{hero}見字如面：廣宗已在眼前，營中卻只剩十日的糧。煩{hero}把這封信送到{place}，請大將軍速撥糧草，圍城只差這一口氣。"},
+    {"id": "luzhi_jailed_letter", "kind": "letter", "target": "dajiangjun_fu", "to": "大將軍何進", "beat": "luzhi_jailed", "affinity": 6, "task": "把一封辯書送到{place}，交給大將軍何進", "text": "{hero}見字如面：監軍左豐向我討賄，我沒有給。他回京必定說我的壞話。煩{hero}把這封辯書送到{place}，親手交給大將軍。"}
   ]},
-  {"id": "sunjian", "character": "sunjian", "name": "孫堅", "faction": "guan", "front": "nanyang", "location": "wan_city", "destiny": true, "start_prestige": 60, "actions_per_day": 1, "push": 1, "successor": null, "squad": "figure_sunjian", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active"},
-  {"id": "hejin", "character": "hejin", "name": "何進", "faction": "guan", "front": null, "location": "dajiangjun_fu", "destiny": true, "start_prestige": 70, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_hejin", "active_from_week": 1, "start_status": "active", "challenge_off_front": true},
-  {"id": "dongzhuo", "character": "dongzhuo", "name": "董卓", "faction": "guan", "front": null, "location": "mengjin_ford", "destiny": true, "start_prestige": 60, "actions_per_day": 1, "push": 1, "successor": null, "squad": "figure_dongzhuo", "active_from_week": 1, "start_status": "active"},
-  {"id": "fuxie", "character": "fuxie", "name": "傅燮", "faction": "guan", "front": null, "challenge_off_front": true, "location": "changshe", "destiny": false, "start_prestige": 45, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_fuxie", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active"},
-  {"id": "qinjie", "character": "qinjie", "name": "秦頡", "faction": "guan", "front": null, "challenge_off_front": true, "location": "wan_city", "destiny": false, "start_prestige": 45, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_qinjie", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active"},
-  {"id": "buji", "character": "buji", "name": "卜己", "faction": "huang", "front": null, "challenge_off_front": true, "location": "baima_ford", "destiny": false, "start_prestige": 45, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_buji", "active_from_week": 1, "start_status": "active"},
-  {"id": "liupi", "character": "liupi", "name": "劉辟", "faction": "huang", "front": null, "challenge_off_front": true, "location": "runan_wilds", "destiny": false, "start_prestige": 40, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_liupi", "active_from_week": 1, "start_status": "active"}
+  {"id": "sunjian", "character": "sunjian", "name": "孫堅", "faction": "guan", "front": "nanyang", "location": "wan_city", "destiny": true, "start_prestige": 60, "actions_per_day": 1, "push": 1, "successor": null, "squad": "figure_sunjian", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active",
+   "errands": [
+    {"id": "sunjian_wancheng_scout", "kind": "scout", "target": "wan_city", "beat": "wancheng", "affinity": 6, "task": "到{place}城下，找出最好爬的那一段城牆", "text": "{hero}，宛城這一仗我要先登。你替我到{place}城下繞一圈，看看哪一段城牆最矮、哪裡守得最鬆。"}
+  ]},
+  {"id": "hejin", "character": "hejin", "name": "何進", "faction": "guan", "front": null, "location": "dajiangjun_fu", "destiny": true, "start_prestige": 70, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_hejin", "active_from_week": 1, "start_status": "active", "challenge_off_front": true,
+   "errands": [
+    {"id": "hejin_jailed_letter", "kind": "letter", "target": "luzhi_camp", "to": "盧植", "beat": "luzhi_jailed", "affinity": 6, "task": "把一封信送到{place}，提醒盧植提防監軍", "text": "{hero}：宮裡有人說盧子幹圍城不攻、坐等賊死。這封信你送到{place}，叫他把戰況寫詳細些，我好替他說話。"}
+  ]},
+  {"id": "dongzhuo", "character": "dongzhuo", "name": "董卓", "faction": "guan", "front": null, "location": "mengjin_ford", "destiny": true, "start_prestige": 60, "actions_per_day": 1, "push": 1, "successor": null, "squad": "figure_dongzhuo", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "dongzhuo_dies_scout", "kind": "scout", "target": "guangzong", "beat": "zhangjiao_dies", "affinity": 6, "task": "到{place}城下打聽張角的病", "text": "{hero}：聽說張角病了，城裡天天在祭天。你到{place}城下走走，打聽他還能撐幾天。"}
+  ]},
+  {"id": "fuxie", "character": "fuxie", "name": "傅燮", "faction": "guan", "front": null, "challenge_off_front": true, "location": "changshe", "destiny": false, "start_prestige": 45, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_fuxie", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active",
+   "errands": [
+    {"id": "fuxie_fire_letter", "kind": "letter", "target": "qiao_county", "to": "曹操", "beat": "changshe_fire", "affinity": 6, "task": "把一封信送到{place}，請騎都尉曹操趕來長社", "text": "{hero}台鑒：長社被圍，城中人心不穩。聽說騎都尉曹孟德正帶兵南下，煩{hero}把信送到{place}，請他星夜趕來。"}
+  ]},
+  {"id": "qinjie", "character": "qinjie", "name": "秦頡", "faction": "guan", "front": null, "challenge_off_front": true, "location": "wan_city", "destiny": false, "start_prestige": 45, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_qinjie", "active_from_week": 2, "active_from_day": 1.5, "active_from_day7": 0.5, "start_status": "active",
+   "errands": [
+    {"id": "qinjie_wan_letter", "kind": "letter", "target": "wan_city", "to": "南陽太守褚貢", "beat": "zhangmancheng_wan", "affinity": 6, "task": "把一封急信送到{place}，交給南陽太守褚貢", "text": "{hero}台鑒：張曼成聚眾南陽，眼看就要攻城。煩{hero}把這封急信送到{place}，請褚太守緊閉四門、守住城頭，援兵隨後就到。"},
+    {"id": "qinjie_wancheng_letter", "kind": "letter", "target": "xinye", "to": "新野的縣令", "beat": "wancheng", "affinity": 6, "task": "把一封信送到{place}，請縣令備船運糧", "text": "{hero}台鑒：圍宛城的兵一天要吃掉幾百石糧。煩{hero}把信送到{place}，請縣令備船，順淯水把糧運上來。"}
+  ]},
+  {"id": "buji", "character": "buji", "name": "卜己", "faction": "huang", "front": null, "challenge_off_front": true, "location": "baima_ford", "destiny": false, "start_prestige": 45, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_buji", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "buji_guangzong_scout", "kind": "scout", "target": "luzhi_camp", "beat": "guangzong", "affinity": 6, "task": "到{place}看看官軍的營有多少人", "text": "{hero}，官軍又往廣宗增兵了，營就紮在城外。你替我到{place}走一趟，數數他們的營帳。"}
+  ]},
+  {"id": "liupi", "character": "liupi", "name": "劉辟", "faction": "huang", "front": null, "challenge_off_front": true, "location": "runan_wilds", "destiny": false, "start_prestige": 40, "actions_per_day": 0, "push": 0, "successor": null, "squad": "figure_liupi", "active_from_week": 1, "start_status": "active",
+   "errands": [
+    {"id": "liupi_bocai_letter", "kind": "letter", "target": "huangjin_camp", "to": "波才", "beat": "bocai_routs_zhujun", "affinity": 6, "task": "把一封信送到{place}，告訴波才汝南的兵已經備好", "text": "{hero}，汝南的弟兄都備好了，就等波才渠帥一句話。這封信你帶到{place}，叫他放心去打，後路有我。"}
+  ]}
 ]
+

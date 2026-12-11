@@ -121,3 +121,7 @@
 .outing-line.route .k { color: var(--ink-2); }
 .outing-line small.grow { color: var(--gold); }
 .outing-line small.grow b { font: 600 11px/1.5 var(--serif); margin-right: 6px; }
+/* 這一處的事看完一輪、往外指的那個地方（探索空段第二輪）：地名＋「去那裡 ›」 */
+.outing-point { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 2px; padding: 6px 0 0; border-top: 1px dashed var(--line); font: 600 14px var(--serif); color: var(--ink); }
+.outing-point > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.outing-point .btn { flex: none; width: auto; min-height: 44px; padding: 0 18px; }

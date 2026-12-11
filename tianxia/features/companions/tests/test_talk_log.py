@@ -48,7 +48,7 @@ def test_the_endpoint_reads_this_seasons_log_with_affinity_gains(monkeypatch, tm
         name, season_number, affinities = "甲", 1, {"huangfusong": 10}
 
     class St:
-        player = P()
+        player, world = P(), None
 
     class G:
         state, content = St(), server.CONTENT

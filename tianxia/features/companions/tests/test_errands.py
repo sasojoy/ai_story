@@ -238,5 +238,5 @@ def test_bocai_errands_push_toward_the_yellow_turbans():
     c = real_game().content
     bocai = {d.id: d for d in c.figures[BOCAI].errands}
     assert bocai["bocai_persuade"].persuade.trend == {"front": 2}  # 往黃巾為正
-    assert all(len(c.figures[f].errands) == 3 and {d.kind for d in c.figures[f].errands} == {"letter", "scout", "persuade"}
+    assert all(len(errands.weekly(c.figures[f])) == 3 and {d.kind for d in errands.weekly(c.figures[f])} == {"letter", "scout", "persuade"}
                for f in (LUZHI, BOCAI, HUANGFU))
