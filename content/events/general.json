@@ -887,5 +887,214 @@
         }
       }
     ]
+  },
+  {
+    "id": "beggar_bridge",
+    "title": "天黑前的橋",
+    "image": "road",
+    "tags": [
+      "官道",
+      "野外"
+    ],
+    "condition": {
+      "flags_all": [
+        "helped_beggar"
+      ]
+    },
+    "once": true,
+    "text": "天快黑了，路在前頭接上一座木橋，對岸是一片黑壓壓的林子。你想起那個老乞丐的話：往北走，天黑前別過那座橋。林子裡好像有一點火光，一閃就沒了。",
+    "choices": [
+      {
+        "text": "照他說的，在橋這頭歇一夜",
+        "effect": {
+          "text": "你在橋頭的土地廟裡縮了一夜。半夜對岸傳來喊聲，一會兒就停了。天亮過橋時，橋板上有幾道拖過的血痕，林子邊扔著一副空貨擔。原來是一夥散兵在那裡等趕夜路的人。",
+          "stats": {
+            "good": 1
+          },
+          "flags_remove": [
+            "helped_beggar"
+          ]
+        }
+      },
+      {
+        "text": "不信邪，摸黑過橋",
+        "check": {
+          "stat": "agi",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你貼著橋欄摸過去，林子裡果然圍著一圈散兵，正就著火堆分搶來的東西，沒人回頭。你繞過林子走遠了，才想起那老乞丐的碗。",
+          "stamina": -5,
+          "flags_remove": [
+            "helped_beggar"
+          ]
+        },
+        "fail_effect": {
+          "text": "橋板吱的一聲，林子裡的火堆邊站起三四個人。你轉身就跑，被追了半里路，錢袋丟在了橋上。那老乞丐說的，原來就是這一夥。",
+          "stamina": -10,
+          "stats": {
+            "silver": -10
+          },
+          "flags_remove": [
+            "helped_beggar"
+          ]
+        }
+      },
+      {
+        "text": "回頭去找那老乞丐問個明白",
+        "effect": {
+          "text": "你趕回原處，破碗還擺在路邊，人不見了。碗底壓著那塊碎瓦，瓦下是你給的那幾個錢，一個也沒少。旁邊用樹枝劃了一個字：北。",
+          "stats": {
+            "silver": 5
+          },
+          "flags_remove": [
+            "helped_beggar"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "fisherman_night_boat",
+    "title": "十五夜的船",
+    "image": "river",
+    "tags": [
+      "湖畔",
+      "水路"
+    ],
+    "condition": {
+      "flags_all": [
+        "huangjin_intel"
+      ]
+    },
+    "once": true,
+    "text": "今夜是十五，月亮很亮。你想起補網的漁翁說過的話，蹲在河邊的蘆葦裡等。二更過後，上游果然漂下兩條不點燈的船，吃水很深。",
+    "choices": [
+      {
+        "text": "沿岸跟著船，看它們在哪裡卸貨",
+        "check": {
+          "stat": "agi",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你跟了三里，船在一處淺灣靠岸，一群纏黃巾的人摸黑把麻袋扛上坡，坡後是一座沒掛旗的小營。你記下了路，天亮前把這個地方告訴了最近的亭長，亭長連夜派人去報郡裡。",
+          "stats": {
+            "good": 2,
+            "fame": 1
+          },
+          "flags_remove": [
+            "huangjin_intel"
+          ]
+        },
+        "fail_effect": {
+          "text": "你踩斷了一根蘆葦，船上的人立刻壓低了身子，篙一撐，船轉進了一條岔流。你在岸邊追到天亮，只撿到一條掉下來的黃布帶。",
+          "stamina": -10,
+          "flags_remove": [
+            "huangjin_intel"
+          ]
+        }
+      },
+      {
+        "text": "趁船擦岸，跳上去割一袋下來",
+        "check": {
+          "stat": "str",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "你一刀割開最外頭那袋的繩子，扛著跳回岸上。船上的人罵了兩句，不敢靠岸來追。打開一看，袋裡是官倉的米，袋上的印都還在。",
+          "stats": {
+            "silver": 20,
+            "evil": 1
+          },
+          "flags_remove": [
+            "huangjin_intel"
+          ]
+        },
+        "fail_effect": {
+          "text": "你腳下一滑掉進河裡，船上的人一篙打過來，你嗆了幾口水才爬上岸。兩條船已經漂遠了。",
+          "stamina": -10,
+          "flags_remove": [
+            "huangjin_intel"
+          ]
+        }
+      },
+      {
+        "text": "看著船過去，不管這事",
+        "effect": {
+          "text": "兩條船從你面前慢慢漂過去，船上的人一聲不出。等月亮偏西，河面又只剩下水聲。下個十五，它們大概還會再來。",
+          "flags_remove": [
+            "huangjin_intel"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "wolf_token_owner",
+    "title": "狼頭鐵牌的主人",
+    "image": "tavern",
+    "locations": [
+      "yingshui",
+      "runan_academy",
+      "yingchuan",
+      "runan"
+    ],
+    "condition": {
+      "flags_all": [
+        "wolf_token"
+      ]
+    },
+    "once": true,
+    "text": "你在茶棚裡掏錢，那塊狼頭鐵牌跟著掉在桌上。鄰桌一個戴斗笠的漢子立刻按住了它，壓低聲音問：「這牌子，你從哪裡來的？」",
+    "choices": [
+      {
+        "text": "說是撿的，開價賣給他",
+        "effect": {
+          "text": "漢子沒還價，數了錢推過來，把鐵牌收進懷裡就走了。後來聽人說，那是黃巾一個營裡夜裡出入的憑據，丟了牌的人，回營是要掉腦袋的。",
+          "stats": {
+            "silver": 25,
+            "evil": 1
+          },
+          "flags_remove": [
+            "wolf_token"
+          ]
+        }
+      },
+      {
+        "text": "反問他是哪一營的人",
+        "check": {
+          "stat": "wis",
+          "grade": "easy"
+        },
+        "effect": {
+          "text": "漢子盯著你看了半晌，見你不像官府的人，才說這是潁川黃巾一個營的夜行牌，丟牌的是他兄弟，已經三天不敢回營了。他拿走鐵牌，臨走留下一句：「這份情，我們營記著。」",
+          "stats": {
+            "good": 1,
+            "fame": 1
+          },
+          "flags_remove": [
+            "wolf_token"
+          ]
+        },
+        "fail_effect": {
+          "text": "漢子不答，一把奪過鐵牌，起身就走。你追出茶棚，人已經混進了街上的人群裡。",
+          "flags_remove": [
+            "wolf_token"
+          ]
+        }
+      },
+      {
+        "text": "把鐵牌交給城裡的亭長",
+        "effect": {
+          "text": "亭長翻來覆去看了很久，說這是黃巾的東西，收進了木匣。第二天城門口多了兩個盤查的兵，專看人懷裡有沒有鐵牌。",
+          "stats": {
+            "good": 2
+          },
+          "flags_remove": [
+            "wolf_token"
+          ]
+        }
+      }
+    ]
   }
 ]

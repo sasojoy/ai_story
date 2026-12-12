@@ -77,3 +77,21 @@ def test_an_event_not_served_by_exploring_says_nothing():
     game.state.player.outing_event = ""
     with mock.patch.object(event_check, "roll_check", return_value=True):
         assert _follow(game.choose("choice:1")) == []
+
+
+@pytest.mark.parametrize("event_id,index,flag,follow", [
+    ("beggar", 0, "helped_beggar", "beggar_bridge"),
+    ("fisherman", 2, "huangjin_intel", "fisherman_night_boat"),
+    ("drunk_token", 2, "wolf_token", "wolf_token_owner"),
+])
+def test_old_hooks_now_have_an_aftermath(event_id, index, flag, follow):
+    """第三批：舊事件立了旗標卻沒有人讀的三處，各補一小段餘波；選完就跳後續，餘波走完旗標收掉。"""
+    game = _game("yingshui")
+    msgs = _settle(game, event_id, index)
+    title = game.content.events[follow].title
+    assert any(f"【{title}】" in m for m in _follow(msgs))
+    after = game.content.events[follow]
+    assert after.once and flag in after.condition.flags_all
+    for choice in after.choices:
+        for eff in (choice.effect, choice.fail_effect if choice.check else None):
+            assert eff is None or flag in eff.flags_remove
