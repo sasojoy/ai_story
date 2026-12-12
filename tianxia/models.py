@@ -3759,6 +3759,9 @@ class JianfaRules(JianfaNumbers):
     # 探索空段第二輪（Joy 2026-12-09「試試看吧 開始做 第一個採用 不要每趟都有的」；探索包 errands.py）：連兩下空段第三下一定有正事、
     # 嘍囉見你就退、一處事件看完一輪歇到隔天並往外指。預設關（config.json 那一層）；week7、season21 打開
     explore_errands: bool = False
+    # 探索碰上的事選完之後的「後續」那一行與小卡（Joy 2026-12-12「劇情有後續的話…跳顯小視窗，簡短描述情況跟後續要幹嘛」；探索包 followup.py）。
+    # 預設關（config.json 那一層）；week7、season21 打開
+    explore_followup: bool = False
     sortie_duel: bool = True  # 4.3 出陣改約戰（批 3b）
     free_text_outcomes: bool = True  # 第五章 隨口應對分岔（批 4）
     marks_visible: bool = True  # 第五章 痕跡看得見（批 4）
