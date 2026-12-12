@@ -3762,6 +3762,12 @@ class JianfaRules(JianfaNumbers):
     # 探索碰上的事選完之後的「後續」那一行與小卡（Joy 2026-12-12「劇情有後續的話…跳顯小視窗，簡短描述情況跟後續要幹嘛」；探索包 followup.py）。
     # 預設關（config.json 那一層）；week7、season21 打開
     explore_followup: bool = False
+    # 雜兵的對白（Joy 2026-12-12「遇到的時候、被打倒的時候增加一些隨機或是跟玩家人物有關係的對話或是一些網路梗」，樣句選「三成梗」；
+    # 探索包 banter.py）：只加字，不動數值。預設關（config.json 那一層）；week7、season21 打開。
+    # banter_chance 一場遭遇多一句對白的機率、banter_meme 說話的那一句是網路梗的機率【預設】
+    explore_banter: bool = False
+    banter_chance: float = Field(default=0.35, ge=0, le=1)
+    banter_meme: float = Field(default=0.3, ge=0, le=1)
     sortie_duel: bool = True  # 4.3 出陣改約戰（批 3b）
     free_text_outcomes: bool = True  # 第五章 隨口應對分岔（批 4）
     marks_visible: bool = True  # 第五章 痕跡看得見（批 4）
