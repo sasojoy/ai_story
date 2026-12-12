@@ -790,7 +790,7 @@ def test_checked_prep_events_roll_the_table_stat(fs_content, world, monkeypatch,
     first = event.choices[0]
     assert (first.check.stat, first.check.difficulty, event.condition.night) == (stat, dc, night)
     assert first.effect.clue_items == {item: 1} and not first.fail_effect.clue_items
-    assert "這次沒成，可以再來" in first.fail_effect.text and first.fail_effect.stats == {}
+    assert "再來" in first.fail_effect.text and first.fail_effect.stats == {}  # 失敗那一句要說得出「改天可以再來」（12/12 起不再是同一句樣板）
     side, loc = event.condition.factions[0], event.locations[0]
     t = cal(c, 2, 0, 0, 30) if night else cal(c, 2, 0, 12)
     won = fs_game(c, world, "成", side, loc, rng=FixedRandom(0.0), time=t)
@@ -800,7 +800,7 @@ def test_checked_prep_events_roll_the_table_stat(fs_content, world, monkeypatch,
     lost = fs_game(c, world, "敗", side, loc, rng=FixedRandom(0.99), time=t)
     meet(c, lost, event_id, monkeypatch)
     msgs = lost.choose("choice:0")
-    assert lost.state.player.clue_items == {} and "這次沒成，可以再來" in "".join(msgs)
+    assert lost.state.player.clue_items == {} and first.fail_effect.text in "".join(msgs)
     if night:
         assert event not in candidates(c, fs_game(c, world, "白", side, loc, time=cal(c, 2, 0, 12)))  # 貨帳只在夜裡出現
 

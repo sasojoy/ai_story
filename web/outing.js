@@ -172,6 +172,7 @@
     if (trip.end) { OW.away = false; outingOpen(); return; }
     if (!trip.can_go) { outingFoot(); return; }
     // 「果」那一行先停一下讓人看清楚得失（Joy 10/31「很快就跳掉」），再接著走
+    if (outingFollowHeld() && OW.hold) return; // 有後續：停著等人按「接著走」（outingHurry 把 hold 清成 0）
     if (OW.hold > Date.now()) { if (!OW.holdT) OW.holdT = setTimeout(() => { OW.holdT = null; outingSync(); }, OW.hold - Date.now()); return; }
     OW.hold = 0;
     OW.result = null;
@@ -190,7 +191,7 @@
   // 正在走就快轉到下一站（同「略過」）；「果」那一行停著的時候不等了，直接出發。不點的人照舊慢慢演
   function outingHurry() {
     if (OW.cur || OW.tasks.length) { OW.turbo = true; return; }
-    if (OW.hold > Date.now()) {
+    if (OW.hold > Date.now() || (OW.hold && outingFollowHeld())) { // 有後續的那一則停著不走、過了時候也要點得動
       OW.hold = 0;
       if (OW.holdT) { clearTimeout(OW.holdT); OW.holdT = null; }
       outingSync();
@@ -211,7 +212,10 @@
     const tmp = document.createElement("div");
     tmp.innerHTML = S.main.now || "";
     const seen = new Set([...document.querySelectorAll("#outing-pop .outing-line")].map((x) => x.textContent));
-    const lines = [...tmp.querySelectorAll(".tx-line")].map((x) => x.textContent.trim()).filter((t) => t && ![...seen].some((x) => x.includes(t)));
+    // 後續那幾行（探索包 followup.py「後續：…」）不併進果的那一句：另外畫在果那一塊底下（outingNowHtml），停著等人按（explore.js followParts）
+    const follow = typeof followParts === "function" ? followParts(S.main.now) : { lines: [] };
+    const isFollow = (t) => typeof FOLLOW_MARK === "string" && t.startsWith(FOLLOW_MARK);
+    const lines = [...tmp.querySelectorAll(".tx-line")].map((x) => x.textContent.trim()).filter((t) => t && !isFollow(t) && ![...seen].some((x) => x.includes(t)));
     // 不切字：以前超過 80 字就截掉後半、補兩個刪節號，長一點的結果（頓悟答完的收尾、奇事的後續）斷在半句上（Joy 2026-12-02「都斷在很莫名奇妙的地方」）
     const text = (lines.length ? lines.join(" ") : tmp.textContent).replace(/\s+/g, " ").trim();
     const box = document.getElementById("outing-pop");
@@ -220,17 +224,23 @@
     if (!box || !(text || (beat && beat.after))) return;
     const log = box.querySelector(".outing-log");
     log.appendChild(outingAfterRow(text, beat ? beat.after : ""));
+    follow.lines.forEach((t) => log.appendChild(outingAfterRow(`${FOLLOW_HEAD}：${t}`, "")));
     log.scrollTop = log.scrollHeight;
-    OW.result = { text, after: beat ? beat.after : "" }; // 選項那一塊先換成這一則（outingNowHtml），接著走時收起
+    if (follow.lines.length) { try { localStorage.setItem(FOLLOW_SEEN, followSeenKey(follow)); } catch (e) { /* 記不住：收起之後江湖頁可能再跳一次 */ } }
+    OW.result = { text, after: beat ? beat.after : "", follow: follow.lines }; // 選項那一塊先換成這一則（outingNowHtml），接著走時收起
   }
 
   // 選完了、停著讓人看的那幾秒：原本的選項一下子換成「果」這一則（大字、得失），底下一顆「接著走」從左到右填滿＝停多久，
   // 填滿就自己走、點了馬上走（Joy 2026-11-03「果出現在屏幕下面滿不明顯」「選項閃的跟等待系統回應一模一樣，以為是卡住」）
+  // 有後續（探索包 followup.py）：果那一則底下多一塊「後續」，鈕不填滿、不自己走，等人按了才接著走（Joy 2026-12-12「玩家懶惰不會看完全文」）
   function outingNowHtml(r, ms) {
+    const follow = r.follow && r.follow.length;
     return `<div class="outing-now" role="status"><p class="outing-now-head"><span class="k">${OUTING_AFTER}</span></p>
       <p class="outing-now-text">${esc(r.text)}</p>${r.after ? outingLedgerHtml(r.after) : ""}
-      <button class="btn outing-now-go" data-act="outing-tap"><i class="outing-now-bar" style="animation-duration:${Math.max(0, ms)}ms"></i><span>${OUTING_GO_ON}</span></button></div>`;
+      ${follow ? `<div class="outing-follow"><b class="follow-k">${FOLLOW_HEAD}</b>${r.follow.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : ""}
+      <button class="btn outing-now-go" data-act="outing-tap">${follow ? "" : `<i class="outing-now-bar" style="animation-duration:${Math.max(0, ms)}ms"></i>`}<span>${OUTING_GO_ON}</span></button></div>`;
   }
+  function outingFollowHeld() { return !!(OW.result && OW.result.follow && OW.result.follow.length); }
 
   // 「果」那一行：選完那件事的結果（一句）＋得失（伺服器記在那一段的 after，數字由引擎給）
   function outingAfterRow(text, after) {
