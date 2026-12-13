@@ -1127,3 +1127,24 @@ def test_the_stats_script_counts_per_sheet_reasons_cost_and_screen_agreement(mon
     text = studio_stats.report(rows)
     assert "共 3 次畫" in text and "$5.00" in text and "look:hero_bare_dodge: 3｜1｜0｜1｜1｜3.0" in text
     assert "兵器/物品 1" in text and "誤擋，改先擋會多畫）：1" in text and "省 $4.00" in text
+
+
+def test_the_local_painter_gives_the_card_back_after_painting():
+    from tianxia.features.looks.studio_local import LocalPainter
+
+    class Session:
+        def __init__(self, fail=False):
+            self.fail, self.posts = fail, []
+
+        def post(self, url, json=None, timeout=None, **kw):
+            import requests
+
+            if self.fail:
+                raise requests.ConnectionError("down")
+            self.posts.append((url, json))
+            return type("R", (), {"status_code": 200})()
+
+    s = Session()
+    assert LocalPainter(url="http://x:8188", session=s).release()
+    assert s.posts == [("http://x:8188/free", {"unload_models": True, "free_memory": True})]
+    assert not LocalPainter(url="http://x:8188", session=Session(fail=True)).release()

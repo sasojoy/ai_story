@@ -93,11 +93,13 @@ def main(argv: list[str]) -> int:
                     waiting = False
                 try:
                     before = _painted(store)
-                    for line in studio.tick(content, store, root, actions.WEB_IMG, painter, critic,
-                                            lambda job, raw: studio.cut_for(job, _matted(painter, job, raw), cutting),
-                                            tries=tries, fresh=fresh,
-                                            now=datetime.datetime.now().isoformat(timespec="seconds")):
+                    lines = studio.tick(content, store, root, actions.WEB_IMG, painter, critic,
+                                        lambda job, raw: studio.cut_for(job, _matted(painter, job, raw), cutting),
+                                        tries=tries, fresh=fresh, now=datetime.datetime.now().isoformat(timespec="seconds"))
+                    for line in lines:
                         print(line, flush=True)
+                    if lines and callable(getattr(painter, "release", None)):
+                        painter.release()  # 本機 klein 畫完就讓出顯卡給遊戲的模型（studio_local.LocalPainter.release）
                     spent += max(0, _painted(store) - before)
                 except Exception as exc:  # 一輪出錯只記一筆就繼續（同 run_bots）
                     print(f"畫坊這一輪出錯：{type(exc).__name__}：{exc}", flush=True)

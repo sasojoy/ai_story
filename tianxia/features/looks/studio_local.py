@@ -155,6 +155,18 @@ class LocalPainter:
         except (requests.RequestException, OSError, KeyError, ValueError, TimeoutError, json.JSONDecodeError):
             return raw
 
+    def release(self) -> bool:
+        """畫完一輪把 klein 從顯卡上卸掉（ComfyUI 的 /free），讓遊戲的模型（gemma4:12b）載得回來。
+
+        為什麼（2026-12-13 盤點）：正式站的畫坊照 Joy 11/05 的決定帶 --anytime，省電模式關著也照畫；ComfyUI 畫完預設把
+        klein（9～10 GiB）留在 12 GiB 的卡上，遊戲的模型就擠不回去，要等 ComfyUI 被別的東西逼著放才會讓。
+        有單的時候下一張會重新載（幾秒），沒單的時候顯卡整張還給遊戲。叫不到就算了（回 False），不影響畫。"""
+        try:
+            r = self.session.post(f"{self.url}/free", json={"unload_models": True, "free_memory": True}, timeout=self.timeout)
+            return r.status_code < 400
+        except requests.RequestException:
+            return False
+
     def _wait(self, pid: str) -> dict:
         """等這一張畫完，回 history 裡那一筆的 outputs。"""
         end = time.monotonic() + self.wait
