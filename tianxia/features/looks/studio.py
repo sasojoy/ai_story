@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -70,6 +71,9 @@ class Verdict:
     ok: bool
     problems: list[str] = field(default_factory=list)  # 中文，寫給管理者看
     fix: str = ""  # 英文，丟回去給生圖的
+    by: str = ""  # 誰判的（"screen" 本機初篩、空字串＝審圖的那一家）；寫進畫坊紀錄，統計用
+    usage: dict = field(default_factory=dict)  # 審圖花的 token（雲端那一家填；統計花費用）
+    screen: dict = field(default_factory=dict)  # 只記不擋的本機初篩怎麼說（studio_screen；拿來跟雲端的看法對照）
 
 
 class Painter(Protocol):
@@ -105,6 +109,7 @@ class Result:
     raw: bytes = b""  # 生圖給的原圖（定裝照收原圖：拿它當之後十張的參考）
     painted: int = 0  # 這一張叫了生圖幾次（算錢）
     problems: list[str] = field(default_factory=list)
+    tries: list[dict] = field(default_factory=list)  # 每一次畫的結果（第幾次、卡在哪一關、理由、審圖花的 token），寫進畫坊紀錄
 
 
 # ── 提示詞與清單 ─────────────────────────────
@@ -318,6 +323,7 @@ def work(job: Job, painter: Painter, critic: Critic, cut: Callable[[Job, bytes],
         paint_refs = []
     raw = b""
     problems: list[str] = []
+    log: list[dict] = []
     for n in range(1, max(1, tries) + 1):
         try:
             if n == 1 or fresh:
@@ -327,20 +333,25 @@ def work(job: Job, painter: Painter, critic: Critic, cut: Callable[[Job, bytes],
                                     [raw, *paint_refs], job.aspect, job.size)
         except PaintBlocked as exc:
             problems = [f"生圖的拒畫（{exc}）"]
-            return Result(ok=False, painted=n, problems=problems)
+            log.append({"n": n, "stage": "blocked", "ok": False, "problems": problems})
+            return Result(ok=False, painted=n, problems=problems, tries=log)
         try:
             image = cut(job, raw)
         except CutProblem as exc:  # 我們自己驗出來的：帶著指定好的改法重畫，不花審圖的錢
-            verdict = Verdict(False, exc.problems, exc.fix)
+            verdict, stage = Verdict(False, exc.problems, exc.fix), "mech"
         except (CutError, ValueError) as exc:
-            verdict = Verdict(False, [f"切不出來：{exc}"], "Draw the subject(s) clearly on a pure white background, "
-                                                              "well separated, nothing touching the edges.")
+            verdict, stage = Verdict(False, [f"切不出來：{exc}"], "Draw the subject(s) clearly on a pure white background, "
+                                                                     "well separated, nothing touching the edges."), "cut"
         else:
             verdict = critic.review(job.checklist, image if job.slot != PORTRAIT else raw, refs)
-            if verdict.ok:
-                return Result(ok=True, image=image, raw=raw, painted=n)
+            stage = verdict.by or "review"
+        log.append({"n": n, "stage": stage, "ok": verdict.ok, "problems": list(verdict.problems),
+                    **({"usage": verdict.usage} if verdict.usage else {}),
+                    **({"screen": verdict.screen} if verdict.screen else {})})
+        if verdict.ok:
+            return Result(ok=True, image=image, raw=raw, painted=n, tries=log)
         problems = verdict.problems or ["審圖沒過"]
-    return Result(ok=False, raw=raw, painted=max(1, tries), problems=problems)
+    return Result(ok=False, raw=raw, painted=max(1, tries), problems=problems, tries=log)
 
 
 # ── 收 ───────────────────────────────────────
@@ -464,10 +475,26 @@ def described(job: Job, critic: Critic, wallet: Wallet) -> tuple[Job, dict | Non
     return replace(job, prompt=prompt), fresh
 
 
+LOG_NAME = "studio_log.jsonl"  # 畫坊紀錄：圖的資料夾（looks/）底下，一次畫一行；scripts/studio_stats.py 讀它
+
+
+def write_log(root: Path, job: Job, result: Result, now: str = "") -> None:
+    """把這一張每一次畫的結果記下來（Joy 2026-12-13 盤點：一套形象平均畫 88 次才過，卻說不出是哪幾張、為什麼）。
+    只記訂單編號、張名與理由，不記玩家名號與玩家寫的那一句。寫不進去不影響畫坊（紀錄只是統計用）。"""
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        with (root / LOG_NAME).open("a", encoding="utf-8") as f:
+            for t in result.tries:
+                f.write(json.dumps({"at": now, "pid": job.pid, "kind": job.kind, "slot": job.slot, **t}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def tick(content: Content, store, root: Path, web_img: Path, painter: Painter, critic: Critic,
-         cut: Callable[[Job, bytes], bytes], *, budget: int = 1, tries: int = MAX_TRIES, fresh: bool = False) -> list[str]:
+         cut: Callable[[Job, bytes], bytes], *, budget: int = 1, tries: int = MAX_TRIES, fresh: bool = False,
+         now: str = "") -> list[str]:
     """畫坊巡一輪：做最多 budget 張（每張最多叫 tries 次生圖）。畫在鎖外（慢），收在行動鎖裡（同伺服器的一個動作）。
-    store 是 open_world() 那個（有 db、action_lock）。回幾句給主控台。"""
+    store 是 open_world() 那個（有 db、action_lock）。回幾句給主控台。now 是畫坊程式給的時間字串（只進紀錄；這支不讀時鐘）。"""
     wallet = Wallet(store.db)
     lines: list[str] = []
     for job in jobs(content, wallet, root, web_img)[:max(0, budget)]:
@@ -477,6 +504,7 @@ def tick(content: Content, store, root: Path, web_img: Path, painter: Painter, c
         except PaintBusy as exc:
             lines.append(f"#{job.pid} {job.label} 生圖的那邊忙，下一輪再來（{exc}）")
             continue
+        write_log(root, job, result, now)
         with store.action_lock():
             b = wallet.purchase(job.pid) if design else None
             if b is not None:

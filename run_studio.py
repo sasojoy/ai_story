@@ -13,6 +13,10 @@
 - TIANXIA_STUDIO_DAILY：一天最多叫幾次生圖（預設 80；到了就停到隔天，免得出錯時一直燒錢）。
 - TIANXIA_STUDIO_SECONDS：幾秒巡一輪（預設 30）。
 - --once：巡一輪就結束（試的時候用）。
+- 畫坊紀錄（2026-12-13）：每畫一次寫一行到圖的資料夾底下的 studio_log.jsonl（第幾次、卡在機械驗／本機初篩／審圖哪一關、理由、
+  審圖花的 token）；`scripts/studio_stats.py` 印哪幾張最常重畫、被退的理由、審圖估了多少錢。
+- TIANXIA_STUDIO_SCREEN：本機初篩的 Ollama 看圖模型（例 gemma3:4b）；沒設就沒有初篩。TIANXIA_STUDIO_SCREEN_MODE＝shadow（預設，
+  只記不擋：每張照舊送審，拿來量本機跟雲端對不對得上）或 gate（本機說不過就不送審，不花那一次錢）。見 studio_screen.py。
 
 伺服器那邊要設 TIANXIA_LOOK_GEN=api（管理者頁寫「畫坊自動畫」；不設也照樣會畫，只是頁面上寫等上傳）。
 主控台只印訂單編號與哪一張，不印玩家名號、不印金鑰。
@@ -28,7 +32,7 @@ from pathlib import Path
 import console
 from tianxia import database, power_save
 from tianxia.content import serving_profile, load_content, profile_line
-from tianxia.features.looks import actions, cutting, studio
+from tianxia.features.looks import actions, cutting, studio, studio_screen
 from tianxia.features.looks.studio_api import ClaudeCritic, GeminiPainter
 from tianxia.sqlite_world import open_world
 
@@ -62,7 +66,7 @@ def main(argv: list[str]) -> int:
     store = open_world()
     root = actions.images_beside(store.db.path)
     painter, local = _painter(argv)
-    critic = ClaudeCritic()
+    critic = studio_screen.from_env(ClaudeCritic())  # 有設 TIANXIA_STUDIO_SCREEN 才多一層本機初篩
     tries = int(getattr(painter, "tries", studio.MAX_TRIES))
     fresh = bool(getattr(painter, "fresh_retries", False))  # 本機 klein：沒過就重新畫，不照意見改上一張（studio_local）
     daily = 0 if local else _int_env("TIANXIA_STUDIO_DAILY", 80)  # 本機生圖不要錢，不設每日上限
@@ -91,7 +95,8 @@ def main(argv: list[str]) -> int:
                     before = _painted(store)
                     for line in studio.tick(content, store, root, actions.WEB_IMG, painter, critic,
                                             lambda job, raw: studio.cut_for(job, _matted(painter, job, raw), cutting),
-                                            tries=tries, fresh=fresh):
+                                            tries=tries, fresh=fresh,
+                                            now=datetime.datetime.now().isoformat(timespec="seconds")):
                         print(line, flush=True)
                     spent += max(0, _painted(store) - before)
                 except Exception as exc:  # 一輪出錯只記一筆就繼續（同 run_bots）
