@@ -24,6 +24,7 @@ class ExploreFeature(Feature):
     web = ("outing.js", "explore.js", "explore.css")  # 走一趟的畫面 outing.js（本來就是獨立的檔）；找素材的分支輪 explore.js 與樣子 explore.css（全部拆包第 67 批從 main.js、style.css 切出來）
     content = (  # content.py 照它到這一包的 content/ 載；檔名照舊（批次表第二節）
         "outing_lines.json",  # 出門一趟回來那一段的句子
+        "banter.json",  # 雜兵的對白（Joy 2026-12-12；包自己讀 banter.FILE，Content 不加欄位）
         # 探索補寫的事件池（全部拆包第 63 批）
         "events/explore_jizhou.json", "events/explore_luoyang.json", "events/explore_nanyang.json",
         "events/explore_runan.json", "events/explore_yingchuan.json", "events/explore_youzhou.json",
@@ -62,6 +63,9 @@ class ExploreFeature(Feature):
 
         checks.check_explore_one(content, need)
         checks.check_outing_lines(content, need)
+        from . import banter  # noqa: PLC0415
+
+        banter.check(need)
 
     _verbs: tuple[Verb, ...] | None = None
 
@@ -110,9 +114,10 @@ class ExploreFeature(Feature):
         """event_done 的 explore 那一格：不問 enabled（判斷在 explore_actions.event_exp 裡：只認這一趟端出來的那一則、表是空的就不給）。
         建一次就留著，在叫的那一下才照模組屬性找（monkeypatch 照樣有效）。"""
         if self._bus is None:
-            from . import explore_actions  # noqa: PLC0415
+            from . import explore_actions, followup  # noqa: PLC0415
 
-            self._bus = (BusHook("event_done", "explore", lambda ctx, event_id, success: explore_actions.event_exp(ctx, event_id, success)),)
+            # 後續那一行（followup.hint）排在給經驗之前：給經驗會清掉這一趟端出來的那一則（outing_event）
+            self._bus = (BusHook("event_done", "explore", lambda ctx, event_id, success: followup.hint(ctx, event_id, success) + explore_actions.event_exp(ctx, event_id, success)),)
         return self._bus
 
     # howto（全部拆包第 59 批「引導二」）

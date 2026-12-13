@@ -41,7 +41,7 @@ from tianxia.events import event_candidates, pick_event  # 共用規則層（事
 from tianxia.models import DuelBoss, Event, Location, Squad
 from tianxia.rules import check_condition, day_turn, jianfa
 
-from . import errands, explore_rules, howto, outing_rules
+from . import banter, errands, explore_rules, howto, outing_rules
 
 
 @dataclass(frozen=True)
@@ -307,7 +307,16 @@ def explore_one(ctx) -> list[str]:
             ctx._beat["foe"] = outing_rules.foe_look(plan.foe)  # 畫面照它挑對手的圖（黃巾、官兵、家丁、盜匪、猛獸）
             if won and ctx._outing_upset:  # 開打前勝算凶險以下還打贏：以弱勝強，這一趟收的時候記一則行狀
                 ctx._beat["feat"], ctx._beat["feat_kind"] = plan.foe.name, outing_rules.FEAT_UPSET
-            story.append(text or explore_rules.line(lines, "encounter", key, say, place=loc.name, foe=plan.foe.name))
+            told = text or explore_rules.line(lines, "encounter", key, say, place=loc.name, foe=plan.foe.name)
+            # 雜兵的對白（banter.py，開關 explore_banter）：碰上時的一句換掉旁白，或打完接一句撂話；見你就退的接一句
+            if banter.on(ctx) and plan.how != "spar":
+                talk = roll("台詞")
+                if fled is not None:
+                    story += [told] + [x for x in [banter.flee(ctx, loc, plan.foe, talk)] if x]
+                else:
+                    story += banter.fight(ctx, loc, plan.foe, key, told, talk) or [told]
+            else:
+                story.append(told)
             out += msgs
             got_any = won
     elif beat == explore_rules.EVENT:  # 要選的：事件（野類偏旅人那一類）；擲中了一條線就是那條線的第一段
@@ -342,6 +351,8 @@ def explore_one(ctx) -> list[str]:
         text, msgs, _key, won = errands.flee(ctx, loc, plan, outing_fight, say)
         if text:
             story.append(text)
+            if banter.on(ctx) and (talk := banter.flee(ctx, loc, plan.foe, roll("台詞"))):
+                story.append(talk)
         out += msgs
         got_any = got_any or won
     if errand:

@@ -206,6 +206,7 @@
     if (!S.adminPage && typeof ascendCard === "function") setTimeout(ascendCard, 0);
     if (!S.adminPage && typeof storyCard === "function") setTimeout(storyCard, 0); // 特殊事件的跳顯框：同上
     if (!S.adminPage && typeof outingSync === "function") setTimeout(outingSync, 0); // 走一趟停在要選的事上、選完了：接著走（outing.js）
+    if (!S.adminPage && typeof followCard === "function") setTimeout(followCard, 0); // 探索碰上的事有後續：結果底下跳一張小卡（explore.js）
     if (main.event_free_text == null) S.answering = false; // 事件過去了，輸入框跟著收起
     if (!(main.options || []).some((o) => o.id === sayingId())) S.saying = false; // 交談結束了（或那一顆沒了），輸入框跟著收起
     if (S.persuading && !(main.options || []).some((o) => o.id === S.persuading)) S.persuading = false; // 走開了、那一件辦完了：勸降的輸入框收起

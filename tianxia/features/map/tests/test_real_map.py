@@ -270,6 +270,8 @@ APPROVED_TAG_MATCHED_EVENTS = {  # 新地點靠 tags 撞上沒寫 locations 的�
     # 地點會變樣（content/events/places.json，世界活起來第二批）：看此刻的樣子（戰火、淪陷、饑荒、重建），哪一處變了樣都說得通
     "ps_war_wounded", "ps_war_looters", "ps_fallen_curfew", "ps_fallen_hidden_school", "ps_famine_granary", "ps_famine_roots",
     "ps_rebuild_beam", "ps_rebuild_market",
+    # 路邊乞丐的餘波（content/events/general.json，2026-12-12 探索收尾第三批）：跟著 beggar 走，乞丐碰得到的地方才接得上那句「別過那座橋」
+    "beggar_bridge",
 }
 
 

@@ -125,3 +125,18 @@
 .outing-point { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 2px; padding: 6px 0 0; border-top: 1px dashed var(--line); font: 600 14px var(--serif); color: var(--ink); }
 .outing-point > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 .outing-point .btn { flex: none; width: auto; min-height: 44px; padding: 0 18px; }
+
+/* 後續（探索包 followup.py；Joy 2026-12-12）：探索碰上的事有後續，結果底下跳一張小卡；走一趟畫在果那一塊裡（.outing-follow） */
+.follow-wrap { position: fixed; inset: 0; z-index: 58; display: flex; align-items: flex-end; justify-content: center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(20, 16, 12, .35); }
+.follow-card { background: var(--card); color: var(--ink); border: 1px solid var(--gold); border-radius: 12px; max-width: 26rem; width: 100%;
+  padding: 14px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); animation: asc-in .3s ease-out; }
+.follow-head { margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; font-family: var(--serif); }
+.follow-head span { color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.follow-k { flex: none; font: 700 14px/1.4 var(--serif); color: var(--accent-ink); background: var(--accent); border-radius: 4px; padding: 1px 8px; }
+.follow-text { margin: 0 0 6px; font: 600 16px/1.7 var(--serif); }
+.follow-card .btn { width: 100%; min-height: 44px; margin-top: 6px; }
+.outing-follow { display: grid; gap: 4px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.outing-follow .follow-k { justify-self: start; }
+.outing-follow p { margin: 0; font: 600 15px/1.65 var(--serif); }
+@media (prefers-reduced-motion: reduce) { .follow-card { animation: none; } }

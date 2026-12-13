@@ -63,9 +63,10 @@
           renderPage();
           if (S.gatherOpen) revealMoveCard();
           break;
+        case "follow-ok": followDone(); break; // 後續那張小卡：知道了
     } // exploreClick
   } // exploreClick
-  registerClicks(exploreClick, ["gather-wheel"]);
+  registerClicks(exploreClick, ["gather-wheel", "follow-ok"]);
   async function exploreForm(form, data) {
       if (form.id === "gather-say-form") {
         if (!data.text.trim()) return;
@@ -73,3 +74,50 @@
       } // exploreForm
   } // exploreForm
   registerForms(exploreForm, ["gather-say-form"]);
+
+  // ── 後續（Joy 2026-12-12「劇情有後續的話 有時候玩家懶惰不會看完全文…跳顯小視窗，簡短描述情況跟後續要幹嘛」；開關 jianfa.explore_followup）──
+  // 伺服器在探索碰上的事選完時多寫一行「後續：…」（探索包 followup.py 的 MARK，同一個字）：這裡把它從「剛剛」那一則裡挑出來，
+  // 結果底下跳一張小卡（哪一件事、接下來去哪做什麼），按「知道了」收。走一趟停著看「果」的時候不跳：那一行直接畫在果那一塊裡（outing.js）。
+  // 同一則只跳一次（記在這個瀏覽器 tianxia.followSeen：那一則的時刻＋那幾行）；江湖紀錄裡它就是一行字，回頭還看得到
+  const FOLLOW_MARK = "後續：";
+  const FOLLOW_HEAD = "後續";
+  const FOLLOW_OK = "知道了";
+  const FOLLOW_SEEN = "tianxia.followSeen";
+  function followParts(html) { // 「剛剛」那一則（伺服器畫好的 HTML）：標題、後續那幾行（去掉開頭的「後續：」）、那一則的時刻
+    const none = { lines: [], title: "", when: "" };
+    if (!html || typeof document === "undefined" || typeof document.createElement !== "function") return none;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    if (typeof tmp.querySelectorAll !== "function" || typeof tmp.querySelector !== "function") return none; // 測試的假頁面沒有這兩支：當作沒有後續
+    const lines = [...tmp.querySelectorAll(".tx-line")].map((x) => x.textContent.trim()).filter((t) => t.startsWith(FOLLOW_MARK)).map((t) => t.slice(FOLLOW_MARK.length));
+    const title = tmp.querySelector(".tx-title");
+    const when = tmp.querySelector(".tx-when");
+    return { lines, title: title ? title.textContent.trim() : "", when: when ? when.textContent.trim() : "" };
+  }
+  function followSeenKey(f) { return `${f.when}|${f.title}|${f.lines.join("|")}`; }
+  function followCard() {
+    if (!S.main || S.adminPage) return;
+    const outing = document.getElementById("outing-pop");
+    if (outing && !outing.hidden) return; // 走一趟：畫在果那一塊裡
+    const f = followParts(S.main.now);
+    if (!f.lines.length) return;
+    const key = followSeenKey(f);
+    let seen = "";
+    try { seen = localStorage.getItem(FOLLOW_SEEN) || ""; } catch (e) { /* 讀不到照樣跳 */ }
+    if (seen === key || document.getElementById("follow-pop")) return;
+    const box = document.createElement("div");
+    box.id = "follow-pop";
+    box.className = "follow-wrap";
+    box.dataset.key = key;
+    box.innerHTML = `<div class="follow-card" role="dialog" aria-label="${FOLLOW_HEAD}">
+      <p class="follow-head"><b class="follow-k">${FOLLOW_HEAD}</b>${f.title ? `<span>${esc(f.title)}</span>` : ""}</p>
+      ${f.lines.map((t) => `<p class="follow-text">${esc(t)}</p>`).join("")}
+      <button class="btn primary" data-act="follow-ok">${FOLLOW_OK}</button></div>`;
+    document.body.appendChild(box);
+  }
+  function followDone() {
+    const box = document.getElementById("follow-pop");
+    if (!box) return;
+    try { localStorage.setItem(FOLLOW_SEEN, box.dataset.key || ""); } catch (e) { /* 記不住就下次再跳一次 */ }
+    box.remove();
+  }

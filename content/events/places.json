@@ -42,7 +42,7 @@
         "text": "悄悄跟在後面，看他們把東西藏在哪",
         "check": {"stat": "agi", "grade": "easy"},
         "effect": {"text": "他們把布匹藏進城隍廟後的枯井。你回頭告訴了掌櫃，第二天他帶著街坊把東西起了回來。", "stats": {"good": 1, "xinde": 6}},
-        "fail_effect": {"text": "轉過兩條巷子，人影就不見了。", "stats": {"xinde": 2}}
+        "fail_effect": {"text": "你跟著轉過兩條巷子，人影就不見了。回到鋪子門口，主人還跪在那裡，手裡捏著一截燒焦的布頭。", "stats": {"xinde": 2}}
       },
       {
         "text": "這種時候，誰也顧不了誰",
@@ -111,7 +111,7 @@
         "text": "去問掌櫃，倉裡到底還有多少米",
         "check": {"stat": "wis", "grade": "easy"},
         "effect": {"text": "掌櫃被你問得支支吾吾，終於承認後倉還壓著幾十石，是城裡大戶寄放的。你把這事記下了。", "stats": {"xinde": 8}},
-        "fail_effect": {"text": "掌櫃說一粒都沒有了，把你請了出去。", "stats": {"xinde": 2}}
+        "fail_effect": {"text": "掌櫃說倉裡一粒都沒有了，把你請了出去。你出門時，後頭有兩個夥計扛著麻袋從側門進了倉。", "stats": {"xinde": 2}}
       },
       {
         "text": "把自己的乾糧分給排在最後的人",
@@ -131,13 +131,13 @@
         "text": "教他們認哪些野菜能吃",
         "check": {"stat": "wis", "grade": "normal", "by": "self"},
         "effect": {"text": "你在河溝邊找到一大片馬齒莧，又指給他們看哪幾種蘑菇碰不得。天黑前，田埂上升起了好幾縷炊煙。", "stats": {"good": 2, "xinde": 6}},
-        "fail_effect": {"text": "你認得的那幾樣，早就被人挖光了。", "stats": {"xinde": 2}}
+        "fail_effect": {"text": "你認得的那幾樣，早就被人挖光了。田埂上的人看了你一眼，又低頭去刨土。", "stats": {"xinde": 2}}
       },
       {
         "text": "拉開搶田鼠的人",
         "check": {"stat": "str", "grade": "easy"},
         "effect": {"text": "你把那窩田鼠還給了少年。他看了看你，又看了看那幾個大人，最後還是分了一半出去。", "stats": {"good": 1, "xinde": 4}, "stamina": -5},
-        "fail_effect": {"text": "混亂中田鼠全跑了，誰也沒吃上。", "stamina": -5}
+        "fail_effect": {"text": "你一伸手，搶的人散了，田鼠也全跑了，誰都沒吃上。那少年坐在地上，看著空了的鼠洞，半天沒動。", "stamina": -5}
       }
     ]
   },
@@ -158,7 +158,7 @@
         "text": "看出繩結打錯了，出聲提醒",
         "check": {"stat": "wis", "grade": "normal", "by": "self"},
         "effect": {"text": "他們把梁放下來，照你說的重新打了結，第二次一口氣抬了上去。工頭拍著你的肩膀說你是行家。", "stats": {"xinde": 8}},
-        "fail_effect": {"text": "工頭看了一眼，說繩結沒錯，叫你別在這裡礙事。", "stats": {"xinde": 2}}
+        "fail_effect": {"text": "工頭看了一眼，說繩結沒錯，叫你別在這裡礙事。梁到底是抬上去了，只是落下來時偏了半寸，工頭蹲在底下看了很久。", "stats": {"xinde": 2}}
       }
     ]
   },
@@ -178,7 +178,7 @@
         "text": "替攤販們搭個遮雨的棚子",
         "check": {"stat": "str", "grade": "easy"},
         "effect": {"text": "棚子搭好時正好下起雨，攤販們擠在棚下，有人塞給你一個熱餅。", "stats": {"good": 1, "xinde": 4}, "stamina": -6},
-        "fail_effect": {"text": "竹竿不夠長，棚子搭了一半就塌了。", "stamina": -6}
+        "fail_effect": {"text": "竹竿不夠長，棚子搭了一半就塌了。賣陶碗的老頭把碗一隻隻收進筐裡，說明天他帶長竹竿來。", "stamina": -6}
       },
       {
         "text": "隨便逛逛",
