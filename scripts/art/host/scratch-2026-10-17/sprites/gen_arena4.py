@@ -1,0 +1,22 @@
+import gen_arena3 as g
+from concurrent.futures import ThreadPoolExecutor
+from gen_arena3 import J, run, KEEP, NEW, F, CHAR, BASE
+
+NOFX = " No motion lines, no swooshes, no impact bursts, no effects of any kind."
+J["hero_bare_kneel"] = (g.REDRAW + "Facing fully right in strict side view in all four frames, never toward the viewer. 1 standing, wobbling, 2 one knee bending, 3 down on one knee, the right arm straight down in front of the body with the right fist pressed on the ground at foot level, taking his weight, head down, 4 same kneeling pose with the fist still on the ground, breathing hard, hat tilted forward. The fist on the ground is clearly visible in frames 3 and 4. Layout: 4 frames in one row." + KEEP + NOFX, [F + "hero_kneel.png"], "21:9")
+J["hero_bare_fall"] = (BASE + "\n\nThe first attached sheet shows this exact child: copy his face, hat, vest, scarf, colours, size and line style. The second attached sheet shows the falling sequence to follow, frame by frame: copy its poses and layout, but draw this child and no weapon. Knocked down, always falling BACKWARD to the left, never moving forward: 1 flinching back from a big hit, 2 knocked back with arms up, 3 stumbling backward, leaning far back, 4 falling backward, 5 lying on the back on the ground, the hat fallen beside the head, 6 lying still, eyes shut (knocked out, not dead, no blood). In frames 1 to 4 the hat stays on his head, tied by its chin cord; his hair stays under it. The frames 5 and 6 bodies lie on the same ground level as the feet of frames 1 to 4. Layout: 6 frames in a 3×2 grid. Image aspect ratio 3:2." + KEEP + NOFX, [CHAR, F + "foe_hit_fall.png"], "3:2")
+J["hero_bare_dodge"] = (BASE + "\n\n" + NEW + "Dodging an attack that comes from the right, moving AWAY to the left: 1 stance with both fists in front, 2 weight shifts onto the back foot, torso and head lean backward to the left, both fists pulled in close to the chest, 3 deepest point of the dodge: knees bent low, the torso leaning far back to the left with the head well behind the hips, fists guarding the chest, scarf whipping forward around him, 4 coming back up into the stance of frame 1. The arms are never extended forward in frames 2 and 3. Layout: 4 frames in one row. Image aspect ratio 4:1." + KEEP + NOFX, [CHAR], "21:9")
+J["hero_atk_pole"] = (BASE + "\n\n" + NEW + "Two-handed spear or staff attack with an invisible pole, facing right. In EVERY frame both hands are closed fists, one directly in line behind the other about one fist apart, both on the same straight line as if gripping one long pole; both arms are always in front of or beside the body, never one arm behind the back and never an open hand. 1 low stance, both fists at the right hip level pointing forward, 2 fists pulled back to the right hip, 3 lunging forward with a straight thrust, both arms extended forward, the rear fist just behind the front fist, front knee bent, 4 recovering, fists at the waist, 5 torso twisted, both fists together swept far out to the front at waist height, 6 returning to the stance of frame 1. Layout: 6 frames in a 3×2 grid. Image aspect ratio 3:2." + KEEP + NOFX, [CHAR], "3:2")
+J["weapon_crossbow"] = (g.WBASE.replace("Image aspect ratio 4:1.", "Image aspect ratio 3:1.") + "\n\nA plain Han dynasty crossbow in side view: a straight, simple wooden tiller like a plank, the same thickness along its length, with no rifle-shaped shoulder butt, the rear end on the LEFT; a small box-shaped bronze trigger lock set into the tiller with a short bronze lever hanging below it; a short curved bow fixed across the front end on the RIGHT, its two arms reaching up and down; the string drawn back to the lock; one short bolt lying along the top. No stirrup, no foot loop, no iron hook at the front, no firearm parts, no flintlock, no hammer. Match the painting style of the attached sword; draw only this weapon.", [g.SWORD], "21:9")
+
+keys = ["hero_bare_kneel", "hero_bare_fall", "hero_bare_dodge", "hero_atk_pole", "weapon_crossbow"]
+jobs = [(k, s) for k in keys for s in ("_c", "_d")]
+with ThreadPoolExecutor(6) as ex:
+    for k, r in ex.map(run, jobs):
+        print(k, r, flush=True)
+
+from PIL import Image
+for k in keys:
+    a = [Image.open(f"raw4/{k}_{s}.png").convert("RGB") for s in "cd"]
+    w = 1200; a = [i.resize((w, w * i.height // i.width)) for i in a]
+    o = Image.new("RGB", (w, a[0].height + a[1].height + 20), (200, 60, 40)); o.paste(a[0], (0, 0)); o.paste(a[1], (0, a[0].height + 20)); o.save(f"raw4/_cmp2_{k}.jpg", quality=82)
