@@ -1112,6 +1112,7 @@ def test_the_ollama_screen_reads_the_three_answers():
 
 
 def test_the_stats_script_counts_per_sheet_reasons_cost_and_screen_agreement(monkeypatch):
+    pytest.importorskip("scipy")  # studio_stats 經 studio_bench 讀切圖，要 scipy（畫坊程式才裝）
     from pathlib import Path
 
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[4] / "scripts"))
