@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tianxia.database import default_path  # noqa: E402
+import model_log  # noqa: E402  模型紀錄的旁檔（盤點第 1 項）
 
 TAIWAN = dt.timezone(dt.timedelta(hours=8))  # Config.pill_day_utc_offset_hours 的預設
 NEW_DAYS = 7  # 「新角色」是幾天內註冊的
@@ -117,6 +118,7 @@ class Numbers:
     tickets_open: int | None = None
     backup: dict | None = None
     backup_problem: str = ""
+    model: dict | None = None  # 模型紀錄（model_log.summarize）；旁檔不在是 None
 
 
 def collect(db: Path, today: dt.date, *, status: Path | None, now: dt.datetime) -> Numbers:
@@ -191,6 +193,7 @@ def collect(db: Path, today: dt.date, *, status: Path | None, now: dt.datetime) 
                 n.tickets_open = s.execute("SELECT COUNT(*) FROM tickets WHERE status != 'closed'").fetchone()[0]
         finally:
             s.close()
+    n.model = model_log.summarize(model_log.path_beside(Path(db)), lo, hi)
     n.backup, n.backup_problem = backup_state(status, now)
     return n
 
@@ -250,6 +253,8 @@ def render(n: Numbers, today: dt.date) -> tuple[str, str]:
         f"商城：{n.buyers} 人買、花 {n.spent} 元寶",
         "客服：還沒有單" if n.tickets_new is None else f"客服：新單 {n.tickets_new}、沒結 {n.tickets_open}",
     ]
+    model_short, model_detail = model_log.lines(n.model)
+    rest.append(model_short)
     short = "\n".join([head, *key, "——", *rest])
     stages = "、".join(f"{s} {n.stages[s]}" for s in STAGES if n.stages[s]) or "沒有"
     full = "\n".join([
@@ -257,6 +262,7 @@ def render(n: Numbers, today: dt.date) -> tuple[str, str]:
         f"新角色停在哪一步（近 {NEW_DAYS} 天註冊）：{stages}",
         f"其中 {GONE_DAYS} 天以上沒回來 {n.gone} 人，最後一天按的：{top(n.gone_last, 8)}",
         f"昨天按鈕前 10：{top(n.presses, 10)}",
+        *(["模型各功能（昨天）："] + model_detail if model_detail else []),
         f"（只算真人；第 {n.season} 季；不列名號）",
     ])
     return short, full

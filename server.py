@@ -66,6 +66,7 @@ from starlette.concurrency import run_in_threadpool
 import console
 import server_push
 from llm_queue import Busy, LlmQueue, QueueTimeout
+import model_log
 from tianxia.features.battle import instance as battle_instance
 from tianxia import flavor, battlelog, calendar
 from tianxia.features.companions import companion_agent
@@ -978,13 +979,22 @@ def model_call(
         ahead = {"first": True} if first and game.content.config.llm_queue_core_first else {}  # 關著一個參數都不多
         return queue.run(p.name.casefold(), job, fallback=fallback, bot=p.bot is not None, wait=wait, **ahead)
     except QueueTimeout:  # 排超過等候的時間還沒輪到（PM 2026-10-06）：跟重複的那一件一樣是拒絕，只是換一句話——不是上一件還在
+        _queue_note("queue_timeout")
         if busy is None:
             return fallback
         raise GameError(BUSY_QUEUE_TIMEOUT) from None
     except Busy:
+        _queue_note("busy")
         if busy is None:
             return fallback
         raise GameError(busy) from None
+
+
+def _queue_note(kind: str) -> None:
+    """佇列擋下來的那一件也記進模型紀錄（model_log.py；盤點第 1 項）：沒設紀錄（測試）就什麼都不做。"""
+    see = ollama_client.OBSERVER
+    if see is not None:
+        see({"who": "queue", "kind": kind})
 
 
 def within_budget(client, left: float):
@@ -2371,6 +2381,11 @@ def main(argv: list[str] | None = None) -> None:
     start_push(CONTENT.config)  # 開關關著什麼都不做：HUB 是 None、/api/events 是 404
     print(web_push_line(CONTENT.config), flush=True)
     print(narration_line(CONTENT.config), flush=True)
+    try:  # 每次叫模型記一列（model_log.py）；旁檔開不起來只少了紀錄，伺服器照開
+        ollama_client.OBSERVER = model_log.observer(model_log.ModelLog(model_log.path_beside(default_path())))
+        print(f"模型紀錄：{model_log.path_beside(default_path()).resolve()}", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"模型紀錄開不起來（{e}），這次不記", flush=True)
     start_narration(CONTENT.config)  # 減法季的開關關著只建小檔、不開執行緒
     features_core.start_threads(sys.modules[__name__])  # 各包的背景執行緒（殼開、測試停）。戰記：小檔一定建，執行緒照樣開（叫不動模型就寫模板版）。手機通知：開關關著、沒裝 cryptography 什麼都不做（WEB_PUSH 是 None）
     if args.lan:
