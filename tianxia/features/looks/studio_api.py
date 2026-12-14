@@ -207,4 +207,18 @@ class ClaudeCritic:
         except json.JSONDecodeError:
             return Verdict(False, ["審圖的回答看不懂"], "")
         ok = bool(got.get("pass"))
-        return Verdict(ok, [] if ok else [str(p) for p in got.get("problems") or []][:6], "" if ok else str(got.get("fix", ""))[:600])
+        return Verdict(ok, [] if ok else [str(p) for p in got.get("problems") or []][:6], "" if ok else str(got.get("fix", ""))[:600],
+                       usage=_usage(response, self.model))
+
+
+def _usage(response, model: str) -> dict:
+    """這一次審圖花的 token（畫坊紀錄記下來，scripts/studio_stats.py 換算成錢）。讀不到就回空的。"""
+    u = getattr(response, "usage", None)
+    if u is None:
+        return {}
+    out = {"model": model}
+    for key in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+        v = getattr(u, key, None)
+        if isinstance(v, int):
+            out[key] = v
+    return out

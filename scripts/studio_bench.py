@@ -8,6 +8,8 @@
 
 - --order：訂單編號，那一套的資料夾與玩家寫的那一句照它讀（資料庫唯讀；PowerShell 5.1 傳中文參數會變亂碼）。
 - --review 才叫審圖（要 ANTHROPIC_API_KEY，一次約 $0.01；機械驗沒過的不送）。
+- --screen <Ollama 看圖模型>：機械驗過了的那一張也問本機初篩（studio_screen.OllamaScreen），跟審圖的結果並排記；
+  量本機初篩誤擋多少（2026-12-13 加；配 --review 才比得出來）。
 - --fix：第一次沒過就照畫坊的做法（FIX_PROMPT、上一張當第一張參考圖）再畫一次。
 - --variant：prod（預設，照畫坊現在的做法：有姿勢剪影的張用剪影）；color（一律用斗笠小子的彩色原圖，2026-11-03 以前的做法）。
 每一次寫一行 JSON 到 <out>/bench.jsonl，原圖與切好的那一條也存在 <out>/。最後印每一張的通過率與失敗理由分類；
@@ -80,6 +82,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--fix", action="store_true", help="第一次沒過就照意見再畫一次（同畫坊）")
     ap.add_argument("--steps", type=int, default=None)
     ap.add_argument("--variant", default="prod", choices=["prod", "color"])
+    ap.add_argument("--screen", default="", help="本機初篩的 Ollama 看圖模型（例 gemma3:4b）")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
@@ -102,22 +105,27 @@ def main(argv: list[str]) -> int:
         from tianxia.features.looks.studio_api import ClaudeCritic  # noqa: PLC0415
 
         critic = ClaudeCritic()
+    screen = None
+    if args.screen:
+        from tianxia.features.looks.studio_screen import OllamaScreen  # noqa: PLC0415
+
+        screen = OllamaScreen(args.screen)
     for sheet in args.sheets.split(","):
         job = job_for(sheet, args.prompt, portrait, args.variant)
         refs = [p.read_bytes() for p in job.refs if p.is_file()]
         paint_refs = [job.pose.read_bytes(), *refs[1:]] if job.pose is not None else refs  # 同 studio.work
         for i in range(args.n):
-            row = attempt(painter, critic, job, refs, job.prompt, paint_refs, out, args.variant, i, 1)
+            row = attempt(painter, critic, job, refs, job.prompt, paint_refs, out, args.variant, i, 1, screen)
             if args.fix and not (row["mech_ok"] and row["review_ok"] is not False):
                 prev = (out / row["file"]).read_bytes()
                 fix = row["fix"] or row.get("mech_fix") or "redraw it following the instructions"
                 attempt(painter, critic, job, refs, studio.FIX_PROMPT.format(fix=fix, prompt=job.prompt), [prev, *paint_refs],
-                        out, args.variant + "+fix", i, 2)
+                        out, args.variant + "+fix", i, 2, screen)
     summary(out / "bench.jsonl")
     return 0
 
 
-def attempt(painter, critic, job, refs, prompt, images, out, variant, i, n) -> dict:
+def attempt(painter, critic, job, refs, prompt, images, out, variant, i, n, screen=None) -> dict:
     """畫一次、切、驗（機械驗沒過就不送審圖），寫一行 jsonl。"""
     sheet = job.slot
     t = time.monotonic()
@@ -136,6 +144,11 @@ def attempt(painter, critic, job, refs, prompt, images, out, variant, i, n) -> d
     else:
         row["mech_ok"] = True
         (out / f"{tag}.webp").write_bytes(image)
+        if screen is not None and len(refs) >= 2:
+            t = time.monotonic()
+            sv = screen.check(orders.SHEETS[sheet], image, refs[1])
+            row.update(screen_ok=None if sv is None else sv.ok, screen=[] if sv is None else sv.problems,
+                       screen_secs=round(time.monotonic() - t, 1))
         if critic is not None:
             v = critic.review(job.checklist, image, refs)
             row.update(review_ok=v.ok, review=v.problems, fix=v.fix)
@@ -167,6 +180,10 @@ def summary(path: Path) -> None:
             print("   機械：" + "、".join(f"{k} {v}" for k, v in mc.most_common()))
         if rc:
             print("   審圖：" + "、".join(f"{k} {v}" for k, v in rc.most_common()))
+        both = collections.Counter((r["screen_ok"], r["review_ok"]) for r in reviewed if r.get("screen_ok") is not None)
+        if both:
+            print(f"   本機初篩對照審圖：兩邊都退 {both[(False, False)]}、誤擋（本機退審圖過）{both[(False, True)]}、"
+                  f"漏掉（本機過審圖退）{both[(True, False)]}、兩邊都過 {both[(True, True)]}")
 
 
 if __name__ == "__main__":

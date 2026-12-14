@@ -11,8 +11,9 @@ import copy
 import json
 import logging
 import re
+import sys
 import threading
-from typing import TYPE_CHECKING, Any, Type, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Type, TypeVar
 
 import requests
 from pydantic import BaseModel, ValidationError
@@ -245,6 +246,71 @@ def screen_kana(result: Any, echoed: frozenset[str], essential: set[str]) -> Any
     return result.model_copy(update=update)
 
 
+# 每一次叫模型的紀錄（Joy 2026-12-13「除了真人以外的問題先處理」：盤點第 1 項，線上看不到模型寫成、逾時、失敗各幾次）。
+# 殼（server.py）啟動時設成一個收紀錄的函式；沒設（測試、假人、腳本）就什麼都不做。引擎不讀時鐘：這裡只交出 Ollama 自己量的
+# 秒數（回應裡的 total_duration），什麼時候叫的由殼補。收紀錄的函式丟例外一律吞掉，紀錄壞了不能讓模型呼叫跟著壞。
+OBSERVER: Callable[[dict[str, Any]], None] | None = None
+
+
+def _caller() -> str:
+    """叫模型的是哪一支：往外找第一個不在這個檔裡的函式，寫成「模組.函式」（tianxia.features. 與 tianxia. 拿掉）。"""
+    frame = sys._getframe(1)
+    while frame is not None and frame.f_globals.get("__name__") == __name__:
+        frame = frame.f_back
+    if frame is None:
+        return "?"
+    module = str(frame.f_globals.get("__name__", "?"))
+    for prefix in ("tianxia.features.", "tianxia."):
+        if module.startswith(prefix):
+            module = module[len(prefix):]
+            break
+    return f"{module}.{frame.f_code.co_name}"
+
+
+def _fail_kind(error: BaseException) -> str:
+    if isinstance(error, requests.Timeout):
+        return "timeout"
+    if isinstance(error, requests.ConnectionError):
+        return "down"
+    if isinstance(error, ModelSpokeKana):
+        return "kana"
+    if isinstance(error, (json.JSONDecodeError, ValidationError, ValueError)):
+        return "bad"
+    return "error"
+
+
+class _Trip:
+    """一次 chat_text／chat_structured（含重問那一趟）的帳：送了幾趟、Ollama 自己量的毫秒數加總。"""
+
+    def __init__(self, client: Any) -> None:
+        self.client = client
+        self.who = _caller()
+        self.posts = 0
+        self.model_ms = 0
+
+    def post(self, url: str, payload: dict[str, Any]) -> Any:
+        self.posts += 1
+        res = requests.post(url, json=payload, timeout=self.client.timeout)
+        try:
+            self.model_ms += int(res.json().get("total_duration", 0) or 0) // 1_000_000
+        except Exception:  # noqa: BLE001  假的回應、不是 JSON：不算秒數就好
+            pass
+        return res
+
+    def done(self, kind: str) -> None:
+        observer = OBSERVER
+        if observer is None:
+            return
+        try:
+            observer({
+                "who": self.who, "kind": kind, "posts": self.posts, "model_ms": self.model_ms,
+                "limit_s": float(getattr(self.client, "timeout", 0) or 0),
+                "inlock": not getattr(self.client, "retry", True), "model": str(getattr(self.client, "model", "")),
+            })
+        except Exception:  # noqa: BLE001  紀錄壞了不能讓模型呼叫跟著壞
+            logger.debug("模型紀錄寫不進去", exc_info=True)
+
+
 class ModelGaveUp(RuntimeError):
     """這一次拿鎖期間已經有一次模型呼叫逾時或失敗了：之後的呼叫不送出去，各處照例走退路的固定文字。"""
 
@@ -437,17 +503,40 @@ class OllamaClient:
     def chat_text(self, messages: list[dict[str, str]], temperature: float = 0.8, num_predict: int = 120) -> str:
         """非結構化的自由文字生成（flavor.py 用），不走 JSON schema、不重試——這類呼叫是
         錦上添花的裝飾句，失敗直接讓呼叫端省略即可，不值得重試拖慢行動流程。"""
-        payload = self._build_payload(messages, temperature, num_predict=num_predict)
-        res = requests.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
-        res.raise_for_status()
-        content = res.json().get("message", {}).get("content", "")
-        reject_kana(content, echoed_kana(messages))  # 夾了模型自己寫的日文假名：當成失敗（FB-104），呼叫端照例不插那一句
+        trip = _Trip(self)
+        try:
+            payload = self._build_payload(messages, temperature, num_predict=num_predict)
+            res = trip.post(f"{self.base_url}/api/chat", payload)
+            res.raise_for_status()
+            content = res.json().get("message", {}).get("content", "")
+            reject_kana(content, echoed_kana(messages))  # 夾了模型自己寫的日文假名：當成失敗（FB-104），呼叫端照例不插那一句
+        except BaseException as e:
+            trip.done(_fail_kind(e))
+            raise
+        trip.done("ok")
         return content
 
     def chat_structured(
         self, messages: list[dict[str, str]], response_model: Type[T], temperature: float = 0.8,
         schema_fields: list[str] | None = None, required_fields: list[str] | None = None,
         num_predict: int = 1024, require_in_schema: bool = False, schema_required: list[str] | None = None,
+    ) -> T:
+        trip = _Trip(self)
+        try:
+            result = self._chat_structured(
+                trip, messages, response_model, temperature, schema_fields, required_fields, num_predict,
+                require_in_schema, schema_required,
+            )
+        except BaseException as e:
+            trip.done(_fail_kind(e))
+            raise
+        trip.done("ok" if trip.posts <= 1 else "retry_ok")
+        return result
+
+    def _chat_structured(
+        self, trip: _Trip, messages: list[dict[str, str]], response_model: Type[T], temperature: float,
+        schema_fields: list[str] | None, required_fields: list[str] | None, num_predict: int, require_in_schema: bool,
+        schema_required: list[str] | None,
     ) -> T:
         schema = response_model.model_json_schema()
         if schema_fields:
@@ -465,7 +554,7 @@ class OllamaClient:
         echoed = echoed_kana(messages)
 
         try:
-            res = requests.post(url, json=payload, timeout=self.timeout)
+            res = trip.post(url, payload)
             if res.status_code == 404:
                 raise self._model_missing()
             res.raise_for_status()
@@ -488,7 +577,7 @@ class OllamaClient:
             )
             retry_messages = list(messages) + [{"role": "user", "content": reminder}]
             retry_payload = self._build_payload(retry_messages, temperature, num_predict=num_predict, json_schema=schema)
-            res = requests.post(url, json=retry_payload, timeout=self.timeout)
+            res = trip.post(url, retry_payload)
             if res.status_code == 404:
                 raise self._model_missing()
             res.raise_for_status()

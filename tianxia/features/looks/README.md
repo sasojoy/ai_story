@@ -17,6 +17,7 @@
 | `scenes.py` | 一句話自創絕招：一句話 → 導演稿（動作表、夾參數、時間照表排）、要畫的法相巨物、給生圖工具的提示詞 |
 | `studio.py` | 畫坊的流程（2026-11-01）：抓等圖的單（絕招的法相巨物、自建形象的定裝照與擂台十張、走一趟六張；做好的形象缺走一趟那六張也補畫）、畫、切、審、不過照意見改最多三張、收或停手、管理者「再畫一次」 |
 | `studio_local.py` | 本機生圖（2026-11-02）：這台的 ComfyUI 跑 FLUX.2 klein 4B。不要錢，所以重畫上限 10（雲端是 3）；只有 `run_studio.py --local`／`TIANXIA_STUDIO_BACKEND=local` 用 |
+| `studio_screen.py` | 畫坊的本機初篩（2026-12-13）：送 Claude 審之前先問這台的 Ollama 看圖模型三個是非題（同一個人、手上拿東西、有字），只篩自建形象的動作圖；`TIANXIA_STUDIO_SCREEN` 沒設就沒有。預設只記不擋（shadow），量過誤擋夠少才改 gate。每畫一次的紀錄在圖的資料夾 `studio_log.jsonl`（`studio.write_log`），`scripts/studio_stats.py` 統計 |
 | `studio_api.py` | 畫坊真的去叫的：Nano Banana（Gemini 生圖，`GEMINI_API_KEY`）、Claude 審圖（`ANTHROPIC_API_KEY`）；只有 `run_studio.py` 用 |
 | `cutting.py` | 去背、切格（畫坊與 `scripts/cut_look.py` 共用；Pillow、numpy、scipy，伺服器不 import）。3×2 的圖切在兩排之間的空白（`row_cuts`）；切完自己先驗（`sheet_problems`：空格、貼邊、地面線、一格不只一塊、只剩一小塊、動得太少） |
 | `pose/` | 畫坊畫圖用的姿勢剪影（2026-11-03）：閃避、被擊倒兩張的第一張參考圖換成斗笠小子塗灰的剪影（`studio.POSE`），彩色原圖會被當成要畫的人。`scripts/make_pose_refs.py` 產；量測用 `scripts/studio_bench.py` |

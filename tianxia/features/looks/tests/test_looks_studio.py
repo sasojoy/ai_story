@@ -995,3 +995,157 @@ def test_the_outing_six_are_empty_handed_too(on):
     for sheet in (*orders.ARENA, *orders.OUTING):  # 十六張的清單一個「劍」字都不該有
         check = studio.CHECK_SHEET.format(frames=orders.SHEETS[sheet], action=orders.ACTIONS[sheet], gear=studio.GEAR_NONE)
         assert "sword" not in check and studio.GEAR_NONE in check, sheet
+
+
+# ── 畫坊紀錄與本機初篩（Joy 2026-12-13 盤點：一套形象平均畫 88 次，說不出哪幾張在燒；審圖每次都付錢）──
+
+
+def test_every_draw_is_logged_with_where_it_stopped(on):
+    game = _game(on)
+    pid = _move_order(on, game)
+    critic = Critic([studio.Verdict(False, ["有字"], "Remove the text.", usage={"model": "claude-opus-5-5", "input_tokens": 1000}),
+                     studio.Verdict(True)])
+    _tick(game, Painter(), critic, now="2026-12-13T14:00:00")
+    log = actions.image_root(game) / studio.LOG_NAME
+    rows = [__import__("json").loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+    assert [(r["pid"], r["slot"], r["n"], r["stage"], r["ok"]) for r in rows] == [(pid, "art1", 1, "review", False),
+                                                                                  (pid, "art1", 2, "review", True)]
+    assert rows[0]["problems"] == ["有字"] and rows[0]["usage"]["input_tokens"] == 1000 and rows[0]["at"] == "2026-12-13T14:00:00"
+    assert "usage" not in rows[1]
+
+
+def test_a_cut_we_catch_ourselves_is_logged_as_mech_and_never_reviewed():
+    job = studio.Job(kind="move", pid=1, folder="m1", slot="art1", label="大佛", prompt="p", checklist="c", aspect="1:1",
+                     size="1K", refs=())
+
+    def bad_cut(job, raw):
+        raise studio.CutProblem(["第 1 格幾乎是空的"], "draw it")
+
+    critic = Critic()
+    got = studio.work(job, Painter(), critic, bad_cut, tries=2)
+    assert [t["stage"] for t in got.tries] == ["mech", "mech"] and critic.seen == []
+
+
+class _Screen:
+    def __init__(self, ok):
+        self.ok, self.calls = ok, 0
+        self.model = "fake-vision"
+
+    def check(self, frames, image, design):
+        self.calls += 1
+        return None if self.ok is None else studio.Verdict(self.ok, [] if self.ok else ["本機初篩：有一格手上拿著東西"], "empty hands",
+                                                           by="screen")
+
+
+SHEET_LIST = studio.CHECK_SHEET.format(frames=4, action="x", gear=studio.GEAR_NONE)
+
+
+def test_the_screen_in_gate_mode_sends_back_without_paying_for_a_review():
+    from tianxia.features.looks import studio_screen
+
+    cloud = Critic()
+    critic = studio_screen.ScreenedCritic(cloud, _Screen(False), studio_screen.GATE)
+    v = critic.review(SHEET_LIST, b"img", [b"hat-boy", b"design"])
+    assert not v.ok and v.by == "screen" and cloud.seen == []
+
+
+def test_the_screen_in_shadow_mode_only_records_and_the_cloud_decides():
+    from tianxia.features.looks import studio_screen
+
+    cloud = Critic()
+    critic = studio_screen.ScreenedCritic(cloud, _Screen(False))  # 預設只記不擋
+    v = critic.review(SHEET_LIST, b"img", [b"hat-boy", b"design"])
+    assert v.ok and v.screen == {"ok": False, "problems": ["本機初篩：有一格手上拿著東西"]} and len(cloud.seen) == 1
+
+
+def test_the_screen_never_blocks_what_it_cannot_judge():
+    from tianxia.features.looks import studio_screen
+
+    cloud, screen = Critic(), _Screen(None)  # 叫不到、看不懂
+    assert studio_screen.ScreenedCritic(cloud, screen, studio_screen.GATE).review(SHEET_LIST, b"i", [b"a", b"b"]).ok
+    portrait = studio.CHECK_PORTRAIT.format(text="x")  # 定裝照、法相不篩
+    s2 = _Screen(False)
+    assert studio_screen.ScreenedCritic(Critic(), s2, studio_screen.GATE).review(portrait, b"i", [b"a"]).ok and s2.calls == 0
+
+
+def test_no_screen_model_means_the_critic_is_unchanged(monkeypatch):
+    from tianxia.features.looks import studio_screen
+
+    monkeypatch.delenv(studio_screen.MODEL_ENV, raising=False)
+    cloud = Critic()
+    assert studio_screen.from_env(cloud) is cloud
+    monkeypatch.setenv(studio_screen.MODEL_ENV, "gemma3:4b")
+    wrapped = studio_screen.from_env(cloud)
+    assert wrapped.mode == studio_screen.SHADOW and wrapped.screen.model == "gemma3:4b"
+
+
+def test_the_ollama_screen_reads_the_three_answers():
+    import json as _json
+
+    from tianxia.features.looks import studio_screen
+
+    class Resp:
+        def __init__(self, got):
+            self.got = got
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"message": {"content": _json.dumps(self.got)}}
+
+    class Session:
+        def __init__(self, got):
+            self.got, self.body = got, None
+
+        def post(self, url, json, timeout):
+            self.body = json
+            return Resp(self.got)
+
+    img = SHEET["hero_bare_idle"]
+    ok = studio_screen.OllamaScreen("m", session=Session({"same_character": True, "holds_object": False, "has_text": False, "note": ""}))
+    assert ok.check(4, img, img).ok
+    s = Session({"same_character": False, "holds_object": True, "has_text": False, "note": "sword in frame 2"})
+    bad = studio_screen.OllamaScreen("m", session=s).check(4, img, img)
+    assert not bad.ok and len(bad.problems) == 2 and "sword in frame 2" in bad.fix and len(s.body["messages"][0]["images"]) == 2
+    assert studio_screen.OllamaScreen("m", session=Session("not json")).check(4, img, img) is None
+
+
+def test_the_stats_script_counts_per_sheet_reasons_cost_and_screen_agreement(monkeypatch):
+    pytest.importorskip("scipy")  # studio_stats 經 studio_bench 讀切圖，要 scipy（畫坊程式才裝）
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[4] / "scripts"))
+    import studio_stats
+
+    rows = [
+        {"pid": 1, "kind": "look", "slot": "hero_bare_dodge", "n": 1, "stage": "mech", "ok": False, "problems": ["第 2 格幾乎是空的（只有 3 點）"]},
+        {"pid": 1, "kind": "look", "slot": "hero_bare_dodge", "n": 2, "stage": "review", "ok": False, "problems": ["第3格手持長劍"],
+         "usage": {"model": "claude-opus-5-5", "input_tokens": 1_000_000}, "screen": {"ok": False, "problems": []}},
+        {"pid": 1, "kind": "look", "slot": "hero_bare_dodge", "n": 3, "stage": "review", "ok": True,
+         "usage": {"model": "claude-opus-5-5", "output_tokens": 50_000}, "screen": {"ok": False, "problems": []}},
+    ]
+    text = studio_stats.report(rows)
+    assert "共 3 次畫" in text and "$5.00" in text and "look:hero_bare_dodge: 3｜1｜0｜1｜1｜3.0" in text
+    assert "兵器/物品 1" in text and "誤擋，改先擋會多畫）：1" in text and "省 $4.00" in text
+
+
+def test_the_local_painter_gives_the_card_back_after_painting():
+    from tianxia.features.looks.studio_local import LocalPainter
+
+    class Session:
+        def __init__(self, fail=False):
+            self.fail, self.posts = fail, []
+
+        def post(self, url, json=None, timeout=None, **kw):
+            import requests
+
+            if self.fail:
+                raise requests.ConnectionError("down")
+            self.posts.append((url, json))
+            return type("R", (), {"status_code": 200})()
+
+    s = Session()
+    assert LocalPainter(url="http://x:8188", session=s).release()
+    assert s.posts == [("http://x:8188/free", {"unload_models": True, "free_memory": True})]
+    assert not LocalPainter(url="http://x:8188", session=Session(fail=True)).release()
