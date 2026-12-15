@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import hashlib
+import random
 import re
+from difflib import SequenceMatcher
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field
@@ -219,12 +221,100 @@ def fixed_event(t, b: GuardBook, kind: str, day: int, salt: str) -> GuardEvent:
         raw = {"id": "season", "text": texts.SEASON_LETTERS[band(t, b.qing)], "choices": texts.SEASON_CHOICES}
     else:
         pool = texts.ROAD if kind == "road" else texts.LETTERS if kind == "letter" else texts.HOME
+        if getattr(t, "lively", False) and b.stage == "sworn" and kind in ("home", "road"):  # 長大了：大人跟大人之間的事，不再是偷饅頭
+            pool = texts.GROWN_HOME
         seen = {e.text for e in b.log}
         fresh = [e for e in pool if _fill_school(e["choices"][0]["memo"], b) not in seen] or pool
         raw = fresh[seed("固定", salt, b.seq, day) % len(fresh)]
     choices = [clamp_choice(t, GuardChoice(label=_fill_school(c["label"], b), reaction=_fill_school(c["reaction"], b),
                                            memo=_fill_school(c["memo"], b), qing=c["qing"], tags=list(c["tags"]))) for c in raw["choices"]]
-    return GuardEvent(seq=b.seq + 1, kind=kind, day=day, text=_fill_school(raw["text"], b), choices=choices, fixed=raw["id"])
+    if getattr(t, "lively", False) and kind in ("home", "road", "letter", "season"):  # 做法不再照「好、冷、狠」排：順序照名號與流水號打亂
+        choices = shuffled(choices, b.name, b.seq + 1)
+    text = _fill_school(raw["text"], b).replace("{title}", b.title or b.name)
+    return GuardEvent(seq=b.seq + 1, kind=kind, day=day, text=text, choices=choices, fixed=raw["id"])
+
+
+# ── 互動有人味（Config.guard.lively；Joy 2026-12-15）──────────────────────────────
+
+def shuffled(items: list, name: str, seq: int) -> list:
+    """三個做法的順序：照名號與流水號固定地打亂（同一件重整頁面不換）。"""
+    out = list(items)
+    random.Random(seed("做法順序", name, seq)).shuffle(out)
+    return out
+
+
+def form_group(b: GuardBook, kind: str) -> str:
+    return ("grown_" if b.stage == "sworn" else "kid_") + ("road" if kind == "road" else "home")
+
+
+def pick_form(b: GuardBook, kind: str, seq: int) -> str:
+    """這一件怎麼起頭（texts.FORMS）：照名號輪著，一輪用完才重來，前後兩件不同一種。家裡、路上的事才有。"""
+    if kind not in ("home", "road"):
+        return ""
+    keys = list(texts.FORMS[form_group(b, kind)])
+
+    def at(n: int) -> str:
+        cycle, pos = divmod(n, len(keys))
+        order = list(keys)
+        random.Random(seed("起頭", b.name, kind, cycle)).shuffle(order)
+        return order[pos]
+
+    got = at(seq)
+    return at(seq + 1) if seq > 0 and got == at(seq - 1) else got
+
+
+def harsh(t, b: GuardBook, seq: int) -> bool:
+    """這一件有沒有一個冷淡或兇的做法（harsh_chance；其餘三個都是說得過去的回應）。"""
+    return seed("兇", b.name, seq) % 10000 < t.harsh_chance * 10000
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[\s，。！？、；：「」『』…—,.!?'\"“”‘’]", "", text or "")
+
+
+def same_memo(a: str, b: str) -> bool:
+    """兩句紀事是不是同一個意思的換句話（「你懂我的辛苦」「你總是懂我的辛苦」）：去掉標點以後一樣、或八成以上相同。"""
+    x, y = _norm(a), _norm(b)
+    if not x or not y:
+        return False
+    return x == y or SequenceMatcher(None, x, y).ratio() >= 0.8
+
+
+def fresh_memos(entries, n: int) -> tuple[str, ...]:
+    """給模型的紀事：同一個意思只留最後一次，最多 n 行（由舊到新）。不然模型照著抄，鬼打牆（正式站 12/15：一個人七行「你懂我的辛苦」）。"""
+    out: list[str] = []
+    for text in reversed([e.text for e in entries if e.text]):
+        if not any(same_memo(text, x) for x in out):
+            out.append(text)
+        if len(out) >= n:
+            break
+    return tuple(reversed(out))
+
+
+def tidy(text: str, req: "EventRequest") -> str:
+    """模型的字收一次：「收養人」一律是「你」；用玩家名號講第三人稱的（「Rayal2笑著…」）換成「你」，引號裡叫名號的不動（「人家都叫你『某某』」）。"""
+    text = str(text or "").replace("收養人", "你")
+    name = req.master
+    if name:
+        text = re.sub(r"(?<![『「“])" + re.escape(name) + r"(?![』」”])", "你", text)
+    return text.replace("你你", "你")
+
+
+FIGHT_KINDS = ("wild", "train", "sortie", "event", "ambush", "melee")  # 插一句的那幾種（截殺、切磋、決戰各有自己那一句，不疊）
+TIER_OUTCOME = {"大勝": "win", "險勝": "win", "僵持": "draw", "落敗": "lose"}
+
+
+def fight_line(t, b: GuardBook, tier: str, salt) -> str:
+    """打完一場，帶在身邊的他插一句（fight_line_chance；梗 fight_meme）：成長期是孩子的口氣，投效以後照心性。不插是空字串。"""
+    outcome = TIER_OUTCOME.get(tier)
+    if outcome is None or seed("插話", b.name, salt) % 10000 >= t.fight_line_chance * 10000:
+        return ""
+    kid = b.stage != "sworn"
+    i = band_index(t, b.qing)
+    mood = ("kid" if i <= 2 else "kid_cold") if kid else ("warm" if i <= 1 else "plain" if i == 2 else "cold")
+    meme = i <= 2 and seed("梗", b.name, salt) % 10000 < t.fight_meme * 10000  # 怨懟、恨極的不耍嘴皮
+    pool = texts.FIGHT_LINES[("kid_meme" if kid else "meme") if meme else mood][outcome]
+    return fill(pool[seed("哪一句", b.name, salt) % len(pool)], b)
 
 
 # ── 出師結算（第二批）─────────────────────────────────────────────────
@@ -290,7 +380,8 @@ def apply(t, b: GuardBook, choice: GuardChoice, day: int, stamp: str) -> list[st
     b.qing = max(-t.qing_cap, min(t.qing_cap, b.qing + choice.qing))
     for tag in choice.tags:
         b.tags[tag] = b.tags.get(tag, 0) + 1
-    if choice.memo:
+    dup = getattr(t, "lively", False) and any(same_memo(choice.memo, e.text) for e in b.log[-30:])  # 同一個意思的紀事不再記第二行（鬼打牆）
+    if choice.memo and not dup:
         b.log.append(GuardEntry(day=day, stamp=stamp, text=choice.memo, qing=choice.qing))
         del b.log[:-t.log_cap]
     b.event = None
@@ -389,6 +480,12 @@ class EventRequest:
     event: str = ""  # 眼前那一件（評一句時才有）
     phase: int = 0  # 成長期第幾段（0 初來、1 相熟、2 長成；大事照它寫）
     extra: dict = field(default_factory=dict)
+    lively: bool = False  # Config.guard.lively（開著才用下面這幾格、換新的寫法）
+    form: str = ""  # 這一件怎麼起頭（texts.FORMS 的鍵）
+    form_group: str = ""
+    harsh: bool = False  # 三個做法裡有一個冷淡或兇的
+    you: tuple[str, ...] = ()  # 你是誰：名號、門派、陣營（他知道的）
+    today: tuple[str, ...] = ()  # 你今天做了什麼（今天打的幾場、受傷）
 
 
 SYSTEM = (
@@ -412,6 +509,13 @@ def _context(req: EventRequest) -> str:
         lines.append("孩子這陣子的性子偏向：" + "、".join(req.tags))
     if req.school:
         lines.append(f"孩子被送去{req.school}求學。")
+    if req.lively:
+        p = "她" if req.sex == "女" else "他"
+        lines.append(f"稱呼孩子一律用「{p}」；稱呼收養人一律用「你」，不寫「收養人」，也不用收養人的名號當第三人稱（不寫「{_safe(req.master)}笑了」，寫「你笑了」）。")
+        if req.you:
+            lines.append("你是誰（孩子知道的）：" + "；".join(_safe(x) for x in req.you))
+        if req.today:
+            lines.append("你今天做的事：\n" + "\n".join(f"- {_safe(x)}" for x in req.today))
     return "\n".join(lines)
 
 
@@ -454,6 +558,8 @@ def write_event(client, req: EventRequest, t) -> GuardEvent | None:
         "milestone": MILESTONE_ASK[max(0, min(len(MILESTONE_ASK) - 1, req.phase))],
         "trial": f"孩子學成回來，寫他的出師考驗：照他可能走的路（{'、'.join(req.paths)}）出一道題，寫到他要動手、收養人在旁邊為止。",
     }.get(req.kind, "寫一件住處、街坊、日常裡的一件小事。")
+    if req.lively:
+        return _write_lively(client, req, t, what)
     how = "收養人怎麼回信" if req.kind == "letter" else "收養人在考驗時怎麼做" if req.kind == "trial" else "收養人怎麼做"
     messages = [
         {"role": "system", "content": SYSTEM},
@@ -482,6 +588,57 @@ def write_event(client, req: EventRequest, t) -> GuardEvent | None:
     return GuardEvent(seq=req.seq, kind=req.kind, day=req.day, text=got.text[:300], choices=choices)
 
 
+SYSTEM_GROWN = (
+    "你在替一款東漢末年黃巾之亂的文字武俠遊戲寫一段故事。玩家當年在亂世裡救下一個孩子、親手養大，如今他已成人，學成出師，是玩家的親衛隊長，跟玩家並肩走江湖。"
+    "你寫他跟玩家之間的一件事。他是大人了，有自己的主意與脾氣，說話直，不撒嬌、不等人摸頭。\n"
+    "分寸：只有親情、師徒、主從，絕不寫任何男女之情或曖昧；不寫血腥細節。\n"
+    "用繁體中文，口語、短句，漢末口吻，不用現代詞。不寫數字、不寫遊戲用語。"
+)
+
+
+def _write_lively(client, req: EventRequest, t, what: str) -> GuardEvent | None:
+    """lively 的寫法（Joy 2026-12-15）：照引擎挑的起頭寫，三個做法是三種性子不同、都說得過去的回應（不排成好、冷、狠），順序打亂；
+    稱呼收得乾淨（你、他／她）。數字照舊只收 −2～+2，夾在 clamp_choice。"""
+    grown = bool(req.path)
+    if req.form and req.form_group:
+        what = texts.FORMS[req.form_group][req.form]
+        if grown and req.kind == "home":
+            what = "寫一件你們落腳處或這附近的事：" + what
+        elif req.kind == "road":
+            what = "寫一件你帶他出門（出陣、遊歷、探索、截殺這一類）時，路上剛發生的事：" + what
+    how = "你怎麼回信" if req.kind == "letter" else "你在考驗時怎麼做" if req.kind == "trial" else "你怎麼回應"
+    tone = ("其中一個可以是冷淡、不耐煩或兇的回應。" if req.harsh else "三個都不要是虐待、辱罵或冷落。")
+    messages = [
+        {"role": "system", "content": SYSTEM_GROWN if grown else SYSTEM},
+        {"role": "user", "content": (
+            _context(req) + "\n\n"
+            f"{what}要寫出這一件特有的細節，不要重複他記得的那些事；他要有自己的話或動作，不能只是站著等你。\n"
+            "回 JSON：text 是這件事（60~140 字，寫到他在等你回應為止，但不要用「靜靜等待你的反應」「看著你的臉色」這種句子收尾）；"
+            f"choices 三個做法：{how}，三種性子不同、都說得過去的做法（例如跟他講道理、陪他一起去做、叫他自己拿主意），不要排成好、壞、狠。{tone}"
+            "每個做法：label（直接寫你說的那句話〔用「」〕或你做的那個動作，像人說話，24 字內，不寫「溫和」「嚴厲」「善待」「虐待」這種詞）、"
+            "reaction（他的反應，40~80 字，要有他說的話或做的事，不要只寫神情）、"
+            "memo（他記住的那一句，20 字內，用「你」稱呼你，寫這一件特有的細節，例「你陪我把斷線的紙鳶摺好」，不要寫「你懂我」「你稱讚我」這種空話）、"
+            "qing（他對你的感情變化，-2~2 的整數：真心對他、懂他的往上，敷衍、冷淡、兇的往下）、tags（這件事讓他的性子偏向哪裡，從「"
+            + "、".join(req.tag_list) + "」挑一到兩個）。"
+        )},
+    ]
+    try:
+        got = client.chat_structured(messages, _Event, temperature=0.95, num_predict=900, required_fields=["text", "choices"], require_in_schema=True)
+    except Exception:
+        return None
+    if not got.text or len(got.choices) < 3:
+        return None
+    choices = [clamp_choice(t, GuardChoice(label=tidy(c.label, req), reaction=tidy(c.reaction, req), memo=tidy(c.memo, req),
+                                           qing=_model_qing(c.qing), tags=c.tags)) for c in got.choices[:3]]
+    if any(not c.label or not c.reaction for c in choices):
+        return None
+    if _latin(req, got.text, *(x for c in choices for x in (c.label, c.reaction, c.memo))):
+        return None
+    if req.kind in ("home", "road", "letter", "season"):
+        choices = shuffled(choices, req.name, req.seq)
+    return GuardEvent(seq=req.seq, kind=req.kind, day=req.day, text=tidy(got.text, req)[:300], choices=choices)
+
+
 def judge_say(client, req: EventRequest, t) -> GuardChoice | None:
     """B 段：玩家自己寫的那一句。模型寫孩子的反應、紀事一句、情分、性向；跟這件事無關、看不懂的回 relevant=false（C 段回「沒聽懂」不算這一次）。"""
     if client is None:
@@ -504,7 +661,8 @@ def judge_say(client, req: EventRequest, t) -> GuardChoice | None:
         return GuardChoice(label="", reaction="", memo="", qing=0, tags=[])
     if _latin(req, got.reaction, got.memo):
         return None  # 不算這一次
-    return clamp_choice(t, GuardChoice(label=req.say[:30], reaction=got.reaction, memo=got.memo or req.say[:20], qing=_model_qing(got.qing), tags=got.tags))
+    reaction, memo = (tidy(got.reaction, req), tidy(got.memo, req)) if req.lively else (got.reaction, got.memo)
+    return clamp_choice(t, GuardChoice(label=req.say[:30], reaction=reaction, memo=memo or req.say[:20], qing=_model_qing(got.qing), tags=got.tags))
 
 
 class _Settle(BaseModel):
@@ -537,4 +695,6 @@ def settle(client, req: EventRequest, t) -> Settled | None:
         return None
     if not got.bio or not got.oath or _latin(req, got.title, got.bio, got.oath):
         return None
+    if req.lively:  # 生平用他自己的稱呼（她／他）；立誓那一段對著你說，不寫「收養人」、不用你的名號講第三人稱
+        return Settled(path=got.path.strip(), title=got.title.strip(), bio=got.bio.replace("收養人", req.master or "你"), oath=tidy(got.oath, req))
     return Settled(path=got.path.strip(), title=got.title.strip(), bio=got.bio, oath=got.oath)

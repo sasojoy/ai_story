@@ -488,6 +488,8 @@ class GuardBook(BaseModel):
     teach_day: int = 0  # 哪一天教過他了（一天一次；換季歸零）
     # 第四批（Joy 2026-11-10「全部做完一起上」）：你在決戰裡倒下的那一場（「<battle_id>#<流水號>」）他說過話了，同一場不再說
     fell_battle: str = ""
+    # 互動有人味（Joy 2026-12-15；Config.guard.lively）：這一下動作之前最新的一筆戰報（「<季>#<流水號>@<世界秒>」；同步時抄、做完一件事時比：多了一場他插一句）
+    fight_seen: str = ""
 
 
 class YiwenWalk(BaseModel):

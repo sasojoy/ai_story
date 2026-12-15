@@ -345,6 +345,8 @@ def on_sync(ctx, elapsed: float) -> None:
     b = rules.book(ctx.state)
     if b is not None:
         b.stamina_seen = ctx.state.player.stamina  # 這一下動作之前的體力（after_action 比）
+        if _t(ctx).lively and b.stage in ("grow", "sworn"):
+            b.fight_seen = _latest_battle(ctx)  # 這一下動作之前最新的一筆戰報（after_action 比：打完一場他插一句）
         if b.stage == "sworn":
             b.hp_seen = _hp_ratio(ctx)  # 這一下動作之前的氣血（after_action 比：重傷時他說一句）
     if b is not None and b.stage == "grow":  # 一起過的日子：換日一次算一天（收養那一天、換季後第一次看到的那一天不算）
@@ -402,16 +404,35 @@ def after_action(ctx) -> list[str]:
     p = ctx.state.player
     before, b.stamina_seen = b.stamina_seen, p.stamina
     said = _fell(ctx, b) or _hurt(ctx, b)
+    said = said or _fight_line(ctx, b)
     if b.stage not in ("grow", "sworn") or not _waiting(b) or b.want or not b.along or before is None or p.stamina >= before:
         return said
     t, today = _t(ctx), _today(ctx)
     if (b.road_n if b.road_day == today else 0) >= t.road_per_day:
-        return []
+        return said if t.lively else []
     roll = rules.seed("路上", p.name, b.seq, today, round(ctx.state.world.time)) % 10000 / 10000
     if roll >= t.road_chance:
         return []
     _ask(ctx, b, "road")
     return said + ([rules.fill("（{name}在一旁看著。）", b)] if b.event is not None and b.stage == "grow" else [])
+
+
+def _fight_line(ctx, b: GuardBook) -> list[str]:
+    """打完一場（這一下動作多了一筆戰報），帶在身邊的他偶爾插一句（lively；Joy 2026-12-15）。比的是 on_sync 記下的最新一筆戰報。"""
+    seen, b.fight_seen = b.fight_seen, _latest_battle(ctx)
+    t = _t(ctx)
+    if not t.lively or b.stage not in ("grow", "sworn") or not b.along or not seen:
+        return []
+    r = ctx.state.battles[0] if ctx.state.battles else None
+    if r is None or b.fight_seen == seen or r.kind not in rules.FIGHT_KINDS:
+        return []
+    line = rules.fight_line(t, b, r.tier, f"{_season(ctx)}#{r.id}")
+    return [line] if line else []
+
+
+def _latest_battle(ctx) -> str:
+    r = ctx.state.battles[0] if ctx.state.battles else None
+    return f"{_season(ctx)}#{r.id}@{r.time:g}" if r is not None else f"{_season(ctx)}#0"
 
 
 def _fell(ctx, b: GuardBook) -> list[str]:
@@ -444,12 +465,54 @@ def _hurt(ctx, b: GuardBook) -> list[str]:
 
 # ── 給模型的單子（A 段，鎖內只讀）與寫回（C 段）───────────────────────────
 
+KIND_WORDS = {"train": "遊歷", "event": "遇上一件事", "wild": "探索時遇敵", "sortie": "出陣", "ambush": "設伏", "melee": "混戰",
+              "raid": "截殺", "spar": "切磋", "arena": "上擂台", "duel": "打頭目", "siege": "攻城", "seal": "奪璽", "assassin": "遇刺"}
+
+
+def _you(ctx) -> tuple[str, ...]:
+    """他知道的你：名號、門派、陣營、頭銜（lively 給模型的）。"""
+    s, c = ctx.state, ctx.content
+    p = s.player
+    out = [f"江湖上叫你「{p.name}」"]
+    sect = c.sects.get(p.sect) if getattr(p, "sect", None) else None
+    if sect is not None:
+        out.append(f"你是{sect.name}的人")
+    fac = c.faction_name(p.faction) if p.faction else None
+    out.append(f"你投靠了{fac}" if fac else "你沒有投靠哪一邊，是散人")
+    worn = [v for v in (getattr(p, "titles_worn", None) or {}).values() if v]
+    if worn:
+        out.append(f"你戴著「{worn[0]}」的頭銜")
+    return tuple(out)
+
+
+def _today_lines(ctx) -> tuple[str, ...]:
+    """你今天做了什麼（lively 給模型的）：今天打的幾場（最近的三場）、身上的傷。"""
+    s, c = ctx.state, ctx.content
+    today = _today(ctx)
+    out = []
+    for r in s.battles[:8]:
+        if core_rules.game_day(c, s.world, r.time) != today:
+            continue
+        what = r.label or KIND_WORDS.get(r.kind, "打了一場")
+        out.append(f"在{r.location}{what}，對上{r.opponent}，{r.tier}")
+        if len(out) >= 3:
+            break
+    ratio = _hp_ratio(ctx)
+    if ratio < 0.5:
+        out.append("你身上帶著傷" + ("，傷得不輕" if ratio < 0.25 else ""))
+    return tuple(out)
+
+
 def _request(ctx, b: GuardBook, kind: str, seq: int, **extra) -> rules.EventRequest:
     t, p = _t(ctx), ctx.state.player
+    if t.lively:
+        extra = {"lively": True, "form": rules.pick_form(b, kind, seq), "form_group": rules.form_group(b, kind) if kind in ("home", "road") else "",
+                 "harsh": rules.harsh(t, b, seq), "you": _you(ctx), "today": _today_lines(ctx), **extra}
+    memos = rules.fresh_memos(b.log, t.prompt_memos) if t.lively else tuple(e.text for e in b.log[-t.prompt_memos:])
     return rules.EventRequest(
         seq=seq, kind=kind, day=_today(ctx), name=b.name, sex=b.sex, master=p.name, master_sex=getattr(p, "gender", "男"),
         place=_place_name(ctx, p.location), band=rules.band(t, b.qing), opening=rules.opening(b.opening)["text"][:80],
-        memos=tuple(e.text for e in b.log[-t.prompt_memos:]),
+        memos=memos,
         tags=tuple(k for k, _ in sorted(b.tags.items(), key=lambda kv: -kv[1])[:3]), tag_list=tuple(t.tags),
         school=rules.school_name(b.school) if b.stage != "grow" else "", path=b.path if b.stage == "sworn" else "", title=b.title if b.stage == "sworn" else "",
         paths=tuple(rules.top_paths(t, b)) if kind in ("trial", "settle") else (), phase=b.phase, **extra)
