@@ -1,5 +1,6 @@
 {
   "event": "opening_gate",
+  "again": "opening_gate_again",
   "end": "changshe",
   "arrived": "{who}在城門口叫住你，託你把一封信送到{end}。",
   "senders": [

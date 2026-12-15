@@ -488,6 +488,18 @@ class GuardBook(BaseModel):
     teach_day: int = 0  # 哪一天教過他了（一天一次；換季歸零）
     # 第四批（Joy 2026-11-10「全部做完一起上」）：你在決戰裡倒下的那一場（「<battle_id>#<流水號>」）他說過話了，同一場不再說
     fell_battle: str = ""
+    # 互動有人味（Joy 2026-12-15；Config.guard.lively）：這一下動作之前最新的一筆戰報（「<季>#<流水號>@<世界秒>」；同步時抄、做完一件事時比：多了一場他插一句）
+    fight_seen: str = Field("", json_schema_extra=QUIET)
+
+    @model_serializer(mode="wrap")
+    def _drop_quiet(self, handler):
+        """標 QUIET 的格是空的時候不寫鍵（同 UnfoldBook；巢狀模型 PlayerState 那一層管不到）：lively 關著的存檔一個字都不多。"""
+        data = handler(self)
+        if isinstance(data, dict):
+            for key in _quiet_fields(GuardBook):
+                if key in data and not data[key]:
+                    del data[key]
+        return data
 
 
 class YiwenWalk(BaseModel):
@@ -1540,6 +1552,9 @@ class PlayerState(BaseModel):
     lunjian: LunjianBag | None = Field(None, json_schema_extra=QUIET)
     # 門派四門獨門玩法（tianxia/features/zongmen；Joy 2026-11-30「四個都做！」）：門規的罰、叛徒、受戒、門派給的四階。None 的時候不寫進存檔
     zongmen: ZongmenBag | None = Field(None, json_schema_extra=QUIET)
+    # 換季回來那一刻的過場（新手引導包 guide；Joy 2026-12-15）：開季準備卡第一頁的幾句（第一句是標題）。換季時寫、跟著角色每季重來；
+    # 空的時候不寫進存檔（QUIET_DEFAULTS）。換回舊程式下一次存檔就丟，只少一頁過場
+    season_recap: list[str] = Field(default_factory=list, json_schema_extra=QUIET)
     # 稱號與官職（tianxia/features/titles）：自己挑的那一個（名號 id；""＝自動戴最高檔）、此刻戴著的（{"id", "name", "grade"}，
     # 包在同步時寫；名帖、玩家卡、決戰快照、榜單只讀這一格）。都在 QUIET_DEFAULTS：開關關著存檔一個鍵都不多；角色每季重來
     titles_pin: str = Field("", json_schema_extra=QUIET)

@@ -56,9 +56,61 @@ def begin(state: GameState, content: Content) -> None:
     state.pending_event = o.event
 
 
+def gates(content: Content) -> tuple[str, ...]:
+    """城門口那幾則事件：新角色的 event、換季回來的人的 again（有寫才有）。"""
+    o = content.opening
+    if o is None:
+        return ()
+    return (o.event, o.again) if o.again else (o.event,)
+
+
 def pending(state: GameState, content: Content) -> bool:
-    """還停在開局那一則事件上（三選一還沒選）：本週卡、三方卡先不畫。"""
-    return content.opening is not None and state.pending_event == content.opening.event
+    """還停在城門口那一則事件上（三選一還沒選；新角色與換季回來的人都算）：本週卡、三方卡先不畫。"""
+    return state.pending_event is not None and state.pending_event in gates(content)
+
+
+def begin_again(state: GameState, content: Content) -> bool:
+    """換季回來的人（Joy 2026-12-15「選完武將類型就把玩家很突兀的丟在一個地方直接開始」）：新的存檔接上之後，跟新角色一樣站到
+    城門口，端出回鍋的那一則（Opening.again）；選完照樣是人物來信託付第一件事（deliver）。內容沒寫 again 什麼都不做，回 False。"""
+    o = content.opening
+    if o is None or not o.again or state.pending_event is not None:
+        return False
+    p = state.player
+    p.location = content.scenario.start_location
+    p.journey = None
+    p.visited.add(p.location)
+    state.pending_event = o.again
+    return True
+
+
+RECAP_HEAD = "第 {n} 季・又是甲子年春"
+RECAP_ENDED = "上一季：{title}。"
+RECAP_YOU = "上一季你{side}，練到 {level} 級。"
+RECAP_SIDE_FREE = "沒有投靠哪一方"
+RECAP_SIDE = "投在{name}"
+RECAP_LEFT = "等級、武學、陣營和銀兩都留在上一季了。"
+RECAP_KEEP = "跟著你走的：{what}。"
+RECAP_NOW = "天下又亂了一回。你背著包袱，再一次站在潁川城門口。"
+
+
+def recap(old: GameState, fresh: GameState, content: Content, past) -> list[str]:
+    """換季回來那一刻的過場（開季準備卡第一頁）：第一行是標題，其餘一行一句。past 是上一季收季的那一份 WorldState（找不到是 None）：
+    上一季怎麼收場、你上一季在哪一方練到幾級、什麼留下什麼跟著走、此刻在哪。只讀。"""
+    lines = [RECAP_HEAD.format(n=fresh.player.season_number)]
+    title = (getattr(past, "ending_title", "") or "") if past is not None else ""
+    if title:
+        lines.append(RECAP_ENDED.format(title=title))
+    op = old.player
+    side = next((f.name for f in content.scenario.factions if f.id == op.faction), None)
+    lines.append(RECAP_YOU.format(side=RECAP_SIDE.format(name=side) if side else RECAP_SIDE_FREE, level=op.member.level))
+    lines.append(RECAP_LEFT)
+    fp = fresh.player
+    keep = [name for name, have in (("門派", fp.sect is not None), ("親衛", fp.guard is not None), ("傳承", fp.legacy is not None),
+                                    ("江湖錄", fp.codex is not None)) if have]
+    if keep:
+        lines.append(RECAP_KEEP.format(what="、".join(keep)))
+    lines.append(RECAP_NOW)
+    return lines
 
 
 def sender(state: GameState, content: Content) -> OpeningSender | None:

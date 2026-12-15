@@ -1671,12 +1671,15 @@ def validate(c: Content) -> None:
             ch = c.characters.get(x.figure)
             need(ch is not None and ch.deep_interaction, f"opening.json：{x.figure} 要是 characters.json 裡能深交的人物")
             need(any(fig.character == x.figure for fig in c.figures.values()), f"opening.json：{x.figure} 要是大勢人物（信才寫得出他在哪）")
-        if o.event in c.events:
-            ev = c.events[o.event]
-            need(bool(ev.choices), f"opening.json：事件 {o.event} 要有選項")
+        need(o.again is None or o.again in c.events, f"opening.json：回鍋的事件 {o.again} 不存在")
+        for gate in [o.event] + ([o.again] if o.again else []):
+            if gate not in c.events:
+                continue
+            ev = c.events[gate]
+            need(bool(ev.choices), f"opening.json：事件 {gate} 要有選項")
             for ch in ev.choices:
-                need(any(f in flags for f in ch.effect.flags_add), f"opening.json：事件 {o.event} 的選項「{ch.text}」要帶 senders 其中一個 flag")
-                need(ch.effect.next_event is None, f"opening.json：事件 {o.event} 的選項「{ch.text}」不能接 next_event（人物開口是信）")
+                need(any(f in flags for f in ch.effect.flags_add), f"opening.json：事件 {gate} 的選項「{ch.text}」要帶 senders 其中一個 flag")
+                need(ch.effect.next_event is None, f"opening.json：事件 {gate} 的選項「{ch.text}」不能接 next_event（人物開口是信）")
 
     # ── 序章（新手引導計畫一）──
     t = c.tutorial
