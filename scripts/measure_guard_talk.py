@@ -44,11 +44,12 @@ for i, f in enumerate(texts.FORMS["grown_road"]):
 out = []
 for title, r in cases:
     t0 = time.time()
+    rules.LAST_FAIL = ""
     ev = rules.write_event(client, r, t)
     ms = int((time.time() - t0) * 1000)
     if ev is None:
-        out.append(f"## {title}（{ms} ms）\n寫不出來（會換固定事件）\n")
-        print(title, "FAILED", ms); continue
+        out.append(f"## {title}（{ms} ms）\n寫不出來（會換固定事件）：{rules.LAST_FAIL}\n")
+        print(title, "FAILED", ms, rules.LAST_FAIL); continue
     lines = [f"## {title}（{ms} ms）", ev.text]
     for ch in ev.choices:
         lines.append(f"- {ch.label}｜{ch.reaction}｜紀事：{ch.memo}｜情分 {ch.qing:+d} {''.join(ch.tags)}")

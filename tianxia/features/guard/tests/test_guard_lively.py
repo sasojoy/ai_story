@@ -152,3 +152,13 @@ def test_the_kid_talks_like_a_kid(kid):
     assert line in {rules.fill(x, b) for x in texts.FIGHT_LINES["kid"]["lose"]}
     t.fight_line_chance = 0.0
     assert rules.fight_line(t, b, "落敗", "a") == ""
+
+
+def test_tidy_fixes_what_the_host_model_wrote(kid):
+    """主機 gemma4:12b 12/15 實測看到的：半形標點與引號、簡體、「妳」叫你、夾韓文、做法太長斷在半句。"""
+    req = actions._request(kid, kid.state.player.guard, "home", 9)
+    req = rules.EventRequest(**{**req.__dict__, "master_sex": "男"})
+    assert rules.tidy('"別動彈," 她低聲喝了一句, "交給我."', req) == "「別動彈，」她低聲喝了一句，「交給我。」"
+    assert rules.tidy("先把这里交给我요", req) == "先把這裡交給我"
+    assert rules.tidy("就按妳說的去做吧.", req) == "就按你說的去做吧。"
+    assert rules.short_label("「既然你知道這些消息，這麼敏感才敢告訴我，也好過無端惹事吧」") == "「既然你知道這些消息，這麼敏感才敢告訴我」"

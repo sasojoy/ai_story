@@ -291,13 +291,39 @@ def fresh_memos(entries, n: int) -> tuple[str, ...]:
     return tuple(reversed(out))
 
 
+_HALF = {",": "，", "?": "？", "!": "！", ":": "：", ";": "；"}
+_FOREIGN = re.compile(r"[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]")  # 韓文（主機的模型偶爾冒一個「요」）
+
+
 def tidy(text: str, req: "EventRequest") -> str:
-    """模型的字收一次：「收養人」一律是「你」；用玩家名號講第三人稱的（「Rayal2笑著…」）換成「你」，引號裡叫名號的不動（「人家都叫你『某某』」）。"""
-    text = str(text or "").replace("收養人", "你")
+    """模型的字收一次（主機 gemma4:12b 實測 12/15 看到的毛病）：轉繁體；「收養人」一律是「你」；用玩家名號講第三人稱的（「Rayal2笑著…」）換成「你」，
+    引號裡叫名號的不動（「人家都叫你『某某』」）；你是男的，「妳」是在叫你，換成「你」；半形標點換全形；夾的韓文字拿掉。"""
+    from tianxia import zh  # noqa: PLC0415  共用規則層（繁體）
+
+    text = zh.to_traditional(str(text or "")).replace("收養人", "你").strip()
     name = req.master
     if name:
         text = re.sub(r"(?<![『「“])" + re.escape(name) + r"(?![』」”])", "你", text)
+    if req.master_sex != "女":
+        text = text.replace("妳", "你")
+    text = _FOREIGN.sub("", text)
+    text = re.sub(r'["“]([^"“”]{1,80})["”]', r"「\1」", text)
+    text = re.sub(r"([,?!:;])(?=\s|$|[\u4e00-\u9fff「」，。])", lambda m: _HALF[m.group(1)], text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff」])\.(?=\s|$|[\u4e00-\u9fff「」])", "。", text).replace("...", "……")
+    text = re.sub(r"(?<=[，。！？：；「」])\s+|\s+(?=[，。！？：；「」])", "", text)
     return text.replace("你你", "你")
+
+
+def short_label(label: str, n: int = 28) -> str:
+    """做法那一句太長（模型常超過 24 字，clamp 一刀切在 30 字會斷在半句）：切在 n 字內最後一個標點，引號補回去。"""
+    label = label.strip().strip("，。")
+    if len(label) <= n:
+        return label
+    cut = max(label.rfind(x, 0, n) for x in "，。！？；、")
+    head = label[:cut] if cut >= 6 else label[:n]
+    if head.count("「") > head.count("」"):
+        head += "」"
+    return head
 
 
 FIGHT_KINDS = ("wild", "train", "sortie", "event", "ambush", "melee")  # 插一句的那幾種（截殺、切磋、決戰各有自己那一句，不疊）
@@ -596,6 +622,9 @@ SYSTEM_GROWN = (
 )
 
 
+LAST_FAIL = ""  # 最後一次 lively 寫不出來的原因（實測腳本 scripts/measure_guard_talk.py 讀；遊戲不讀）
+
+
 def _write_lively(client, req: EventRequest, t, what: str) -> GuardEvent | None:
     """lively 的寫法（Joy 2026-12-15）：照引擎挑的起頭寫，三個做法是三種性子不同、都說得過去的回應（不排成好、冷、狠），順序打亂；
     稱呼收得乾淨（你、他／她）。數字照舊只收 −2～+2，夾在 clamp_choice。"""
@@ -613,26 +642,33 @@ def _write_lively(client, req: EventRequest, t, what: str) -> GuardEvent | None:
         {"role": "user", "content": (
             _context(req) + "\n\n"
             f"{what}要寫出這一件特有的細節，不要重複他記得的那些事；他要有自己的話或動作，不能只是站著等你。\n"
-            "回 JSON：text 是這件事（60~140 字，寫到他在等你回應為止，但不要用「靜靜等待你的反應」「看著你的臉色」這種句子收尾）；"
+            "句子要短，每一句都要有全形標點；他說的話用「」括起來。只用繁體中文。\n"
+            "回 JSON：text 是這件事（60~120 字，寫到他在等你回應為止，但不要用「靜靜等待你的反應」「看著你的臉色」這種句子收尾）；"
             f"choices 三個做法：{how}，三種性子不同、都說得過去的做法（例如跟他講道理、陪他一起去做、叫他自己拿主意），不要排成好、壞、狠。{tone}"
             "每個做法：label（直接寫你說的那句話〔用「」〕或你做的那個動作，像人說話，24 字內，不寫「溫和」「嚴厲」「善待」「虐待」這種詞）、"
             "reaction（他的反應，40~80 字，要有他說的話或做的事，不要只寫神情）、"
-            "memo（他記住的那一句，20 字內，用「你」稱呼你，寫這一件特有的細節，例「你陪我把斷線的紙鳶摺好」，不要寫「你懂我」「你稱讚我」這種空話）、"
+            "memo（一定要寫：他記住的那一句，20 字內，用「你」稱呼你，寫這一件特有的細節，例「你陪我把斷線的紙鳶摺好」，不要寫「你懂我」「你稱讚我」這種空話）、"
             "qing（他對你的感情變化，-2~2 的整數：真心對他、懂他的往上，敷衍、冷淡、兇的往下）、tags（這件事讓他的性子偏向哪裡，從「"
             + "、".join(req.tag_list) + "」挑一到兩個）。"
         )},
     ]
+    global LAST_FAIL
     try:
-        got = client.chat_structured(messages, _Event, temperature=0.95, num_predict=900, required_fields=["text", "choices"], require_in_schema=True)
-    except Exception:
+        got = client.chat_structured(messages, _Event, temperature=0.8, num_predict=1400, required_fields=["text", "choices"], require_in_schema=True)
+    except Exception as e:  # noqa: BLE001
+        LAST_FAIL = f"模型：{type(e).__name__} {e}"[:200]
         return None
     if not got.text or len(got.choices) < 3:
+        LAST_FAIL = f"不夠：text {len(got.text)} 字、choices {len(got.choices)} 個"
         return None
-    choices = [clamp_choice(t, GuardChoice(label=tidy(c.label, req), reaction=tidy(c.reaction, req), memo=tidy(c.memo, req),
+    choices = [clamp_choice(t, GuardChoice(label=short_label(tidy(c.label, req)), reaction=tidy(c.reaction, req), memo=tidy(c.memo, req),
                                            qing=_model_qing(c.qing), tags=c.tags)) for c in got.choices[:3]]
     if any(not c.label or not c.reaction for c in choices):
+        LAST_FAIL = "有一個做法沒寫字或沒寫反應"
         return None
     if _latin(req, got.text, *(x for c in choices for x in (c.label, c.reaction, c.memo))):
+        LAST_FAIL = "夾了英文：" + "／".join(sorted({m for x in (got.text, *(y for c in choices for y in (c.label, c.reaction, c.memo)))
+                                                 for m in re.findall(r"[A-Za-z]+", x)}))[:120]
         return None
     if req.kind in ("home", "road", "letter", "season"):
         choices = shuffled(choices, req.name, req.seq)
