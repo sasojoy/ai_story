@@ -419,9 +419,11 @@ def after_action(ctx) -> list[str]:
 
 def _fight_line(ctx, b: GuardBook) -> list[str]:
     """打完一場（這一下動作多了一筆戰報），帶在身邊的他偶爾插一句（lively；Joy 2026-12-15）。比的是 on_sync 記下的最新一筆戰報。"""
-    seen, b.fight_seen = b.fight_seen, _latest_battle(ctx)
     t = _t(ctx)
-    if not t.lively or b.stage not in ("grow", "sworn") or not b.along or not seen:
+    if not getattr(t, "lively", False) or b.stage not in ("grow", "sworn"):
+        return []
+    seen, b.fight_seen = b.fight_seen, _latest_battle(ctx)
+    if not b.along or not seen:
         return []
     r = ctx.state.battles[0] if ctx.state.battles else None
     if r is None or b.fight_seen == seen or r.kind not in rules.FIGHT_KINDS:
@@ -608,7 +610,8 @@ def status(ctx) -> dict:
         "say_max": t.say_max,
         "art": rules.art(t, b),
         "event": None if ev is None else {"text": ev.text, "shown": ev.shown, "kind": ev.kind, "choices": [c.label for c in ev.choices],
-                                     "even": bool(t.lively and ev.kind in ("home", "road", "letter", "season"))},  # 做法打亂了：點不再照位置上色（不暗示哪個是好的）
+                                     # 做法打亂了：點不再照位置上色（不暗示哪個是好的）；開關關著不出這一鍵
+                                     **({"even": True} if getattr(t, "lively", False) and ev.kind in ("home", "road", "letter", "season") else {})},
         "log": [{"stamp": e.stamp, "text": e.text, "tone": (e.qing > 0) - (e.qing < 0)} for e in reversed(b.log[-12:])],
         "count": len(b.log),
     }}
