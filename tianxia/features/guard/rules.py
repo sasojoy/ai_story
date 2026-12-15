@@ -292,7 +292,7 @@ def fresh_memos(entries, n: int) -> tuple[str, ...]:
 
 
 _HALF = {",": "，", "?": "？", "!": "！", ":": "：", ";": "；"}
-_FOREIGN = re.compile(r"[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]")  # 韓文（主機的模型偶爾冒一個「요」）
+_FOREIGN = re.compile(r"[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0e00-\u0e7f]")  # 韓文、希臘、俄文、希伯來、阿拉伯、泰文（主機的模型偶爾冒一個「요」「ей」「ي」）
 
 
 def tidy(text: str, req: "EventRequest") -> str:
@@ -313,6 +313,9 @@ def tidy(text: str, req: "EventRequest") -> str:
     known = {w for k in (req.name, req.master, req.title, req.place, req.school, req.say) for w in re.findall(r"[A-Za-z]+", k or "")}
     text = re.sub(r"[A-Za-z]+", lambda m: m.group(0) if m.group(0) in known else "", text)
     text = re.sub(r'["“]([^"“”]{1,80})["”]', r"「\1」", text)
+    text = re.sub(r'」\s*["”]', "」", text).replace('"', "")  # 「…」" 這種套錯的引號
+    while re.search(r"「[^」]*「", text):  # 「…，「…」：裡面多開的那一個拿掉
+        text = re.sub(r"(「[^」「]*)「", r"\1", text, count=1)
     text = re.sub(r"([,?!:;])(?=\s|$|[\u4e00-\u9fff「」，。])", lambda m: _HALF[m.group(1)], text)
     text = re.sub(r"(?<=[\u4e00-\u9fff」])\.(?=\s|$|[\u4e00-\u9fff「」])", "。", text).replace("...", "……")
     text = re.sub(r"(?<=[，。！？：；「」])\s+|\s+(?=[，。！？：；「」])", "", text)
@@ -664,7 +667,7 @@ def _write_lively(client, req: EventRequest, t, what: str) -> GuardEvent | None:
     except Exception as e:  # noqa: BLE001
         LAST_FAIL = f"模型：{type(e).__name__} {e}"[:200]
         return None
-    if not got.text or len(got.choices) < 3:
+    if not got.text or len(got.choices) < 2:
         LAST_FAIL = f"不夠：text {len(got.text)} 字、choices {len(got.choices)} 個"
         return None
     choices = [clamp_choice(t, GuardChoice(label=short_label(tidy(c.label, req)), reaction=tidy(c.reaction, req), memo=tidy(c.memo, req),

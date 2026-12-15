@@ -167,3 +167,9 @@ def test_tidy_fixes_what_the_host_model_wrote(kid):
 def test_stray_english_is_put_back_into_chinese(kid):
     req = actions._request(kid, kid.state.player.guard, "home", 9)
     assert rules.tidy("she 回頭看你，ng 笑了。", req) == "她回頭看你，笑了。"
+
+
+def test_other_scripts_and_tangled_quotes(kid):
+    req = actions._request(kid, kid.state.player.guard, "home", 9)
+    assert rules.tidy("遞ей一塊乾糧，掩ي傷口", req) == "遞一塊乾糧，掩傷口"
+    assert rules.tidy('「既然是該報的恩情，「我也去陪你一道。」"', req) == "「既然是該報的恩情，我也去陪你一道。」"
