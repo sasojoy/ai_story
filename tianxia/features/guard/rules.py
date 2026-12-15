@@ -307,10 +307,16 @@ def tidy(text: str, req: "EventRequest") -> str:
     if req.master_sex != "女":
         text = text.replace("妳", "你")
     text = _FOREIGN.sub("", text)
+    kid = "她" if req.sex == "女" else "他"  # 模型偶爾冒一個英文代名詞（she）：換回中文；其餘它自己冒出來的英文字拿掉（名號、地名裡本來就有的不動）
+    text = re.sub(r"(?<![A-Za-z])(?:she|her|She|Her)(?![A-Za-z])", kid, text)
+    text = re.sub(r"(?<![A-Za-z])(?:he|him|his|He|His)(?![A-Za-z])", "他", text)
+    known = {w for k in (req.name, req.master, req.title, req.place, req.school, req.say) for w in re.findall(r"[A-Za-z]+", k or "")}
+    text = re.sub(r"[A-Za-z]+", lambda m: m.group(0) if m.group(0) in known else "", text)
     text = re.sub(r'["“]([^"“”]{1,80})["”]', r"「\1」", text)
     text = re.sub(r"([,?!:;])(?=\s|$|[\u4e00-\u9fff「」，。])", lambda m: _HALF[m.group(1)], text)
     text = re.sub(r"(?<=[\u4e00-\u9fff」])\.(?=\s|$|[\u4e00-\u9fff「」])", "。", text).replace("...", "……")
     text = re.sub(r"(?<=[，。！？：；「」])\s+|\s+(?=[，。！？：；「」])", "", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff])[ \t]+(?=[\u4e00-\u9fff])", "", text)
     return text.replace("你你", "你")
 
 
@@ -663,8 +669,12 @@ def _write_lively(client, req: EventRequest, t, what: str) -> GuardEvent | None:
         return None
     choices = [clamp_choice(t, GuardChoice(label=short_label(tidy(c.label, req)), reaction=tidy(c.reaction, req), memo=tidy(c.memo, req),
                                            qing=_model_qing(c.qing), tags=c.tags)) for c in got.choices[:3]]
-    if any(not c.label or not c.reaction for c in choices):
-        LAST_FAIL = "有一個做法沒寫字或沒寫反應"
+    choices = [c for c in choices if c.label and c.reaction]  # 有一個做法寫壞了（沒字或沒反應）就只留兩個；還有「自己說」那一格
+    if len(choices) < 2:
+        LAST_FAIL = "做法寫壞了，剩不到兩個"
+        return None
+    if "【" in got.text or any("【" in c.reaction for c in choices):
+        LAST_FAIL = "用【】代稱人"
         return None
     if _latin(req, got.text, *(x for c in choices for x in (c.label, c.reaction, c.memo))):
         LAST_FAIL = "夾了英文：" + "／".join(sorted({m for x in (got.text, *(y for c in choices for y in (c.label, c.reaction, c.memo)))

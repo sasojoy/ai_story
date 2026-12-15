@@ -162,3 +162,8 @@ def test_tidy_fixes_what_the_host_model_wrote(kid):
     assert rules.tidy("先把这里交给我요", req) == "先把這裡交給我"
     assert rules.tidy("就按妳說的去做吧.", req) == "就按你說的去做吧。"
     assert rules.short_label("「既然你知道這些消息，這麼敏感才敢告訴我，也好過無端惹事吧」") == "「既然你知道這些消息，這麼敏感才敢告訴我」"
+
+
+def test_stray_english_is_put_back_into_chinese(kid):
+    req = actions._request(kid, kid.state.player.guard, "home", 9)
+    assert rules.tidy("she 回頭看你，ng 笑了。", req) == "她回頭看你，笑了。"
