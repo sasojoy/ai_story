@@ -143,3 +143,72 @@ def test_with_world_now_on_the_first_letter_points_at_the_coming_beat(on):
     assert letter.about == where and letter.text == plain.text.replace("乙一", "乙二") + opening.BEAT_LINE.format(where=where)
     note = letters.request(h.state, on)
     assert note is not None and note.about == where  # 鎖外重寫時帶著那一帶
+
+
+# ── 換季回來的人（Joy 2026-12-15「選完武將類型就把玩家很突兀的丟在一個地方直接開始」）：過場一頁、回鍋的城門口、選完一樣來信 ──
+
+
+def _returned(on, name="回鍋客", side=None, level=1):
+    from conftest import next_season  # noqa: PLC0415
+    from tianxia.sqlite_world import open_world  # noqa: PLC0415
+
+    world = open_world()
+    g = _new(on, name=name, world=world, prologue=True)
+    g.choose("choice:0")
+    g.state.player.faction, g.state.player.member.level = side, level
+    g.sync(100.0)
+    next_season(on, world, g)
+    return g
+
+
+def test_a_returning_player_stands_at_the_gate_again_with_a_recap(on):
+    side = on.scenario.factions[0]
+    g = _returned(on, side=side.id, level=23)
+    s = g.state
+    assert s.pending_event == on.opening.again and s.player.location == on.scenario.start_location
+    assert opening.pending(s, on) and g._opening_pending()
+    assert [o.id for o in g.options()] == ["choice:0", "choice:1", "choice:2"]
+    assert weekcard.week_card(g, g.status_data(), g.orders_view()) is None  # 跟新角色一樣：選完才畫
+    assert on.events[on.opening.again].text != on.events[on.opening.event].text  # 回鍋的口吻
+    head, *lines = s.player.season_recap
+    assert head == opening.RECAP_HEAD.format(n=2)
+    past = g.world.past_season(1)
+    assert past.ending_title and opening.RECAP_ENDED.format(title=past.ending_title) in lines  # 上一季怎麼收場
+    assert f"投在{side.name}，練到 23 級" in "".join(lines) and lines[-1] == opening.RECAP_NOW
+    assert not any("{" in t for t in s.player.season_recap)
+
+
+def test_the_returning_gate_brings_the_same_letter(on):
+    g = _returned(on)
+    msgs = g.choose("choice:2")
+    s = g.state
+    assert s.pending_event is None and on.opening.senders[2].flag in s.player.flags
+    letter = opening.letter_of(s, on)
+    assert letter is not None and letter.sender == on.opening.senders[2].figure and letter.task.end == on.opening.end
+    assert any("託你把一封信送到" in m for m in msgs)
+
+
+def test_the_recap_shows_until_the_growth_is_picked(on):
+    from tianxia.features.guide import actions  # noqa: PLC0415
+
+    g = _returned(on)
+    assert actions.recap_view(g) == g.state.player.season_recap
+    g.state.player.growth_preset = "warrior"
+    assert actions.recap_view(g) is None
+    fresh = _new(on, name="新來的", prologue=True)
+    assert actions.recap_view(fresh) is None and fresh.state.pending_event == on.opening.event  # 新角色照舊：沒有過場、站新人的那一則
+
+
+def test_the_intro_does_not_replay_at_the_returning_gate(on):
+    from tianxia.features.intro import rules as intro  # noqa: PLC0415
+
+    fresh = _new(on, name="新人", prologue=True)
+    assert intro.pending(fresh)
+    g = _returned(on)
+    assert not intro.pending(g)
+
+
+def test_without_the_again_event_a_returning_player_lands_as_before(on):
+    on.opening.again = None
+    g = _returned(on)
+    assert g.state.pending_event is None and g.state.player.season_recap == []

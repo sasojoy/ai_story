@@ -28,11 +28,17 @@ class GuideFeature(Feature):
     # 原位帶（不看包的開關）；做完的引導步數、略過、入伍段走完是「做到才帶」（tutorial_step、guide_skipped、enlist_step），契約測試的換季那一條
     # 擺不出這種條件，不列在這裡（README 照列）
     player_fields = ("guide_done", "guide_outro", "enlist_end", "enlist_since", "hint_queue", "hints_seen", "hints_off", "newbie_marks",
-                     "newbie_done")
+                     "newbie_done", "season_recap")
     carried = ("hints_seen", "hints_off", "newbie_marks", "newbie_done")
 
     def enabled(self, ctx) -> bool:
         return True
+
+    def on_season_start(self, ctx, old) -> None:
+        """換季回來的人（Joy 2026-12-15）：寫開季準備卡第一頁的過場，站到城門口那一則回鍋的事件（選完人物來信）。"""
+        from . import actions  # noqa: PLC0415
+
+        actions.season_open(ctx, old)
 
     def check_content(self, content, need) -> None:
         """碰到才說（hints.json）的檢查：原本在 content.validate 裡、句子照抄（核心的 content.py 不能 import 包）。"""
@@ -127,7 +133,7 @@ class GuideFeature(Feature):
                 StatusHook("status", "newbie", lambda ctx, frame: {"newbie": actions.newbie_view(ctx)}),
                 # 行動列上方的說書人對話框（引導重做設計 8.1）；序章（新手引導計畫一）與初入江湖（第四段）要亮的畫面元件、要發光的鈕；不在那一段是 None
                 StatusHook("main", "guide", lambda ctx, frame: {"guide": actions.guide_box(ctx), "prologue": actions.prologue_view(ctx),
-                                                                "onboard": actions.onboard_view(ctx)}),
+                                                                "onboard": actions.onboard_view(ctx), "season_recap": actions.recap_view(ctx)}),
                 StatusHook("main", "glow", lambda ctx, frame: actions.glow_slot(ctx, frame)),
             )
         return self._status_slots

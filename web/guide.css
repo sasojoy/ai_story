@@ -7,3 +7,13 @@
 .nb-goal b { font-weight: 600; }
 .nb-goal small { color: var(--ink-2); font-size: 12px; }
 .nb-btns { display: flex; gap: 4px; flex: none; }
+
+/* 換季回來那一刻的過場（開季準備卡第一頁，Joy 2026-12-15）：城門口的圖淡在卡頂，幾句楷書，最後一句「此刻」重一點 */
+.season-recap .prep-card { position: relative; overflow: hidden; padding-top: 132px; }
+.season-recap .prep-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 150px; background: url("/static/img/events/town.webp") center 35% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); opacity: 0.85; pointer-events: none; }
+.season-recap .prep-head { position: relative; }
+.season-recap .prep-head h2 { font-family: var(--kai); font-size: 23px; letter-spacing: 0.04em; }
+.sr-lines { display: grid; gap: 8px; margin: 2px 0 4px; }
+.sr-lines p { margin: 0; font-family: var(--kai); font-size: 16px; line-height: 1.75; color: var(--ink-2); }
+.sr-lines p.sr-now { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink); font-size: 17px; }

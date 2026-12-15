@@ -283,7 +283,8 @@
     on.push(...jhCalls(m));
     if (m.letter) { // 來信：主鈕拉起整封信（婉拒、收起都在信上）
       const x = m.letter;
-      on.push({ key: `l:${x.id}`, seal: x.kind || "來信", title: `${x.sender}來信`, sub: x.task ? x.task.how : x.errand ? x.errand.text : x.text, btn: JH_READ, attrs: 'data-act="jh-sheet" data-sheet="letter"' });
+      // 城門口選完那一封託付（letters.view 的 open）：新角色與換季回來的人的第一件事，排在大勢前面（2026-12-15「接下來可以做什麼」）
+      on.push({ key: `l:${x.id}`, seal: x.kind || "來信", title: `${x.sender}來信`, sub: x.task ? x.task.how : x.errand ? x.errand.text : x.text, btn: JH_READ, attrs: 'data-act="jh-sheet" data-sheet="letter"', first: !!x.open });
     }
     // 地方大事（web/difang.js）、門派論劍（web/lunjian.js）：主鈕拉起它那一層；此刻做不了的（今天赴完了、等開打）排進在等的
     if (typeof difangEyeItem === "function") { const df = difangEyeItem(m); if (df) (df.wait ? wait : on).push(df); }
@@ -355,6 +356,7 @@
   function jhEyeRank(it) {
     const k = String(it.key || "");
     if (k.startsWith("c:")) return 0;
+    if (k.startsWith("l:") && it.first) return 0.4; // 城門口那一封託付：一到就排在大勢前面
     // 大勢排最前面（Joy 2026-12-02）：只讓半小時就作廢的邀約先。這一步做完只等大事時（卡上沒有可做的），老石與說書人的話先
     if (k.startsWith("ds:")) return it.ack ? 0.8 : 0.5;
     if (it.guide) return 0.7;
