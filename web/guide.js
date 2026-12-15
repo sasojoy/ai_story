@@ -291,6 +291,20 @@
   // 不畫的話玩家要切回江湖頁才看得到（新手引導計畫三，T1 審查 I-1）。同一個框、同一顆「知道了」；說書人的步驟、結語、入伍段的框仍只在江湖頁
   // 序章外碰到才說的提示（「想起師父說過」）不再掛在俠客頁四個分頁頂上，只留江湖頁那一個（Joy 2026-11-08 UI 手感乙批 1-4 選「只留江湖頁」）
   const proGuide = () => (pro() ? guideHtml(S.main.guide, false) : "");
+  // 換季回來那一刻的過場（Joy 2026-12-15「選完武將類型就把玩家很突兀的丟在一個地方直接開始」）：開季準備卡第一頁，
+  // 先交代上一季怎麼收場、你帶走了什麼、此刻站在哪，按「進城門」才翻到挑長法。按過記在這一次載入（S.seasonRecapRead＝標題那一句），
+  // 重新整理會再看一次。main.season_recap 第一句是標題，其餘一行一句；挑完長法伺服器就不再給
+  function seasonRecapPending(m) {
+    const r = m && m.season_recap;
+    return !!(r && r.length && S.seasonRecapRead !== r[0]);
+  }
+  function seasonRecapHtml(r) {
+    const [head, ...lines] = r;
+    return `<div class="prep-layer season-recap" role="dialog" aria-modal="true" aria-label="新的一季"><div class="prep-card">
+      <div class="prep-head"><small>新的一季</small><h2>${esc(head)}</h2></div>
+      <div class="sr-lines">${lines.map((t, i) => `<p class="${i === lines.length - 1 ? "sr-now" : ""}">${esc(t)}</p>`).join("")}</div>
+      <button class="btn primary prep-go" data-act="season-recap-go">進城門</button></div></div>`;
+  }
   async function guideClick(act, el, ev) {
     switch (act) {
         case "howto": // 玩法說明：攤開就再問一次（refreshHowto），收起只是收起
@@ -314,6 +328,7 @@
         case "guide-next": nextGuidePage(S.main.guide); renderPage(); break;
         case "guide-below": scrollToGuideTarget(); break;
         case "guide-ack": await doMain("guide_ack"); break;
+        case "season-recap-go": S.seasonRecapRead = (S.main.season_recap || [])[0]; render(); break; // 過場那一頁的「進城門」：翻到挑長法
     } // guideClick
   } // guideClick
-  registerClicks(guideClick, ["howto", "howto-retry", "howto-open", "guide-shut", "guide-open", "guide-more", "newbie-go", "newbie-drifter", "guide-next", "guide-below", "guide-ack"]);
+  registerClicks(guideClick, ["howto", "howto-retry", "howto-open", "guide-shut", "guide-open", "guide-more", "newbie-go", "newbie-drifter", "guide-next", "guide-below", "guide-ack", "season-recap-go"]);

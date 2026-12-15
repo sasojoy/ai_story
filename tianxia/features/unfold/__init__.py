@@ -40,7 +40,9 @@ class UnfoldFeature(Feature):
         if p.unfold is None:
             if not self.enabled(ctx):
                 return
-            if pending:  # 開關開著時新建、還站在城門口的角色開新的一本
+            o = ctx.content.opening
+            if pending and o is not None and ctx.state.pending_event == o.event:  # 開關開著時新建、還站在城門口的角色開新的一本
+                # （換季回來的人站的是回鍋的那一則 Opening.again，2026-12-15：不是新角色，往下照舊角色開攤開的那一本）
                 p.unfold = rules.new_book()
                 p.hints_seen.update(rules.REPLACED_HINTS)
             elif ctx.content.config.unfold.old_chars and _running(ctx):  # 舊角色：全部照舊攤開，只出還沒碰過的小事卡與帶著做（Joy 2026-11-26「照建議」）；

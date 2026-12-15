@@ -1782,6 +1782,9 @@ class Opening(_Strict):
     senders: list[OpeningSender] = Field(min_length=1)
     days: float = Field(default=3.0, gt=0)  # 第一件託付幾個遊戲日內要送到（書信委託平常是 figure_life.commission_days 1 天；新人多給幾天）【預設】
     arrived: str = "{who}在城門口叫住你，託你把一封信送到{end}。"  # 江湖紀錄那一句（待 joy 潤）
+    # 換季回來的人站到城門口的那一則（Joy 2026-12-15「選完武將類型就把玩家很突兀的丟在一個地方」）：旁白換成回鍋的口吻，
+    # 三顆選項照 event 的規矩（各帶 senders 其中一個 flag）。沒寫就跟以前一樣，回來的人不站城門口
+    again: str | None = None
 
 
 class Tutorial(_Strict):

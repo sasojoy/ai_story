@@ -634,6 +634,26 @@ def quest_text(ctx: Game) -> str:
 # ── 核心原位與出陣包叫的服務（Game 上一行的委派；計畫 1.4）──
 
 
+def season_open(ctx: Game, old) -> None:
+    """換季那一刻（包的 on_season_start；新的存檔已經接上、世界指向新的一季）：城門口有開的季，回來的人寫一頁過場、站到城門口
+    （Joy 2026-12-15「選完武將類型就把玩家很突兀的丟在一個地方直接開始」）。上一季收在哪個結局照資料庫裡那一季讀。"""
+    s, c = ctx.state, ctx.content
+    if not opening.on(c, s.world) or not opening.begin_again(s, c):
+        return
+    past = getattr(ctx.world, "past_season", None)
+    s.player.season_recap = opening.recap(old, s, c, past(old.player.season_number) if past else None)
+    # 師父送行那一句（carry_season 排的 s_return）跟過場說的是同一件事：有過場就不再上框，免得城門口選完又疊一層
+    s.player.hint_queue = [h for h in s.player.hint_queue if h.id != "s_return"]
+
+
+def recap_view(ctx: Game) -> list[str] | None:
+    """江湖畫面的 main.recap：開季準備卡挑配比那一步之前的過場（網頁 web/guide.js 的 recapHtml）。挑完配比、或沒有就 None。"""
+    lines = ctx.state.player.season_recap
+    if not lines or ctx.state.player.growth_preset is not None:
+        return None
+    return list(lines)
+
+
 def opening_on(ctx: Game) -> bool:
     return opening.on(ctx.content, ctx.state.world)
 

@@ -608,17 +608,19 @@
 
   // 開季準備卡（main.prep，企劃者 2026-11-05「至少需要導引」）：新的一季第一個畫面，① 挑成長配比 ② 識海（有上一季的神品意境時）。
   // 蓋住整個畫面、沒有關掉的鈕：兩步做完才能做別的事（引擎的選單也只剩這幾顆）。挑配比先點一張再按「定下來」（一季只挑一次）
-  const PREP_TAGS = { warrior: "武力、統御高：打得重、扛得住", strategist: "悟性高：內功打得重、悟意境", ranger: "身法高：落敗也容易閃成僵持",
-    envoy: "魅力、悟性高：招募便宜、說得動人、放手一搏", balanced: "五項一樣：哪一樣都不缺" };
+  const PREP_TAGS = { warrior: "衝在最前頭，靠力氣和帶兵吃飯。武力、統御高：打得重、扛得住", strategist: "看得透，先想後動。悟性高：內功打得重、悟意境",
+    ranger: "來去如風，打不過也走得掉。身法高：落敗也容易閃成僵持", envoy: "靠一張嘴辦事，朋友多路就多。魅力、悟性高：招募便宜、說得動人、放手一搏",
+    balanced: "什麼都會一點，走到哪算到哪。五項一樣：哪一樣都不缺" };
   function prepHtml(p) {
     const m = S.main, g = m.status && m.status.growth;
+    if (p.step === "growth" && typeof seasonRecapPending === "function" && seasonRecapPending(m)) return seasonRecapHtml(m.season_recap); // 換季回來先看過場（web/guide.js）
     const at = p.steps.indexOf(p.step);
     const steps = p.steps.length > 1 ? `<ol class="prep-steps">${p.steps.map((k, i) =>
       `<li class="${i === at ? "on" : i < at ? "done" : ""}"><b>${i < at ? "✓" : i + 1}</b>${k === "growth" ? "成長配比" : "識海"}</li>`).join("")}</ol>` : "";
     const growth = p.step === "growth" && g;
     const body = growth ? prepGrowthHtml(g) : prepShihaiHtml(m.legacy && m.legacy.shihai);
     return `<div class="prep-layer" role="dialog" aria-modal="true" aria-label="開季準備"><div class="prep-card">
-      <div class="prep-head"><small>新的一季・開季準備</small><h2>${growth ? "這一季怎麼長" : "識海：帶一份前世所悟"}</h2>${steps}</div>
+      <div class="prep-head"><small>新的一季・開季準備</small><h2>${growth ? "這一回，你打算憑什麼立足" : "識海：帶一份前世所悟"}</h2>${steps}</div>
       ${body}</div></div>`;
   }
   function prepGrowthHtml(g) {
@@ -638,7 +640,7 @@
     // 「定下來」一直釘在畫面底下（UI 手感甲批 1-1：以前挑了之後鈕在畫面外，小手機看不到）；還沒挑是灰的
     const go = pick === "custom" ? "" : pick ? `<button class="btn primary prep-go" data-act="prep-growth">照「${esc((g.presets.find((x) => x.key === pick) || {}).name || "")}」長，定下來</button>`
       : `<button class="btn primary prep-go" disabled>先挑一種長法</button>`; // 待 joy 潤
-    return `<p class="prep-lead">每升一級五項合計長 ${g.per_level} 點，照你挑的這一套分。<b>這一季只挑一次</b>，挑了就定了；每 10 級另外送的點，隨時自己配。</p>
+    return `<p class="prep-lead">挑一種走法，這一季每升一級五項合計長 ${g.per_level} 點，照這一套分。<b>這一季只挑一次</b>，挑了就定了；每 10 級另外送的點，隨時自己配。</p>
       <div class="prep-opts">${cards}</div>${edit}${go}${g.event_cap ? `<p class="prep-note">江湖歷練每一季最多長 ${g.event_cap | 0} 點，滿了化為心得。</p>` : ""}`;
   }
   function prepShihaiHtml(sh) {

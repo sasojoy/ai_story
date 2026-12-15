@@ -23,7 +23,9 @@ def load() -> dict:
 
 def pending(ctx) -> bool:
     """這個角色現在要先看畫本嗎（開關由呼叫的人先問）。"""
-    return ctx._opening_pending() and SEEN not in ctx.state.player.flags
+    # 只在新角色的那一則（換季回來的人站的是回鍋的城門口 Opening.again：有過場那一頁，不再自動播；Joy 2026-12-15 選了不重播）
+    o = ctx.content.opening
+    return ctx._opening_pending() and o is not None and ctx.state.pending_event == o.event and SEEN not in ctx.state.player.flags
 
 
 def mark_seen(ctx) -> list[str]:

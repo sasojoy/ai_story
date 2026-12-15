@@ -28,5 +28,7 @@ def give_god(game, name: str) -> str:
 
 
 def next_season(game) -> None:
+    # 換季回來的人站到回鍋的城門口（2026-12-15）會接管選單到三選一選完：這裡測的是識海，不擺城門口（城門口在 features/guide/tests）
+    game.content.opening.again = None
     game._reset_player_for_new_season(game.state.player.season_number + 1)
     past_prep(game)  # 開季準備卡挑配比那一步過了：測的是識海那一步

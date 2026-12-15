@@ -78,7 +78,7 @@ def week_card(game: Game, status: dict, orders: list[dict]) -> dict | None:
      "unlock": 第 2 週的功能剛開了那一句或 None, "locked": 還沒開的那一句（給「為什麼」）或 None,
      "cap": 45 級之後那一句或 None, "gap": 第 3 週「離贏還差多少」或 None（批 5；week_unlock）}。"""
     s, c = game.state, game.content
-    if s.world.ended or prologue_rules.active(s, c) or (c.opening is not None and s.pending_event == c.opening.event):  # 開局三選一還沒選：本週卡在信收起來之後才出現（批 7）
+    if s.world.ended or prologue_rules.active(s, c) or (c.opening is not None and s.pending_event in (c.opening.event, c.opening.again)):  # 開局三選一還沒選：本週卡在信收起來之後才出現（批 7）
         return None
     cal = status.get("calendar")
     if cal is None:  # 規則關著的季（beta）沒有季曆：寫第幾天

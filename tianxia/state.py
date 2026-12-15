@@ -1540,6 +1540,9 @@ class PlayerState(BaseModel):
     lunjian: LunjianBag | None = Field(None, json_schema_extra=QUIET)
     # 門派四門獨門玩法（tianxia/features/zongmen；Joy 2026-11-30「四個都做！」）：門規的罰、叛徒、受戒、門派給的四階。None 的時候不寫進存檔
     zongmen: ZongmenBag | None = Field(None, json_schema_extra=QUIET)
+    # 換季回來那一刻的過場（新手引導包 guide；Joy 2026-12-15）：開季準備卡第一頁的幾句（第一句是標題）。換季時寫、跟著角色每季重來；
+    # 空的時候不寫進存檔（QUIET_DEFAULTS）。換回舊程式下一次存檔就丟，只少一頁過場
+    season_recap: list[str] = Field(default_factory=list, json_schema_extra=QUIET)
     # 稱號與官職（tianxia/features/titles）：自己挑的那一個（名號 id；""＝自動戴最高檔）、此刻戴著的（{"id", "name", "grade"}，
     # 包在同步時寫；名帖、玩家卡、決戰快照、榜單只讀這一格）。都在 QUIET_DEFAULTS：開關關著存檔一個鍵都不多；角色每季重來
     titles_pin: str = Field("", json_schema_extra=QUIET)

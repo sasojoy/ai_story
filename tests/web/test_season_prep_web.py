@@ -113,3 +113,22 @@ def test_the_lilian_line_counts_up_to_the_cap():
     assert "歷練 14／60" in text(half) and "--w:23%" in half and "full" not in half
     full = run({"status": {"lilian": {"have": 60, "cap": 60}}}, "lilian")
     assert "已到火候" in text(full) and "lilian full" in full and "刷" not in text(full)
+
+
+# 換季回來那一刻的過場（web/guide.js 的 seasonRecapHtml，Joy 2026-12-15）：挑長法那一步之前先一頁，按「進城門」才翻到挑長法
+RECAP_DRIVER = DRIVER.replace(
+    '+ "\\nglobalThis.__P = { prepHtml, growthHtml, jhHintsHtml, lilianHtml };");',
+    '+ fn("seasonRecapPending") + fn("seasonRecapHtml") + "\\nglobalThis.__P = { prepHtml, growthHtml, jhHintsHtml, lilianHtml };");')
+RECAP = ["第 2 季・又是甲子年春", "上一季：潁川守住了。", "上一季你投在官軍，練到 23 級。", "天下又亂了一回。你背著包袱，再一次站在潁川城門口。"]
+
+
+def test_a_returning_player_reads_the_recap_before_the_growth_step():
+    assert RECAP_DRIVER != DRIVER
+    main = {"prep": {"step": "growth", "steps": ["growth"]}, "status": {"growth": _growth()}, "season_recap": RECAP}
+    html = webharness.run(RECAP_DRIVER, {"S": {"main": main}, "what": "prep"})
+    assert 'aria-modal="true"' in html and 'data-act="season-recap-go"' in html and "進城門" in text(html)
+    assert all(line in text(html) for line in RECAP) and "prep-pick" not in html
+    read = webharness.run(RECAP_DRIVER, {"S": {"main": main, "seasonRecapRead": RECAP[0]}, "what": "prep"})
+    assert "season-recap-go" not in read and 'data-preset="warrior"' in read and "這一回，你打算憑什麼立足" in text(read)
+    shihai = {**main, "prep": {"step": "feature", "steps": ["growth", "feature"]}, "legacy": _shihai(offers=("寒江獨照",))}
+    assert "season-recap-go" not in webharness.run(RECAP_DRIVER, {"S": {"main": shihai}, "what": "prep"})  # 識海那一步不再翻回過場
