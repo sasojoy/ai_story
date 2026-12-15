@@ -81,3 +81,10 @@ class GuardTuning(BaseModel):
     wait_seconds: float = Field(default=600, gt=0)  # 等模型生事件等多久（世界秒）就換固定事件
     budget_seconds: float = Field(default=40, gt=0)  # 生一件事、評一句自己寫的，模型的時間預算
     say_max: int = Field(default=60, ge=1)  # 自己寫的那一句最多幾個字
+    # 互動有人味（Joy 2026-12-15「機械式的選項跟回應 超級沒感覺」，選「一到四都做」）：關著照舊（溫、嚴、狠三個做法照順序、他只會等你反應）。
+    # 開著：做法改成三種性子不同、都說得過去的回應（順序打亂；偶爾才有冷淡或兇的那一個），每一件換一種起頭（他問你、他闖禍、他提起你今天做的事……），
+    # 投效以後換成大人的那一套；紀事不再鬼打牆；打完一場帶在身邊的他偶爾插一句。數字一個都不動
+    lively: bool = False
+    harsh_chance: float = Field(default=0.25, ge=0, le=1)  # 一件事裡有一個冷淡或兇的做法的機會（其餘三個都是說得過去的）
+    fight_line_chance: float = Field(default=0.3, ge=0, le=1)  # 打完一場、帶在身邊的他插一句的機會（同雜兵對白約三成）
+    fight_meme: float = Field(default=0.3, ge=0, le=1)  # 插的那一句是梗的機會（Joy 2026-12-12 雜兵對白選「三成梗」）

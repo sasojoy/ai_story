@@ -89,7 +89,7 @@
       + (g.can_study ? `<button class="btn primary gd-open" data-act="choose" data-id="guard:study">${esc(gdFill(GD_STUDY, g))}</button>` : "");
     else if (!ev.shown) now = `<button class="btn primary gd-open" data-act="choose" data-id="guard:open">${esc(gdFill(GD_OPEN, g))}</button>`;
     else {
-      const picks = ev.choices.map((c, i) => `<button class="gd-opt" data-act="choose" data-id="guard:pick:${i}"><span class="gd-dot t${i}" aria-hidden="true"></span>${esc(c)}</button>`).join("");
+      const picks = ev.choices.map((c, i) => `<button class="gd-opt" data-act="choose" data-id="guard:pick:${i}"><span class="gd-dot${ev.even ? "" : " t" + i}" aria-hidden="true"></span>${esc(c)}</button>`).join("");
       now = `<p class="gd-scene">${esc(ev.text)}</p><div class="gd-opts">${picks}</div>
         <div class="gd-own"><input class="input" id="gd-say" maxlength="${g.say_max | 0}" placeholder="${esc(GD_OWN)}" aria-label="${esc(GD_OWN)}">
         <button class="btn primary" data-act="gd-say">${GD_SAY}</button></div>

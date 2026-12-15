@@ -70,7 +70,8 @@ def event_once(shell, game) -> bool:
         return False
     t = game.content.config.guard
     started = shell._monotonic()
-    budget = t.settle_budget_seconds if request.kind == "settle" else t.budget_seconds
+    # 背景寫字，沒人在等：lively 的寫法在主機 gemma4:12b 量到一件約 30 秒、最慢 42 秒（12/15），跟出師結算用同一個預算（60）
+    budget = t.settle_budget_seconds if request.kind == "settle" or request.lively else t.budget_seconds
     write = rules.settle if request.kind == "settle" else rules.write_event  # 出師結算或生一件事（家裡、路上、信、出師考驗）
 
     def ask():
