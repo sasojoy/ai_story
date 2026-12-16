@@ -479,7 +479,7 @@ def _you(ctx) -> tuple[str, ...]:
     sect = c.sects.get(p.sect) if getattr(p, "sect", None) else None
     if sect is not None:
         out.append(f"你是{sect.name}的人")
-    fac = c.faction_name(p.faction) if p.faction else None
+    fac = c.scenario.faction_name(p.faction) if p.faction else None
     out.append(f"你投靠了{fac}" if fac else "你沒有投靠哪一邊，是散人")
     worn = [v for v in (getattr(p, "titles_worn", None) or {}).values() if v]
     if worn:
