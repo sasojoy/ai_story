@@ -446,12 +446,32 @@
     const lost = sum.filter(down).map((x) => `<span class="oc down">${esc(x.g)}</span>`).join("");
     return `<div class="outing-result"><p class="outing-title"><b>${esc(trip.title)}</b>・${trip.done} 段</p>
       ${trip.end_line ? `<p class="muted small">${esc(trip.end_line)}</p>` : ""}
+      ${outingStrongerHtml(trip)}
       ${chips ? `<p class="outing-chips">${chips}</p>` : ""}${lost ? `<p class="outing-chips">${lost}</p>` : ""}
       ${trip.diary ? `<p class="outing-diary">${esc(trip.diary)}</p>` : ""}
       ${trip.feat_note ? `<p class="outing-feat">${esc(trip.feat_note)}</p>` : ""}
       ${outingSayHtml(trip)}${outingPeopleHtml(trip)}${outingPointHtml(trip)}
       <div class="outing-ctl"><button class="btn" data-act="outing-close">${OUTING_CLOSE}</button>
       <button class="btn primary" data-act="outing-again">${OUTING_AGAIN}</button></div></div>`;
+  }
+
+  // 打輸了（trip.end lost）：結算卡上指一條變強的路（Joy 2026-12-20「如果野外戰敗，應該指引玩家修煉武學或是指導獲得/合成意境」）。
+  // 伺服器照身上的東西挑好一兩條（features/explore/stronger.py）：一句話＋一顆鈕，鈕帶到最後那一層（意境那一張卡、功法庫那一門、爐裡放好兩個）
+  function outingStrongerHtml(trip) {
+    const st = trip.stronger;
+    if (!st || !st.lines || !st.lines.length) return "";
+    const rows = st.lines.map((x) => `<li><span>${esc(x.say)}</span>${x.go ? `<button class="btn small" data-act="outing-stronger" data-go="${esc(x.go)}">${esc(x.label)} ›</button>` : ""}</li>`).join("");
+    return `<div class="outing-stronger"><b>${esc(st.head)}</b><ul>${rows}</ul></div>`;
+  }
+  async function outingStrongerGo(go) { // go：「種類:對象」（stronger.py 寫的那幾種）
+    const i = go.indexOf(":"), kind = i < 0 ? go : go.slice(0, i), arg = i < 0 ? "" : go.slice(i + 1);
+    const hero = async (set) => { S.heroTab = "arts"; await goTab("practice"); set(); renderPage(); if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0); };
+    if (kind === "ins") await hero(() => { S.insOpen = arg; S.artOpen = null; S.pdrawer = false; }); // 那一份意境的卡：「裝進【…】第 N 格」就在上面
+    else if (kind === "lib") await hero(() => { S.artOpen = arg; S.insOpen = null; S.pdrawer = false; }); // 功法庫那一門：「改練」在上面
+    else if (kind === "worn") await hero(() => { S.pdrawer = { t: "worn", key: arg }; S.artOpen = null; S.insOpen = null; }); // 身上那一門：練
+    else if (kind === "create") { S.createOpen = true; await goTab("practice"); }
+    else if (kind === "forge") { await goTab("craft"); S.forgeSel = arg.split("+").map((id) => ({ type: "ins", id })); renderPage(); } // 兩個已經放進爐裡
+    else if (kind === "opt") await choose(document.querySelector(`[data-act="choose"][data-id="${CSS.escape(arg)}"]`) || document.createElement("button"), arg);
   }
 
   // 這一處的事看完一輪、往外指的那個地方（探索空段第二輪）：「去那裡 ›」收起結算卡、照輿圖的出發走（/api/travel，步行）
@@ -868,6 +888,13 @@
       }
       case "outing-mall": outingShut(); OW.shown = 0; await openMall(); mallPick(el.dataset.id); return true;
       case "outing-peer": outingShut(); OW.shown = 0; await openPeer(el.dataset.name); return true;
+      case "outing-stronger": {
+        const trip = outingTrip();
+        if (trip && trip.end) outingStore(OUTING_CLOSED_KEY, trip.n);
+        outingShut(); OW.shown = 0;
+        await outingStrongerGo(el.dataset.go || "");
+        return true;
+      }
       case "outing-point": {
         const trip = outingTrip(), place = el.dataset.dest;
         if (trip && trip.end) outingStore(OUTING_CLOSED_KEY, trip.n);

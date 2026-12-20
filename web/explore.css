@@ -140,3 +140,11 @@
 .outing-follow .follow-k { justify-self: start; }
 .outing-follow p { margin: 0; font: 600 15px/1.65 var(--serif); }
 @media (prefers-reduced-motion: reduce) { .follow-card { animation: none; } }
+/* 打輸了的結算卡：怎麼變強（Joy 2026-12-20；features/explore/stronger.py）：一兩條，一句話＋一顆帶過去的鈕 */
+.outing-stronger { margin: 8px 0 4px; padding: 8px 10px 6px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
+.outing-stronger > b { display: block; font: 600 14px var(--serif); color: var(--accent); letter-spacing: .1em; }
+.outing-stronger ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.outing-stronger li { display: flex; align-items: center; gap: 10px; padding: 4px 0; font: 400 13.5px/1.7 var(--serif); color: var(--ink); }
+.outing-stronger li + li { border-top: 1px dashed var(--line); }
+.outing-stronger li > span { flex: 1 1 auto; min-width: 0; }
+.outing-stronger .btn { flex: none; width: auto; min-height: 44px; padding: 0 14px; }
