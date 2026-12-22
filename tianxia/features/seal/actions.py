@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from tianxia import battlelog, conquest, library, renown, treasures  # 共用規則層
 from tianxia.core import battle_base as battle_instance  # 決戰的資料型別與判定（第 54 批進核心）
 from tianxia import journal
@@ -171,7 +172,7 @@ def file_seal(ctx, e, shard: str, same: bool) -> None:
     changes = []
     if same and fame:
         changes += renown.gain(s, c, "fame", fame)  # 加名望一律走 renown.gain（名聲設計 3.2）
-    label = "" if same else f"第 {e.season} 季・"
+    label = "" if same else public_base.label(c, e.season) + "・"
     when = e.at if same and e.at is not None else s.world.time  # 單挑收場那一刻（FB-175）；跨季才回來照補送那一刻
     record = BattleRecord(
         id=s.battle_seq + 1, time=when, location=f"{label}{e.where or '陣前'}", kind="seal", event=f"『{shard}』",

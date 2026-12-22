@@ -78,7 +78,7 @@
     const now = a.now || {}, fight = now.battle, q = a.llm_queue;
     const tile = (k, v, sub, hot) => `<div class="ad-tile${hot ? " hot" : ""}"><small>${k}</small><b>${v}</b><span>${sub}</span></div>`;
     return `<div class="ad-tiles">
-      ${tile("季", now.season ? `第 ${now.season | 0} 季` : "本季", esc([now.phase_text, S.main.paused != null ? `暫停 ${S.main.paused} 分` : ""].filter(Boolean).join("・")), S.main.paused != null)}
+      ${tile("季", now.season ? (typeof seasonName === "function" ? seasonName(now.season) : `第 ${Number(now.season) | 0} 季`) : "本季", esc([now.phase_text, S.main.paused != null ? `暫停 ${S.main.paused} 分` : ""].filter(Boolean).join("・")), S.main.paused != null)}
       ${tile("決戰", fight ? esc(fight.phase) : "無", fight ? `${esc(fight.name)}・${fight.people | 0} 人` : "沒有在打的", !!fight)}
       ${tile("在線", `${now.online | 0} 人`, "10 分鐘內", false)}
       ${tile("模型", q ? `${q.running | 0}／${q.waiting | 0}` : "—", q ? "處理中／在排" : "佇列關著", q && q.waiting > 0)}

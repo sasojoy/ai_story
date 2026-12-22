@@ -83,6 +83,8 @@ def status_data(ctx: Game) -> dict:
             "exp": team.exp_view(c, p.member),  # 這一級攢了多少、升下一級要多少（狀態列展開那一行）；滿級是 None
             "location": c.locations[p.location].name,
             "season": p.season_number,  # 第幾季；週次每一季都從 1 起，網頁記「看過哪一季哪一週的大事」要帶它
+            # 內測轉公測（Config.public.from_season）：網頁的 seasonName 照它寫「內測第 N 季」、公測從第一季數；沒設不給（畫面一個字不變）
+            **({"season_from": c.config.public.from_season} if c.config.public.from_season else {}),
             "day": int(w.time // DAY) + 1,
             "clock": f"{int(w.time % DAY // HOUR):02d}:{int(w.time % HOUR // 60):02d}",
             "season_days": season_length_days(w, c),  # 這一季蓋章的季長（舊季照它自己的章，不跟著設定變）

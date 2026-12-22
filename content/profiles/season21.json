@@ -35,4 +35,5 @@
  "figure_life": {"world_now": true, "beat_names": true},
  "junyi": {"enabled": true},
  "order_life": {"enabled": true, "ways": true, "kinds": true},
- "llm_queue_core_first": true}
+ "llm_queue_core_first": true,
+ "public": {"from_season": 13, "thanks": 5000}}

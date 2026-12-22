@@ -70,7 +70,7 @@ font:700 15px/1.5 var(--zh-font);text-align:center;letter-spacing:.08em}
 """
 
 
-def page(row: dict, scenario: str, url: str, image: str, extras: dict | None = None) -> str:
+def page(row: dict, scenario: str, url: str, image: str, extras: dict | None = None, season: str = "") -> str:
     """一篇公開的傳。row 是 biographies 的一列（WorldStateStore.biography_by_code）；url 是這一頁的網址，image 是題簽圖的網址。
     extras（減法季批 7b，routes.zhuan_extras）：art 是列傳插畫的網址（有圖檔才給）、seal 是紀念印上的字；沒給或空的跟以前一模一樣。"""
     extras = extras or {}
@@ -83,7 +83,7 @@ def page(row: dict, scenario: str, url: str, image: str, extras: dict | None = N
     paras = [p for p in row["text"].split("\n\n") if p.strip()]
     lead = biography.lead(row["text"])
     body, ping = text(paras)
-    sub = f"天下大勢・第 {row['season']} 季・{scenario}"
+    sub = f"天下大勢・{season or '第 ' + str(row['season']) + ' 季'}・{scenario}"  # season：季名（public_base.label），呼叫端給
     meta = "".join(
         f'<meta property="{k}" content="{escape(v)}">'
         for k, v in (("og:type", "article"), ("og:site_name", "天下大勢"), ("og:title", title), ("og:description", lead),

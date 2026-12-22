@@ -7,6 +7,7 @@ Joy 11/29「每一個壁就是一期的冠軍，左右滑，字體像是書法�
 """
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from html import escape
 
 from .wall import Band, Panel
@@ -79,39 +80,39 @@ font:700 11cqw/1.05 var(--kai);transform:rotate(3deg);text-shadow:none;mix-blend
 """
 
 
-def _when(season: int, week: int | None = None) -> str:
-    out = f"第{cn_number(season)}季"
+def _when(season: int, week: int | None = None, content=None) -> str:
+    out = f"第{cn_number(season)}季" if content is None else public_base.label(content, season, cn=True)  # 內測的季「內測第N季」、公測從第一季數
     return out + (f"・{WEEK.format(n=cn_number(week))}" if week else "")
 
 
-def panel_html(p: Panel) -> str:
+def panel_html(p: Panel, content=None) -> str:
     who = "".join(
         f"<li><small>{SEATS[i] if i < len(SEATS) else ''}</small>{escape(name)}{f'<em>{ELDER}</em>' if elder else ''}</li>"
         for i, (name, elder) in enumerate(p.fighters)
     )
     long = " long" if len(p.name) > 4 else ""
     return (f'<article class="lw-wall" id="s{p.season}w{p.week}-{escape(p.sect)}"><div class="lw-face">'
-            f'<p class="lw-when">{_when(p.season, p.week)}</p><h3 class="lw-name{long}">{escape(p.name)}</h3>'
+            f'<p class="lw-when">{_when(p.season, p.week, content)}</p><h3 class="lw-name{long}">{escape(p.name)}</h3>'
             f'<ul class="lw-who">{who}</ul>'
             f'<div class="lw-foot"><span>{escape(BEAT.format(foe=p.foe))}</span><b class="lw-seal">{escape(p.score)}</b></div>'
             f'</div></article>')
 
 
-def crown_html(b: Band) -> str:
+def crown_html(b: Band, content=None) -> str:
     long = " long" if len(b.first) > 4 else ""
     return (f'<article class="lw-wall lw-crown" id="s{b.season}-crown"><div class="lw-face">'
-            f'<p class="lw-when">{_when(b.season)}・{SEASON_TOP}</p><p class="lw-gold">{CROWN}</p>'
+            f'<p class="lw-when">{_when(b.season, None, content)}・{SEASON_TOP}</p><p class="lw-gold">{CROWN}</p>'
             f'<h3 class="lw-name{long}">{escape(b.first)}</h3><b class="lw-gseal" aria-hidden="true">金印</b></div></article>')
 
 
-def band_html(b: Band) -> str:
+def band_html(b: Band, content=None) -> str:
     """一季的幾面壁：收了季的，論劍榜第一那一面在最新的那一頭。"""
-    walls = crown_html(b) if b.first else ""
-    return walls + "".join(panel_html(p) for p in reversed(b.panels))  # 新的在前：rtl 排出來就在最右邊
+    walls = crown_html(b, content) if b.first else ""
+    return walls + "".join(panel_html(p, content) for p in reversed(b.panels))  # 新的在前：rtl 排出來就在最右邊
 
 
-def page(bands: list[Band]) -> str:
-    walls = "".join(band_html(b) for b in bands)
+def page(bands: list[Band], content=None) -> str:
+    walls = "".join(band_html(b, content) for b in bands)
     if walls:
         body = f'<div class="lw-strip">{walls}</div><p class="lw-hint">{HINT}</p>'
     else:

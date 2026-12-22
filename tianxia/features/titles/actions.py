@@ -62,9 +62,9 @@ def wear(ctx: Game) -> list[str]:
     for t in held:
         if t["id"] in (rules.OFFICIAL, rules.SEASON_TITLE):
             continue  # 官職跟著階走、論功的稱號換季時已經記過，都不收進名號簿
-        entry = rules.book_entry(p.season_number, t["name"])
+        entry = rules.book_entry(p.season_number, t["name"], ctx.content)
         once = t["id"] in rules.BY_ID and rules.BY_ID[t["id"]].span == rules.BOOK
-        if once and any(e.endswith(f" {t['name']}") for e in p.title_book):
+        if once and any(e.endswith(f" {t['name']}") or e == t["name"] for e in p.title_book):
             continue  # 江湖錄給的跟著帳號走：名號簿只記拿到的那一季，換季不再記一次、不再說一次
         if entry not in p.title_book:
             p.title_book.append(entry)

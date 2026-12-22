@@ -1,6 +1,7 @@
 """江湖錄的畫面資料（GET /api/codex、/api/codex/scene；狀態列的 codex 那一格只帶紅點）。給玩家看的字標「待 joy 潤」，不露數字以外的規則。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import math
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def _scene_rows(ctx, b, season: int, line_id: str, line=None, progress=None) -> 
         ev = c.events.get(sc.event)
         pick = sc.said if sc.choice == rules.FREE else (ev.choices[sc.choice].text if ev and 0 <= sc.choice < len(ev.choices) else "")
         rows.append({"i": i, "stage": sc.stage, "title": ev.title if ev else "", "pick": rules.fill(pick, ctx.state, sc.line, sc.marks),
-                     "stamp": ctx.stamp(sc.time, clock=False) if season == ctx.state.player.season_number else f"第 {season} 季"})
+                     "stamp": ctx.stamp(sc.time, clock=False) if season == ctx.state.player.season_number else public_base.label(ctx.content, season)})
     if line is None or progress is None or progress.ending is not None:
         return rows
     ids = [st.id for st in line.stages]
@@ -211,7 +212,7 @@ def scene(ctx, index: int) -> dict | None:
     out = rules.scene_text(ctx.state, ctx.content, sc)
     line = ctx.content.storylines.get(sc.line)
     out.update({"line": sc.line, "story": line.title if line else "",
-                "stamp": ctx.stamp(sc.time, clock=False) if sc.season == ctx.state.player.season_number else f"第 {sc.season} 季"})
+                "stamp": ctx.stamp(sc.time, clock=False) if sc.season == ctx.state.player.season_number else public_base.label(ctx.content, sc.season)})
     return out
 
 

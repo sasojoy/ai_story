@@ -4,6 +4,7 @@
 傳的畫面 zhuan_view、公開頁的 extras、ZHUAN_JOBS、ZHUAN_LOCK、_zhuan_key 第二輪第 83 批搬進這個檔；殼留 ZHUAN_JOBS、_zhuan_key 兩個別名與 write_zhuan 一行包裝
 （測試與 same_behavior 讀 server.<名字>，同一個物件）；分享網址的開頭 public_base 留殼（戰記也讀）。圖檔網址 zhuan_end.art_src（狀態列那一格 actions.main_slot 也要叫，actions 不准 import 這個檔）。
 寫傳的鎖外三段式（write_zhuan，A、B、C，B 段叫模型）與評曰的鎖外一條（verdict_text）第 69 批搬進這個檔（tests/server/test_server.py 掃鎖外叫模型的函式認這幾個名字）。"""
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import secrets
 import threading
 
@@ -111,7 +112,7 @@ def router(shell) -> APIRouter:
             return HTMLResponse(zhuan_html.missing(), status_code=404)
         base = shell.public_base(request)
         return HTMLResponse(zhuan_html.page(row, shell.CONTENT.scenario.name, f"{base}/zhuan/{code}", f"{base}/static/zhuan-og.png",
-                                            extras=zhuan_extras(shell, store, row)))
+                                            extras=zhuan_extras(shell, store, row), season=public_base.label(shell.CONTENT, int(row['season']))))
 
     return r
 

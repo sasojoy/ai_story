@@ -68,3 +68,19 @@
       else if (!want && dot) dot.remove();
     }
   }
+
+  // 季名（內測轉公測，Joy 2026-12-22「公測重新叫第一季」）：伺服器在狀態裡給 season_from（公測從資料庫第幾季算起；沒設不給），
+  // 比它早的季寫「內測第 N 季」、它自己叫第一季。how：不給「第 N 季」、"tight"「第N季」、"cn"「第十二季」（同 tianxia/core/public_base.label）
+  const SEASON_CN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+
+  function seasonName(n, how) {
+    const from = (typeof S !== "undefined" && S.main && S.main.status && S.main.status.season_from) | 0;
+    n = Number(n) | 0;
+    const k = from > 0 && n >= from ? n - from + 1 : n;
+    let num = how === "tight" ? String(k) : ` ${k} `;
+    if (how === "cn" && k > 0 && k < 100) {
+      const t = Math.floor(k / 10), o = k % 10;
+      num = t === 0 ? SEASON_CN[o] : `${t === 1 ? "" : SEASON_CN[t]}十${SEASON_CN[o]}`;
+    }
+    return `${from > 0 && n < from ? "內測" : ""}第${num}季`;
+  }

@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from tianxia import calendar, divine, timetable
 from tianxia.core import features as features_core  # 收季的收兵（接縫掛鉤）
 from tianxia.core import seal_base  # 定結果替天命之爭定天命（核心本體）
@@ -90,7 +91,7 @@ def admin_next_season(ctx, now: float) -> list[str]:
         quiet = [*quiet, lineup]
     if divine.exhausted_now(ctx.world.divine_state(), ctx.world.get_season_number()):  # 新神器用完了（正式季整合 5.6）：提醒管理者
         quiet = [*quiet, divine.EXHAUSTED]
-    return ctx._log([f"══ 第 {ctx.world.get_season_number()} 季開始 ══", *quiet] + _settle_season_start(ctx))
+    return ctx._log([f"══ {public_base.label(ctx.content, ctx.world.get_season_number())}開始 ══", *quiet] + _settle_season_start(ctx))
 
 
 def admin_pause_clock(ctx, now: float) -> list[str]:

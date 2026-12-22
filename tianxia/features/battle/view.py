@@ -16,6 +16,7 @@ generals.py，直接叫（被測試換掉的 _battle_status 由 progress.battle_
 """
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import random
 
 from tianxia import calendar, gender, journal, team
@@ -166,7 +167,7 @@ def file_showdown(
     foes = "、".join(n for fid, n in armies.items() if fid != me.faction) or "敵軍"
     where = muster.battle_region_name(ctx, definition) if definition is not None and definition.region else name
     outcome = battle.outcome_title or "收場"
-    label = "" if earlier is None else f"第 {earlier} 季・"
+    label = "" if earlier is None else public_base.label(c, earlier) + "・"
     time = battle.end_time if battle.end_time is not None else s.world.time
     if battle.unfinished:
         lines = [battle.unfinished_text or battle_instance.UNFINISHED_TEXT]
@@ -220,7 +221,7 @@ def file_showdown(
     else:
         changes, record_changes = [], []
         lines += [
-            f"（第 {earlier} 季）" + (front_text(c, tid, d, str(time)) if in_words and can_draw_side_change(c, tid) else plain(tid))
+            f"（{public_base.label(c, earlier)}）" + (front_text(c, tid, d, str(time)) if in_words and can_draw_side_change(c, tid) else plain(tid))
             for tid, d in moves.items()
         ]
     record = BattleRecord(
