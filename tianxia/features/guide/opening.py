@@ -111,7 +111,7 @@ def recap(old: GameState, fresh: GameState, content: Content, past) -> list[str]
         keep = ["江湖錄"] if fp.codex is not None else []
     else:
         lines.append(RECAP_LEFT)
-        keep = [name for name, have in (("門派", fp.sect is not None), ("親衛", fp.guard is not None), ("傳承", fp.legacy is not None),
+        keep = [name for name, have in (("門派", fp.sect is not None), (fp.guard.name if fp.guard is not None else "", fp.guard is not None and bool(fp.guard.name)), ("傳承", fp.legacy is not None),
                                         ("江湖錄", fp.codex is not None)) if have]
     if keep:
         lines.append(RECAP_KEEP.format(what="、".join(keep)))

@@ -221,7 +221,7 @@
     guard: [["img/guard/story/meet-river.webp", "出門探索，撞見一個落難的孩子。你救不救他？"], // 待 joy 潤
       ["img/guard/story/yard.webp", "帶他回家。每天家裡都有件小事，你怎麼做，他都記得。"], // 待 joy 潤
       ["img/guard/study/m-wuguan.webp", "送他去學本事，書院、武館、軍營，看他自己的性子。"], // 待 joy 潤
-      ["img/guard/story/oath-wen.webp", "有一天他學成回來，站到你身邊，當你的親衛。"]], // 待 joy 潤
+      ["img/guard/story/oath-wen.webp", "有一天他學成回來，站到你身邊，回到你身邊。"]], // 待 joy 潤
     mail: [["img/gear/treasure-mendi_mingtie.webp", "跟人換過名帖，就算是帖友了。"], // 待 joy 潤
       ["img/events/road.webp", "人不在同一處也沒關係，信會送到。"], // 待 joy 潤
       ["img/events/village.webp", "有新的信來，俠客頁上會亮起來。"]], // 待 joy 潤
