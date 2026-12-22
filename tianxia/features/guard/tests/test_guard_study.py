@@ -98,7 +98,7 @@ def test_letters_come_while_studying_then_the_trial_settle_and_oath(grown):
     assert b.event is not None and b.event.kind == "oath" and b.event.text == b.oath
     grown.choose("guard:open")
     msgs = grown.choose("guard:pick:0")
-    assert b.stage == "sworn" and any("親衛隊長" in m for m in msgs)
+    assert b.stage == "sworn" and any("跟在你身邊" in m for m in msgs)
     view = actions.status(grown)["guard"]
     assert view["stage"] == "sworn" and view["path"] == b.path and view["bio"] == b.bio
 

@@ -37,6 +37,9 @@ class GuardTuning(BaseModel):
 
     enabled: bool = False
     meet_level: int = Field(default=10, ge=1)  # 幾級撞見那個孩子（7 天季同）
+    # 每季重來（Joy 2026-12-22「之後改成每季也要重來」）：開著時換季不帶他過去，新的一季到 meet_level 再撞見一個新的孩子；
+    # 關著照舊跟著帳號走。只在換季那一刻生效（season.carry 那一格），正在跑的那一季不動
+    per_season: bool = False
     # 成長期三段（初來、相熟、長成；Joy 2026-11-10「沒有跟他互動幾次就要把她送出去求學」「我們收留他的時候已經12-13歲」→ 設計稿
     # https://claude.ai/artifact/GzVzRdBgshFJpvYsNd8E91「好」）：看一起過的日子與經歷的事，不看等級。每一段兩樣都到了才來那一段的大事；三段走完他開口想去求學
     phase_days: int = Field(default=3, ge=0)  # 每一段要一起過幾天（換日才算一天；7 天季照 week7_phase_days）

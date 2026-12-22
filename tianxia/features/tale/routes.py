@@ -5,6 +5,7 @@ TALES_THREAD、TALE_RUNNING……tests/conftest.py 收尾認這幾個名字）�
 tests/server/test_server.py 的 _users_in_server("QUEUE") 掃這個檔看 narrate_once、tale_round 這兩個函式名：裡面寫 shell.QUEUE，不要先存成別的變數。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import threading
 import traceback
 from collections.abc import Callable
@@ -141,7 +142,7 @@ def tale_page_view(shell, record_id: int, written: tale.Tale) -> dict:
     view["sides"] = [{"name": name, "cls": tale_html.SIDE_CLASS.get(side, "")} for side, name in names.items()]
     view["present"] = len(battle.participants) if battle is not None else 0
     view["title"] = written.title or f"{written.battle_name}{tale.TITLE_SUFFIX}"
-    view["kicker"] = f"天下大勢・第 {written.season} 季・{shell.CONTENT.scenario.name}"
+    view["kicker"] = f"天下大勢・{public_base.label(shell.CONTENT, written.season)}・{shell.CONTENT.scenario.name}"
     view["stamp"] = written.result
     view["sub"] = battle.outcome_reason if battle is not None and battle.outcome_reason else ""
     first = next((sc.text for a in written.acts for sc in a.scenes if sc.text.strip()), "")

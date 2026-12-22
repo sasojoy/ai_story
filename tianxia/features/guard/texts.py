@@ -160,8 +160,8 @@ OATHS = {
     '恨極': '{name}跪在你面前，笑了：「我發誓，永遠跟在你身邊。我要親眼看著你，倒下的那一天。」',
 }
 OATH_CHOICES = [
-    {'label': '扶{pron}起來', 'reaction': '{name}被你扶起來，手握得很緊。', 'memo': '你扶{pron}起來，收{pron}做了親衛隊長。', 'qing': 1, 'tags': []},
-    {'label': '受了這一拜', 'reaction': '{name}站起來，走到你身後，站定了。', 'memo': '你受了{pron}一拜，收{pron}做了親衛隊長。', 'qing': 0, 'tags': []},
+    {'label': '扶{pron}起來', 'reaction': '{name}被你扶起來，手握得很緊。', 'memo': '你扶{pron}起來，從此{pron}跟在你身邊。', 'qing': 1, 'tags': []},
+    {'label': '受了這一拜', 'reaction': '{name}站起來，走到你身後，站定了。', 'memo': '你受了{pron}一拜，從此{pron}跟在你身邊。', 'qing': 0, 'tags': []},
     {'label': '轉身就走，讓{pron}自己跟上', 'reaction': '{name}站起來，隔著三步跟在你後面。', 'memo': '{pron}跪著立誓，你轉身就走。', 'qing': -1, 'tags': []},
 ]
 

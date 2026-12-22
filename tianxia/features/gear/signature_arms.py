@@ -13,6 +13,7 @@ engine 的 _drop_stale_references 第 55 批起讀核心的 core/signature_base.
 """
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from tianxia import figures, treasures, weapons  # 共用規則層
 from tianxia.core.signature_base import REF, owned, refresh_names  # noqa: F401  核心（core_seams，全部拆包第 55 批：清失效參照讀的那一小半搬進核心，這裡 re-export 同一批）
 from tianxia.models import Content, SignatureArmDef  # 核心
@@ -32,7 +33,7 @@ ANNAL_GIFT = "{general}把本命兵器【{arm}】交給了你。"  # 行狀（�
 ANNAL_SEIZED = "你屢敗{general}，奪走了他的本命兵器【{arm}】。"
 HOW = {"gift": "親手相贈", "seized": "屢敗之後被奪走"}  # 待 joy 潤：神器譜那一行「怎麼到他手上的」
 # 待 joy 潤：神器譜一行（同 forge_secrets.divine_book 的寫法：季、名字、種類・屬性、原品在誰手上）
-BOOK_LINE = "- 第 {season} 季　【{arm}】　{noun}・屬{attribute}　{general}的本命兵器，{how}，在{owner}手上"
+BOOK_LINE = "- {season}　【{arm}】　{noun}・屬{attribute}　{general}的本命兵器，{how}，在{owner}手上"
 
 
 def new_arm(state: GameState, arm: SignatureArmDef) -> Equipment:
@@ -118,7 +119,7 @@ def book_rows(content: Content, records: list[tuple[int, dict[str, SignatureClai
                 continue
             general = content.characters[cid].name if cid in content.characters else cid
             rows.append((season, BOOK_LINE.format(
-                season=season, arm=arm.name, noun=weapons.NOUNS.get(arm.kind, arm.kind), attribute=arm.attribute,
+                season=public_base.label(content, season), arm=arm.name, noun=weapons.NOUNS.get(arm.kind, arm.kind), attribute=arm.attribute,
                 general=general, how=HOW[claim.via], owner=claim.owner,
             )))
     return rows

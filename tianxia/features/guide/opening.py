@@ -12,6 +12,7 @@
 旗標建的角色照舊直接站在起點、什麼都不端出。只有這一包的 actions（engine 的委派）、content 與測試 import 它。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from tianxia import calendar, gender, prologue, rules, timetable  # 核心、共用規則層
 from tianxia.core import bounty_base
 from tianxia.calendar import DAY
@@ -83,12 +84,13 @@ def begin_again(state: GameState, content: Content) -> bool:
     return True
 
 
-RECAP_HEAD = "第 {n} 季・又是甲子年春"
+RECAP_HEAD = "{n}・又是甲子年春"
 RECAP_ENDED = "上一季：{title}。"
 RECAP_YOU = "上一季你{side}，練到 {level} 級。"
 RECAP_SIDE_FREE = "沒有投靠哪一方"
 RECAP_SIDE = "投在{name}"
 RECAP_LEFT = "等級、武學、陣營和銀兩都留在上一季了。"
+RECAP_PUBLIC = "內測到此為止。等級、武學、陣營、門派、傳承和人物的情誼都留在內測了。"  # 待 joy 潤（換進公測那一次）
 RECAP_KEEP = "跟著你走的：{what}。"
 RECAP_NOW = "天下又亂了一回。你背著包袱，再一次站在潁川城門口。"
 
@@ -96,17 +98,21 @@ RECAP_NOW = "天下又亂了一回。你背著包袱，再一次站在潁川城�
 def recap(old: GameState, fresh: GameState, content: Content, past) -> list[str]:
     """換季回來那一刻的過場（開季準備卡第一頁）：第一行是標題，其餘一行一句。past 是上一季收季的那一份 WorldState（找不到是 None）：
     上一季怎麼收場、你上一季在哪一方練到幾級、什麼留下什麼跟著走、此刻在哪。只讀。"""
-    lines = [RECAP_HEAD.format(n=fresh.player.season_number)]
+    lines = [RECAP_HEAD.format(n=public_base.label(content, fresh.player.season_number))]
     title = (getattr(past, "ending_title", "") or "") if past is not None else ""
     if title:
         lines.append(RECAP_ENDED.format(title=title))
     op = old.player
     side = next((f.name for f in content.scenario.factions if f.id == op.faction), None)
     lines.append(RECAP_YOU.format(side=RECAP_SIDE.format(name=side) if side else RECAP_SIDE_FREE, level=op.member.level))
-    lines.append(RECAP_LEFT)
     fp = fresh.player
-    keep = [name for name, have in (("門派", fp.sect is not None), ("親衛", fp.guard is not None), ("傳承", fp.legacy is not None),
-                                    ("江湖錄", fp.codex is not None)) if have]
+    if public_base.crossing(content, op.season_number, fp.season_number):  # 內測換進公測：門派、親衛、傳承都不帶（core/public_base 收回）
+        lines.append(RECAP_PUBLIC)
+        keep = ["江湖錄"] if fp.codex is not None else []
+    else:
+        lines.append(RECAP_LEFT)
+        keep = [name for name, have in (("門派", fp.sect is not None), (fp.guard.name if fp.guard is not None else "", fp.guard is not None and bool(fp.guard.name)), ("傳承", fp.legacy is not None),
+                                        ("江湖錄", fp.codex is not None)) if have]
     if keep:
         lines.append(RECAP_KEEP.format(what="、".join(keep)))
     lines.append(RECAP_NOW)

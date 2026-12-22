@@ -51,6 +51,7 @@ from .wallet import Wallet
 from .core import annal_base as annals  # 行狀記一筆（第 29 批之二）
 from .core import features as features_core  # 核心照 FEATURES 問每一包（開發規範手冊 3.3）
 from .core import xinshen  # 心神：跟人物交談扣的點數（核心的資源，同體力；Config.xinshen）
+from .core import public_base  # 內測轉公測：跨過去的那一次換季收回、元寶歸零補謝禮、季名（Joy 2026-12-22）
 from .core.option import IDLE_MARK, Option, Refused  # 選單上的一顆（搬進核心：功能包要做選項）；閒著的選單一定有的那一顆（走一趟要認它）；被擋下來的回話（第二輪第 92 批，server 與測試從 engine 拿）
 from .core.services import PAUSED_REFUSAL, PAUSED_TEXT, WalletService, wallet_on  # 共用的字與小函式、錢包服務（3.10）
 from .core.services import PLAN_OPTION, ROAD_SAY, SAY_MAX, SAY_OPTION, TEXT_TALKS, say_text  # noqa: F401  companions（全部拆包第 20 批）：「自己說」那三顆的 id 與那句話能不能送，搬進核心的共用的字
@@ -473,9 +474,19 @@ class Game:
         self.state.world = self.world.get_season()  # 開場那一則記此刻的季時間（FB-052：以前記成新存檔的 0）
         self.state.player.visited.add(self.state.player.location)
         features_core.on_season_start(self, old)  # 功能包：新的存檔接上了、開場那一則之前（old 是上一季的）
+        # 內測換進公測（Config.public.from_season；Joy 2026-12-22）：換季本來帶過去的收回、送的元寶歸零補謝禮、名號簿記內測
+        beta_note: list[str] = []
+        if public_base.crossing(self.content, old.player.season_number, season_number):
+            human = public_base.reset_player(
+                self.content, self.state, new_game_state(self.content, old.player.name), list(old.player.lasting))
+            wallet = self._wallet()
+            got = public_base.settle_wallet(self.content, wallet, self._mall_owner(), self.now) if wallet is not None else (0, 0)
+            beta_note = public_base.note_lines(self.content, *got) if human else []
         self._write(
             self.content.scenario.name, [self.content.scenario.intro], tag=journal.SEASON_START, guide=self._tutorial_intro(),
         )
+        if beta_note:
+            self._write(public_base.NOTE_TITLE, beta_note)
         features_core.seam_run("season.grant", {}, self, old)
 
     def _drop_stale_references(self) -> None:

@@ -55,8 +55,8 @@
   function xkEyeItems(m, p) {
     const s = p.s, out = [];
     const g = m.guard;
-    if (g && g.event && !g.event.shown) out.push({ key: "guard", seal: "親衛", title: `${g.name}有事找你`, sub: g.stage_text || "", btn: XK_GUARD_GO, attrs: 'data-act="xk-guard"' }); // 待 joy 潤
-    else if (g && g.schools && g.schools.length) out.push({ key: "guard", seal: "親衛", title: `${g.name}要去求學了`, sub: "替他挑一個地方", btn: XK_GUARD_GO, attrs: 'data-act="xk-guard"' }); // 待 joy 潤
+    if (g && g.event && !g.event.shown) out.push({ key: "guard", seal: "家事", title: `${g.name}有事找你`, sub: g.stage_text || "", btn: XK_GUARD_GO, attrs: 'data-act="xk-guard"' }); // 待 joy 潤
+    else if (g && g.schools && g.schools.length) out.push({ key: "guard", seal: "求學", title: `${g.name}要去求學了`, sub: "替他挑一個地方", btn: XK_GUARD_GO, attrs: 'data-act="xk-guard"' }); // 待 joy 潤
     if (p.naming) out.push({ key: "naming", seal: "絕學", title: "替你的絕學定個名", sub: "江湖上第一個練成的人才能定名", btn: "去定名", attrs: 'data-act="xk-open" data-sec="arts"' }); // 待 joy 潤
     if ((s.stat_points | 0) > 0 && p.tabs.some(([k]) => k === "attrs")) out.push({ key: `pts:${s.level | 0}`, seal: "升級", title: `還有 ${s.stat_points | 0} 點可配`, sub: "五項自己挑", btn: "去配", attrs: 'data-act="xk-open" data-sec="attrs"' }); // 待 joy 潤
     const mail = typeof mailUnread === "function" ? mailUnread() : 0;

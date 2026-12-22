@@ -15,6 +15,7 @@
 包只 import 核心、共用層與自己。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from tianxia import (
     calendar,  # 核心（季曆第幾週）
     materials,  # 共用層（四階素材）
@@ -83,7 +84,7 @@ SWAPPED = "{a}改當{sa}，{b}改當{sb}。"  # 待 joy 潤
 NOT_LEADER = "排陣是帶隊的人的事。"  # 待 joy 潤
 STORY_RUMOR = "門派論劍台上，{text}"  # 待 joy 潤（模型寫的那一版過程上江湖傳聞）
 CROWN = "天下第一門"  # 待 joy 潤（季末論劍榜第一的門派，下一整季全門戴的金印）
-CROWN_NOTE = "第{season}季門派論劍第一"  # 待 joy 潤（金印底下那一行）
+CROWN_NOTE = "{season}門派論劍第一"  # 待 joy 潤（金印底下那一行）
 CROWN_NOTE_LAST = "上一季門派論劍第一"  # 待 joy 潤
 CROWN_RUMOR = "上一季門派論劍，{sect}居論劍榜之首。這一季{sect}門下，人人戴金印「天下第一門」。"  # 待 joy 潤（開季第一則）
 WALL = "/lunjian/wall"
@@ -651,7 +652,7 @@ def _crown_view(ctx, sect: str | None) -> dict | None:
     if not got:
         return None
     n = _season(ctx) - 1
-    note = CROWN_NOTE.format(season=_cn(n)) if n >= 1 else CROWN_NOTE_LAST  # 第一季不會有金印（管理者手動放的才會走到這裡）
+    note = CROWN_NOTE.format(season=public_base.label(ctx.content, n, cn=True)) if n >= 1 else CROWN_NOTE_LAST  # 第一季不會有金印（管理者手動放的才會走到這裡）
     return {"seal": CROWN, "sect": sect_name(ctx, got), "mine": got == sect, "note": note}
 
 

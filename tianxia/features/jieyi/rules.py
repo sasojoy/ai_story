@@ -2,6 +2,7 @@
 時刻一律是現實秒（呼叫端給 Game.now）；名號比對一律用 name_key。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import hashlib
 
 from tianxia.characters import name_key
@@ -28,10 +29,10 @@ JOINED = "你入了{bond}，排行第{rank}。"
 DECLINED = "你婉拒了{him}的結義之邀。"
 LEFT = "你割袍斷義，離開了{bond}。"
 NO_BOND = "你還沒有結義。"
-LOG_FORMED = "第 {season} 季，{a}與{b}在{place}結義。"
-LOG_JOINED = "第 {season} 季，{who}在{place}入義，排行第{rank}。"
-LOG_LEFT = "第 {season} 季，{who}割袍斷義。"
-LOG_ENDED = "第 {season} 季，只剩{who}一人，{bond}就此散了。"
+LOG_FORMED = "{season}，{a}與{b}在{place}結義。"
+LOG_JOINED = "{season}，{who}在{place}入義，排行第{rank}。"
+LOG_LEFT = "{season}，{who}割袍斷義。"
+LOG_ENDED = "{season}，只剩{who}一人，{bond}就此散了。"
 # 名分（第一批）：江湖史一行、各人列傳一行（列傳照「你」寫，他自己同步時記進行狀）
 CHRON_FORMED = "{a}與{b}在{place}結為{bond}。"
 CHRON_JOINED = "{who}入了{bond}，排行第{rank}。"
@@ -49,7 +50,7 @@ GATHER_LABEL = "義聚"  # 此地可為的圓章底下只放得下兩三個字�
 GATHER_DONE = "你與{names}在{place}義聚，把酒敘舊，體力 +{n}。"
 GATHER_AGAIN = "今天已經義聚過了，明天再來。"
 GATHER_ALONE = "要有兄弟跟你在同一個地方才能義聚。"
-LOG_GATHER = "第 {season} 季，{names}在{place}義聚。"
+LOG_GATHER = "{season}，{names}在{place}義聚。"
 NOTES_CAP = 12  # 一個人最多攢幾行還沒記進列傳的（太久沒上線，舊的先丟）
 
 
@@ -141,7 +142,7 @@ def accept(book: JieyiBook, content: Content, offer: JieyiOffer, season: int, no
         book.seq += 1
         bond = JieyiBond(id=str(book.seq), place=offer.location, season=season, members=[offer.sender, offer.target])
         book.bonds[bond.id] = bond
-        _log(book, content, bond, LOG_FORMED.format(season=season, a=offer.sender, b=offer.target, place=place_name))
+        _log(book, content, bond, LOG_FORMED.format(season=public_base.label(content, season), a=offer.sender, b=offer.target, place=place_name))
         name = bond_name(book, content, bond)
         out.append(CHRON_FORMED.format(a=offer.sender, b=offer.target, place=place_name, bond=name))
         note(book, offer.sender, ANNAL_FORMED.format(him=offer.target, place=place_name, bond=name, rank=num(1)))
@@ -149,7 +150,7 @@ def accept(book: JieyiBook, content: Content, offer: JieyiOffer, season: int, no
         return FORMED.format(him=offer.sender, bond=name, rank=num(2))
     bond.members.append(offer.target)
     rank = num(len(bond.members))
-    _log(book, content, bond, LOG_JOINED.format(season=season, who=offer.target, place=place_name, rank=rank))
+    _log(book, content, bond, LOG_JOINED.format(season=public_base.label(content, season), who=offer.target, place=place_name, rank=rank))
     name = bond_name(book, content, bond)
     out.append(CHRON_JOINED.format(who=offer.target, bond=name, rank=rank))
     for m in bond.members[:-1]:
@@ -169,10 +170,10 @@ def leave(book: JieyiBook, content: Content, name: str, season: int, now: float,
     bond.members = [m for m in bond.members if name_key(m) != k]
     book.left_at[k] = now
     book.offers = [o for o in book.offers if name_key(o.sender) != k]  # 他發出去、還沒回的邀請一起收掉
-    _log(book, content, bond, LOG_LEFT.format(season=season, who=name))
+    _log(book, content, bond, LOG_LEFT.format(season=public_base.label(content, season), who=name))
     out.append(CHRON_LEFT.format(who=name, bond=was))
     if len(bond.members) <= 1:
-        _log(book, content, bond, LOG_ENDED.format(season=season, who="".join(bond.members) or name, bond=was))
+        _log(book, content, bond, LOG_ENDED.format(season=public_base.label(content, season), who="".join(bond.members) or name, bond=was))
         last = bond.members[0] if bond.members else None
         del book.bonds[bond.id]
         if last is not None:
@@ -213,5 +214,5 @@ def gather(book: JieyiBook, content: Content, name: str, present: list[str], pla
     tag = f"bond:{bond.id}"
     if book.gathered.get(tag) != day:
         book.gathered[tag] = day
-        _log(book, content, bond, LOG_GATHER.format(season=season, names="、".join([name, *present]), place=place_name))
+        _log(book, content, bond, LOG_GATHER.format(season=public_base.label(content, season), names="、".join([name, *present]), place=place_name))
     return n, GATHER_DONE.format(names=names, place=place_name, n=n)

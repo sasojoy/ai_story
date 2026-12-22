@@ -40,12 +40,12 @@ def test_adopting_and_swearing_go_into_the_annals(sworn):
     b = sworn.state.player.guard
     texts_ = [a.text for a in sworn.state.player.annals]
     assert any("收養" in x and b.name in x for x in texts_)
-    assert any("親衛隊長" in x and b.title in x for x in texts_)
+    assert any("跟在你身邊" in x and b.title in x for x in texts_)
 
 
 def test_the_card_shows_him(sworn):
     b = sworn.state.player.guard
-    assert guard_base.card_line(sworn.state, sworn.content) == f"親衛隊長{b.name}（{b.path}）"
+    assert guard_base.card_line(sworn.state, sworn.content) == f"身邊跟著{b.name}（{b.path}）"
     sworn.content.config.guard.enabled = False
     assert guard_base.card_line(sworn.state, sworn.content) == ""
 
@@ -63,7 +63,7 @@ def test_raid_lines_follow_the_band_and_show_the_rivals_guard(sworn):
     rival.player.guard.along = True
     rival.player.name = "乙"
     seen = guard_base.raid_lines(s, c, rival, "even")
-    assert seen == [f"乙身邊跟著親衛隊長{b.name}（{b.path}），一路盯著你。"]
+    assert seen == [f"乙身邊跟著{b.name}（{b.path}），一路盯著你。"]
 
 
 def test_he_speaks_once_when_you_fall_in_the_battle(sworn, monkeypatch):
@@ -85,7 +85,7 @@ def test_the_player_card_carries_the_line(sworn):
     from tianxia.features.peers import mingtie, social
 
     b = sworn.state.player.guard
-    line = f"親衛隊長{b.name}（{b.path}）"
+    line = f"身邊跟著{b.name}（{b.path}）"
     assert social.card(sworn, sworn)["guard"] == line
     assert line in mingtie.earned(sworn.state, sworn.content)
     sworn.state.player.guard.stage = "grow"

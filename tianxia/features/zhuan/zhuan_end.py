@@ -12,6 +12,7 @@
 不讀時鐘、不碰 Game.rng。tianxia 裡只 import models、state（wins、rules、gender、zh 在函式裡延後 import）。新寫給玩家看的字都待 joy 潤。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import hashlib
 import re
 from dataclasses import dataclass
@@ -30,7 +31,7 @@ PICK_ART, SEAL = "zhuan:pick_art", "zhuan:seal"
 QUOTE = "zhuan:quote:"
 SEAL_TICKET, QUOTE_TICKET, DEEP_SLOT = "zhuan_seal", "zhuan_quote", "deep_slot"  # mall.EFFECTS 的鍵
 ART_DIR = "zhuan"  # 圖檔在 web/img/zhuan/<鍵>.webp（雲端批 8 放；沒有檔案時伺服器不給 src）
-SEASON_NAME = "{scenario}・第 {n} 季"
+SEASON_NAME = "{scenario}・{n}"
 
 # 待 joy 潤
 ART_BUTTON = "用列傳插畫：列傳開頭配一幅水墨"
@@ -76,7 +77,7 @@ def seal_text(content: Content, season_number: int, profile: dict) -> str:
     """紀念印上的字：季名「黃巾之亂・第 N 季」，有論功時接名次與第幾階（照身家 annals.standing 的 tier_side、final_rank、tier）。"""
     from tianxia.wins import TIER_NAMES  # noqa: PLC0415
 
-    parts = [SEASON_NAME.format(scenario=content.scenario.name, n=season_number)]
+    parts = [SEASON_NAME.format(scenario=content.scenario.name, n=public_base.label(content, season_number))]
     if profile.get("final_rank"):
         parts.append(f"{profile.get('tier_side', '')}第 {profile['final_rank']} 名")
     if profile.get("tier"):
