@@ -47,14 +47,14 @@ OPEN_LABELS = {"letter": "{name}來信了", "trial": "{name}學成回來了", "o
 SETTLING = "{name}站在那裡，像是長大了。（{pron}會成為什麼樣的人，過一會兒就知道）"
 GRADUATED_MEMO = "出師了，成了{path}，人稱「{title}」。"
 ANNAL_ADOPT = "你在{place}救下一個孩子，收養了{pron}，取名{name}。"  # 列傳那一則（第四批；待 joy 潤）
-ANNAL_SWORN = "{name}學成歸來，跪在你面前立誓，從此是你的親衛隊長，江湖上叫{pron}「{title}」。"  # 待 joy 潤
-SWORN = "從今天起，{name}是你的親衛隊長。{pron}成了{path}，江湖上叫{pron}「{title}」。"
+ANNAL_SWORN = "{name}學成歸來，跪在你面前立誓，從此跟在你身邊，江湖上叫{pron}「{title}」。"  # 待 joy 潤
+SWORN = "從今天起，{name}跟在你身邊。{pron}成了{path}，江湖上叫{pron}「{title}」。"
 # 成長期三段（Joy 2026-11-10 設計稿 GzVzRd…「好」）
 PHASE_TEXT = "{phase}・{age}"
 TEACH_DONE = "今天已經教過{name}了，明天再說。"
 GROWN_UP = "{name}已經長大了，想出去學本事。"
 STAGE_TEXT = {"grow": "跟著你長大", "study": "在外求學", "trial": "學成回來", "settle": "學成回來", "oath": "跪在你面前",
-              "sworn": "親衛隊長"}
+              "sworn": "跟在你身邊"}
 
 
 def tuning(content):
@@ -532,7 +532,7 @@ SYSTEM = (
 
 def _context(req: EventRequest) -> str:
     who = "女" if req.sex == "女" else "男"
-    grown = f"已經長大出師，成了{req.path}，人稱「{_safe(req.title)}」，是收養人的親衛隊長" if req.path else ("少女" if req.sex == "女" else "少年") + f"，{texts.PHASE_AGE[max(0, min(2, req.phase))]}"
+    grown = f"已經長大出師，成了{req.path}，人稱「{_safe(req.title)}」，一直跟在收養人身邊" if req.path else ("少女" if req.sex == "女" else "少年") + f"，{texts.PHASE_AGE[max(0, min(2, req.phase))]}"
     lines = [
         f"孩子：{_safe(req.name)}（{who}，{grown}），被{_safe(req.master)}救下收養。救下時：{req.opening}",
         f"收養人：{_safe(req.master)}（{'女' if req.master_sex == '女' else '男'}），此刻在{req.place}。",
@@ -624,7 +624,7 @@ def write_event(client, req: EventRequest, t) -> GuardEvent | None:
 
 
 SYSTEM_GROWN = (
-    "你在替一款東漢末年黃巾之亂的文字武俠遊戲寫一段故事。玩家當年在亂世裡救下一個孩子、親手養大，如今他已成人，學成出師，是玩家的親衛隊長，跟玩家並肩走江湖。"
+    "你在替一款東漢末年黃巾之亂的文字武俠遊戲寫一段故事。玩家當年在亂世裡救下一個孩子、親手養大，如今他已成人，學成出師，跟在玩家身邊並肩走江湖。"
     "你寫他跟玩家之間的一件事。他是大人了，有自己的主意與脾氣，說話直，不撒嬌、不等人摸頭。\n"
     "分寸：只有親情、師徒、主從，絕不寫任何男女之情或曖昧；不寫血腥細節。\n"
     "用繁體中文，口語、短句，漢末口吻，不用現代詞。不寫數字、不寫遊戲用語。"
@@ -731,7 +731,7 @@ def settle(client, req: EventRequest, t) -> Settled | None:
         {"role": "system", "content": SYSTEM.replace("寫這孩子成長路上的一件小事", "寫這孩子長大出師、成了什麼人")},
         {"role": "user", "content": (
             _context(req) + "\n\n"
-            f"他學成了。從這幾條路挑一條他最像的：{'、'.join(req.paths)}。不管他心裡怎麼看收養人，他都會成為收養人最忠誠的親衛隊長，永遠不背叛。"
+            f"他學成了。從這幾條路挑一條他最像的：{'、'.join(req.paths)}。不管他心裡怎麼看收養人，他都會回到收養人身邊、一生追隨，永遠不背叛。"
             + ("他心裡恨收養人，跟著是為了親眼看收養人倒下；寫得冷、寫得病，但不寫血腥細節。" if hate else "") + "\n"
             f"回 JSON：path（挑的那一條，照抄上面的字）、title（江湖上叫他的稱號，2~4 個字，不用真實歷史人物或武俠小說裡的名字）、"
             f"bio（他的生平，150~{t.bio_max} 字，第三人稱，一定要提到他記得的兩三件事）、"

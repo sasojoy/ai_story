@@ -20,7 +20,7 @@
   dodge           恩深、敬重 team.dodge_chance：落敗閃成僵持（band_perks）                 機會（加在身法上，照舊夾 0～1）
 
 第四批（Joy 2026-11-10「全部做完一起上」）：別人看得見他。
-- card_line(state, content)：名帖、玩家卡上那一行「親衛隊長小明（將軍）」（peers 包 mingtie.earned 讀）；開關關著、沒投效是空的。
+- card_line(state, content)：名帖、玩家卡上那一行「身邊跟著小明（將軍）」（peers 包 mingtie.earned 讀）；開關關著、沒投效是空的。
 - raid_lines(state, content, rival_state, outcome)：截殺那一場戰報裡他的那一句（peers 包 raid_actions.raid_record 讀）：
   自己帶在身邊的照心性說一句，對手帶著的也寫一句（兩邊各看到各自的）。outcome 是 won／lost／even。
 
@@ -65,7 +65,7 @@ def _along(state: GameState, content: Content) -> GuardBook | None:
 
 def card_line(state: GameState, content: Content) -> str:
     b = of(state) if content.config.guard.enabled else None
-    return f"親衛隊長{b.name}（{b.path}）" if b is not None and b.name else ""  # 設計稿第六節「親衛隊長 小明（將軍）」；待 joy 潤
+    return f"身邊跟著{b.name}（{b.path}）" if b is not None and b.name else ""  # 設計稿第六節；Joy 2026-12-22 拿掉「親衛隊長」、不加稱謂
 
 
 # 截殺那一場他的那一句（待 joy 潤）：恩深、敬重的拚命，淡然的盡本分，怨懟、恨極的袖手
@@ -77,7 +77,7 @@ RAID_OWN = {
     "even": {"恩深": "{name}一直守在你背後，對手始終繞不過去。", "敬重": "{name}在一旁按著兵器，對手不敢戀戰。",
              "淡然": "{name}在一旁等著，沒有插手。", "怨懟": "{name}抱著手看，沒有插手。", "恨極": "{name}抱著手看，沒有插手。"},
 }
-RAID_RIVAL = "{rival}身邊跟著{gname}，一路盯著你。"  # {gname}＝card_line  # 待 joy 潤
+RAID_RIVAL = "{rival}{gname}，一路盯著你。"  # {gname}＝card_line（「身邊跟著小明（將軍）」）  # 待 joy 潤
 
 
 def _pron(b: GuardBook) -> str:
@@ -117,20 +117,20 @@ RUMOR_PLAIN = "是{him}當年撿回來的孩子。"  # 認不得的開場；待 
 _MOOD = {"恩深": "warm", "敬重": "warm", "淡然": "plain", "怨懟": "cold", "恨極": "cold"}
 # 切磋那一場（outcome 從看的人那一邊：won 是你贏了他的主人）
 SPAR_RIVAL = {  # 待 joy 潤
-    "won": {"warm": "{owner}的親衛{gname}搶上來扶住{owner}，回頭對你說：「下回換我來領教。」",
-            "plain": "{owner}的親衛{gname}在一旁看完，朝你點了點頭。",
-            "cold": "{owner}的親衛{gname}看著{owner}輸了，竟輕輕笑了一聲。"},
-    "lost": {"warm": "{owner}的親衛{gname}在一旁鬆了口氣，對你抱拳：「承讓了。」",
-             "plain": "{owner}的親衛{gname}在一旁收起兵器，什麼也沒說。",
-             "cold": "{owner}的親衛{gname}瞥了你一眼，又瞥了{owner}一眼，轉身走開。"},
-    "even": {"warm": "{owner}的親衛{gname}在一旁拍手：「好！再打三十招也分不出高下。」",
-             "plain": "{owner}的親衛{gname}在一旁看著，說了一句：「都沒使全力。」",
-             "cold": "{owner}的親衛{gname}靠在樹下打了個呵欠。"},
+    "won": {"warm": "{owner}身邊的{gname}搶上來扶住{owner}，回頭對你說：「下回換我來領教。」",
+            "plain": "{owner}身邊的{gname}在一旁看完，朝你點了點頭。",
+            "cold": "{owner}身邊的{gname}看著{owner}輸了，竟輕輕笑了一聲。"},
+    "lost": {"warm": "{owner}身邊的{gname}在一旁鬆了口氣，對你抱拳：「承讓了。」",
+             "plain": "{owner}身邊的{gname}在一旁收起兵器，什麼也沒說。",
+             "cold": "{owner}身邊的{gname}瞥了你一眼，又瞥了{owner}一眼，轉身走開。"},
+    "even": {"warm": "{owner}身邊的{gname}在一旁拍手：「好！再打三十招也分不出高下。」",
+             "plain": "{owner}身邊的{gname}在一旁看著，說了一句：「都沒使全力。」",
+             "cold": "{owner}身邊的{gname}靠在樹下打了個呵欠。"},
 }
 DISCUSS_RIVAL = {  # 待 joy 潤
-    "warm": "{owner}的親衛{gname}在一旁替兩人添茶，聽得入了神。",
-    "plain": "{owner}的親衛{gname}守在門口，沒讓閒人進來。",
-    "cold": "{owner}的親衛{gname}在一旁聽得不耐煩，先出去了。",
+    "warm": "{owner}身邊的{gname}在一旁替兩人添茶，聽得入了神。",
+    "plain": "{owner}身邊的{gname}守在門口，沒讓閒人進來。",
+    "cold": "{owner}身邊的{gname}在一旁聽得不耐煩，先出去了。",
 }
 
 
