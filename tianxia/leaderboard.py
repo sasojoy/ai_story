@@ -16,6 +16,7 @@ seal/tests/test_seal_acts_hidden、test_seal_revamp_hidden。
 """
 from __future__ import annotations
 
+from .core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from . import allied, arts, library, martial_arts, team
 from .characters import CharacterStore, open_characters
 from .core import arena_ranks  # 擂台榜的名次與稱號（核心的查詢服務；擂台本身在單挑包）
@@ -132,15 +133,16 @@ def format_lines(board: dict[str, list]) -> list[str]:
 CHRONICLE_TOP = 3  # 江湖史每張榜寫前幾名（跨季保留，一張一行）
 
 
-def chronicle_lines(board: dict[str, list], season: int) -> list[str]:
-    """寫進江湖史的榜單：一張榜一行、前三名；沒人上榜的那張不寫。"""
+def chronicle_lines(board: dict[str, list], season: int, content=None) -> list[str]:
+    """寫進江湖史的榜單：一張榜一行、前三名；沒人上榜的那張不寫。給了 content 季名照 public_base.label（內測的季「內測第N季」）。"""
     lines = []
+    head = f"第 {season} 季" if content is None else public_base.label(content, season)  # 內測的季「內測第N季」
     for kind, label, _ in BOARDS:
         rows = board.get(kind, [])[:CHRONICLE_TOP]
         if rows:
             pairs = (row_text(kind, row) for row in rows)
             names = "、".join(f"{owner}{rest}" if kind in ("武學", "內功") else f"{owner}（{rest}）" for owner, rest in pairs)
-            lines.append(f"第 {season} 季{label}：{names}")
+            lines.append(f"{head}{label}：{names}")
     return lines
 
 

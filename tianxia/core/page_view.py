@@ -19,6 +19,7 @@ same_behavior 所有軌（/api/main 逐位元組）：店面七間走 stack，�
 """
 from __future__ import annotations
 
+from . import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import functools
 import re
 from typing import TYPE_CHECKING, Any
@@ -236,10 +237,10 @@ def chronicle_text(ctx: Game) -> str:
     else:
         current = _timeline(ctx.state.world.chronicle, ctx._day_stamp) or "（江湖史尚無記載。）"
     past = ctx.world.chronicle_before(number)
-    parts = [f"### 第 {number} 季（本季）\n\n{current}" if past else current]
-    parts += [f"### 第 {n} 季\n\n{_timeline(entries, calendar.day_text)}" for n, entries in past]  # 上一季照舊寫「第N天」
+    parts = [f"### {public_base.label(ctx.content, number)}（本季）\n\n{current}" if past else current]
+    parts += [f"### {public_base.label(ctx.content, n)}\n\n{_timeline(entries, calendar.day_text)}" for n, entries in past]  # 上一季照舊寫「第N天」
     champs = arena_ranks.champions([(number, [e.text for e in ctx.state.world.chronicle])]
-                             + [(n, [e.text for e in entries]) for n, entries in past])  # 歷屆擂主（跨季）
+                             + [(n, [e.text for e in entries]) for n, entries in past], ctx.content)  # 歷屆擂主（跨季）
     if champs:
         parts.append(champs)
     if seal_base.on(ctx.content):  # 七格玉璽排在江湖史最上面（第十節）；舊的碎片紀錄只當前史一行（11.5）

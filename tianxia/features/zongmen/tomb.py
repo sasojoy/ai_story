@@ -8,6 +8,7 @@
 劍塚跨季留著（SectLife.tomb；zongmen_base.life_of 換季不清）。新寫給玩家看的字全部待 joy 潤。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from typing import TYPE_CHECKING
 
 from tianxia import equipment
@@ -25,9 +26,9 @@ if TYPE_CHECKING:
 # ── 待 joy 潤 ──
 BURY_LABEL = "葬劍：{sword}"
 BURY_CONFIRM = "把手上的{sword}葬進劍塚？劍上刻你的名號，你此刻的身手留下來當劍靈。葬了就拿不回來；以後的人打贏劍靈才帶得走它。"
-BURY_DONE = "你把{sword}葬進了劍塚，碑上刻著「{owner}葬・第 {season} 季」。"
+BURY_DONE = "你把{sword}葬進了劍塚，碑上刻著「{owner}葬・{season}」。"
 BURY_WEATHERED = "劍塚滿了，最老的一座「{sword}」風化掉了。"
-ASK_LABEL = "問劍：{sword}（{owner}葬・第 {season} 季）"
+ASK_LABEL = "問劍：{sword}（{owner}葬・{season}）"
 ASK_CONFIRM = "跟{owner}留下的劍靈打一場？打贏帶走{sword}（品質低一階、淬煉歸零）。今天只能問一次。"
 ASK_WIN = "你打贏了劍靈，從塚裡拔出{sword}。"
 ASK_LOSE = "劍靈守住了{sword}，你今天拿不走它。"
@@ -118,7 +119,7 @@ def options(ctx: Game, lf) -> list[Option]:
         problem = ask_problem(ctx, lf, sword)
         if problem == "" or problem == NO_TICKET:
             continue
-        out.append(Option(id=f"zongmen:ask:{sword.id}", label=ASK_LABEL.format(sword=sword.sword.name, owner=sword.owner, season=sword.season),
+        out.append(Option(id=f"zongmen:ask:{sword.id}", label=ASK_LABEL.format(sword=sword.sword.name, owner=sword.owner, season=public_base.label(ctx.content, sword.season)),
                           note=problem or f"體力 {ASK_STAMINA}", enabled=problem is None,
                           confirm=ASK_CONFIRM.format(owner=sword.owner, sword=sword.sword.name), confirm_yes="問劍"))
     return out
@@ -144,7 +145,7 @@ def bury(ctx: Game) -> list[str]:
             gone.append(lf.tomb.pop(0).sword.name)
 
     life._mutate(ctx, _apply)
-    return [BURY_DONE.format(sword=sword.name, owner=p.name, season=season)] + [BURY_WEATHERED.format(sword=g) for g in gone]
+    return [BURY_DONE.format(sword=sword.name, owner=p.name, season=public_base.label(ctx.content, season))] + [BURY_WEATHERED.format(sword=g) for g in gone]
 
 
 def ticket(ctx: Game) -> list[str]:

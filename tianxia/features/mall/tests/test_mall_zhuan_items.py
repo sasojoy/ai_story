@@ -9,6 +9,7 @@ import pytest
 
 import zhuan_html
 from jianfa_kit import jianfa_game, ready
+from tianxia.core import public_base  # 季名照 Config.public（內測轉公測）
 from tianxia import calendar, database
 from tianxia.features.mall import rules as mall
 from tianxia.features.zhuan import zhuan_end
@@ -124,8 +125,8 @@ def test_rest_buttons_use_the_tickets_and_the_biography_shows_them():
     assert zhuan_end.PICK_ART not in {o.id for o in game.options()}  # 用過了：這一季不再出現
     assert game.biography_entry()["illustration"] == "guan_" + ("win" if game.ending_card()["winner"] == "guan" else "lose")
     sealed = game.choose(zhuan_end.SEAL)[0]
-    assert sealed.startswith("列傳末尾蓋上一方朱印：黃巾之亂・第 1 季")
-    assert game.biography_entry()["seal"].startswith("黃巾之亂・第 1 季")
+    assert sealed.startswith(f"列傳末尾蓋上一方朱印：黃巾之亂・{public_base.label(game.content, 1)}")
+    assert game.biography_entry()["seal"].startswith(f"黃巾之亂・{public_base.label(game.content, 1)}")
     assert game.choose("zhuan:quote:luzhi")[0] == "你請盧植替你的列傳寫一句評曰。"
     assert "zhuan:quote:luzhi" not in {o.id for o in game.options()}
     wallet, owner = Wallet(game.world.db), name_key(p.name)
@@ -220,7 +221,7 @@ def test_the_server_gives_the_art_url_only_when_the_file_is_there(monkeypatch, t
     code = game.share_biography(1, True, "artcode")
     row = game.world.biography_by_code(code)
     extras = zhuan_routes.zhuan_extras(server, game.world, row)
-    assert extras["art"] == src and extras["seal"].startswith("黃巾之亂・第 1 季")
+    assert extras["art"] == src and extras["seal"].startswith(f"黃巾之亂・{public_base.label(game.content, 1)}")
 
 
 def test_off_the_server_adds_no_art_keys(monkeypatch, tmp_path):
@@ -552,7 +553,7 @@ def test_the_public_page_extras_do_not_move(monkeypatch):
     code = game.share_biography(1, True, "fb847")
     monkeypatch.setattr(server, "CONTENT", game.content)
     got = zhuan_routes.zhuan_extras(server, game.world, game.world.biography_by_code(code))
-    assert set(got) == {"seal"} and got["seal"].startswith("黃巾之亂・第 1 季")
+    assert set(got) == {"seal"} and got["seal"].startswith(f"黃巾之亂・{public_base.label(game.content, 1)}")
 
 
 # ── 原 test_fb848_fixed_lines.py（整檔搬進來） ──

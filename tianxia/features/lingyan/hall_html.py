@@ -114,7 +114,7 @@ def cell_html(c: Cell) -> str:
 
 def scroll_html(s: Scroll) -> str:
     ending = f"<small>{escape(s.ending)}</small>" if s.ending else ""
-    return (f'<section class="ly-scroll"><div class="ly-sh"><h2>第{cn_number(s.number)}季</h2>{ending}</div>'
+    return (f'<section class="ly-scroll"><div class="ly-sh"><h2>{escape(s.title or f"第{cn_number(s.number)}季")}</h2>{ending}</div>'
             f'<div class="ly-cells">{"".join(cell_html(c) for c in s.cells)}</div></section>')
 
 
@@ -126,7 +126,7 @@ def page(scrolls: list[Scroll], live: bool, logged_in: bool = True) -> str:
     if scrolls:
         shown = "".join(scroll_html(s) for s in scrolls[:OPEN])
         old = "".join(
-            f'<details class="ly-old"><summary>第{cn_number(s.number)}季<small>{escape(s.ending)}・{len(s.cells)} 人</small></summary>{scroll_html(s)}</details>'
+            f'<details class="ly-old"><summary>{escape(s.title or f"第{cn_number(s.number)}季")}<small>{escape(s.ending)}・{len(s.cells)} 人</small></summary>{scroll_html(s)}</details>'
             for s in scrolls[OPEN:]
         )
         body = shown + old

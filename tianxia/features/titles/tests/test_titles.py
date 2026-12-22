@@ -57,7 +57,7 @@ def test_week_change_settles_and_files_the_book(monkeypatch):
     assert w.titles_week == 2 and w.titles_holders == {"zongshi": ["沈浪"]}
     assert g.world.get_season().titles_holders == {"zongshi": ["沈浪"]}  # 存回共用賽季
     assert p.titles_worn == {"id": "zongshi", "name": "一代宗師", "grade": rules.GOLD}
-    assert rules.book_entry(p.season_number, "一代宗師") in p.title_book
+    assert rules.book_entry(p.season_number, "一代宗師", g.content) in p.title_book
     assert any("接下「一代宗師」" in r.text for r in w.rumors)
     assert any(rules.GOT_LINE.format(title="一代宗師") in " ".join(e.lines + e.changes) for e in g.state.journal)
     # 同一週再同步：不再結算、不再寫
@@ -76,7 +76,7 @@ def test_holder_changes_hands_next_week(monkeypatch):
     p = g.state.player
     assert g.state.world.titles_holders == {"zongshi": ["楚留香"]}
     assert p.titles_worn == {}
-    assert rules.book_entry(p.season_number, "一代宗師") in p.title_book  # 名號簿照留
+    assert rules.book_entry(p.season_number, "一代宗師", g.content) in p.title_book  # 名號簿照留
     lost = rules.LOST_LINE.format(old="一代宗師", now=rules.NOW_NONE)
     assert any(lost in " ".join(e.lines + e.changes) for e in g.state.journal)
 
@@ -132,7 +132,7 @@ def test_titles_show_up_in_card_battle_board_and_mingtie(monkeypatch):
     # 名帖：大印是戴的那一個；尋常的（名聲、某某門下、帖友）不印，名號簿照印
     assert mingtie.seal_of(g.state, g.content) == worn
     pool = mingtie.earned(g.state, g.content)
-    assert rules.book_entry(g.state.player.season_number, "一代宗師") in pool
+    assert rules.book_entry(g.state.player.season_number, "一代宗師", g.content) in pool
     assert not any(t.endswith("的帖友") or t.endswith("門下") for t in pool)
     assert mingtie.season_book(g.state, g.content, 1) == []
     # 決戰：加入那一刻的快照、戰功榜第二行、將旗、戴名號的人加入時一句戰報

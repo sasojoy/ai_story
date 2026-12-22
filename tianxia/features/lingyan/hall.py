@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import re
 from dataclasses import dataclass, field
 
@@ -77,6 +78,7 @@ class Scroll:
     number: int
     ending: str  # 那一季的結局（ending_title），沒有是空字串
     cells: list[Cell]
+    title: str = ""  # 那一卷的季名（「第十二季」「內測第三季」；public_base.label），空的照 number 寫
 
 
 def _cell(cells: dict[str, Cell], name: str) -> Cell:
@@ -202,7 +204,7 @@ def scroll(number: int, season, content, chronicle: list[str], battles, bios: di
             cell.code = bio.get("code") or ""
         cell.honors.sort(key=lambda h: ORDER.index(h.kind))
     ordered = sorted(cells.values(), key=lambda c: (*c.rank(), c.name))
-    return Scroll(number=number, ending=season.ending_title or "", cells=ordered)
+    return Scroll(number=number, ending=season.ending_title or "", cells=ordered, title=public_base.label(content, number, cn=True))
 
 
 def count_times(scrolls: list[Scroll]) -> None:

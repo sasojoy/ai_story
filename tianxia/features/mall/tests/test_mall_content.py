@@ -37,7 +37,7 @@ def test_real_content_has_placeholder_items():
     assert all("待 joy" in item.draft for item in c.mall.values())  # PM 佔位，名字與價錢等 joy
     assert real_content("season21").config.mall.beta_grant == 0
     week7 = real_content("week7").config.mall
-    assert week7.enabled is True and week7.beta_grant == 5000
+    assert week7.enabled is True and week7.beta_grant == 0  # 公測（Joy 2026-12-22）：新帳號不再送封測的 5000，內測玩家換季時另補謝禮（Config.public.thanks）
 
 
 @pytest.mark.smoke

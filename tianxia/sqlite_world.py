@@ -32,6 +32,7 @@ from pydantic import TypeAdapter
 
 from . import allied, calendar, divine, log_archive
 from .core import features as features_core  # 世界層的掛鉤（core_world：全部拆包第 25 批）：開季、換季那幾格
+from .core import public_base  # 內測轉公測：換進公測那一季清全服跨季存著的（Joy 2026-12-22）
 from .core.battle_base import BattleInstance, BattleRoundRecord, SiegeInfo, shift_deadlines, start_muster
 from .characters import name_key
 from .database import Database, open_database
@@ -879,7 +880,7 @@ class SqliteWorldStore:
             state = self._load(conn)
             if state.season_phase() != "resting":
                 return False
-            lines = _season_firsts_lines(conn, state.season_number)
+            lines = _season_firsts_lines(conn, state.season_number, content)
             # 世界層 retire（全部拆包第 25 批）：舊季收尾，玉璽碎片那一格玉璽包登記（第 27 批，原本核心代叫的 _retire_seal）；寫了上一季的江湖史，那一列先存
             wrote = any(features_core.world_run("retire", _RETIRE_CORE, state, content, now, lambda holder: _seen_real(conn, holder)))
             state.seal_duels = []
@@ -890,6 +891,8 @@ class SqliteWorldStore:
             old_season = state.season
             state.season = fresh_season(content, now=now)  # 新的一季另起一列（_save 照新的編號寫），舊的那一列不動；21 天季照這一刻蓋錨點
             state.season_number += 1
+            if public_base.crossing(content, state.season_number - 1, state.season_number):
+                public_base.wipe_world(content, state, now)  # 內測換進公測：全服跨季存著的清掉（Joy 2026-12-22）
             state.season_opened = True
             state.season_last_real = now
             state.seal.opened_real = now  # 「這一季上線過」與隱沒看它（玉璽碎片設計 5.3、7.6）
@@ -1291,7 +1294,7 @@ def _gear_find(conn: Connection, season: int, key: str) -> GearFind | None:
     return None if row is None else GearFind.model_validate_json(row["data"])
 
 
-def _season_firsts_lines(conn: Connection, season: int) -> list[str]:
+def _season_firsts_lines(conn: Connection, season: int, content=None) -> list[str]:
     """這一季的首創，寫成江湖史（跨季保留，武學與成長設計 3.10）：合成首創、首悟意境（合併出來的）、感悟首悟（悟意境設計 0.2b）、
     練成絕學。
     武學照現在顯示的名字（練成絕學改過名的寫新名）；沒有的那一類不寫。
@@ -1299,6 +1302,7 @@ def _season_firsts_lines(conn: Connection, season: int) -> list[str]:
     功法、意境的 creator_shown，武學的 master_shown；舊資料沒記的照資料表裡的名號。
     （舊季的煉製配方也在 recipes 表裡，照樣列在「合成首創」，不用分。）
     合到舊的會讓好幾個配方指向同一門（設計 12.2）：一門只列一次，寫首創的那一列。"""
+    name_of_season = f"第 {season} 季" if content is None else public_base.label(content, season)  # 內測的季「內測第N季」
     lines = []
     arts = conn.execute(
         "SELECT json_extract(s.data, '$.name') AS name, "
@@ -1310,7 +1314,7 @@ def _season_firsts_lines(conn: Connection, season: int) -> list[str]:
     ).fetchall()
     if arts:
         firsts = "、".join(f"【{row['name']}】{row['creator'] or '無名氏'}" for row in arts)
-        lines.append(f"第 {season} 季合成首創 {len(arts)} 門：{firsts}")
+        lines.append(f"{name_of_season}合成首創 {len(arts)} 門：{firsts}")
     insights_rows = conn.execute(
         "SELECT r.insight_name, COALESCE(json_extract(i.data, '$.creator_shown'), r.creator) AS creator, "
         "MIN(r.rowid) AS first FROM insight_recipes r LEFT JOIN insights i ON i.season = r.season AND i.name = r.insight_name "
@@ -1319,13 +1323,13 @@ def _season_firsts_lines(conn: Connection, season: int) -> list[str]:
     ).fetchall()
     if insights_rows:
         firsts = "、".join(f"「{row['insight_name']}」{row['creator'] or '無名氏'}" for row in insights_rows)
-        lines.append(f"第 {season} 季首悟意境 {len(insights_rows)} 個：{firsts}")
+        lines.append(f"{name_of_season}首悟意境 {len(insights_rows)} 個：{firsts}")
     sensed = conn.execute(
         "SELECT name, creator, place FROM insight_firsts WHERE season = ? ORDER BY rowid", (season,),
     ).fetchall()
     if sensed:  # 心有所感、一筆畫下悟到的意境是私有的，全服只留首悟的紀錄（悟意境設計 0.2b）
         firsts = "、".join(f"「{row['name']}」{row['creator'] or '無名氏'}（{row['place']}）" for row in sensed)
-        lines.append(f"第 {season} 季感悟首悟 {len(sensed)} 處：{firsts}")
+        lines.append(f"{name_of_season}感悟首悟 {len(sensed)} 處：{firsts}")
     masters = conn.execute(
         "SELECT json_extract(s.data, '$.name') AS name, "
         "COALESCE(json_extract(s.data, '$.master_shown'), m.master) AS master FROM masters m "
@@ -1334,7 +1338,7 @@ def _season_firsts_lines(conn: Connection, season: int) -> list[str]:
     ).fetchall()
     if masters:
         firsts = "、".join(f"【{row['name']}】{row['master']}" for row in masters)
-        lines.append(f"第 {season} 季練成絕學 {len(masters)} 門：{firsts}")
+        lines.append(f"{name_of_season}練成絕學 {len(masters)} 門：{firsts}")
     return lines
 
 
