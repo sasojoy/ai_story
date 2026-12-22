@@ -5,7 +5,7 @@ README.md 寫這一包做什麼、導覽與設計稿。第一批：遇見與成�
 - actions.py：「此地還能做」那幾顆、接管的選單、什麼時候冒出一件事、親衛隊長那一頁的那一份、換季照帶。
 - routes.py：/api/do/guard_rename、guard_along、guard_say（鎖外三段式）與背景生事件（OutlockJob guard）。
 - bots.py：假人的分數（假人也養一個，走固定事件、不叫模型）。
-- 換季：season.carry 那一格照帶（不看開關），on_season_start 收拾眼前那一件。
+- 換季：season.carry 那一格照帶（不看 enabled；`per_season` 開著時不帶、新的一季重新撞見），on_season_start 收拾眼前那一件。
 - web/guard.js、guard.css：俠客頁「同伴」最上面的親衛隊長那一頁。
 新寫給玩家看的字標「待 joy 潤」。
 """
@@ -110,6 +110,8 @@ class GuardFeature(Feature):
 
 
 def _carry_season(ctx, old, fresh) -> None:
+    if getattr(ctx.content.config.guard, "per_season", False):  # 每季重來（Joy 2026-12-22）：不帶過去，新的一季重新撞見
+        return
     fresh.player.guard = old.player.guard  # 親衛隊長（features/guard）：整份照帶，收拾在 on_season_start（開關開著時）
 
 
