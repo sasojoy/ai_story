@@ -440,7 +440,7 @@
   function yiwenAdminHtml(rows) {
     return `<p class="muted">異聞檢舉（只看得到被檢舉的那一處）</p>${(rows || []).map((x) => {
       const what = x.target === "words" ? `原話「${esc(x.words)}」` : (x.text || []).map((t) => esc(t)).join("<br>");
-      const where = `〈${esc(x.title)}〉${esc(x.place)}・${seasonName(x.season)}・${YW_STEPS[(x.depth | 0) - 1] || ""}`;
+      const where = `〈${esc(x.title)}〉${esc(x.place)}・${(typeof seasonName === "function" ? seasonName(x.season) : `第 ${Number(x.season) | 0} 季`)}・${YW_STEPS[(x.depth | 0) - 1] || ""}`;
       const node = Number(x.node) || 0;
       return `<div class="yw-admin-row"><p><b>${esc(x.who)}</b> 寫的・${where}・${x.count | 0} 人檢舉${x.hidden ? "・已先遮" : ""}${x.muted ? "・禁寫中" : ""}</p>
         <blockquote>${what}</blockquote>
@@ -515,9 +515,9 @@
     if (!d) return `<p class="yw-grey">${YW_BK_LOADING}</p>`;
     const tales = [...(d.tales || [])].sort((a, b) => (a.verdict ? 1 : 0) - (b.verdict ? 1 : 0) || (Number(b.tid) || 0) - (Number(a.tid) || 0)); // 新撞見的在前、定論了的在後
     const head = d.current ? `<div class="yw-sec">${YW_BK_NOW_HEAD}<small>${tales.length ? ywFill(YW_BK_COUNT, { n: tales.length }) : YW_BK_CAP}</small></div>`
-      : `<div class="yw-sec">${seasonName(Number(d.season) || 0)}<small><button class="linkish" data-act="yw-book-season" data-season="">${YW_BK_BACK_NOW}</button></small></div>`;
+      : `<div class="yw-sec">${(typeof seasonName === "function" ? seasonName(Number(d.season) || 0) : `第 ${Number(Number(d.season) || 0) | 0} 季`)}<small><button class="linkish" data-act="yw-book-season" data-season="">${YW_BK_BACK_NOW}</button></small></div>`;
     const empty = `<div class="yw-bk-empty">${d.current ? YW_BK_EMPTY : YW_BK_PAST_EMPTY}</div>`;
-    const past = d.current && (d.past_brief || []).length ? `<div class="yw-sec">${YW_BK_PAST}<small>${YW_BK_PAST_NOTE}</small></div>${(d.past_brief || []).map((x) => `<button class="yw-cd yw-bk-past" data-act="yw-book-season" data-season="${Number(x.season) || 0}"><div class="ti"><b>${seasonName(Number(x.season) || 0)}</b><small>${ywFill(YW_BK_PAST_LINE, { n: Number(x.tales) || 0, m: Number(x.settled) || 0 })}</small></div>${x.frame ? `<p class="yw-bk-past-v"><span class="yw-bk-st done">${YW_VERDICT}</span>${esc(x.frame)}</p>` : ""}</button>`).join("")}` : "";
+    const past = d.current && (d.past_brief || []).length ? `<div class="yw-sec">${YW_BK_PAST}<small>${YW_BK_PAST_NOTE}</small></div>${(d.past_brief || []).map((x) => `<button class="yw-cd yw-bk-past" data-act="yw-book-season" data-season="${Number(x.season) || 0}"><div class="ti"><b>${(typeof seasonName === "function" ? seasonName(Number(x.season) || 0) : `第 ${Number(Number(x.season) || 0) | 0} 季`)}</b><small>${ywFill(YW_BK_PAST_LINE, { n: Number(x.tales) || 0, m: Number(x.settled) || 0 })}</small></div>${x.frame ? `<p class="yw-bk-past-v"><span class="yw-bk-st done">${YW_VERDICT}</span>${esc(x.frame)}</p>` : ""}</button>`).join("")}` : "";
     return `${head}${tales.length ? tales.map(ywBookCard).join("") : empty}${past}`;
   }
 

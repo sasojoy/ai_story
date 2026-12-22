@@ -297,7 +297,7 @@
   function divineBookLine(id) {
     const book = ((S.boards && S.boards.boards) || []).find((b) => b.id === "神器");
     const row = book && (book.book || []).find((r) => r.ref === DV_REF + id);
-    return row ? `${seasonName(row.season)}・${row.text}` : null;
+    return row ? `${(typeof seasonName === "function" ? seasonName(row.season) : `第 ${Number(row.season) | 0} 季`)}・${row.text}` : null;
   }
   function divineHtml(shop) {
     const dv = shop.divine;

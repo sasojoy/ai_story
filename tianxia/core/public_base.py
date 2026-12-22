@@ -149,7 +149,7 @@ def wipe_world(content: Content, state: Any, now: float) -> None:
 
 
 NOTE_TITLE = "公測"  # 待 joy 潤
-NOTE_START = "內測到此為止，江湖從公測第一季重新開始。等級、武學、裝備、門派、傳承與人物的交情都從頭來過；帳號、江湖錄、元寶買的東西都還在。"  # 待 joy 潤
+NOTE_START = "內測到此為止，江湖從公測第一季重新開始。等級、武學、裝備、門派、傳承與人物的情誼都從頭來過；帳號、江湖錄、元寶買的東西都還在。"  # 待 joy 潤
 NOTE_TITLE_GOT = "名號簿多了一格「{title}」，到俠客頁的頭銜可以戴上。"  # 待 joy 潤
 NOTE_COINS = "手上的{coin}收回 {cleared}，另送內測謝禮{coin} {given}。"  # 待 joy 潤
 NOTE_COINS_ONLY = "另送內測謝禮{coin} {given}。"  # 待 joy 潤

@@ -8,6 +8,7 @@ import random
 import pytest
 from conftest import real_content
 
+from tianxia.core import public_base  # 季名照 Config.public（內測轉公測）
 from tianxia.features.companions import letters
 from tianxia.features.guide import opening
 from tianxia import prologue, weekcard
@@ -171,7 +172,7 @@ def test_a_returning_player_stands_at_the_gate_again_with_a_recap(on):
     assert weekcard.week_card(g, g.status_data(), g.orders_view()) is None  # 跟新角色一樣：選完才畫
     assert on.events[on.opening.again].text != on.events[on.opening.event].text  # 回鍋的口吻
     head, *lines = s.player.season_recap
-    assert head == opening.RECAP_HEAD.format(n=2)
+    assert head == opening.RECAP_HEAD.format(n=public_base.label(on, 2))  # 季名照 Config.public（正式設定的第 2 季是「內測第 2 季」）
     past = g.world.past_season(1)
     assert past.ending_title and opening.RECAP_ENDED.format(title=past.ending_title) in lines  # 上一季怎麼收場
     assert f"投在{side.name}，練到 23 級" in "".join(lines) and lines[-1] == opening.RECAP_NOW

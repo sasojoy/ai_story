@@ -90,7 +90,7 @@ RECAP_YOU = "上一季你{side}，練到 {level} 級。"
 RECAP_SIDE_FREE = "沒有投靠哪一方"
 RECAP_SIDE = "投在{name}"
 RECAP_LEFT = "等級、武學、陣營和銀兩都留在上一季了。"
-RECAP_PUBLIC = "內測到此為止。等級、武學、陣營、門派、傳承和人物的交情都留在內測了。"  # 待 joy 潤（換進公測那一次）
+RECAP_PUBLIC = "內測到此為止。等級、武學、陣營、門派、傳承和人物的情誼都留在內測了。"  # 待 joy 潤（換進公測那一次）
 RECAP_KEEP = "跟著你走的：{what}。"
 RECAP_NOW = "天下又亂了一回。你背著包袱，再一次站在潁川城門口。"
 

@@ -12,6 +12,7 @@ import random
 import pytest
 from conftest import real_content
 
+from tianxia.core import public_base  # 季名照 Config.public（內測轉公測）
 from tianxia.features.zhuan import standing as annals
 from tianxia.features.battle import instance as battle_instance
 from tianxia import calendar
@@ -114,7 +115,7 @@ def test_last_seasons_showdown_is_marked_with_its_season_and_pays_nothing(seizes
     name = c.battles[BATTLE].name
     game._file_showdown(battle, me, 1)
     entry, record = game.state.journal[0], game.state.battles[0]
-    assert entry.title == f"第 1 季・{name}・官軍大勝" and record.location.startswith("第 1 季・")
+    assert entry.title == f"{public_base.label(game.content, 1)}・{name}・官軍大勝" and record.location.startswith(f"{public_base.label(game.content, 1)}・")
     assert entry.changes == [] and record.changes == [] and not any("軍餉" in line for line in entry.lines)
     assert p.stats.get("silver", 0) == silver and p.showdowns == 0 and p.top_merits == 0 and p.contrib == 0
     assert f"merit|{battle.record_id}" not in p.hearsay_keys and seizes == []

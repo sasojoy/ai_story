@@ -174,7 +174,7 @@
       return c && c.got ? `<span class="cx-yc on ${esc(c.tone)}" title="${esc(c.place)}">${dotHtml(c.dot)}${esc(c.name)}</span>` : c ? `<span class="cx-yc off">${CX_GOD_OFF}</span>` : `<span class="cx-yc none"></span>`; // 沒悟過的格：暈墨加「未悟」（不放「？」）
     }).join("")}`).join("");
     const mine = Object.values(d.cells).filter((c) => c.got);
-    const list = mine.length ? mine.map((c) => `<div class="cx-kv">${cxSeal("神品")}<div><b>${esc(c.name)}</b><small>${c.season ? `${seasonName(c.season)}・` : ""}${esc(c.place)}</small></div></div>`).join("")
+    const list = mine.length ? mine.map((c) => `<div class="cx-kv">${cxSeal("神品")}<div><b>${esc(c.name)}</b><small>${c.season ? `${(typeof seasonName === "function" ? seasonName(c.season) : `第 ${Number(c.season) | 0} 季`)}・` : ""}${esc(c.place)}</small></div></div>`).join("")
       : `<p class="cx-empty">${CX_EMPTY_GOD}</p>`;
     return cxCount(d.got, d.all, CX_GODS, "gods") + `<div class="cx-ygrid">${head}${rows}</div>${list}`;
   }
