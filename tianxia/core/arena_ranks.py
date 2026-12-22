@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+from . import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from ..characters import name_key
 from ..models import ArenaTuning, Content
 from ..state import ArenaEntry, WorldState
@@ -61,11 +62,12 @@ def board(world: WorldState, cfg: ArenaTuning) -> list[dict]:
     ]
 
 
-def champions(chronicles: list[tuple[int, list[str]]]) -> str:
+def champions(chronicles: list[tuple[int, list[str]]], content=None) -> str:
     """歷屆擂主（江湖史底下一段，跨季）：各季江湖史裡「本季擂主：」那一句。chronicles 是（季, 那一季江湖史的句子），新的一季在前。"""
     rows = []
     for number, texts in chronicles:
         for text in texts:
             if text.startswith(CHAMPION_HEAD):
-                rows.append(f"- 第 {number} 季：{text.removeprefix(CHAMPION_HEAD).rstrip('。')}")
+                name = f"第 {number} 季" if content is None else public_base.label(content, number)  # 內測的季「內測第N季」
+                rows.append(f"- {name}：{text.removeprefix(CHAMPION_HEAD).rstrip('。')}")
     return f"{CHAMPIONS_TITLE}\n\n" + "\n".join(rows) if rows else ""

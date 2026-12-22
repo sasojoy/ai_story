@@ -41,7 +41,7 @@ def router(shell) -> APIRouter:
         shell._account(request)  # 沒登入 401（先於開關，同上）
         if not rules.on(shell.CONTENT):
             raise HTTPException(404)
-        return HTMLResponse(wall_html.page(wall.wall(shell.open_world(), shell.CONTENT, actions.GUEST_SECT)))
+        return HTMLResponse(wall_html.page(wall.wall(shell.open_world(), shell.CONTENT, actions.GUEST_SECT), shell.CONTENT))
 
     return r
 

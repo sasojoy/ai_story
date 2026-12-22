@@ -23,6 +23,7 @@ from .core.tuning.yiwen import YiwenTuning  # 異聞
 from .core.tuning.unfold import UnfoldTuning  # 慢慢長出來
 from .core.tuning.jianghu import JianghuTuning  # 江湖頁重排
 from .core.tuning.lingyan import LingyanTuning  # 凌煙閣
+from .core.tuning.public import PublicTuning  # 內測轉公測
 from .core.tuning.xiake import XiakeTuning  # 俠客頁重排
 from .core.tuning.difang import DifangTuning  # 地方大事
 from .core.tuning.jianwen import JianwenTuning  # 見聞頁重排
@@ -4582,6 +4583,7 @@ class Config(_Strict):
     unfold: UnfoldTuning = Field(default_factory=UnfoldTuning)  # 慢慢長出來（tianxia/core/tuning/unfold.py）
     jianghu: JianghuTuning = Field(default_factory=JianghuTuning)  # 江湖頁重排（tianxia/core/tuning/jianghu.py）
     lingyan: LingyanTuning = Field(default_factory=LingyanTuning)  # 凌煙閣（tianxia/core/tuning/lingyan.py）
+    public: PublicTuning = Field(default_factory=PublicTuning)  # 內測轉公測（tianxia/core/tuning/public.py、core/public_base.py）
     xiake: XiakeTuning = Field(default_factory=XiakeTuning)  # 俠客頁重排（tianxia/core/tuning/xiake.py）
     difang: DifangTuning = Field(default_factory=DifangTuning)  # 地方大事（tianxia/core/tuning/difang.py）
     jianwen: JianwenTuning = Field(default_factory=JianwenTuning)  # 見聞頁重排（tianxia/core/tuning/jianwen.py）

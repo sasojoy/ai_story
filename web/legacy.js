@@ -98,7 +98,7 @@
         <radialGradient id="lg-core" cx=".42" cy=".38" r=".6"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#bcdcf6"/><stop offset="1" stop-color="#4b85b8"/></radialGradient></defs>
         <circle cx="120" cy="150" r="118" fill="url(#lg-halo)" class="lg-breathe"/><circle cx="120" cy="150" r="80" fill="url(#lg-halo)"/><circle cx="120" cy="150" r="52" fill="url(#lg-core)"/>
         <path d="M84 140 C100 128 120 160 156 140" stroke="#fff" stroke-opacity=".6" stroke-width="2" fill="none"/></svg>
-        <div class="lg-talisman"><span>敕令鎮心</span><b>封</b><span>第${lgNum(s.season)}季</span></div></div>
+        <div class="lg-talisman"><span>敕令鎮心</span><b>封</b><span>${seasonName(s.season, "cn")}</span></div></div>
       <div class="lg-insight"><small>神品意境・屬${esc(s.attribute)}</small><b>${esc(s.name)}</b></div>`
       : `<div class="lg-insight empty"><b>識海空空</b><small>${offers.length ? "還沒封進任何一份" : "這一季沒有封著的意境"}</small></div>`;
     let unseal = "";
@@ -115,7 +115,7 @@
     }
     const offer = offers.length ? `<div class="lg-sep"><span>前世帶來的神品</span></div>
         <p class="lg-hint">挑一份封進識海帶進這一季。做第一件事之前都能選，一動身就來不及了。</p>
-        ${offers.map((o, i) => `<div class="lg-keep"><div><b>${esc(o.name)}</b><small>神品意境・屬${esc(o.attribute)}・第${lgNum(o.season)}季</small></div><button class="lg-btn" data-act="choose" data-id="legacy:seal:${i}">封進識海</button></div>`).join("")}
+        ${offers.map((o, i) => `<div class="lg-keep"><div><b>${esc(o.name)}</b><small>神品意境・屬${esc(o.attribute)}・${seasonName(o.season, "cn")}</small></div><button class="lg-btn" data-act="choose" data-id="legacy:seal:${i}">封進識海</button></div>`).join("")}
         <button class="lg-btn lg-skip" data-act="choose" data-id="legacy:skip">這一季不帶</button>` : "";
     return `<div class="lg-sea${s ? "" : " bare"}">
         <div class="lg-sea-title"><h2>識海</h2><p>前世所悟，沉於心底。<br>今生境到，方能撈起。</p></div>

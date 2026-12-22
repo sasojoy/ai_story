@@ -433,7 +433,7 @@ def end_season(
     if world is not None:
         board = leaderboard.compute_boards(content, world)
         msgs += leaderboard.format_lines(board)
-        for line in leaderboard.chronicle_lines(board, world.get_season_number()):  # 江湖史跨季保留：一張榜一行、前三名
+        for line in leaderboard.chronicle_lines(board, world.get_season_number(), content):  # 江湖史跨季保留：一張榜一行、前三名
             add_chronicle(state, line)
     return msgs
 

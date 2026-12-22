@@ -48,7 +48,7 @@
     if (b.closed) return '<p class="muted">書信暫時關著。</p>';
     const rows = b.threads.map((t) => `<button class="mail-row" data-act="mail-open" data-name="${esc(t.name)}">${mailSealHtml(t.name)}
         <span class="mail-who"><b>${esc(t.name)}</b><span class="mail-peek">${t.mine ? "你：" : ""}${esc(t.peek)}</span></span>
-        <span class="mail-when">${t.season === b.season ? esc(t.stamp) : `第 ${t.season | 0} 季`}${t.unread ? `<i class="mail-dot">${t.unread | 0}</i>` : ""}</span></button>`).join("");
+        <span class="mail-when">${t.season === b.season ? esc(t.stamp) : seasonName(t.season)}${t.unread ? `<i class="mail-dot">${t.unread | 0}</i>` : ""}</span></button>`).join("");
     const friends = b.friends.length
       ? `<p class="report-group">還沒寫過信的帖友</p><div class="mail-friends">${b.friends.map((n) => `<button class="btn ghost small" data-act="mail-open" data-name="${esc(n)}">寫給${esc(n)}</button>`).join("")}</div>` : "";
     const blocked = b.blocked.length
@@ -70,7 +70,7 @@
         <p class="muted">要檢舉哪一封，點那一封底下的「檢舉」。</p></div>` : "";
     let season = null;
     const letters = t.letters.slice().reverse().map((x) => {
-      const bar = x.season !== season ? `<p class="mail-season">— 第 ${x.season | 0} 季 —</p>` : "";
+      const bar = x.season !== season ? `<p class="mail-season">— ${seasonName(x.season)} —</p>` : "";
       season = x.season;
       const who = x.mine ? "你" : name;
       return `${bar}<div class="mail-letter${x.mine ? " mine" : ""}"><p>${esc(x.text).replace(/\n/g, "<br>")}</p>
@@ -133,7 +133,7 @@
   // 管理頁「書信檢舉」（admin.js 的 adSecBody 叫它）：只有被檢舉的那幾封。撤下＝兩邊都看不到；沒事＝檢舉清掉；停寄幾天
   function mailAdminHtml(rows) {
     return `<p class="muted">書信檢舉（只看得到被檢舉的信）</p>${rows.map((x) => `<div class="mail-admin-row">
-      <p><b>${esc(x.sender)}</b> 寫給 <b>${esc(x.recipient)}</b>・第 ${x.season | 0} 季 ${esc(x.stamp)}・${x.count | 0} 人檢舉${x.muted ? "・停寄中" : ""}</p>
+      <p><b>${esc(x.sender)}</b> 寫給 <b>${esc(x.recipient)}</b>・${seasonName(x.season)} ${esc(x.stamp)}・${x.count | 0} 人檢舉${x.muted ? "・停寄中" : ""}</p>
       <blockquote>${esc(x.text).replace(/\n/g, "<br>")}</blockquote>
       <div class="row wrap"><button class="btn warn small" data-act="admin" data-op="mail_remove" data-id="${x.id}">撤下</button><button class="btn small" data-act="admin" data-op="mail_keep" data-id="${x.id}">沒事</button>
         ${[1, 3, 7].map((d) => `<button class="btn ghost small" data-act="admin" data-op="mail_mute" data-name="${esc(x.sender)}" data-days="${d}">停寄 ${d} 天</button>`).join("")}

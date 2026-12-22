@@ -18,6 +18,7 @@ from tianxia import ranks  # 共用規則層（階級的稱號；第 40 批收�
 from tianxia.characters import name_key
 from tianxia.core import arena_ranks  # 擂台的稱號（核心的查詢服務；擂台本身在單挑包）
 from tianxia.core import guard_base  # 親衛隊長第四批：名帖上那一行「親衛隊長小明（將軍）」
+from tianxia.core import public_base  # 內測轉公測：名號簿那一筆的季名
 from tianxia.models import Content
 from tianxia.state import GameState, Mingtie, MingtieCopy
 
@@ -214,7 +215,8 @@ def season_book(state: GameState, content: Content, season: int, board: dict | N
     keep = earned(state.model_copy(update={"player": state.player.model_copy(update={"title_book": [], "mingtie_box": []})}),
                   content, board=board)
     lasting = [t for t in keep if not t.endswith("的知交") and not t.endswith("門下") and "・" not in t]
-    return [f"第{season}季 {t}" for t in lasting]
+    head = public_base.label(content, season, spaced=False)  # 內測的季寫「內測第N季」、公測從第一季數
+    return [f"{head} {t}" for t in lasting]
 
 
 def pick(pool: list[str], n: int, seed: str) -> list[str]:

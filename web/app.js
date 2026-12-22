@@ -647,7 +647,7 @@
     const offers = (sh && sh.offers) || [];
     const need = ((sh && sh.need) || []).map((n) => n.text).join("、");
     return `<p class="prep-lead">上一季悟出的神品意境，可以挑一份封進識海帶進這一季。封著的用不上，${need ? `要${esc(need)}才解得開` : "解封了才用得上"}；不帶也可以。</p>
-      <div class="prep-opts">${offers.map((o, i) => `<div class="prep-keep"><div><b>${esc(o.name)}</b><small>神品意境・屬${esc(o.attribute)}・第${lgNum(o.season)}季</small></div>
+      <div class="prep-opts">${offers.map((o, i) => `<div class="prep-keep"><div><b>${esc(o.name)}</b><small>神品意境・屬${esc(o.attribute)}・${seasonName(o.season, "cn")}</small></div>
         <button class="btn primary small" data-act="choose" data-id="legacy:seal:${i}">封進識海</button></div>`).join("")}</div>
       <button class="btn ghost prep-go" data-act="choose" data-id="legacy:skip">這一季不帶</button>`;
   }
@@ -1087,7 +1087,7 @@
     if (!book.length) return '<p class="muted">還沒有人打出神器。</p>';
     let out = "", season = null;
     for (const r of book) {
-      if (r.season !== season) { out += `${season === null ? "" : "</ul>"}<p class="book-season">第 ${Number(r.season)} 季</p><ul class="board-book">`; season = r.season; }
+      if (r.season !== season) { out += `${season === null ? "" : "</ul>"}<p class="book-season">${seasonName(r.season)}</p><ul class="board-book">`; season = r.season; }
       // 每一筆點得開那一把的唯讀卡（Joy 2026-10-22）；舊伺服器沒給 ref 就照舊只列字
       out += r.ref
         ? `<li><button class="board-open" data-act="board-card" data-board="神器" data-season="${Number(r.season)}" data-ref="${esc(r.ref)}"><span class="bk-txt"><b>${esc(r.name)}</b><small>${esc(r.text)}</small></span><span class="board-go" aria-hidden="true">›</span></button></li>`
@@ -1134,7 +1134,7 @@
     return `<div class="acard ro gear-ro">
       <div class="hd"><div><h3>${esc(g.name)}</h3><div class="sub">${bits.filter(Boolean).map(esc).join("・")}</div></div></div>
       ${(g.tactic || []).map((t) => `<p class="art-tactic">${tacticHtml(t)}</p>`).join("")}
-      <p class="muted board-owner">第 ${Number(g.season)} 季・在${esc(g.owner || "")}手上</p>
+      <p class="muted board-owner">${seasonName(g.season)}・在${esc(g.owner || "")}手上</p>
     </div>`;
   }
   function boardCardHtml() {

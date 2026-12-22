@@ -68,7 +68,7 @@
     if (play) z.played = true;
     return `<div class="zhuan-layer zh zh-bamboo${play}" role="dialog" aria-label="${esc(head)}">
       <div class="zh-bar"><button data-act="zhuan-close" aria-label="返回">‹ 返回</button><span>列傳</span></div>
-      ${zhuanHead(head, `第 ${Number(z.season)} 季${v && v.scenario ? `・${esc(v.scenario)}` : ""}`)}
+      ${zhuanHead(head, `${seasonName(z.season)}${v && v.scenario ? `・${esc(v.scenario)}` : ""}`)}
       ${body}
     </div>`;
   }
@@ -128,7 +128,7 @@
     const head = `<div class="card annals-head"><h3>${esc(a.name)}・行狀</h3><p class="muted">這一季值得寫進傳裡的事。季末收季時，會照這些寫成一篇《${esc(a.name)}傳》。</p></div>`;
     // 歷季列傳（第二批）：存著的每一季一本，排在這一季的行狀上面
     const books = (a.books || []).length ? `<div class="zh-books"><h3>歷季列傳</h3>${a.books.map((b) =>
-      zhuanEntry(b, `第 ${Number(b.season)} 季・${b.written ? (b.public ? "已公開" : "已成篇") : "尚未成篇"}`)).join("")}</div>` : "";
+      zhuanEntry(b, `${seasonName(b.season)}・${b.written ? (b.public ? "已公開" : "已成篇") : "尚未成篇"}`)).join("")}</div>` : "";
     if (!a.rows.length) return head + books + '<div class="card"><p class="muted">還沒有記下什麼。上陣打一場大戰、跟英雄人物說幾句話，這裡就會有了。</p></div>';
     const row = (r) => `<li class="annal${r.weight >= 4 ? " heavy" : ""}">
         <div class="annal-meta"><span class="annal-kind">${esc(r.kind)}</span><span>${esc(r.when)}${r.place ? `・${esc(r.place)}` : ""}</span></div>
