@@ -35,6 +35,13 @@ KNOWN = frozenset({
 })
 
 
+# 慢慢長出來那一本的新角色（新人流程 2026-12-23）：框上說話的人不寫「想起師父說過」（新角色沒有師父），改寫這一句；
+# 「路上邊走邊看」到了才上框、路上那一頁本來就有折返鈕，不說；「那件大事見分曉了」說的是進來之前就揭曉的事（開季那幾件，
+# PlayerState.events_seen 一建角色就有），一選完城門口就跳、看不懂，眼下那一張「大勢」已經寫著下一件大事，不說
+NEW_HEAD = "聽人說過"  # 待 joy 潤
+NEW_SKIP = frozenset({"h_road", "h_event_reveal"})
+
+
 # 不看狀態、由事件發生時自己叫 Game._hint 的三條（被名將打發、玉璽碎片的秘密揭開、第一次交友或談話）；其餘都是狀態提示（Game._hint_triggers 看角色此刻的狀態）。
 # 排隊的限速只管狀態提示：同一時間最多一條在框上或排著（actions.queue_triggered_hints）；事件型的當場排，不吃限速
 EVENT_ONLY = frozenset({"h_snubbed", "h_mandate", "h_bond", "h_drill_done"})
@@ -69,9 +76,17 @@ def defined(content: Content, hint_id: str) -> bool:
 def note_for(state: GameState, content: Content, hint_id: str) -> HintNote | None:
     """這一條此刻由誰說、說什麼；說不了（散人碰到沒有散人版的陣營提示、內容沒有這一條）是 None。
     拿到慢慢長出來那一本的新角色改說 short.SHORT 的一兩句（說話的人照舊；說不說得了照舊由原本那幾句決定）。"""
+    book = state.player.unfold
+    fresh = book is not None and not book.old
+    if fresh and hint_id in NEW_SKIP:  # 新角色不說（新人流程 2026-12-23：頭五分鐘連跳五句，排在城門口那封信前面）
+        return None
+    if fresh and hint_id == "h_mall" and content.config.unfold.gift > 0:  # 辦完第一件託付那張見面禮已經帶去萬寶閣
+        return None
     note = _note_for(state, content, hint_id)
-    if note is not None and state.player.unfold is not None and not state.player.unfold.old and hint_id in SHORT:
+    if note is not None and fresh and hint_id in SHORT:
         note.text = SHORT[hint_id]
+    if note is not None and fresh and note.speaker == content.hints.head:  # 新角色沒有拜過師父（開場是城門口）：不寫「想起師父說過」
+        note.speaker = NEW_HEAD
     return note
 
 

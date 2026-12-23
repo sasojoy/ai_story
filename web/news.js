@@ -156,8 +156,15 @@
     const at = notes.findIndex((p) => patchKey(p) === S.patchSeen);
     return at < 0 ? notes : notes.slice(0, at);
   }
+  // 剛建的角色（慢慢長出來那一本還藏著分頁）：江湖新事與改版資訊講的是「這一季多了什麼」，對第一次來的人沒有意義，
+  // 不跳、當作看過（新人流程 2026-12-23：城門口三選一被江湖新事蓋住，接著又跳一張內測的改版資訊）；設定與登入頁照樣點得到
   function patchPopHtml(m) {
     if (pro() || (m.story_cards || []).length) return "";
+    if (m.unfold && (m.unfold.hide || []).length) {
+      if (!nxSeen()) nxMarkSeen();
+      if (S.patchNotes && patchUnseen().length) patchPopClose();
+      return "";
+    }
     if (!nxSeen()) return nxInviteHtml(); // 江湖新事：這一批新功能每支手機跳一次，排在改版資訊前面
     if (!S.patchNotes) return ""; // 進遊戲那一刻（enter）才讀一次；還沒讀到不跳
     const [top, ...older] = patchUnseen();

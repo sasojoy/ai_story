@@ -282,3 +282,32 @@ def test_an_old_account_gets_an_open_book_in_the_next_season(on):
     g.sync(g.now + 1)
     assert g.state.player.unfold is not None and g.state.player.unfold.old
     assert g.feature_status()["unfold"]["hide"] == []
+
+
+def test_a_new_player_hears_hints_from_no_master_and_not_the_ones_the_page_already_says(on):
+    """新人流程 2026-12-23：新角色是城門口開場、沒拜過師父，框上不寫「想起師父說過」；見面禮會帶去萬寶閣，萬寶閣那一句不另說；
+    「路上邊走邊看」到了才上框、「那件大事見分曉了」說的是進來之前的事，都不說。舊角色照舊。"""
+    from tianxia.features.guide import hints
+
+    g = _new(on)
+    note = hints.note_for(g.state, on, "h_tavern")
+    assert note.speaker == hints.NEW_HEAD != on.hints.head
+    assert hints.note_for(g.state, on, "h_road") is None and hints.note_for(g.state, on, "h_event_reveal") is None
+    assert (hints.note_for(g.state, on, "h_mall") is None) == (on.config.unfold.gift > 0)
+    g.state.player.unfold = None
+    assert hints.note_for(g.state, on, "h_tavern").speaker == on.hints.head
+    assert hints.note_for(g.state, on, "h_road") is not None and hints.note_for(g.state, on, "h_mall") is not None
+
+
+def test_no_tavern_recruit_hint_in_a_season_where_the_guard_replaces_hiring(on):
+    """新人流程 2026-12-23：親衛隊長開著的季（WorldState.guard_on）酒肆不招人（hire 包的 on），「酒肆裡有人在等主顧」也不說。"""
+    from tianxia.features.guide import actions
+
+    g = _new(on)
+    g.choose("choice:0")
+    g.state.world.guard_on = False
+    had = actions.hire_here(g)
+    g.state.world.guard_on = True
+    assert not actions.hire_here(g)
+    if had:
+        assert "h_recruit" not in actions.hint_triggers(g) or g._recruitable_here()  # noqa: SLF001
