@@ -300,7 +300,11 @@
     const got = typeof tkItems === "function" ? tkItems(m, p.parts) : null;
     if (got) {
       const chKey = ds && w && w.chapter ? `q:${w.chapter.line}` : "";
-      for (const it of got.on) if (it.key !== chKey) { const x = jhFromTrack(m, it); if (x) on.push(x); }
+      // 信上託的那一件也記成你揭的懸賞：只有它這一件時不另列一次（新人流程 2026-12-23：同一封信列了「託付」又列「懸賞」）
+      const lt = m.letter && m.letter.task && m.letter.task.live ? m.letter.task.title : "";
+      const bRows = (s && s.bounties) || [];
+      const dupKey = lt && bRows.length === 1 && jhPlain(bRows[0].title) === jhPlain(lt) ? "d:bounty" : "";
+      for (const it of got.on) if (it.key !== chKey && it.key !== dupKey) { const x = jhFromTrack(m, it); if (x) on.push(x); }
       for (const it of got.wait) if (it.key !== chKey) { const x = jhFromTrack(m, it); if (x) wait.push(x); }
     } else {
       for (const d of p.parts || []) if (d.html) (d.now ? on : wait).push({ key: `d:${d.key}`, seal: d.name, title: d.line || d.name, sub: "", btn: JH_GO.duty, attrs: 'data-act="duty-open"', wait: !d.now });
@@ -418,7 +422,11 @@
   function jhEyeHtml(m, p) {
     const { show, hid, wait } = jhEyeSort(m, p);
     // 開場的話說完之後，新角色那一包的「剛長出來」卡先排（unfoldNowHtml，web/unfold.js）：它在就只畫它，不算進「另有 N 件」
-    const uf = !(show[0] && show[0].guide) && typeof unfoldNowHtml === "function" ? unfoldNowHtml(m) : "";
+    // 邀約與城門口那一封託付也先畫它，提示的小事卡等它辦完（新人流程 2026-12-23：「酒肆裡有人在等主顧」「萬寶閣的掌櫃朝你招手」
+    // 一張接一張蓋住傅燮那封信）
+    const k0 = show[0] ? String(show[0].key || "") : "";
+    const ahead = show[0] && (show[0].guide || k0.startsWith("c:") || (k0.startsWith("l:") && show[0].first));
+    const uf = !ahead && typeof unfoldNowHtml === "function" ? unfoldNowHtml(m) : "";
     if (uf) return uf;
     const top = show[0];
     const rest = show.length - 1, quiet = hid.length + wait.length;
@@ -582,6 +590,11 @@
     const marks = {};
     for (const t of (m.codex && m.codex.track) || []) if (t.loc && !marks[t.loc]) marks[t.loc] = { seal: t.kind, what: t.title, name: t.where };
     for (const e of m.errands || []) if (e.target && e.target.id && !marks[e.target.id]) marks[e.target.id] = { seal: "託付", what: e.text, name: e.target.name };
+    // 信上託的那一件（城門口那一封：不在 m.errands，在本週卡「你這一步」）：送信的去處也排最上面（新人流程 2026-12-23：行路裡找不到長社）
+    for (const st of (m.week_card && m.week_card.steps) || []) {
+      const tg = st.kind === "errand" && st.target;
+      if (tg && tg.location && tg.minutes && !marks[tg.location]) marks[tg.location] = { seal: "託付", what: String(st.text || "").split("：").pop(), name: tg.name };
+    }
     const row = (mk, name, detail, go) => `<div class="jh-row">${mk ? jhSealHtml(mk.seal) : ""}<span class="jh-row-t"><b>${esc(name)}</b><small>${esc([mk ? mk.what : "", detail].filter(Boolean).join("・"))}</small></span>${go}</div>`;
     const rows = moves.map((o) => {
       const loc = o.id.slice(5), mk = marks[loc];

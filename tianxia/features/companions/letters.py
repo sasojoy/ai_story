@@ -246,8 +246,9 @@ def commission(state: GameState, content: Content, cid: str, rng: random.Random)
 
 
 def unread(state: GameState) -> Letter | None:
-    """江湖頁那張小卡畫哪一封：最新一封還沒看過的。"""
-    return next((x for x in reversed(state.player.letters) if not x.read), None)
+    """江湖頁那張小卡畫哪一封：最新一封還沒看過的；信上託的事已經辦成了的不算（新人流程 2026-12-23：送到長社之後
+    「替傅燮把書信送到長社」還排在眼下第一張）。"""
+    return next((x for x in reversed(state.player.letters) if not x.read and not (x.task is not None and x.task.done_by)), None)
 
 
 def find(state: GameState, letter_id: int) -> Letter | None:
@@ -269,7 +270,11 @@ def view(state: GameState, content: Content) -> dict | None:
         out["task"] = {"title": bounty_base.title(content, t), "how": bounty_base.how(content, t, state),
                        "reward": bounty_base.commission_line(content, t, parley.ask_label(content, t.parley_ask) if t.parley_ask else ""),
                        "due": f"期限 {bounty_base.due_text(t, content, state.world)}", "live": live,
-                       "state": "辦成了" if t.done_by else "作罷了" if letter.lapsed or not live else ""}
+                       "state": "作罷了" if letter.lapsed or not live else ""}
+        out["open"] = out["open"] and live  # 作罷了的那一封不再攤開、不搶眼下第一張
+        dest = t.end if t.kind == "escort" else t.location  # 信上要去的地方：信上畫一顆「動身」（新人流程 2026-12-23：只有婉拒、收起）
+        if live and dest in content.locations and dest != state.player.location:
+            out["task"]["go"] = {"id": dest, "name": content.locations[dest].name}
     errand = errands.letter_card(state, content, letter) if letter.kind == "託付" else None
     if errand is not None:  # 減法季批 6：託付的信附那一件（主機側計畫 1.3 的 main.errands 同一筆）；不是託付的信沒有這個鍵
         out["errand"] = errand

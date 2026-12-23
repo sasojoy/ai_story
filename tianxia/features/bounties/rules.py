@@ -1036,6 +1036,13 @@ def _row(state: GameState, content: Content, b: Bounty) -> dict:
     return row
 
 
+def _commission_row(state: GameState, content: Content, b: Bounty) -> dict:
+    row = _row(state, content, b)
+    row.pop("tags", None)
+    row.pop("level", None)
+    return row
+
+
 def have_text(state: GameState, content: Content, world: WorldStateStore, b: Bounty, items: list[str]) -> str:
     """懸賞卡那一列的「你身上合用的：【厚背刀】（一階中品）、【厚背刀】（一階上品・在手上）等 3 把」（items 照 fitting 排好的，
     最不值錢的先寫兩件；待 joy 潤）。兵器寫階品（鐵匠鋪買的與別處來的同名，例「厚背刀」，靠階品分辨），手上那把再寫「在手上」
@@ -1055,9 +1062,11 @@ def status(ctx) -> list[dict]:
     每次 /api/main 都算：只在榜上有接得了、自己還沒交過的求兵時才找合用的。"""
     state, content, world = ctx.state, ctx.content, ctx.world
     rows = [_row(state, content, b) for b in mine(state, content)]
-    rows += [{**_row(state, content, b), "reward": commission_reward(ctx, b), "commission": True}
+    # 委託不照懸賞的算法給（commission_done：只給 b.silver 與情誼）：照懸賞算的小籤與「賞照你第 N 級」拿掉，網頁改寫 reward 那一行
+    # （新人流程 2026-12-23：城門口那封信在要事裡寫「銀 5・經驗 1・二階素材」，實拿賞銀 30・情誼 +5）
+    rows += [{**_commission_row(state, content, b), "reward": commission_reward(ctx, b), "commission": True}
              for b in open_commissions(state, content)]  # 委託（大勢人物擴充第二批）：跟手上揭了的排在一起
-    rows += [{**_row(state, content, b), "reward": rally_reward(content, b), "commission": True}
+    rows += [{**_commission_row(state, content, b), "reward": rally_reward(content, b), "commission": True}
              for b in rallies(state, content)]  # 求援委託（第三批）
     me = name_key(state.player.name)
     for b in open_bounties(state, content):
