@@ -32,7 +32,7 @@ NO_REST = "（打坐已經拿掉了：體力會隨時辰自己回來，急用就
 def hire_here(ctx) -> bool:
     """五項屬性的季，此地酒肆有還沒有主的人可招（招募同伴包 hire；這裡照內容與名冊判，不 import 別的功能包）：h_recruit 改指向酒肆招募。"""
     s, c = ctx.state, ctx.content
-    if not (c.config.hire.enabled and attrset.on(c, s.world)):
+    if not (c.config.hire.enabled and attrset.on(c, s.world)) or s.world.guard_on:  # 親衛隊長開著的季酒肆不招（同 hire 包的 on）
         return False
     return any(ch.hire_at == s.player.location and roster.owned_by(ctx.world, cid) is None for cid, ch in c.characters.items())
 

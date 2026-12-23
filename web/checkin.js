@@ -61,9 +61,17 @@
     S.ckSeen = ckDayKey(k);
     try { localStorage.setItem(CK_SEEN, S.ckSeen); } catch (e) { /* 私密視窗：這一次關了算數 */ }
   }
+  // 跳出來的小窗（改版資訊、簽到）先等一下：眼前有事要選（事件、城門口三選一、開季挑長法）、拉起了一層（信、行路、眼下的事）、
+  // 城門口那封信還攤著沒辦完時都先不跳，選完、收起來、送到了才跳（新人流程 2026-12-23：三選一一選完，簽到就從底下彈上來蓋住來信）
+  function ckPopWait(m) {
+    if ((m.options || []).some((o) => /^choice:|^season:preparing|^growth:/.test(o.id))) return true;
+    if (typeof S !== "undefined" && S.jhSheet) return true;
+    const l = m.letter;
+    return !!(l && l.open && l.task && l.task.live);
+  }
   function ckPopHtml(m) {
     const k = m.status && m.status.checkin, peek = k && checkinPeek(m);
-    if (!peek || ckSeen(k) || (m.story_cards || []).length) return ""; // 特殊事件的跳顯框還沒看完：先看那幾張，看完才跳簽到
+    if (!peek || ckSeen(k) || ckPopWait(m) || (m.story_cards || []).length) return ""; // 特殊事件的跳顯框還沒看完：先看那幾張，看完才跳簽到
     const close = `<button class="btn ${k.done ? "primary" : "ghost"} ck-pop-ok" data-act="ck-pop-close">${k.done ? CK_POP_OK : CK_POP_LATER}</button>`;
     return `<div class="sheet-bg" data-act="ck-pop-close"></div><div class="sheet ck-pop" role="dialog" aria-label="簽到"><div class="grip"></div>`
       + `<h3>簽到</h3>${peek.panel}${close}</div>`;

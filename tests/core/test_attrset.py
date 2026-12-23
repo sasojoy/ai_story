@@ -420,7 +420,11 @@ def test_hints_talk_about_the_new_rules_in_five_attribute_seasons():
         assert hint_rules.note_for(old.state, old.content, hid).text.endswith(hint.text[-6:])
     town = next(ch.hire_at for ch in g.content.characters.values() if ch.hire_at)
     g.state.player.location = town
-    assert guide_actions.hire_here(g) and not guide_actions.hire_here(old)
+    assert not guide_actions.hire_here(old)
+    g.state.world.guard_on = True  # 親衛隊長開著的季酒肆不招（#434：h_recruit 不再指向酒肆）
+    assert not guide_actions.hire_here(g)
+    g.state.world.guard_on = False
+    assert guide_actions.hire_here(g)
 
 
 def test_counter_cuts_need_a_world_and_dodge_still_works_without_one():

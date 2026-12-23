@@ -62,6 +62,7 @@
   // 書信（大勢人物擴充第二批）：「剛剛」上面一張小卡，收著只露一行（誰來信、開頭幾個字），點了攤開全文與委託；
   // 「收起」記成看過了（委託照樣在身上，懸賞卡上看得到），求援的「婉拒」讓委託作罷。字都是伺服器寫好的（letters.view）
   const ERRAND_STATE = { open: "託付", done: "辦成了", lapsed: "作罷了", declined: "婉拒了", failed: "沒談成" }; // errands.card 的 status
+  const LETTER_GO = "動身去{x}"; // 待 joy 潤
   function letterHtml(x) {
     if (!x) return "";
     const open = S.letterOpen === x.id || (!!x.open && S.letterShut !== x.id); // 開局的託付一到就攤開（letters.view 的 open），收攏過才收著
@@ -74,9 +75,11 @@
     const errand = e ? `<div class="letter-task"><div class="order-head"><b>${esc(e.text)}</b><span>${esc(ERRAND_STATE[e.status] || "託付")}</span></div>
         ${e.target && e.target.name ? `<div class="order-how">到${esc(e.target.name)}${e.target.minutes ? `（步行約 ${e.target.minutes} 分鐘）` : e.target.minutes === 0 ? "（就在這裡）" : ""}</div>` : ""}<div class="order-meta">期限 ${esc(e.deadline)}</div></div>` : "";
     const decline = (t && t.live) || (e && e.status === "open") ? `<button class="btn small ghost" data-act="letter-decline" data-id="${x.id}">婉拒</button>` : "";
+    // 信上要去的地方（letters.view 的 task.go）：一顆「動身去長社」，照行路的遠路走（jianghu.js 的 jh-go，/api/travel 步行）
+    const go = t && t.go ? `<button class="btn small primary" data-act="jh-go" data-dest="${esc(t.go.id)}" data-mode="walk">${esc(LETTER_GO.replace("{x}", t.go.name))}</button>` : "";
     return `<section class="card letter${open ? " open" : ""}" data-letter="${x.id}">
       <button class="letter-head" data-act="letter-open" data-id="${x.id}" aria-expanded="${open}"><span class="letter-k">${esc(x.kind)}</span><b>${esc(x.sender)}來信</b>${open ? "" : `<span class="letter-peek">${esc(x.text)}</span>`}<span class="letter-arrow" aria-hidden="true">${open ? "▴" : "›"}</span></button>
-      ${open ? `<div class="letter-body"><p>${esc(x.text)}</p><p class="letter-sign">${esc(x.sender)}</p>${task}${errand}<div class="row">${decline}<button class="btn small" data-act="letter-read" data-id="${x.id}">收起</button></div></div>` : ""}
+      ${open ? `<div class="letter-body"><p>${esc(x.text)}</p><p class="letter-sign">${esc(x.sender)}</p>${task}${errand}<div class="row">${decline}<button class="btn small" data-act="letter-read" data-id="${x.id}">收起</button>${go}</div></div>` : ""}
     </section>`;
   }
 

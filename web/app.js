@@ -1775,7 +1775,7 @@
         // 介面重整（main.js 檔尾）：此地可為的「全部」、要事清單、點人物之後、往來紀錄、場景文字攤開
         case "here-all": S.hereAll = el.dataset.ids ? { ids: el.dataset.ids.split(" "), title: el.dataset.title } : true; renderPage(); break; // 收成一顆的那一類：只列那一類
         case "here-all-close": S.hereAll = false; renderPage(); break;
-        case "duty-open": S.dutyOpen = true; renderPage(); break;
+        case "duty-open": S.dutyOpen = true; S.jhSheet = null; renderPage(); break; // 從「眼下的事」那一層按的：先收掉它，不疊兩層（新人流程 2026-12-23）
         case "duty-close": S.dutyOpen = false; renderPage(); break;
         case "rv-scene": S.sceneRvOpen = !S.sceneRvOpen; renderPage(); break;
         case "hero-attrs": S.heroTab = "attrs"; await goTab("practice"); break; // 狀態列的名號：去俠客頁的屬性

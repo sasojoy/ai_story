@@ -115,9 +115,13 @@ def _gift(ctx) -> tuple[str, str] | None:
     if c.config.unfold.gift <= 0 or ctx._wallet() is None:  # noqa: SLF001  核心的錢包（同 looks 包）
         return None
     e = next((e for e in s.player.errands if e.status == "done"), None)
-    if e is None:
+    if e is not None:
+        return e.figure, c.figures[e.figure].name if e.figure in c.figures else ""
+    # 城門口那一封託付（guide 包的開場信）託的事記在信上（Letter.task），不在 errands：辦成了也算第一件（新人流程 2026-12-23）
+    x = next((x for x in s.player.letters if x.kind == "託付" and x.task is not None and x.task.done_by), None)
+    if x is None:
         return None
-    return e.figure, c.figures[e.figure].name if e.figure in c.figures else ""
+    return x.sender, c.figures[x.sender].name if x.sender in c.figures else ""
 
 
 def gift_ref(owner: str) -> str:
