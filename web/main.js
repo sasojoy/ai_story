@@ -985,8 +985,9 @@
     const slim = !m.on_road && !myTurn && !masterTalks && typeof revampOn === "function" && revampOn(m) && typeof codexSlim === "function" && codexSlim(m);
     const sidesFirst = box || (m.on_road && m.week_card && shown("quest") && !wkHidden(m, "strip")) ? "" : sidesFirstHtml(m);
     // 跳出來的小窗同一刻只一張：先改版資訊（有新版時一次），看完才是每天第一次登入的簽到（checkin.js）
-    const patchPop = typeof patchPopHtml === "function" ? patchPopHtml(m) : "";
-    const ckPop = patchPop || (typeof ckPopHtml === "function" && !pro() ? ckPopHtml(m) : "");
+    const popWait = typeof ckPopWait === "function" && ckPopWait(m); // 眼前有事要選、拉起了一層、城門口那封信還攤著時先不跳（checkin.js）
+    const patchPop = !popWait && typeof patchPopHtml === "function" ? patchPopHtml(m) : "";
+    const ckPop = popWait ? "" : patchPop || (typeof ckPopHtml === "function" && !pro() ? ckPopHtml(m) : "");
     const peek = ckPop + (letterCard && m.letter.open ? letterCard + pushAsk + sidesFirstHtml(m) : sidesFirst + (letterCard ? letterCard + pushAsk : slim && !codexWeekShow(m) ? "" : weekCardHtml(m, "top")));
     const weekCard = letterCard ? "" : weekCardHtml(m, "low");
     // 休季的結算卡排在最上面（計畫 T9）；季收了、有行狀時緊接一張「讀你的傳」（玩家傳第二批，m.zhuan）

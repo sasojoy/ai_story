@@ -129,12 +129,12 @@ def test_real_status_renders():
 
 
 POP_DRIVER = r"""
-const S = { main: input.m };
+const S = { main: input.m, jhSheet: input.sheet || null };
 const store = new Map(Object.entries(input.stored || {}));
 const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
 const H = new Function("S", "localStorage", [
   ...["esc", "CK_ATTR", "CK_LAST", "CK_SEEN", "CK_POP_OK", "CK_POP_LATER", "ckDayKey"].map(konst),
-  ...["ckGift", "checkinPeek", "ckSeen", "ckPopClose", "ckPopHtml"].map(fn),
+  ...["ckGift", "checkinPeek", "ckSeen", "ckPopClose", "ckPopWait", "ckPopHtml"].map(fn),
   "return { ckPopHtml, ckPopClose };",
 ].join("\n"))(S, localStorage);
 const first = H.ckPopHtml(input.m);
@@ -154,3 +154,15 @@ def test_the_first_login_of_the_day_pops_the_sign_in_once():
     out = webharness.run(POP_DRIVER, {"m": pick})
     assert 'data-act="checkin" data-attr="剛"' in out["first"] and ">等一下再挑</button>" in out["first"]
     assert webharness.run(POP_DRIVER, {"m": {**done, "story_cards": [{"kind": "end"}]}})["first"] == ""
+
+
+def test_the_sign_in_pop_waits_until_nothing_is_being_chosen():
+    """新人流程 2026-12-23（Joy「視窗會跳來跳去的bug」）：城門口三選一一選完，簽到就從底下彈上來蓋住來信。
+    眼前有事要選、拉起了一層、城門口那封託付信還攤著沒辦完時先不跳；選完、收起來、送到了才跳。"""
+    done = _m(done=True, step="今天的份領過了：回體丹 2 顆。")
+    first = lambda **kw: webharness.run(POP_DRIVER, {"m": {**done, **kw.pop("m", {})}, **kw})["first"]
+    assert first(m={"options": [{"id": "choice:0"}]}) == ""
+    assert first(m={"options": [{"id": "growth:warrior"}]}) == ""
+    assert first(sheet="road") == ""
+    assert first(m={"letter": {"open": True, "task": {"live": True}}}) == ""
+    assert 'class="sheet ck-pop"' in first(m={"letter": {"open": False, "task": {"live": False}}, "options": [{"id": "act:explore"}]})
