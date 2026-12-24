@@ -1,0 +1,14 @@
+{
+  "37": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.2_ti2v_5B_fp16.safetensors", "weight_dtype": "default"}},
+  "38": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
+  "39": {"class_type": "VAELoader", "inputs": {"vae_name": "wan2.2_vae.safetensors"}},
+  "48": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["37", 0], "shift": 8}},
+  "56": {"class_type": "LoadImage", "inputs": {"image": "zhangjiao_916.png"}},
+  "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["38", 0], "text": "Traditional Chinese ink-wash painting comes alive. A Han dynasty Taoist leader in a yellow robe stands still, slowly raises his open palm, his long beard and sleeves sway in the wind, faint incense smoke drifts, subtle camera push-in. Keep the ink painting style, paper texture, no text, stable face."}},
+  "7": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["38", 0], "text": "photorealistic, 3d render, text, watermark, deformed face, extra fingers, flicker"}},
+  "55": {"class_type": "Wan22ImageToVideoLatent", "inputs": {"vae": ["39", 0], "start_image": ["56", 0], "width": 704, "height": 1280, "length": 121, "batch_size": 1}},
+  "3": {"class_type": "KSampler", "inputs": {"model": ["48", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["55", 0], "seed": 20261224, "steps": 20, "cfg": 5, "sampler_name": "uni_pc", "scheduler": "simple", "denoise": 1}},
+  "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["39", 0]}},
+  "57": {"class_type": "CreateVideo", "inputs": {"images": ["8", 0], "fps": 24}},
+  "58": {"class_type": "SaveVideo", "inputs": {"video": ["57", 0], "filename_prefix": "promo/zhangjiao_wan22_white", "format": "auto", "format.codec": "auto", "codec": "auto"}}
+}
