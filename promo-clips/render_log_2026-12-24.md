@@ -1,0 +1,19 @@
+
+## 2026-12-24 22:00 開跑（截止 12-25 07:00）
+- 2026-12-24 22:00 caocao：開始（沒人在線）
+- 2026-12-24 22:04 Joy 指示中止（「stop，改到凌晨 4:00 再做」）：caocao 生到一半，ComfyUI 已中斷並清佇列，這段沒有成品；四段都沒生完。改排 12-25 04:00 重跑沒生好的段，截止 08:30。
+
+## 2026-12-25 04:00 開跑（截止 12-25 08:30）
+- 2026-12-25 04:00 caocao：開始（沒人在線）
+  - 送不進 ComfyUI：<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+  - Ollama 載回 13 秒：gemma3:4b    68ceab7e468a    3.0 GB    100% GPU     8192       llamacpp    4 minutes from now
+- 2026-12-25 04:00 liubei：開始（沒人在線）
+  - 送不進 ComfyUI：<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+  - Ollama 載回 8 秒：gemma3:4b    68ceab7e468a    3.0 GB    100% GPU     8192       llamacpp    4 minutes from now
+- 2026-12-25 04:00 huangfusong：開始（沒人在線）
+  - 送不進 ComfyUI：<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+  - Ollama 載回 7 秒：gemma3:4b    68ceab7e468a    3.0 GB    100% GPU     8192       llamacpp    4 minutes from now
+- 2026-12-25 04:00 zhangbao：開始（沒人在線）
+  - 送不進 ComfyUI：<urlopen error [WinError 10061] 無法連線，因為目標電腦拒絕連線。>
+  - Ollama 載回 9 秒：gemma3:4b    68ceab7e468a    3.0 GB    100% GPU     8192       llamacpp    4 minutes from now
+- 2026-12-25 04:01 收工：0/4 段
