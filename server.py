@@ -2347,6 +2347,28 @@ def start_tunnel(port: int) -> threading.Thread | None:
     return thread
 
 
+# 同步的端點（def，不是 async def）都跑在 anyio 的執行緒池裡，預設只有 40 條。等模型的鎖外三段式（排隊最久 llm_queue_wait_seconds、
+# 再加模型本身十幾秒）、等行動鎖的請求都佔著一條；40 個人同時等模型，連首頁、/api/me、靜態檔的雜湊（cached_for_good）都排不進去，
+# 整站像當掉（上線前效能檢查 2026-12-26：45 個 8 秒的請求在跑時，首頁要等 7 秒；放寬之後 0 秒）。等著的執行緒幾乎不吃 CPU，放寬是安全的；
+# 行動鎖照舊一次一個，不會因此多做事。
+WORKER_THREADS = 200
+
+
+class WideThreads:
+    """包在 app 外面交給 uvicorn：第一個進來的 ASGI 呼叫（啟動的 lifespan）在事件迴圈裡把執行緒池放寬到 WORKER_THREADS，其餘原樣轉給 app。"""
+
+    def __init__(self, inner):
+        self.inner, self.widened = inner, False
+
+    async def __call__(self, scope, receive, send):
+        if not self.widened:
+            import anyio  # noqa: PLC0415  只有真的開伺服器才用到（測試照預設）
+
+            anyio.to_thread.current_default_thread_limiter().total_tokens = WORKER_THREADS
+            self.widened = True
+        await self.inner(scope, receive, send)
+
+
 def main(argv: list[str] | None = None) -> None:
     import uvicorn
 
@@ -2393,7 +2415,7 @@ def main(argv: list[str] | None = None) -> None:
     # timeout_graceful_shutdown：uvicorn 關機時會等進行中的回應收完，而 SSE 串流永遠不會自己收完，Ctrl+C 一下就卡住
     # （log_level 是 warning，連「等連線關閉」那行都看不到）。3 秒後取消它們，sse_stream 的 finally 會退訂（預檢 F7）
     uvicorn.run(
-        app, host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port, log_level="warning",
+        WideThreads(app), host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port, log_level="warning",
         timeout_graceful_shutdown=3,
     )
 
