@@ -105,7 +105,9 @@ def test_standing_at_a_sect_gate_lays_the_sect_card_with_its_join_button(on):
     assert _card_now(g) is None  # 收了就不再出同一種
 
 
-def test_one_card_at_a_time_mail_then_jieyi_after_a_fight_together(on):
+def test_one_card_at_a_time_mail_then_jieyi_after_a_fight_together(on, monkeypatch):
+    from types import SimpleNamespace
+    from tianxia.core import presence
     from tianxia.features.unfold import cards
     from tianxia.state import BattleRecord, Fighter
 
@@ -118,6 +120,8 @@ def test_one_card_at_a_time_mail_then_jieyi_after_a_fight_together(on):
                                         tier="險勝", our_power=1, difficulty=1))
     assert _card_now(g)["kind"] == "mail"  # 前一張還攤著：排著等
     cards.close(g, g.state.player.unfold)
+    assert _card_now(g) is None  # 他不在眼前：邀不了，先不出（介面檢查 2026-12-26）
+    monkeypatch.setattr(presence, "here", lambda game: [SimpleNamespace(player=SimpleNamespace(name="王越"))])
     k = _card_now(g)
     assert k["kind"] == "jieyi" and k["arg"] == "王越"
 

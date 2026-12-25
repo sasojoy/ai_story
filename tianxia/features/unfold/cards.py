@@ -6,7 +6,8 @@
 from __future__ import annotations
 
 from tianxia import fusion, library
-from tianxia.core import jieyi_base
+from tianxia.characters import name_key
+from tianxia.core import jieyi_base, presence
 from tianxia.state import UnfoldBook
 
 ORDER = ("gift", "buy", "sect", "mail", "jieyi", "jieyi_ok", "title", "guard", "codex", "fuse")  # 同時成立時先出哪一張
@@ -65,10 +66,13 @@ def _jieyi(ctx) -> tuple[str, str] | None:
     c, s = ctx.content, ctx.state
     if not c.config.jieyi.enabled:
         return None
-    for name in _swapped(s.player):
-        if any(r.opponent == name or any(f.name == name for f in r.ours[1:]) for r in s.battles):
-            return name, name
-    return None
+    fought = [name for name in _swapped(s.player) if any(r.opponent == name or any(f.name == name for f in r.ours[1:]) for r in s.battles)]
+    if not fought:
+        return None
+    # 人要在眼前才邀得了（結義看「此地還有」）：不在的話鈕一按只拉起「對方已經不在這裡了」（介面檢查 2026-12-26）。等碰到面再出這一張
+    here = {name_key(o.player.name) for o in presence.here(ctx)}
+    name = next((n for n in fought if name_key(n) in here), None)
+    return (name, name) if name else None
 
 
 def _mail(ctx) -> tuple[str, str] | None:
