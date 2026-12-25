@@ -793,6 +793,7 @@
     const t = String(raw).replace(/<[^>]+>/g, "").replace(/（[^）]*）/g, "").trim();
     let x;
     if ((x = t.match(/^【(.+?)】熟練/))) return [`${x[1]} 熟了些`, false];
+    if ((x = t.match(/^【(.+?)】練到第\s*(\S+?)\s*成/))) return [`${x[1]} 練到第${"零一二三四五六七八九十"[Number(x[2])] || x[2]}成`, false]; // 以前數字被下面那一行拿掉，寫成「練到第成」（介面檢查 2026-12-26）
     if (/^氣血/.test(t)) return /[-－]/.test(t) ? ["氣血少了一截", true] : ["氣血回了些", false];
     if (/^內傷/.test(t)) return /[+＋]/.test(t) ? ["內傷加重", true] : ["內傷輕了些", false];
     if (/^經驗/.test(t)) return ["多了些歷練", false];
