@@ -1767,10 +1767,13 @@
           break;
         }
         case "opt-why": toast(el.dataset.why); break; // 灰掉的俠寇鈕（名聲 5B）：點了只說整句原因，不送選擇
-        case "choose":
+        case "choose": {
+          const fromDuty = S.jhSheet === "duty"; // 軍務那一層按的「去做」：做完收掉那一層，結果那一句才看得到（以前整層留著、一排灰鈕，看不出做了什麼；介面檢查 2026-12-26）
           await choose(el, el.dataset.id);
+          if (fromDuty && S.jhSheet === "duty") { S.jhSheet = null; renderPage(); }
           if (S.tab === "map") await loadMap(); // 在輿圖上按的（抽屜裡的喊停）：疊層跟著換
           break;
+        }
         case "toggle-more": toggleMore(); break;
         // 介面重整（main.js 檔尾）：此地可為的「全部」、要事清單、點人物之後、往來紀錄、場景文字攤開
         case "here-all": S.hereAll = el.dataset.ids ? { ids: el.dataset.ids.split(" "), title: el.dataset.title } : true; renderPage(); break; // 收成一顆的那一類：只列那一類

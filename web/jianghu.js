@@ -634,6 +634,7 @@
   const JH_DASH = "疾行"; // 待 joy 潤
   const JH_BACK = "折返"; // 待 joy 潤
   const JH_ROAD_DO = "路上順手"; // 待 joy 潤
+  const JH_ROAD_SUB = { "act:arena": "路上也能上台挑人" }; // 路上那幾格沒有小字的補一行（擂台以前只有兩個字，跟旁邊三格不齊；介面檢查 2026-12-26）
   const jhEvNow = (m) => (m.options || []).some((o) => /^choice:/.test(o.id));
   // 這一刻要不要整頁換掉：開關開著、介面第二版、不在序章與新手教學、不在決戰面板與戰鬥卡
   function jhMomentHtml(m, p) {
@@ -853,7 +854,7 @@
       ? `<button class="btn jh-do wide primary${r.dash.enabled ? "" : " off"}" ${r.dash.enabled ? `data-act="jh-go" data-dest="${esc(r.dest)}" data-mode="dash"` : `data-act="opt-why" data-why="${esc(optParts({ label: r.dash.label })[1])}" aria-disabled="true"`}>${JH_DASH}<small>${esc(optParts({ label: r.dash.label })[1])}</small></button>` : "";
     const backBtn = back ? `<button class="btn jh-do wide" data-act="choose" data-id="${esc(back.id)}"${back.enabled ? "" : " disabled"}>${JH_BACK}<small>${esc(optParts(back)[0].replace(/^折返\s*/, ""))}</small></button>` : "";
     const haltBtn = halt ? `<button class="jh-why" data-act="choose" data-id="${esc(halt.id)}"${halt.enabled ? "" : " disabled"}>${esc(optParts(halt)[1].replace(/^到(.*)就停下$/, "停在$1") || optParts(halt)[0])}<i aria-hidden="true">›</i></button>` : "";
-    const cell = (o) => { const [name, sub] = optParts(o); return `<button class="btn jh-do${o.enabled ? "" : " off"}" ${o.enabled ? `data-act="choose" data-id="${esc(o.id)}"` : `data-act="opt-why" data-why="${esc(o.note || sub)}" aria-disabled="true"`}>${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ""}</button>`; };
+    const cell = (o) => { const [name, sub0] = optParts(o); const sub = sub0 || JH_ROAD_SUB[o.id] || ""; return `<button class="btn jh-do${o.enabled ? "" : " off"}" ${o.enabled ? `data-act="choose" data-id="${esc(o.id)}"` : `data-act="opt-why" data-why="${esc(o.note || sub)}" aria-disabled="true"`}>${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ""}</button>`; };
     const card = `<section class="jh-road">
         <div class="jh-road-ln"><b>${esc(r.from)}</b><b>${esc(r.to)}</b></div>
         <div class="jh-road-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.done * 100)}"><span style="width:${pct(r.done)}"></span>${ticks}<em style="left:${pct(r.done)}">${esc(me)}</em></div>

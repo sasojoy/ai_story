@@ -364,3 +364,6 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-row .jh-row-go.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }
 
 .jh-sheet .letter > .letter-head { display: none; } /* 拉起來的那一封：抽屜頂上已經寫「某某來信」，卡頭不再寫一次（介面檢查 2026-12-26） */
+/* 大牌上已經有件數的紅圈時，「新長出來」那一點不再疊在同一個角上（兩個疊成一個帶白圈的圓；介面檢查 2026-12-26）；
+   按不下去的牌也不畫那一點（灰掉的牌上一顆灰圈，看起來像壞掉的燈），等它按得下去再亮 */
+.act-ink .jh-ink-n ~ .jh-uf, .act-ink.off .jh-uf { display: none; }

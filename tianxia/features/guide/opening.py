@@ -92,6 +92,7 @@ RECAP_SIDE = "投在{name}"
 RECAP_LEFT = "等級、武學、陣營和銀兩都留在上一季了。"
 RECAP_PUBLIC = "內測到此為止。等級、武學、陣營、門派、傳承和人物的情誼都留在內測了。"  # 待 joy 潤（換進公測那一次）
 RECAP_KEEP = "跟著你走的：{what}。"
+RECAP_THANKS = "謝謝你陪江湖走過內測，補上的 {n} {coin}謝禮已經在萬寶閣了。"
 RECAP_NOW = "天下又亂了一回。你背著包袱，再一次站在潁川城門口。"
 
 
@@ -108,7 +109,11 @@ def recap(old: GameState, fresh: GameState, content: Content, past) -> list[str]
     fp = fresh.player
     if public_base.crossing(content, op.season_number, fp.season_number):  # 內測換進公測：門派、親衛、傳承都不帶（core/public_base 收回）
         lines.append(RECAP_PUBLIC)
-        keep = ["江湖錄"] if fp.codex is not None else []
+        keep = (["江湖錄"] if fp.codex is not None else []) + ["元寶買的東西"]
+        thanks = int(content.config.public.thanks)
+        if thanks > 0:  # 老玩家第一眼就要知道謝禮在哪（介面檢查 2026-12-26：以前這張卡只寫丟了什麼）
+            mall = content.config.mall
+            lines.append(RECAP_THANKS.format(n=thanks, coin=mall.gift_name if mall.two_coins else "元寶"))
     else:
         lines.append(RECAP_LEFT)
         keep = [name for name, have in (("門派", fp.sect is not None), (fp.guard.name if fp.guard is not None else "", fp.guard is not None and bool(fp.guard.name)), ("傳承", fp.legacy is not None),
