@@ -90,6 +90,7 @@ from tianxia.engine import FIGHT_GONE_LINES, FREE_TEXT_OPTION, PAUSED_TEXT, SAY_
 from tianxia.core import features as features_core  # 功能包：殼照 FEATURES 掛管理者工具與路由（開發規範手冊 3.1）
 from tianxia.core import identity_base  # identity（帳號與客服第 201 批）：開著時擋客服與 id: 開頭的名號（name_taken）
 from tianxia.core import terms_base  # terms（帳號與客服第 206 批）：註冊查兩個勾選、建好帳號記同意版本；關著什麼都不做
+from tianxia.core import name_base  # 名號不准帶 HTML 的語法字（has_markup；上線前檢查 2026-12-26）
 from tianxia.core import omen_base  # 門下頁的伏筆物品：核心的查詢服務（全部拆包第 40 批，原本經舊名 foreshadow 讀軍情包）
 from tianxia.features.map import views as map_views  # 輿圖的 /api/map 資料與底圖快取：全部拆包第 49 批搬進輿圖包（殼留同一個物件的別名）  # 殼留薄包裝：`map_view` 要 `md`（第 49 批 PM 認定第 10 條）
 from tianxia.features.notify import routes as notify_routes  # 手機通知：全部拆包第 53 批搬進手機通知包；殼留 state 與 4 個一行薄包裝（main 印一行、same_behavior 與測試叫）
@@ -166,7 +167,7 @@ OLDER_ROWS = 30  # 「更早的紀錄」最多幾則（存檔本來就只留 30 
 KINDS = ("武學", "內功")
 DEFAULT_LAYER = "situation"
 NAME_MAX = 16  # 角色名號的長度上限
-BAD_NAME = f"名號最多 {NAME_MAX} 字，也不能有看不見的字元。"  # 看不見的字元（零寬、控制、雙向排版）會讓兩個名號看起來一樣
+BAD_NAME = f"名號最多 {NAME_MAX} 字，也不能有看不見的字元或 < > & 引號這類符號。"  # 看不見的字元（零寬、控制、雙向排版）會讓兩個名號看起來一樣
 REPORT_EMPTY_TEXT = "還沒有戰報。打一場遭遇戰或劇情戰之後，這裡會列出每一場。"
 
 _MD = MarkdownIt("commonmark", {"html": False, "breaks": True}).enable("table")
@@ -1638,7 +1639,7 @@ def create_character(account_key: str, name: str, sex: str | None = None) -> Gam
     name = unicodedata.normalize("NFKC", name if isinstance(name, str) else "").strip()  # 全形英數字當成一般英數字：不能用「Ｒａｙａｌ」冒充「Rayal」；不是字串（亂送的 JSON）當沒填，不回 500
     if not name:
         raise GameError("請先輸入你的名號。")
-    if len(name) > NAME_MAX or any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name):
+    if len(name) > NAME_MAX or any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name) or name_base.has_markup(name):
         raise GameError(BAD_NAME)
     store = account_store()
     with open_database().transaction():

@@ -723,7 +723,7 @@ def test_famous_people_and_figures_in_the_content_are_refused_with_the_same_word
 
 def test_names_with_invisible_characters_or_too_long_are_refused(client):
     client.post("/api/register", json={"login": "shen_01", "password": "secret-pw", "again": "secret-pw"})
-    for bad in ("Ray​al", "‮Rayal", "名" * 17):
+    for bad in ("Ray​al", "‮Rayal", "名" * 17, "<svg onload=a()>", "沈&amp;", "沈\"青", "沈'青", "Ｒ＜ay"):  # 後五個：HTML 的語法字（上線前檢查 2026-12-26；全形的＜經 NFKC 變成 <）
         assert client.post("/api/character", json={"name": bad}).json() == {"error": server.BAD_NAME}
     assert server.account_store().get("shen_01").character is None
 

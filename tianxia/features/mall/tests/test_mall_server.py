@@ -190,6 +190,7 @@ def test_month_card_daily_claim_and_rename_over_http():
     client.post("/api/mall/buy", json={"item": "rename", "ref": "name-0001"})
     assert client.get("/api/main").json()["mall"]["rename"] == 1
     assert client.post("/api/mall/rename", json={"name": "沈"*17}).status_code == 400
+    assert client.post("/api/mall/rename", json={"name": "<b class=x>沈</b>"}).status_code == 400  # HTML 的語法字（上線前檢查 2026-12-26）
     r = client.post("/api/mall/rename", json={"name": "沈白衣"}).json()
     assert r["renamed"] is True and r["name"] == "沈白衣"
     main = client.get("/api/main").json()
