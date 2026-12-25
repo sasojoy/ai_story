@@ -80,3 +80,8 @@
 /* 登入頁的客服信箱那一行（第 214 批）：改版資訊前面、小字置中；信箱整段可選取 */
 .sup-gate { margin: 16px 2px 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); text-align: center; }
 .sup-mail { user-select: all; -webkit-user-select: all; color: var(--ink); font-weight: 600; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+
+/* 類別：跟底下的輸入框同一種框（以前是瀏覽器原生的小下拉，跟整頁不搭；介面檢查 2026-12-26） */
+.sup-cat { display: flex; align-items: center; gap: 10px; }
+.sup-cat > span { flex: none; color: var(--ink-2); }
+.sup-cat select.input { flex: 1 1 auto; min-width: 0; font-size: 16px; color: var(--ink); }

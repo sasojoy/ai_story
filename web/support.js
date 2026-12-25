@@ -194,7 +194,7 @@
   }
   function supportListHtml(mine) {
     const list = (mine && mine.tickets) || [];
-    if (!list.length) return `<p class="muted">還沒有單。</p>`; // 待 joy 潤
+    if (!list.length) return `<p class="muted">還沒有單。遇到卡住的地方、看到怪事、想提建議，都可以寫一張。</p>`; // 介面檢查 2026-12-26：空著只有一句太冷
     return list.map((t) => {
       const last = (t.replies || []).filter((r) => r.staff).slice(-1)[0];
       return `<button class="sup-tk${t.status === "answered" ? " sup-hot" : ""}" data-act="support-ticket" data-id="${Number(t.id)}">
@@ -204,8 +204,7 @@
   }
   function supportNewHtml() {
     return `<form id="support-new-form" class="stack">
-        <h4>寫一張單</h4>
-        <label>類別：<select name="category">${SUPPORT_CATS.map(([k, name]) => `<option value="${k}">${name}</option>`).join("")}</select></label>
+        <label class="sup-cat"><span>類別</span><select class="input" name="category">${SUPPORT_CATS.map(([k, name]) => `<option value="${k}">${name}</option>`).join("")}</select></label>
         <textarea class="input" name="body" maxlength="1000" placeholder="想說的事（1,000 字內）"></textarea>
         ${supportPickHtml()}
         <p class="muted sup-fine">${supportNote()}</p>
