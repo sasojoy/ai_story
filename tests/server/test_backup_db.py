@@ -602,6 +602,35 @@ def test_backup_and_restore_carry_the_files_dir(tmp_path, capsys):
     assert backup_db.prune(folder, NOW) == [stale] and not stale_dir.exists()
 
 
+def test_backup_carries_the_looks_images_and_restore_only_adds_missing_ones(tmp_path, capsys):
+    """上線前檢查 2026-12-26：自建形象與招式的圖（資料庫同一層的 looks/，玩家花元寶訂的）以前沒有任何備份帶它。
+    備份做成 <主備份檔名>-looks/；還原只補回少掉的檔、現有的不動，備份旁邊沒有（舊備份）也不搬走現有的。"""
+    from tianxia.features.looks import actions as looks_actions
+
+    src = _live_db(tmp_path)
+    looks = looks_actions.images_beside(src)
+    assert backup_db.live_dir_of(src, "looks") == looks
+    (looks / "u3").mkdir(parents=True)
+    sheet = b"RIFF" + bytes(range(30))
+    (looks / "u3" / "idle.webp").write_bytes(sheet)
+    assert backup_db.main(["--db", str(src), "--dest", str(tmp_path / "backups")]) == 0
+    main = next((tmp_path / "backups").glob("tianxia-manual-*.db"))
+    copied = main.with_name(f"{main.stem}-looks")
+    assert (copied / "u3" / "idle.webp").read_bytes() == sheet
+    close_all()
+    (looks / "u3" / "idle.webp").unlink()
+    (looks / "u4").mkdir()
+    (looks / "u4" / "idle.webp").write_bytes(b"later")
+    assert restore_db.main([str(main), "--db", str(src)]) == 0
+    assert "補回了資料夾 looks 少掉的 1 個檔" in capsys.readouterr().out
+    assert (looks / "u3" / "idle.webp").read_bytes() == sheet and (looks / "u4" / "idle.webp").read_bytes() == b"later"
+    import shutil
+    shutil.rmtree(copied)  # 舊的備份：旁邊沒有 looks，還原不動現有的
+    close_all()
+    assert restore_db.main([str(main), "--db", str(src)]) == 0
+    assert (looks / "u4" / "idle.webp").read_bytes() == b"later"
+
+
 def test_backup_without_side_files_is_unchanged(tmp_path, capsys):
     src = _live_db(tmp_path)
     assert backup_db.main(["--db", str(src), "--dest", str(tmp_path / "backups")]) == 0
