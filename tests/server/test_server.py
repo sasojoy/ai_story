@@ -587,6 +587,7 @@ def test_a_login_without_a_character_cannot_play_yet(client):
     client.post("/api/register", json={"login": "shen_01", "password": "secret-pw", "again": "secret-pw"})
     assert client.get("/api/main").status_code == 409
     assert client.post("/api/character", json={"name": "  "}).json() == {"error": "請先輸入你的名號。"}
+    assert client.post("/api/character", json={"name": 123}).json() == {"error": "請先輸入你的名號。"}  # 亂送的 JSON 不回 500（上線前檢查 2026-12-26）
 
 
 def test_staff_like_names_cannot_be_taken_over_http(client):

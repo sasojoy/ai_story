@@ -1635,7 +1635,7 @@ def register(login_name: str, password: str, again: str, terms: dict | None = No
 def create_character(account_key: str, name: str, sex: str | None = None) -> Game:
     """建立角色：檢查名號沒人用 → 建存檔 → 綁到帳號，三步在同一筆交易裡做完（不跟假人程式取名撞在一起）。
     sex：建角色畫面選的性別（PM 2026-10-12）；只認「男」「女」，別的當沒選（男、設定頁還能選一次）。"""
-    name = unicodedata.normalize("NFKC", name or "").strip()  # 全形英數字當成一般英數字：不能用「Ｒａｙａｌ」冒充「Rayal」
+    name = unicodedata.normalize("NFKC", name if isinstance(name, str) else "").strip()  # 全形英數字當成一般英數字：不能用「Ｒａｙａｌ」冒充「Rayal」；不是字串（亂送的 JSON）當沒填，不回 500
     if not name:
         raise GameError("請先輸入你的名號。")
     if len(name) > NAME_MAX or any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name):
