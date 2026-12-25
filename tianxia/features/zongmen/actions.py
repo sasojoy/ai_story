@@ -2,6 +2,7 @@
 武譜的帳在全服的 SharedWorldState.sect_books（不分季），一律經 ctx.world.mutate 改；規則在 book.py。真人假人同一套。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 from typing import TYPE_CHECKING
 
 from tianxia.characters import CharacterStore, name_key
@@ -410,7 +411,7 @@ def page_learn(ctx: Game, sect_id: str, entry_id: str) -> list[str]:
     return [B.PAGE_LEARNED.format(sect=sect.name, num=B.num(entry.number), name=name)]
 
 
-BY = "{giver}所創・第 {season} 季"  # 待 joy 潤：譜上那一式底下的落款（第幾式另外畫成朱印）
+BY = "{giver}所創・{season}"  # 待 joy 潤：譜上那一式底下的落款（第幾式另外畫成朱印）
 LEARN_AS = "學到的是{quality}"  # 待 joy 潤
 
 
@@ -424,7 +425,7 @@ def _row(ctx: Game, e, problem: str) -> dict:
         note = e.insight.note
     return {
         "id": e.id, "num": B.num(e.number), "name": B.name_of(e), "attr": B.attr_of(e), "kind": B.kind_of(e),
-        "fx": fx, "by": BY.format(giver=e.giver, season=e.season), "note": note, "effects": effects,
+        "fx": fx, "by": BY.format(giver=e.giver, season=public_base.label(c, e.season)), "note": note, "effects": effects,
         "learned": B.learned_name(ctx.state.player, e), "problem": problem or "",
     }
 

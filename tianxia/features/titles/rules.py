@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from tianxia import ranks, renown
 from tianxia.characters import name_key
-from tianxia.core import arena_ranks
+from tianxia.core import arena_ranks, public_base
 from tianxia.models import Content
 from tianxia.rules import season_one
 from tianxia.state import GameState, WorldState
@@ -51,6 +51,8 @@ DEFS: tuple[TitleDef, ...] = (
     TitleDef("codex_things", "百寶盈囊", ZHU, BOOK, "江湖錄的器物一頁全拿過"),
     TitleDef("codex_gods", "萬象在胸", ZHU, BOOK, "江湖錄的神品意境一頁全悟過"),
     TitleDef("codex_endings", "看盡悲歡", ZHU, BOOK, "江湖錄的結局一頁全收過"),
+    # 內測來過的人（Joy 2026-12-22 內測轉公測：給內測玩家一點紀念）：跨進公測那一次換季寫進名號簿（core/public_base），跟著帳號走、往後拿不到
+    TitleDef("beta", public_base.BETA_TITLE, ZHU, BOOK, "內測時就在江湖上走過一遭"),  # 待 joy 潤
 )
 CODEX_PAGE = {"codex_people": "people", "codex_things": "things", "codex_gods": "gods", "codex_endings": "endings"}  # 名號 → 江湖錄哪一頁
 BY_ID = {d.id: d for d in DEFS}
@@ -157,6 +159,8 @@ def available(state: GameState, content: Content, mandate: list[str] | None = No
             got = p.top_merits > 0
         elif d.id == "mandate":
             got = _mine(mandate or [], p.name)
+        elif d.id == "beta":
+            got = public_base.BETA_TITLE in p.title_book
         elif d.span == BOOK:
             got = CODEX_PAGE.get(d.id) in (codex_full or [])
         else:  # divine
@@ -181,8 +185,10 @@ def pick_worn(choices: list[dict], pin: str) -> dict:
     return choices[0] if choices else {}
 
 
-def book_entry(season: int, title: str) -> str:
-    return f"第{season}季 {title}"
+def book_entry(season: int, title: str, content: Content | None = None) -> str:
+    """名號簿的一筆「第N季 名號」；給了 content 照公測的季名寫（內測的季「內測第N季」、公測從第一季數）。"""
+    head = f"第{season}季" if content is None else public_base.label(content, season, spaced=False)
+    return f"{head} {title}"
 
 
 def view(state: GameState, choices: list[dict]) -> dict:
@@ -192,5 +198,5 @@ def view(state: GameState, choices: list[dict]) -> dict:
     held = {t["id"] for t in choices}
     rows = [{**t, "mine": True, "worn": t["id"] == worn} for t in choices]
     rows += [{"id": d.id, "name": d.name, "grade": d.grade, "how": d.how, "mine": False, "worn": False}
-             for d in DEFS if d.id not in held and d.id != "divine"]
+             for d in DEFS if d.id not in held and d.id not in ("divine", "beta")]  # 內測俠客拿不到了，不當目標畫
     return {"worn": dict(p.titles_worn), "pin": p.titles_pin, "rows": rows}

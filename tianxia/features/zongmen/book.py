@@ -9,6 +9,7 @@
   外人截殺打贏親傳撿到殘頁（pages），照殘頁偷學一份下品的。"""
 from __future__ import annotations
 
+from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import math
 
 from tianxia.characters import name_key
@@ -40,7 +41,7 @@ GONE = "這一式已經不在了。"
 PAGE_FOUND = "你從{who}身上搜出一張{sect}武譜的殘頁，記著第{num}式【{name}】。"
 PAGE_LEARNED = "你照殘頁偷學了{sect}武譜第{num}式【{name}】的入門。"
 NAME_TAKEN = "這一季江湖上已經有一門同名的武學"
-CARVE = "第{num}式・{giver}所創・第 {season} 季"
+CARVE = "第{num}式・{giver}所創・{season}"
 
 
 def num(n: int) -> str:
@@ -196,5 +197,6 @@ def pages_of(books: dict[str, SectBook], who: str) -> list[tuple[str, BookEntry]
     return [(sid, e) for sid, bk in books.items() for e in entries_in(bk) if k in e.pages]
 
 
-def carve(entry: BookEntry) -> str:
-    return CARVE.format(num=num(entry.number), giver=entry.giver, season=entry.season)
+def carve(entry: BookEntry, content=None) -> str:
+    season = f"第 {entry.season} 季" if content is None else public_base.label(content, entry.season)  # 內測的季「內測第N季」、公測從第一季數
+    return CARVE.format(num=num(entry.number), giver=entry.giver, season=season)

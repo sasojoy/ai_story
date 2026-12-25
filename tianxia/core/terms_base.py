@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 
-REGISTER_NEED = "請先勾選滿 18 歲與同意使用條款、隱私權條款，再送出。"  # 待 joy 潤（沒勾、只勾一個、版本舊都是這一句，不透露版本）
+REGISTER_NEED = "請先勾選上面兩項（已成年或已取得法定代理人同意、同意使用條款與隱私權條款），再送出。"  # 待 joy 潤（沒勾、只勾一個、版本舊都是這一句，不透露版本）
 _YES = (True, "on", "true", "1")  # 表單送 "on"，JSON 送 true
 GATE_NEED = "請先看過並同意使用條款與隱私權條款，才能繼續。重新整理頁面就會看到同意頁。"  # 待 joy 潤（第 249 批：伺服器擋下會改東西的請求時回這一句；網頁不會自己重問，所以叫他重新整理）
 _HOOK = None  # terms 包登記的物件：version() -> 現行版號；record(account_key, version, source)，版本不是現行版丟 ValueError；must(account_key) -> bool（第 249 批）

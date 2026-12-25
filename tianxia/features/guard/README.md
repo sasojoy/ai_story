@@ -22,7 +22,7 @@
 - 自己寫的那一句：A `say_request` → B `judge_say`（跟這件事無關的回 relevant=false，C 段回「沒聽懂」不算這一次）→ C `apply_say` 重驗同一件。
 - 數字由引擎定：模型評的情分夾到 ±2，固定事件寫死的最多 ±`step_cap`，總帳夾在 ±`qing_cap`；畫面不露數字（心性一檔、墨線位置）。
 
-**認領的欄位**：`PlayerState.guard`（`GuardBook`、`GuardEvent`、`GuardChoice`、`GuardEntry`；`None` 不寫進存檔，在 `state.QUIET_DEFAULTS`）。換季照帶（`carried`）：`season.carry` 的 `guard` 那一格整份照帶（不看開關），`on_season_start` 收拾眼前那一件、天的帳，求學剩下的時間照帶。資料庫不升版。
+**認領的欄位**：`PlayerState.guard`（`GuardBook`、`GuardEvent`、`GuardChoice`、`GuardEntry`；`None` 不寫進存檔，在 `state.QUIET_DEFAULTS`）。換季照帶（`carried`）：`season.carry` 的 `guard` 那一格整份照帶（不看 enabled；`per_season` 開著時不帶，見「每季重來」），`on_season_start` 收拾眼前那一件、天的帳，求學剩下的時間照帶。資料庫不升版。
 
 ## 第二批：求學、出師、投效
 
@@ -66,6 +66,12 @@
 - 四、不重複與穿幫：`rules.same_memo`（去標點後一樣或八成相同）同一個意思不記第二行，給模型的紀事 `fresh_memos` 去重；`rules.tidy` 收模型的字（轉繁體、「收養人」與名號第三人稱換「你」、你是男的「妳」換「你」、半形標點與引號、亂冒的英文俄文韓文等）；做法太長 `short_label` 切在標點；壞一個做法留兩個；`【你】` 代稱退回固定的。寫不出來的原因記在 `rules.LAST_FAIL`（只給實測腳本讀）。
 - 量法：`python scripts/measure_guard_talk.py <repo 夾> out.md`（只叫模型，不開世界；`GUARD_MODEL` 換模型）。主機 gemma4:12b 三輪：寫不出來 12/28 → 9/28 → 2/28；每件約 30 秒（背景寫字，`budget_seconds` 40 內）。
 - 新欄位：`GuardBook.fight_seen`（字串，空的是沒抄過）。換回舊程式多出來的鍵照忽略。
+
+## 每季重來（Joy 2026-12-22「另外那個親衛隊長 之後改成每季也要重來」）
+
+- 開關 `Config.guard.per_season`（預設關；week7、season21 打開）：開著時 `season.carry` 的 `guard` 那一格不帶，新的一季 `PlayerState.guard` 是空的，到 `meet_level` 探索時再撞見一個新的孩子。關著照舊整份照帶。
+- 只在換季那一刻生效：正在跑的那一季不動，下一次開季才清。上一季收養、投效寫進的行狀與列傳照舊留在那一季的江湖史裡。
+- 沒有新欄位、資料庫不升版；退回舊程式只是換季又照帶（已經清掉的不會回來）。
 
 ## 還沒做
 

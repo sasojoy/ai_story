@@ -264,3 +264,22 @@ def test_bots_still_find_his_things_on_their_menu(on):
     assert "guard:open" in _ids(on)
     on.choose("guard:open")
     assert _ids(on) == ["guard:pick:0", "guard:pick:1", "guard:pick:2", "guard:later"]
+
+
+def test_per_season_starts_over_with_a_new_child(on):
+    """每季重來（Joy 2026-12-22）：per_season 開著，換季不帶他過去；關著照舊跟著帳號走。"""
+    b = _adopt(on)
+    season = on.state.player.season_number or 0
+    on.content.config.guard.per_season = True
+    on._reset_player_for_new_season(season + 1)
+    assert on.state.player.guard is None
+    on.state.player.guard = b
+    on.content.config.guard.per_season = False
+    on._reset_player_for_new_season(season + 2)
+    assert on.state.player.guard is not None and on.state.player.guard.name == b.name
+
+
+def test_profiles_turn_per_season_on():
+    from conftest import real_content
+    for profile in ("week7", "season21"):
+        assert real_content(profile).config.guard.per_season is True, profile

@@ -67,7 +67,7 @@ const S = { patchNotes: input.notes };
 const H = new Function("S", "localStorage", "pro", "loadPatchNotes", [
   ...["esc", "PATCH_SEEN", "PATCH_OK", "patchKey"].map(konst),
   ...["patchLines", "patchUnseen", "patchPopHtml", "patchPopClose"].map(fn),
-  "const nxSeen = () => true, nxLinkHtml = () => '';",  // 江湖新事那一張排在改版資訊前面（PR #247）：這裡測的是改版資訊，當作已經看過
+  "const nxSeen = () => true, nxMarkSeen = () => {}, nxLinkHtml = () => '';",  // 江湖新事那一張排在改版資訊前面（PR #247）：這裡測的是改版資訊，當作已經看過
   "return { patchPopHtml, patchPopClose, patchKey };",
 ].join("\n"))(S, localStorage, () => input.pro || null, () => {});
 const first = H.patchPopHtml(input.m || {});
@@ -90,3 +90,6 @@ def test_a_new_version_pops_once_after_login():
     assert webharness.run(POP_DRIVER, {"notes": NOTES, "stored": {"tianxia.patchSeen": out["key"]}})["first"] == ""
     assert webharness.run(POP_DRIVER, {"notes": NOTES, "pro": {"step": 1}})["first"] == ""
     assert webharness.run(POP_DRIVER, {"notes": NOTES, "m": {"story_cards": [{"kind": "end"}]}})["first"] == ""
+    # 新人流程 2026-12-23：剛建的角色（慢慢長出來那一本還藏著分頁）不跳，講的是這一季多了什麼
+    assert webharness.run(POP_DRIVER, {"notes": NOTES, "m": {"unfold": {"hide": ["tab:news"]}}})["first"] == ""
+    assert 'class="sheet patch-pop"' in webharness.run(POP_DRIVER, {"notes": NOTES, "m": {"unfold": {"hide": []}}})["first"]

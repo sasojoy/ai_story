@@ -107,7 +107,7 @@ def test_checks_inserted_in_register_mode_only():
         assert html.count('class="terms-check"') == 2  # 問兩次也只插一次
         assert 'type="checkbox" name="age_ok"' in html and 'type="checkbox" name="terms_agree"' in html
         assert '<input type="hidden" name="terms_version" value="v9">' in html
-        assert "我已滿 18 歲或已得到法定代理人同意" in html
+        assert "我已成年，或已取得法定代理人同意" in html
         assert '《<a href="/terms" target="_blank" rel="noopener">使用條款</a>》' in html
         assert '《<a href="/privacy" target="_blank" rel="noopener">隱私權條款</a>》' in html
     assert out["login"] == "" and out["create"] == ""
@@ -116,7 +116,7 @@ def test_checks_inserted_in_register_mode_only():
 
 def test_unticked_submit_is_blocked_with_the_line():
     out = _run()
-    need = "請先勾選滿 18 歲與同意使用條款、隱私權條款，再送出。"
+    need = "請先勾選上面兩項（已成年或已取得法定代理人同意、同意使用條款與隱私權條款），再送出。"
     assert out["blocked"] == [[1, 1, need], [1, 1, need]]  # 沒勾、只勾一個
     # 第 210 批起兩格都勾了的第一次送出也先攔下、重問版號再放行（test_submit_reasks_version_then_goes）；不寫「請先勾選」那一句
     assert out["passed"] == [1, 1, ""] and out["loginPassed"] == [0, 0, ""]
@@ -143,7 +143,7 @@ def test_version_404_inserts_nothing():
 def test_terms_js_marks_new_words():
     text = (WEB / "terms.js").read_text(encoding="utf-8")
     for line in text.splitlines():
-        if any(s in line for s in ("我已滿 18 歲或已得到法定代理人同意\"", "我已讀過並同意", "請先勾選滿 18 歲", "請看過這次改了什麼")):
+        if any(s in line for s in ("我已成年，或已取得法定代理人同意\"", "我已讀過並同意", "請先勾選上面兩項", "請看過這次改了什麼")):
             assert "待 joy 潤" in line, line
 
 
@@ -170,7 +170,7 @@ def _layer_html(lead: str, later: bool, no_line: str, logout: bool) -> str:
         '        <p class="muted">重點：</p><ul><li>一</li><li>&lt;二&gt;</li></ul>',
         '        <p class="terms-links"><a href="/terms" target="_blank" rel="noopener">使用條款</a>・<a href="/privacy" target="_blank" rel="noopener">隱私權條款</a></p>',
         '        <p class="form-msg" role="alert"></p>',
-        '        <button class="btn primary" data-terms="agree">我已滿 18 歲或已得到法定代理人同意，並同意以上條款</button>',
+        '        <button class="btn primary" data-terms="agree">我已成年，或已取得法定代理人同意，並同意以上條款</button>',
         '        <div class="terms-row">',
         "          " + ('<button class="btn ghost" data-terms="later">稍後再看</button>' if later else ""),
         '          <button class="btn ghost" data-terms="no">我不同意</button>',

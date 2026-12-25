@@ -328,6 +328,6 @@ def test_the_rivals_guard_says_a_line_at_the_spar(pair):
     _do(content, world, "乙", lambda g: g.choose(f"invite:yes:{_invite_id(world)}"))
     jia, yi = _load(world, "甲").battles[0], _load(world, "乙").battles[0]
     said = [n for n in jia.notes if "青禾" in n]
-    assert len(said) == 1 and said[0].startswith("乙的親衛青禾")
+    assert len(said) == 1 and said[0].startswith("乙身邊的青禾")
     assert said[0] in {pool["warm"].format(owner="乙", gname="青禾") for pool in guard_base.SPAR_RIVAL.values()}
     assert not any("青禾" in n for n in yi.notes)

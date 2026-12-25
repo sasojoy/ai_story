@@ -8,6 +8,7 @@ import random
 import pytest
 from conftest import real_content
 
+from tianxia.core import public_base  # 季名照 Config.public（內測轉公測）
 from tianxia.features.companions import letters
 from tianxia.features.guide import opening
 from tianxia import prologue, weekcard
@@ -171,7 +172,7 @@ def test_a_returning_player_stands_at_the_gate_again_with_a_recap(on):
     assert weekcard.week_card(g, g.status_data(), g.orders_view()) is None  # 跟新角色一樣：選完才畫
     assert on.events[on.opening.again].text != on.events[on.opening.event].text  # 回鍋的口吻
     head, *lines = s.player.season_recap
-    assert head == opening.RECAP_HEAD.format(n=2)
+    assert head == opening.RECAP_HEAD.format(n=public_base.label(on, 2))  # 季名照 Config.public（正式設定的第 2 季是「內測第 2 季」）
     past = g.world.past_season(1)
     assert past.ending_title and opening.RECAP_ENDED.format(title=past.ending_title) in lines  # 上一季怎麼收場
     assert f"投在{side.name}，練到 23 級" in "".join(lines) and lines[-1] == opening.RECAP_NOW
@@ -212,3 +213,35 @@ def test_without_the_again_event_a_returning_player_lands_as_before(on):
     on.opening.again = None
     g = _returned(on)
     assert g.state.pending_event is None and g.state.player.season_recap == []
+
+
+def _deliver(g, on):
+    g.travel(on.opening.end)
+    for _ in range(8):
+        g.sync(g.now + 3600)
+        if g.state.player.location == on.opening.end:
+            break
+
+
+def test_the_letter_offers_the_road_and_leaves_the_card_once_delivered(on):
+    """新人流程 2026-12-23：信上有一顆「動身」去送信的地方；送到了，江湖頁不再掛著那一封（以前「替傅燮把書信送到長社」還排在眼下第一張）。"""
+    g = _new(on, prologue=True)
+    g.choose("choice:0")
+    view = letters.view(g.state, on)
+    assert view["open"] and view["task"]["go"] == {"id": on.opening.end, "name": on.locations[on.opening.end].name}
+    _deliver(g, on)
+    assert letters.view(g.state, on) is None
+
+
+def test_the_opening_letter_counts_as_the_first_errand_for_the_welcome_gift(on):
+    """新人流程 2026-12-23：城門口那一封託的事記在信上、不在 errands，辦成了也要出見面禮那一張（以前送完信元寶還是 0）。"""
+    from tianxia.features.unfold import cards
+
+    g = _new(on, prologue=True)
+    g.choose("choice:0")
+    assert cards._gift(g) is None  # noqa: SLF001
+    _deliver(g, on)
+    if g._wallet() is None:  # noqa: SLF001  商城關著的設定不送
+        return
+    who = cards._gift(g)  # noqa: SLF001
+    assert who == ("fuxie", on.characters["fuxie"].name)

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 from lunjian_kit import season21_game, seat
 
+from tianxia.core import public_base  # 季名照 Config.public（內測轉公測）
 from tianxia.core import lunjian_base
 from tianxia.features.lingyan import hall
 from tianxia.features.lunjian import actions, wall, wall_html
@@ -76,7 +77,7 @@ def test_the_last_champion_wears_the_gold_seal_all_season(monkeypatch):
     actions.on_sync(game)
     assert asked == [1]  # 一季只讀一次舊季
     view = actions.status(game)["lunjian"]
-    assert view["crown"] == {"seal": "天下第一門", "sect": "白馬寺", "mine": True, "note": "第一季門派論劍第一"}
+    assert view["crown"] == {"seal": "天下第一門", "sect": "白馬寺", "mine": True, "note": f"{public_base.label(game.content, 1, cn=True)}門派論劍第一"}
     assert any("天下第一門" in r.text for r in game.state.world.rumors)
     game.state.player.sect = "lulin"
     assert actions.status(game)["lunjian"]["crown"]["mine"] is False

@@ -156,8 +156,15 @@
     const at = notes.findIndex((p) => patchKey(p) === S.patchSeen);
     return at < 0 ? notes : notes.slice(0, at);
   }
+  // 剛建的角色（慢慢長出來那一本還藏著分頁）：江湖新事與改版資訊講的是「這一季多了什麼」，對第一次來的人沒有意義，
+  // 不跳、當作看過（新人流程 2026-12-23：城門口三選一被江湖新事蓋住，接著又跳一張內測的改版資訊）；設定與登入頁照樣點得到
   function patchPopHtml(m) {
     if (pro() || (m.story_cards || []).length) return "";
+    if (m.unfold && (m.unfold.hide || []).length) {
+      if (!nxSeen()) nxMarkSeen();
+      if (S.patchNotes && patchUnseen().length) patchPopClose();
+      return "";
+    }
     if (!nxSeen()) return nxInviteHtml(); // 江湖新事：這一批新功能每支手機跳一次，排在改版資訊前面
     if (!S.patchNotes) return ""; // 進遊戲那一刻（enter）才讀一次；還沒讀到不跳
     const [top, ...older] = patchUnseen();
@@ -221,7 +228,7 @@
     guard: [["img/guard/story/meet-river.webp", "出門探索，撞見一個落難的孩子。你救不救他？"], // 待 joy 潤
       ["img/guard/story/yard.webp", "帶他回家。每天家裡都有件小事，你怎麼做，他都記得。"], // 待 joy 潤
       ["img/guard/study/m-wuguan.webp", "送他去學本事，書院、武館、軍營，看他自己的性子。"], // 待 joy 潤
-      ["img/guard/story/oath-wen.webp", "有一天他學成回來，站到你身邊，當你的親衛。"]], // 待 joy 潤
+      ["img/guard/story/oath-wen.webp", "有一天他學成回來，站到你身邊，回到你身邊。"]], // 待 joy 潤
     mail: [["img/gear/treasure-mendi_mingtie.webp", "跟人換過名帖，就算是帖友了。"], // 待 joy 潤
       ["img/events/road.webp", "人不在同一處也沒關係，信會送到。"], // 待 joy 潤
       ["img/events/village.webp", "有新的信來，俠客頁上會亮起來。"]], // 待 joy 潤
