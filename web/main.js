@@ -700,11 +700,11 @@
       <div class="front"><div class="front-head"><span>${esc(x.name)}</span><b>${x.value}</b></div>
         <div class="front-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${x.value}" aria-label="${esc(x.name)}"><i style="width:${pct(x.value, 100)}%"></i></div>${FRONT_ENDS}</div>`).join("")}</div>`;
     const events = r.timeline.map((e) => `<div class="result-event"><b>${esc(wkName(e.week, `第 ${e.week} 週`))}・${esc(e.title)}</b>${
-      e.locked_by ? `<small>${esc(e.locked_by)} 改寫</small>` : ""}${e.text}</div>`).join("");
+      e.locked_by ? `<small>${esc(e.locked_by)} 改寫</small>` : ""}${esc(e.text)}</div>`).join("");  // 公告裡有點名的名號（大事點名、季末史書）：一律跳脫
     const ranks = r.rankings.map((f) => `<div class="result-rank"><b>${esc(f.name)}</b>${f.rows.length
       ? `<ol>${f.rows.map(([n, v]) => `<li><span>${esc(n)}</span><i>${v}</i></li>`).join("")}</ol>`
       : "<p>（沒有人出力）</p>"}</div>`).join("");
-    return `<section class="card result"><h2>賽季落幕：${esc(r.title)}</h2><div class="result-text">${r.text}</div>
+    return `<section class="card result"><h2>賽季落幕：${esc(r.title)}</h2><div class="result-text">${esc(r.text)}</div>
       <h3>最終態勢</h3>${stanceBars(r.stances, "最終態勢")}<h3>最終戰況</h3>${bars(r.fronts, "最終戰況")}
       <details class="fold"><summary>這一季的十二件大事</summary><div class="fold-body">${events}</div></details>
       <details class="fold"><summary>各陣營出力前五</summary><div class="fold-body result-ranks">${ranks}</div></details></section>`;
