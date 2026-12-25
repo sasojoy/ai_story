@@ -152,3 +152,8 @@ def test_the_season_recap_says_what_stays_behind(launch):
     lines = opening.recap(old, fresh, content, None)
     assert lines[0].startswith("第 1 季・") and opening.RECAP_PUBLIC in lines
     assert not any("門派" in line and line.startswith("跟著你走的") for line in lines)
+    # 介面檢查 2026-12-26：留下什麼、謝禮在哪也寫在這張卡上（先寫留下的，再寫謝禮）
+    keep = next(i for i, line in enumerate(lines) if line.startswith("跟著你走的"))
+    assert "元寶買的東西" in lines[keep]
+    thanks = next(i for i, line in enumerate(lines) if "謝禮" in line)
+    assert thanks == keep + 1 and str(content.config.public.thanks) in lines[thanks]

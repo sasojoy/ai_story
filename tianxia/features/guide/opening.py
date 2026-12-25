@@ -110,16 +110,16 @@ def recap(old: GameState, fresh: GameState, content: Content, past) -> list[str]
     if public_base.crossing(content, op.season_number, fp.season_number):  # 內測換進公測：門派、親衛、傳承都不帶（core/public_base 收回）
         lines.append(RECAP_PUBLIC)
         keep = (["江湖錄"] if fp.codex is not None else []) + ["元寶買的東西"]
-        thanks = int(content.config.public.thanks)
-        if thanks > 0:  # 老玩家第一眼就要知道謝禮在哪（介面檢查 2026-12-26：以前這張卡只寫丟了什麼）
-            mall = content.config.mall
-            lines.append(RECAP_THANKS.format(n=thanks, coin=mall.gift_name if mall.two_coins else "元寶"))
     else:
         lines.append(RECAP_LEFT)
         keep = [name for name, have in (("門派", fp.sect is not None), (fp.guard.name if fp.guard is not None else "", fp.guard is not None and bool(fp.guard.name)), ("傳承", fp.legacy is not None),
                                         ("江湖錄", fp.codex is not None)) if have]
     if keep:
         lines.append(RECAP_KEEP.format(what="、".join(keep)))
+    thanks = int(content.config.public.thanks)
+    if thanks > 0 and public_base.crossing(content, op.season_number, fp.season_number):  # 老玩家第一眼就要知道謝禮在哪（介面檢查 2026-12-26：以前這張卡只寫丟了什麼）
+        mall = content.config.mall
+        lines.append(RECAP_THANKS.format(n=thanks, coin=mall.gift_name if mall.two_coins else "元寶"))
     lines.append(RECAP_NOW)
     return lines
 
