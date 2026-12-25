@@ -69,6 +69,34 @@ _FRAGMENTS = TypeAdapter(list[JadeSealFragment])  # 只解析 world 那一列的
 _COMPANIONS = TypeAdapter(dict[str, CompanionProgress])
 
 
+# 擂台名冊每一筆的原文，整個程式共用一份（季 → 名號鍵 → 原文）。伺服器替每個最近用過的角色各留一份 Game、各帶一份賽季，
+# 原文沒變的那一筆大家指著同一個字串，不必每人各存一份（守擂 1000 人時一份 1.6 MB；上線前效能檢查 2026-12-26）。
+# 只是去重：拿到的字串跟資料庫裡的一字不差才換成共用的那一個，所以不會讀到舊的。
+_ARENA_TEXTS: dict[int, dict[str, str]] = {}
+_ARENA_TEXTS_LOCK = threading.Lock()
+
+
+def _shared_texts(number: int, rows) -> list[tuple[str, str]]:
+    fresh = [(r[0], r[1]) for r in rows]
+    with _ARENA_TEXTS_LOCK:
+        kept = _ARENA_TEXTS.get(number)
+        if kept is None:
+            _ARENA_TEXTS.clear()  # 只留這一季的
+            kept = _ARENA_TEXTS[number] = {}
+        out = []
+        for key, text in fresh:
+            old = kept.get(key)
+            if old == text:
+                text = old
+            else:
+                kept[key] = text
+            out.append((key, text))
+        if len(kept) > 2 * len(fresh) + 64:  # 退出擂台的人留下的舊字串：太多了就整份換成這一次的
+            kept.clear()
+            kept.update(out)
+    return out
+
+
 def _season_json(season: WorldState) -> str:
     """賽季那一列存的樣子（不含傳聞與江湖史，兩者另有表）。擂台名冊這一個請求沒用到的那幾筆照抄讀進來的原文，
     不再整份序列化（ArenaBook.text；上線前效能檢查 2026-12-26）；寫出來的 JSON 跟整份序列化的只差 arena 那一格排在最後。"""
@@ -140,12 +168,10 @@ class SqliteWorldStore:
         ).fetchone()
         season = WorldState() if row is None else WorldState.model_validate_json(row["rest"])
         if row is not None and row["arena"] == "object":
-            season.arena = ArenaBook.from_texts(
-                (r[0], r[1]) for r in conn.execute(
-                    "SELECT j.key, j.value FROM seasons, json_each(seasons.data, '$.arena') AS j WHERE seasons.number = ? ORDER BY j.id",
-                    (number,),
-                )
-            )
+            season.arena = ArenaBook.from_texts(_shared_texts(number, conn.execute(
+                "SELECT j.key, j.value FROM seasons, json_each(seasons.data, '$.arena') AS j WHERE seasons.number = ? ORDER BY j.id",
+                (number,),
+            )))
         if logs:
             season.rumors = self._logs(conn, "rumors", number, _rumor)
             season.chronicle = self._logs(conn, "chronicle", number, _chronicle_entry)
