@@ -34,3 +34,7 @@
 - 2026-12-25 13:12 caocao：之前已經生好，跳過
 - 2026-12-25 13:12 liubei：開始（沒人在線）
   - 2026-12-25 13:19 liubei：完成，7 分鐘，顯存開生前 954 MiB、峰值 11864 MiB，生完時在線真人 0
+  - push 失敗：fatal: Cannot prompt because user interactivity has been disabled.
+fatal: could not read Password for 'https://sasojoy@github.com': terminal prompts disabled
+- 2026-12-25 13:21 huangfusong：開始（沒人在線）
+  - 2026-12-25 13:29 huangfusong：完成，7 分鐘，顯存開生前 637 MiB、峰值 11872 MiB，生完時在線真人 0
