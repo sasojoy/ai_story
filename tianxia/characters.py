@@ -7,12 +7,33 @@ Game 每次建構、每次 sync 都會把 state.world 指向共用賽季）。
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from .database import Database, open_database
 from .state import GameState, PlayerState
+
+
+@dataclass
+class BriefPlayer:
+    """CharacterStore.present_brief 讀出來的那幾格：名字照 PlayerState，讀名單的函式（social.visible、social.side、
+    prologue.active、allied.side_text）照舊拿得到。不在路上（SQL 已經篩掉），所以 journey 一律 None。"""
+    name: str
+    location: str
+    faction: str | None
+    ally: str | None
+    sect: str | None
+    tutorial_step: int
+    journey: None = None
+
+
+@dataclass
+class Brief:
+    """present_brief 的一列：只有 player 與 world（呼叫端接上自己那一份的季，同 present）。"""
+    player: BriefPlayer
+    world: object = None
 
 
 def name_key(name: str) -> str:
@@ -71,6 +92,25 @@ class CharacterStore:
             except ValidationError:
                 continue
         return states
+
+    def present_brief(self, location: str, since: float, exclude: str = "") -> list[Brief]:
+        """同 present，但只讀名單要的那幾格（名號、陣營、依附、門派、引導走到哪），不整份解析存檔：「此地還有誰」每一次畫面都要，
+        開服當天所有人擠在起點，整份解析一個人約 0.1～0.3 毫秒、幾百人就是每次畫面幾十到上百毫秒，都在行動鎖裡（上線前效能檢查 2026-12-26）。
+        在路上的人在 SQL 裡就篩掉（social.visible 的前一半）；序章由呼叫端照舊用 visible 判斷（只看地點與 tutorial_step）。
+        回的是 Brief（不是 GameState：建一份 PlayerState 跟解析整份一樣慢），只給唯讀的名單用（presence.here_brief）。
+        跟 present 唯一不同：讀不懂的存檔 present 跳過、這裡照列（只讀那幾格，讀得出名號就列）。"""
+        sql = (
+            "SELECT name, faction, json_extract(data, '$.player.ally') AS ally, json_extract(data, '$.player.sect') AS sect, "
+            "json_extract(data, '$.player.tutorial_step') AS step FROM characters "
+            "WHERE json_extract(data, '$.player.location') = ? AND json_extract(data, '$.last_real') >= ? AND key != ? "
+            "AND json_extract(data, '$.player.journey') IS NULL ORDER BY name"
+        )
+        with self.db.snapshot() as conn:
+            rows = conn.execute(sql, (location, since, name_key(exclude))).fetchall()
+        return [
+            Brief(BriefPlayer(row["name"], location, row["faction"], row["ally"], row["sect"], int(row["step"] or 0)))
+            for row in rows
+        ]
 
     def tagging(self, leader: str) -> list[GameState]:
         """答應跟著 leader（名號原樣）結伴同行的人（PlayerState.tagalong），照名號排序；還算不算數由呼叫端看（social.party）。"""

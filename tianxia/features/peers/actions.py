@@ -24,7 +24,7 @@ def peers_here(ctx) -> list[dict]:
     （畫面用的回傳，不是存檔欄位；「這裡的人」把同門算進跟你有關的）。關著一個字都不變。"""
     mine = ctx.state.player.sect if ctx.content.config.jianghu.enabled else None
     return [{"name": o.player.name, "side": social.side(o, ctx.content), **({"kin": True} if mine and o.player.sect == mine else {})}
-            for o in social.here(ctx)]
+            for o in social.here_brief(ctx)]
 
 
 def peer(ctx, name: str) -> Game | None:

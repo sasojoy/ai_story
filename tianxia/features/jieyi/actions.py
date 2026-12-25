@@ -126,7 +126,7 @@ def present_brothers(ctx: Game, bk: JieyiBook) -> list[str]:
     bond = rules.bond_of(bk, ctx.state.player.name)
     if bond is None or ctx.state.player.journey is not None:
         return []
-    here = {name_key(o.player.name) for o in presence.here(ctx) if o.player.journey is None}
+    here = {name_key(o.player.name) for o in presence.here_brief(ctx) if o.player.journey is None}
     me = name_key(ctx.state.player.name)
     return [m for m in bond.members if name_key(m) != me and name_key(m) in here]
 
