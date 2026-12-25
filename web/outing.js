@@ -155,6 +155,7 @@
     if (trip.end && !OW.open && !OW.away && OW.shown === 0) {
       // 人已經在店裡、或有事接管了畫面（換了一支手機、這一趟早就走完）：不再把舊的結算卡疊上去（介面檢查 2026-12-26）
       const moved = !!(S.main.shop || S.mallOpen || (S.main.jianghu && S.main.jianghu.take));
+      if (moved) outingStore(OUTING_CLOSED_KEY, trip.n); // 記成收過：離開店之後也不再跳出來
       if (!moved && outingRecall(OUTING_CLOSED_KEY) !== trip.n) { OW.shown = trip.beats.length; OW.played = trip.done; outingOpen(); }
       return;
     }
