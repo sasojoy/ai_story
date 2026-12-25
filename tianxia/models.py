@@ -2039,6 +2039,9 @@ class BattleTuning(_Strict):
     power_base: float = 20.0
     power_per: float = 0.5
     power_cap: float = 400.0
+    # 過了 power_cap 之後還長不長（平衡測試 2026-12-26：快照類的仗〔決戰、擂台、奪璽、論劍、頭目戰〕威力過 400 就一樣，絕學 40 級打 20 級只贏四成三）：
+    # 0 是硬上限（現在）；大於 0 時過了上限照 power_cap ×（1 ＋ power_soft × ln(威力 ÷ power_cap)）慢慢長（0.5：威力 800 算 539、1600 算 677）
+    power_soft: float = Field(default=0.0, ge=0)
     # 放手一搏成功時的推進乘上實力 ÷ gamble_strength_ref，夾在 gamble_strength_min～max（新手打五折、練滿最多兩倍）；失敗不乘
     gamble_strength_ref: float = 100.0
     gamble_strength_min: float = 0.5
@@ -4316,6 +4319,9 @@ class AttrV2Rules(_Strict):
         AttrEffect(attr="spd", hook="dodge", curve="contest", cap=0.25, scale=40, origin=50),
         AttrEffect(attr="lead", hook="guard", curve="contest", cap=0.3, scale=40, origin=50),  # 統御對他的武力：一場少掉幾成氣血
     ])
+    # 活人對活人（切磋、截殺、設伏、出陣混戰）照擂台的規則自動打完（core/arena_bout.live_bout），不再兩邊威力擲一次：
+    # 平衡測試 2026-12-26 量到那一條身法完全沒作用、遊俠配法只贏一成、悟性武力贏六成五；擂台那一套各配法都在四到五成。預設關，Joy 點頭才開
+    live_bout: bool = False
     pvp_scale: float = Field(default=0.5, ge=0)  # 玩家對玩家（兩邊都是配出來的人，只差屬性）時效果表再乘這個（量表 scripts/measure_pvp_attrs.py）【草】
     contest_relative: bool = False  # 對 NPC 的對抗式也照比例算差距（team._v2_curve；玩家對玩家一律照比例）；False 照絕對差（第 ② 階段量好的）
     # 對抗式的「他」：outer 對上的是對手的哪一項（武力打統御）；沒寫的對上同一項

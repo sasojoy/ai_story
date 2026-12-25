@@ -118,3 +118,74 @@ def verdict(fight: ArenaFight, tuning: DuelTuning) -> str | None:
     if fight.foe.hp <= 0 or fight.edge >= tuning.early_win:
         return "大勝"
     return duel_base.verdict_at(fight.edge, fight.me.hp, fight.round, fight.rounds, tuning)
+
+
+# ── 活人對活人照擂台打（平衡測試 2026-12-26；Config.attributes.v2.live_bout，預設關）──
+# 切磋、截殺、設伏、出陣混戰以前是兩邊的威力擲一次（encounter.resolve_encounter）：身法在那一條完全沒作用（擂台有閃避、那一條沒有），
+# 威力差兩成就幾乎必輸。開著時改成兩邊此刻的身手照擂台的規則自動打完（同門派論劍的分身互打：照份量加權出招、本命戰法、閃避、防具），
+# 回兩邊各自的結果。只算數字，不碰存檔、不讀時鐘；亂數由呼叫端給（截殺、切磋照舊用 Game.rng，設伏、混戰用各自的種子）。
+
+
+def live_on(content: Content, world) -> bool:
+    """這一季的活人對打走不走擂台那一套：五項屬性的季（蓋了章）而且開關開著。"""
+    from .. import attrset  # 延後 import：attrset 讀 models
+    return bool(content.config.attributes.v2.live_bout) and attrset.on(content, world)
+
+
+def live_side(ctx) -> ArenaSide:
+    """此刻的身手（同擂台的 arena_side：威力、不算騎兵與部下的份量、職位、防具、五項的卡），池子從此刻的氣血起算（帶傷上陣就是比較少）。"""
+    hp, cap = ctx._player_hp_and_cap()
+    return ArenaSide(
+        name=ctx.state.player.name, power=ctx._battle_power(), scores=ctx._battle_scores(mounted=False), role=ctx._battle_role(),
+        hp=max(1.0, min(cap, hp)), hp_cap=cap, cut=ctx._duel_cut(), card=team.pvp_card(ctx.state, ctx.content, ctx.world),
+    )
+
+
+def _proxy(side: ArenaSide, rng: random.Random, proxy_power: float, banned) -> str:
+    from ..models import MOVES  # noqa: PLC0415
+    values = [max(0.0, side.scores.get(m, 0.0)) for m in MOVES]
+    top = max(values)
+    weights = [(v / top) ** proxy_power for v in values] if top > 0 else [1.0] * len(MOVES)
+    move = rng.choices(MOVES, weights=weights)[0]
+    if move in banned:
+        move = next((m for m in MOVES if m not in banned), move)
+    return move
+
+
+def live_bout(a, b, rng: random.Random, *, a_boost: float = 0.0) -> tuple[str, str, float]:
+    """a 對 b（兩個 Game）照擂台自動打完：回（a 的結果, b 的結果, 收場的氣勢〔a 的角度〕）。
+    a_boost：a 的威力與份量多乘幾成（親衛隊長的截殺、設伏專長；同以前乘在威力上的那一份）。"""
+    content = a.content
+    cfg, tuning = content.config.arena, content.config.duel
+    me, foe = live_side(a), live_side(b)
+    if a_boost:
+        me.power *= 1 + a_boost
+        me.scores = {m: v * (1 + a_boost) for m, v in me.scores.items()}
+    fight = ArenaFight(id=0, foe_key="", me=me, foe=foe, rounds=cfg.rounds, edge=tuning.start)
+    faced(content, fight.me, fight.foe)
+    fight.bout = tactics.open_bout(team.self_side(a.state, content, a.world), team.self_side(b.state, content, b.world),
+                                   a.state.player.name, b.state.player.name, pvp=True)
+    trng = random.Random(rng.random())
+    tier = None
+    while fight.round < fight.rounds:
+        fight.move = _proxy(fight.foe, rng, cfg.proxy_power, tactics.locks(fight.bout, "b").no_moves)
+        mine = _proxy(fight.me, rng, cfg.proxy_power, tactics.locks(fight.bout).no_moves)
+        exchange_full(fight, mine, content, rng, trng)
+        fight.round += 1
+        tier = verdict(fight, tuning)
+        if tier is not None:
+            break
+    tier = tier or "僵持"
+    theirs = ("大勝" if 100 - fight.edge >= tuning.big else "險勝") if tier == "落敗" else \
+        {"大勝": "落敗", "險勝": "落敗"}.get(tier, tier)
+    return tier, theirs, fight.edge
+
+
+def live_results(a, b, rng: random.Random, ours: float, theirs: float, *, a_boost: float = 0.0):
+    """live_bout 包成兩邊的 EncounterResult（戰報、獎勵照舊吃 tier；margin 寫收場氣勢離起手多少）：回（a 那一份, b 那一份）。
+    ours／theirs 是呼叫端照舊算的兩邊威力（戰報的「對手威力」與獎勵照它）。"""
+    from .. import encounter  # noqa: PLC0415
+    mine, his, edge = live_bout(a, b, rng, a_boost=a_boost)
+    start = a.content.config.duel.start
+    return (encounter.EncounterResult(tier=mine, margin=edge - start, our_power=ours, difficulty=theirs),
+            encounter.EncounterResult(tier=his, margin=start - edge, our_power=theirs, difficulty=ours))
