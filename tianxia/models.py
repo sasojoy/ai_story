@@ -3772,6 +3772,9 @@ class JianfaRules(JianfaNumbers):
     explore_banter: bool = False
     banter_chance: float = Field(default=0.35, ge=0, le=1)
     banter_meme: float = Field(default=0.3, ge=0, le=1)
+    # 走一趟打輸了，結算卡上指一條變強的路（Joy 2026-12-20「如果野外戰敗，應該指引玩家修煉武學或是指導獲得/合成意境」；探索包 stronger.py）：
+    # 只加字與鈕，不動數值。預設關（config.json 那一層）；week7、season21 打開
+    outing_stronger: bool = False
     sortie_duel: bool = True  # 4.3 出陣改約戰（批 3b）
     free_text_outcomes: bool = True  # 第五章 隨口應對分岔（批 4）
     marks_visible: bool = True  # 第五章 痕跡看得見（批 4）

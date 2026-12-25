@@ -10,7 +10,7 @@ pytestmark = pytest.mark.skipif(webharness.NODE is None, reason="沒有 node")
 DRIVER = r"""
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const code = ["OUTING_CLOSE", "OUTING_AGAIN", "OUTING_SAY_HEAD", "OUTING_SAY_OWN", "OUTING_SAY_INK", "OUTING_SAY_BUY", "OUTING_SAID", "OUTING_HERE", "OUTING_POINT_GO", "OUTING_POINT_HEAD"].map(konst).join("\n")
-  + fn("outingPickerHtml") + fn("outingSum") + fn("outingResultHtml") + fn("outingLedgerHtml") + fn("outingSayHtml") + fn("outingPeopleHtml") + fn("outingPointHtml");
+  + fn("outingPickerHtml") + fn("outingSum") + fn("outingResultHtml") + fn("outingLedgerHtml") + fn("outingSayHtml") + fn("outingPeopleHtml") + fn("outingPointHtml") + fn("outingStrongerHtml");
 const H = new Function("esc", code + "\nreturn { outingPickerHtml, outingSum, outingResultHtml, outingLedgerHtml };")(esc);
 finish({ picker: H.outingPickerHtml(input.m), result: H.outingResultHtml(input.trip), ledger: H.outingLedgerHtml(input.ledger),
   extra: (input.more || []).map((t) => H.outingResultHtml(t)) });
@@ -261,3 +261,53 @@ def test_the_result_card_points_to_where_things_are_happening():
     assert "outing-point" not in out["result"]
     html = out["extra"][0]
     assert 'data-act="outing-point"' in html and 'data-dest="changshe"' in html and "長社" in html and "去那裡 ›" in html
+
+
+def test_a_lost_trip_shows_how_to_get_stronger_with_buttons_only_where_there_is_somewhere_to_go():
+    """Joy 2026-12-20「如果野外戰敗，應該指引玩家修煉武學或是指導獲得/合成意境」：負傷退回的結算卡多一塊「怎麼變強」，
+    一條一句話，有地方可去的那一條多一顆鈕（data-go 照伺服器給的）；沒有 stronger 一個字都不多。"""
+    st = {"head": "怎麼變強", "lines": [
+        {"say": "「風」還沒裝上。裝進【基礎拳腳】的空槽，下一仗就用得上。", "go": "ins:feng", "label": "去裝上"},
+        {"say": "這一仗沒白挨。", "go": "", "label": ""}]}
+    out = _run(more=[{**TRIP, "end": "lost", "title": "負傷退回", "stronger": st}])
+    assert "outing-stronger" not in out["result"]
+    html = out["extra"][0]
+    assert '<div class="outing-stronger"><b>怎麼變強</b>' in html
+    assert '<button class="btn small" data-act="outing-stronger" data-go="ins:feng">去裝上 ›</button>' in html
+    assert html.count('data-act="outing-stronger"') == 1 and "這一仗沒白挨。" in html
+
+
+GO_DRIVER = r"""
+const S = { tab: "jianghu" }, log = [];
+const goTab = async (t) => { S.tab = t; S.insOpen = null; S.artOpen = null; log.push("tab:" + t); };
+const renderPage = () => log.push("render");
+const choose = async (el, id) => log.push("choose:" + id);
+const document = { querySelector: () => null, createElement: () => ({}) };
+const CSS = { escape: (s) => s };
+const code = fn("outingStrongerGo");
+const H = new Function("S", "goTab", "renderPage", "choose", "document", "CSS", code + "\nreturn { outingStrongerGo };")(S, goTab, renderPage, choose, document, CSS);
+(async () => {
+const out = [];
+for (const go of input.gos) {
+  log.length = 0;
+  await H.outingStrongerGo(go);
+  out.push({ tab: S.tab, heroTab: S.heroTab || null, insOpen: S.insOpen || null, artOpen: S.artOpen || null,
+    pdrawer: S.pdrawer || null, forgeSel: S.forgeSel || null, createOpen: !!S.createOpen, log: [...log] });
+  for (const k of ["heroTab", "insOpen", "artOpen", "pdrawer", "forgeSel", "createOpen"]) delete S[k];
+}
+finish(out);
+})();
+"""
+
+
+def test_the_stronger_buttons_land_on_the_last_layer():
+    """鈕帶到最後那一層（Joy 11/12「事情不要做一半」）：意境那一張卡（上面有「裝進…」）、功法庫那一門（上面有「改練」）、
+    身上那一門、煉製爐裡已經放好兩個、自創、這裡教的那一門。"""
+    gos = ["ins:feng", "lib:menke_jian", "worn:武學", "forge:feng+huo", "create", "opt:learn:menke_jian"]
+    ins, lib, worn, forge, create, learn = webharness.run(GO_DRIVER, {"gos": gos})
+    assert (ins["tab"], ins["heroTab"], ins["insOpen"]) == ("practice", "arts", "feng")
+    assert (lib["tab"], lib["heroTab"], lib["artOpen"]) == ("practice", "arts", "menke_jian")
+    assert worn["pdrawer"] == {"t": "worn", "key": "武學"}
+    assert forge["tab"] == "craft" and forge["forgeSel"] == [{"type": "ins", "id": "feng"}, {"type": "ins", "id": "huo"}]
+    assert create["createOpen"] and create["tab"] == "practice"
+    assert learn["log"] == ["choose:learn:menke_jian"]
