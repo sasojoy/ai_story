@@ -153,7 +153,9 @@
     }
     // 走完了、結算卡還沒收起就重新整理：再打開結算卡（留一句的入口在上面），沿路那幾行直接寫回去不重演
     if (trip.end && !OW.open && !OW.away && OW.shown === 0) {
-      if (outingRecall(OUTING_CLOSED_KEY) !== trip.n) { OW.shown = trip.beats.length; OW.played = trip.done; outingOpen(); }
+      // 人已經在店裡、或有事接管了畫面（換了一支手機、這一趟早就走完）：不再把舊的結算卡疊上去（介面檢查 2026-12-26）
+      const moved = !!(S.main.shop || S.mallOpen || (S.main.jianghu && S.main.jianghu.take));
+      if (!moved && outingRecall(OUTING_CLOSED_KEY) !== trip.n) { OW.shown = trip.beats.length; OW.played = trip.done; outingOpen(); }
       return;
     }
     if (OW.going || S.busy) return;
