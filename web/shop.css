@@ -637,3 +637,5 @@
 .shop-layer.shop-market .horse-act { min-height: 3.4em; justify-content: center; }
 .shop-layer.shop-market .horse-act b { font: 700 1.1em var(--kai); letter-spacing: 0.1em; }
 @media (prefers-color-scheme: dark) { .shop-layer.shop-market .mk-art { filter: brightness(0.78) saturate(0.85); } }
+/* 八匹一般的馬是去背時留了半透明的身子（白馬的身子只有兩成不透明）：深色底上會透成藍灰，翻新那一套把 horse-big 的宣紙底蓋成 card-2，這裡補回宣紙底，馬廄的小圖也墊（2026-12-26 畫面檢查） */
+@media (prefers-color-scheme: dark) { .shop-layer.shop-market .horse-big, .shop-layer.shop-market .horse-pic { background: #efe6d2; } .shop-layer.shop-market .horse-pic { border-radius: 6px; } }
