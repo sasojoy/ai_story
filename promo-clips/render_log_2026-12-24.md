@@ -38,3 +38,7 @@
 fatal: could not read Password for 'https://sasojoy@github.com': terminal prompts disabled
 - 2026-12-25 13:21 huangfusong：開始（沒人在線）
   - 2026-12-25 13:29 huangfusong：完成，7 分鐘，顯存開生前 637 MiB、峰值 11872 MiB，生完時在線真人 0
+  - push 失敗：fatal: Cannot prompt because user interactivity has been disabled.
+fatal: could not read Password for 'https://sasojoy@github.com': terminal prompts disabled
+- 2026-12-25 13:31 zhangbao：開始（沒人在線）
+  - 2026-12-25 13:38 zhangbao：完成，7 分鐘，顯存開生前 754 MiB、峰值 11892 MiB，生完時在線真人 0
