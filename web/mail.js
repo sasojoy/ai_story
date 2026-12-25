@@ -54,9 +54,9 @@
     const blocked = b.blocked.length
       ? `<details class="mail-blocked"><summary>不收信的人（${b.blocked.length}）</summary>${b.blocked.map((n) => `<div class="row"><span>${esc(n)}</span><button class="btn ghost small" data-act="mail-unblock" data-name="${esc(n)}">解開</button></div>`).join("")}</details>` : "";
     return `${b.muted ? `<p class="form-msg">${esc(b.muted)}</p>` : ""}
-      ${rows ? `<div class="card mail-list">${rows}</div>` : '<p class="muted">還沒有信。跟人互換過名帖，就能寫信給他。</p>'}
+      ${rows ? `<div class="card mail-list">${rows}</div>` : '<div class="card mail-empty"><b>還沒有信</b><p class="muted">跟人互換過名帖，就能寫信給他。名帖在俠客頁的「名帖匣」。</p></div>'}
       ${friends}
-      <p class="muted mail-foot">今天還能寄 ${b.left | 0} 封。只有互換過名帖的人寫得進來。</p>${blocked}`;
+      <p class="muted mail-foot">今天還能寄 ${b.left | 0} 封。${rows ? "只有互換過名帖的人寫得進來。" : ""}</p>${blocked}`;
   }
 
   // 跟一位帖友的往來：新的在下面（伺服器給的是新的在前，這裡倒過來畫），照季分段；最底下回信
