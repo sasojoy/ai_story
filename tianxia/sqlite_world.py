@@ -39,7 +39,7 @@ from .database import Database, open_database
 from .characters import name_key
 from .martial_arts import Insight, MartialArt
 from .models import BattleDef, Content
-from .state import GearFind, Rumor, SignatureClaim, WeaponRecipe, WorldState
+from .state import ArenaBook, GearFind, Rumor, SignatureClaim, WeaponRecipe, WorldState
 from .world_state import (
     JADE_SEAL_FRAGMENT_COUNT, CompanionProgress, DivineRegistry, JadeSealFragment, SealDuel, SealRegistry, SealView, SeasonPhase,
     SharedWorldState, SortieDuel,
@@ -67,6 +67,16 @@ def _forget_logs(db: Database) -> None:
 
 _FRAGMENTS = TypeAdapter(list[JadeSealFragment])  # 只解析 world 那一列的一格：跟整份解析時那一格的驗證一樣（JSON 模式）
 _COMPANIONS = TypeAdapter(dict[str, CompanionProgress])
+
+
+def _season_json(season: WorldState) -> str:
+    """賽季那一列存的樣子（不含傳聞與江湖史，兩者另有表）。擂台名冊這一個請求沒用到的那幾筆照抄讀進來的原文，
+    不再整份序列化（ArenaBook.text；上線前效能檢查 2026-12-26）；寫出來的 JSON 跟整份序列化的只差 arena 那一格排在最後。"""
+    book = season.arena
+    if not isinstance(book, ArenaBook):
+        return season.model_dump_json(exclude={"rumors", "chronicle"})
+    rest = season.model_dump_json(exclude={"rumors", "chronicle", "arena"})
+    return rest[:-1] + ("," if rest != "{}" else "") + '"arena":' + book.text() + "}"
 
 
 def open_world(path: Path | None = None) -> SqliteWorldStore:
@@ -124,8 +134,18 @@ class SqliteWorldStore:
     def _load_season(self, conn: Connection, number: int, logs: bool = False) -> WorldState:
         """logs=True 才把這一季的傳聞與江湖史讀回來（只有 get_season 要）。其他時候兩個清單是空的：
         往裡面加的照樣寫得進去（見 _save_season），已經寫過的也不會因此被蓋掉。"""
-        row = conn.execute("SELECT data FROM seasons WHERE number = ?", (number,)).fetchone()
-        season = WorldState() if row is None else WorldState.model_validate_json(row["data"])
+        row = conn.execute(  # 擂台名冊另外一筆一筆拿原文、用到才解析（ArenaBook；上線前效能檢查 2026-12-26）
+            "SELECT json_remove(data, '$.arena') AS rest, json_type(data, '$.arena') AS arena FROM seasons WHERE number = ?",
+            (number,),
+        ).fetchone()
+        season = WorldState() if row is None else WorldState.model_validate_json(row["rest"])
+        if row is not None and row["arena"] == "object":
+            season.arena = ArenaBook.from_texts(
+                (r[0], r[1]) for r in conn.execute(
+                    "SELECT j.key, j.value FROM seasons, json_each(seasons.data, '$.arena') AS j WHERE seasons.number = ? ORDER BY j.id",
+                    (number,),
+                )
+            )
         if logs:
             season.rumors = self._logs(conn, "rumors", number, _rumor)
             season.chronicle = self._logs(conn, "chronicle", number, _chronicle_entry)
@@ -163,7 +183,7 @@ class SqliteWorldStore:
         交易撤回時流水號已經填上了：Game 每個動作開頭都 sync、重新讀一份賽季，不會拿著它繼續用。"""
         conn.execute(
             "INSERT INTO seasons (number, data) VALUES (?, ?) ON CONFLICT (number) DO UPDATE SET data = excluded.data",
-            (number, season.model_dump_json(exclude={"rumors", "chronicle"})),
+            (number, _season_json(season)),
         )
         for rumor in season.rumors:
             if rumor.id is None:
@@ -835,10 +855,12 @@ class SqliteWorldStore:
         """同 read().season_phase()（SharedWorldState.season_phase 的三個條件），只撈那幾格（審查 S-02）。"""
         with self.db.snapshot() as conn:
             number, opened, _, _ = self._world_fields(conn)
-            row = conn.execute(
+            # 一個請求問十幾次，每次 json_extract 都要把整列賽季（隨守擂的人數長大）解析一遍：同一筆交易沒寫過就只問一次
+            # （Database.memo；上線前效能檢查 2026-12-26，守擂 1000 人時一次輪詢省 40 幾毫秒）
+            row = self.db.memo(("season_phase", number), lambda: conn.execute(
                 "SELECT json_extract(data, '$.storyline') AS storyline, json_extract(data, '$.ended') AS ended "
                 "FROM seasons WHERE number = ?", (number,),
-            ).fetchone()
+            ).fetchone())
         storyline, ended = ("", False) if row is None else (row["storyline"] or "", bool(row["ended"]))
         if not storyline or not opened:
             return "preparing"

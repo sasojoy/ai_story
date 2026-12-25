@@ -1065,3 +1065,41 @@ def test_the_light_reads_match_the_full_read(store, content):
     check()  # 休季
     assert store.next_season(content, now=2.0)
     check()  # 下一季
+
+
+def test_the_arena_roster_is_read_one_entry_at_a_time_and_saved_word_for_word(store):
+    """擂台名冊（ArenaBook，上線前效能檢查 2026-12-26）：讀賽季時每一筆先放著原文，用到哪一筆才驗；沒用到的存檔照抄，
+    用到改了的照新的寫；存檔整份解析回來跟一般的 dict 讀法一樣（舊程式照讀）。"""
+    import json
+
+    from tianxia.state import ArenaBook, ArenaEntry, WorldState
+
+    def _fill(season):
+        season.storyline = "x"
+        season.arena["甲"] = ArenaEntry(name="甲", power=10, hp_cap=50, rank=1, arts=["一", "二"])
+        season.arena["乙"] = ArenaEntry(name="乙", power=8, hp_cap=40, rank=2)
+
+    store.mutate_season(_fill)
+    season = store.get_season()
+    assert isinstance(season.arena, ArenaBook)
+    assert all(isinstance(v, str) for v in season.arena._items.values())  # 還沒用到：原文
+    assert len(season.arena) == 2 and "乙" in season.arena and list(season.arena) == ["甲", "乙"]
+    assert all(isinstance(v, str) for v in season.arena._items.values())  # 數人數、問在不在都不驗
+
+    store.mutate_season(lambda s: setattr(s.arena["乙"], "wins", 3))  # 只用到乙：甲照抄原文
+    with store.db.snapshot() as conn:
+        raw = conn.execute("SELECT data FROM seasons").fetchone()["data"]
+    plain = json.loads(raw)
+    assert plain["arena"]["乙"]["wins"] == 3 and plain["arena"]["甲"]["arts"] == ["一", "二"]
+    full = WorldState.model_validate_json(raw)  # 整份讀（past_season 那一條）一樣認得
+    assert full.arena["甲"].power == 10 and full.arena["乙"].wins == 3
+    assert json.loads(full.model_dump_json())["arena"] == plain["arena"]
+
+    def _drop(season):
+        del season.arena["甲"]
+        season.arena["丙"] = ArenaEntry(name="丙", power=5, hp_cap=30, rank=2)
+
+    store.mutate_season(_drop)
+    again = store.get_season()
+    assert list(again.arena) == ["乙", "丙"] and again.arena.get("甲") is None and again.arena["丙"].power == 5
+    assert again.model_copy(deep=True).arena == again.arena
