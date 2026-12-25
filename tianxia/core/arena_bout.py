@@ -13,7 +13,7 @@ from .. import tactics, team
 from ..models import Content, DuelTuning
 from ..state import ArenaFight, ArenaSide
 from . import battle_base as battle_instance
-from . import duel_base
+from . import combat, duel_base
 
 
 def faced(content, me: ArenaSide, foe: ArenaSide) -> None:
@@ -137,7 +137,7 @@ def live_side(ctx) -> ArenaSide:
     hp, cap = ctx._player_hp_and_cap()
     return ArenaSide(
         name=ctx.state.player.name, power=ctx._battle_power(), scores=ctx._battle_scores(mounted=False), role=ctx._battle_role(),
-        hp=max(1.0, min(cap, hp)), hp_cap=cap, cut=ctx._duel_cut(), card=team.pvp_card(ctx.state, ctx.content, ctx.world),
+        hp=max(1.0, min(cap, hp)), hp_cap=cap, cut=combat.battle_gear(ctx)["cut"], card=team.pvp_card(ctx.state, ctx.content, ctx.world),
     )
 
 
