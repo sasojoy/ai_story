@@ -5243,3 +5243,19 @@ def test_the_first_request_after_a_restart_posts_the_wanted_notice(client):
     client.get("/api/main")
     posted = [b for b in open_world().get_season().bounties if b.auto_by == "陣營" and b.target == "沈青衫"]
     assert len(posted) == 1 and posted[0].faction == "huang"
+
+
+def test_main_serves_text_gzipped_but_leaves_pictures_alone(monkeypatch):
+    """main 交給 uvicorn 的那一個 app 會壓回應（上線前效能檢查 2026-12-26，server.GZIP_LEVEL）：js 這種文字壓、webp 這種圖不壓。"""
+    import uvicorn
+    from fastapi.testclient import TestClient
+
+    ran = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: ran.append(args[0]))
+    server.main([])
+    with TestClient(ran[0]) as client:
+        js = client.get("/static/app.js", headers={"Accept-Encoding": "gzip"})
+        assert js.status_code == 200 and js.headers.get("content-encoding") == "gzip"
+        pic = next(p for p in sorted((server.WEB / "img").rglob("*.webp")))
+        img = client.get("/static/" + pic.relative_to(server.WEB).as_posix(), headers={"Accept-Encoding": "gzip"})
+        assert img.status_code == 200 and "content-encoding" not in img.headers

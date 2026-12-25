@@ -2383,8 +2383,16 @@ def start_tunnel(port: int) -> threading.Thread | None:
 WORKER_THREADS = 200
 
 
+# 回應壓縮（上線前效能檢查 2026-12-26）：伺服器在家裡的電腦上，出去的頻寬是上傳；/api/main 一次 40～190 KB（江湖史跨季累積、每次輪詢都送），
+# app.js、style.css 一支一兩百 KB，原本不壓、全靠 Cloudflare 那一頭壓，家裡到 Cloudflare 這一段照原大小走。這裡壓了 /api/main 約剩八分之一。
+# 圖、字型、影音、SSE 不壓（starlette 的預設排除）；小於 GZIP_MIN_BYTES 的不壓。等級 6：比 9 快三成、大小只差 0.4%。
+GZIP_MIN_BYTES = 1024
+GZIP_LEVEL = 6
+
+
 class WideThreads:
-    """包在 app 外面交給 uvicorn：第一個進來的 ASGI 呼叫（啟動的 lifespan）在事件迴圈裡把執行緒池放寬到 WORKER_THREADS，其餘原樣轉給 app。"""
+    """包在 app 外面交給 uvicorn：第一個進來的 ASGI 呼叫（啟動的 lifespan）在事件迴圈裡把執行緒池放寬到 WORKER_THREADS，其餘原樣轉給 app
+    （main 裡 app 外面再包一層 starlette 的 GZipMiddleware，見 GZIP_LEVEL）。"""
 
     def __init__(self, inner):
         self.inner, self.widened = inner, False
@@ -2400,6 +2408,7 @@ class WideThreads:
 
 def main(argv: list[str] | None = None) -> None:
     import uvicorn
+    from starlette.middleware.gzip import GZipMiddleware  # noqa: PLC0415  只有真的開伺服器才用到（測試照舊不壓）
 
     console.use_utf8()  # 第一件事：cp950 編不出來的字（例：設定對不上那行開頭的 ⚠）不能把伺服器弄死
     global QUEUE, TALE_THREADS
@@ -2444,7 +2453,7 @@ def main(argv: list[str] | None = None) -> None:
     # timeout_graceful_shutdown：uvicorn 關機時會等進行中的回應收完，而 SSE 串流永遠不會自己收完，Ctrl+C 一下就卡住
     # （log_level 是 warning，連「等連線關閉」那行都看不到）。3 秒後取消它們，sse_stream 的 finally 會退訂（預檢 F7）
     uvicorn.run(
-        WideThreads(app), host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port, log_level="warning",
+        WideThreads(GZipMiddleware(app, minimum_size=GZIP_MIN_BYTES, compresslevel=GZIP_LEVEL)), host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port, log_level="warning",
         timeout_graceful_shutdown=3,
     )
 
