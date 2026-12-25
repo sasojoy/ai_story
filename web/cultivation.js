@@ -690,7 +690,7 @@
     // 上品磨得慢（wear_note，3.6）接在鋒利度後面
     // 待 joy 潤：「淬煉 N/M」「配方 …」「磨得慢」這幾段字
     const slowNote = (w) => (w.wear_note ? `・${esc(w.wear_note)}` : "");
-    const weaponRow = (w, wornNow) => `<div class="wrow${w.fits ? "" : " muted"}">
+    const weaponRow = (w, wornNow) => `<div class="wrow${w.fits ? "" : " muted"}">${weaponImg(w.kind, "gear-thumb")}
         <div class="winfo"><b>【${esc(w.name)}】</b><span>${esc(w.noun || w.kind)}・屬${esc(w.attribute)}${w.grade ? `・${esc(w.grade)}` : ""}${w.tempers ? `・淬煉 ${w.tempers | 0}／${w.temper_max | 0}` : ""}・鋒利度 ${w.edge | 0}${slowNote(w)}${w.bonus ? `・威力 ${esc(w.bonus)}` : "・用不上"}</span>${w.recipe ? `<small class="muted">配方 ${esc(w.recipe)}</small>` : ""}${(w.tactic || []).map((t) => `<small class="gear-tactic">${esc(t)}</small>`).join("")}${w.wield_ok === false && !wornNow ? `<small class="rwhy">${esc(w.wield_note || "")}</small>` : ""}${wornNow ? "" : mightTag(w)}</div>
         ${wornNow ? "" : rowButtons(w)}
       </div>${w.divine ? divineForm(w) : ""}${bindForm(w)}`;

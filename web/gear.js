@@ -27,6 +27,11 @@
     const src = `${GEAR_ART_DIR}${kind}-${encodeURIComponent(key)}.webp`;
     return gearArt(src) ? `<img class="${cls}" src="${src}" alt="" loading="lazy">` : "";
   }
+  // 兵器照種類一張圖（weapon-<鍵>.webp；2026-12-26 用擂台兵器的原圖斜放裁成方圖，跟寶物、素材同一個大小）：同種類的兵器共用，防具還沒有圖
+  const GEAR_WEAPON_ART = { "劍": "jian", "刀": "dao", "槍": "qiang", "棍": "gun", "弓弩": "gongnu", "拳腳": "quanjiao" };
+  function weaponImg(kind, cls) {
+    return gearImg("weapon", GEAR_WEAPON_ART[kind], cls);
+  }
 
   // 「裝備」那一段的一格（gearBlock）：圖示、欄名、階品；裝了什麼、一句效果；武器、防具、坐騎多一條還剩幾成（鋒利、耐久、飽足）；
   // 裝備庫裡同一欄還有幾件。空的那一格虛線框，寫空著的那一句與哪裡拿得到。點了開那一欄的抽屜（hero-node，同人像四角）
