@@ -173,8 +173,14 @@ def challenge_problem(world: WorldState, me: str, foe: ArenaEntry, cfg: ArenaTun
     return None
 
 
-def note_challenge(world: WorldState, me: str, foe: ArenaEntry) -> None:
-    """開打那一刻記冷卻（同截殺：開打就算，認輸、沒打完也算）。"""
+def note_challenge(world: WorldState, me: str, foe: ArenaEntry, cooldown: float | None = None) -> None:
+    """開打那一刻記冷卻（同截殺：開打就算，認輸、沒打完也算）。給了 cooldown（pair_cooldown_seconds）就順手清掉已經過了冷卻的那幾對：
+    cool_left 對它們本來就回 0，留著只會讓賽季那一列隨挑過的對數一直長（每個請求都要整份讀；上線前效能檢查 2026-12-26）。"""
+    if cooldown is not None:
+        now = world.time
+        stale = [k for k, last in world.arena_pairs.items() if now - last >= cooldown]
+        for k in stale:
+            del world.arena_pairs[k]
     world.arena_pairs[pair_key(me, foe.name)] = world.time
 
 
