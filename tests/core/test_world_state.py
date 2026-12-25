@@ -1103,3 +1103,20 @@ def test_the_arena_roster_is_read_one_entry_at_a_time_and_saved_word_for_word(st
     again = store.get_season()
     assert list(again.arena) == ["乙", "丙"] and again.arena.get("甲") is None and again.arena["丙"].power == 5
     assert again.model_copy(deep=True).arena == again.arena
+
+
+def test_past_chronicle_reads_the_same_with_the_kept_copy(store):
+    """以前每一季的江湖史走 _logs 的快取（上線前效能檢查 2026-12-26）：讀兩次一樣；之後那一季再多一則也讀得到；新的季在前。"""
+    from tianxia.state import Rumor
+
+    with store.db.transaction() as conn:
+        for season, text in ((1, "甲"), (1, "乙"), (2, "丙")):
+            conn.execute("INSERT INTO chronicle (season, time, location, text) VALUES (?, 0, NULL, ?)", (season, text))
+    first = store.chronicle_before(3)
+    assert [(n, [e.text for e in es]) for n, es in first] == [(2, ["丙"]), (1, ["甲", "乙"])]
+    assert [(n, [e.text for e in es]) for n, es in store.chronicle_before(3)] == [(2, ["丙"]), (1, ["甲", "乙"])]
+    with store.db.transaction() as conn:
+        conn.execute("INSERT INTO chronicle (season, time, location, text) VALUES (1, 0, NULL, '丁')")
+    assert [e.text for e in dict(store.chronicle_before(3))[1]] == ["甲", "乙", "丁"]
+    assert store.chronicle_before(2) == [(1, dict(store.chronicle_before(3))[1])]
+    assert all(isinstance(e, Rumor) for _, es in first for e in es)

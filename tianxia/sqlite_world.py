@@ -839,14 +839,14 @@ class SqliteWorldStore:
             return self._load(conn, logs=True).season
 
     def chronicle_before(self, season_number: int) -> list[tuple[int, list[Rumor]]]:
+        """以前每一季的江湖史（新的季在前，一季裡照流水號）。見聞的江湖史每次輪詢都要（跨季累積：十二季、一季一百則時每次重建
+        一萬兩千個物件、在鎖裡十幾毫秒），所以每一季走 _logs 同一份記下的快取（只撈比記下的最後一則新的；上線前效能檢查 2026-12-26）。
+        回的 Rumor 跟別的讀取共用：不要就地改。"""
         with self.db.snapshot() as conn:
-            rows = conn.execute(
-                "SELECT * FROM chronicle WHERE season < ? ORDER BY season DESC, id", (season_number,),
-            ).fetchall()
-        seasons: dict[int, list[Rumor]] = {}
-        for row in rows:
-            seasons.setdefault(row["season"], []).append(_chronicle_entry(row))
-        return list(seasons.items())
+            numbers = [r[0] for r in conn.execute(
+                "SELECT DISTINCT season FROM chronicle WHERE season < ? ORDER BY season DESC", (season_number,),
+            )]
+            return [(n, self._logs(conn, "chronicle", n, _chronicle_entry)) for n in numbers]
 
     def past_season(self, number: int) -> WorldState | None:
         with self.db.snapshot() as conn:
