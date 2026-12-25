@@ -12,6 +12,7 @@
 .season-recap .prep-card { position: relative; overflow: hidden; padding-top: 132px; }
 .season-recap .prep-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 150px; background: url("/static/img/events/town.webp") center 35% / cover no-repeat;
   -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); opacity: 0.85; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .season-recap .prep-card::before { filter: brightness(.78) saturate(.85); } } /* 同介面設計規範：場景圖深色模式壓暗 */
 .season-recap .prep-head { position: relative; }
 .season-recap .prep-head h2 { font-family: var(--kai); font-size: 23px; letter-spacing: 0.04em; }
 .sr-lines { display: grid; gap: 8px; margin: 2px 0 4px; }

@@ -19,6 +19,8 @@
 .story-card.dun .story-body { padding: 2.2rem 1.6rem 1.4rem; }
 .story-card.dun.has-art .story-body { padding-top: 1.2rem; }
 .story-card.dun .story-art { filter: saturate(.85); }
+/* 深色模式整張奇事圖壓暗一點（介面設計規範：場景圖在深色模式 brightness(.78) saturate(.85)，不要整張白亮）；頓悟卡本來就是墨底，照它自己的 */
+@media (prefers-color-scheme: dark) { .story-card:not(.dun) .story-art { filter: brightness(.78) saturate(.85); } }
 .story-card.dun .story-head { justify-content: center; font-size: 1.25em; margin-bottom: .8em; }
 .story-card.dun .story-sub { text-align: center; color: #d6a548; }
 .story-card.dun .story-text { font-family: var(--serif); font-size: 1.2em; line-height: 2.1; letter-spacing: .06em; text-align: center; margin: 1.2em 0; }
