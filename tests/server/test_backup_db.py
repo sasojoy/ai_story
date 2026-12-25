@@ -697,3 +697,17 @@ def test_drill_fails_when_a_save_does_not_read_back(tmp_path, capsys):
     assert backup_db.main(["--db", str(src), "--dest", str(tmp_path / "backups"), "--drill", "--status", str(status)]) == 1
     assert "還原演練" in capsys.readouterr().err
     assert '"ok": false' in status.read_text(encoding="utf-8")
+
+
+def test_every_side_file_the_game_writes_is_backed_up():
+    """程式裡寫到的旁檔 <db>-<side>.sqlite 都要在 SIDE_FILES（備份、還原、輪替一起帶），不然就明寫在 NOT_BACKED_UP。
+    上線前檢查（2026-12-26）找到儲值的 <db>-topup.sqlite 沒有備份：以後新包開了旁檔忘了加，這一條會紅。"""
+    import re
+
+    found: set[str] = set()
+    for path in list((ROOT / "tianxia").rglob("*.py")) + list(ROOT.glob("*.py")):
+        if "tests" in path.parts:
+            continue
+        found |= set(re.findall(r"-([a-z][a-z-]*)\.sqlite", path.read_text(encoding="utf-8")))
+    assert "topup" in found
+    assert found - set(backup_db.SIDE_FILES) - set(backup_db.NOT_BACKED_UP) == set()

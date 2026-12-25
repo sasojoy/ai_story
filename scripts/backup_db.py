@@ -100,7 +100,12 @@ def backup(src: Path, dest_dir: Path, *, tag: str, now: dt.datetime) -> Path:
 # 每日備份（2026-11-25）：其餘的小檔也帶上，丟了雖然遊戲照玩，但玩家看得到的東西會不見：
 # mail、mail-archive（帖友書信）、talk、talk-archive（跟人物的往來紀錄）、archive（上上季的傳聞與決戰回合，log_archive）、
 # push（手機通知的訂閱）、tale（寫好的戰記）。narration（改寫的旁白）不帶：丟了背景再寫一次。
-SIDE_FILES = ("identity", "support", "terms", "yiwen", "mail", "mail-archive", "talk", "talk-archive", "archive", "push", "tale")
+# topup（儲值的單，2026-12-26 上線前檢查補的）：誰開了哪張單、付了沒、Xsolla 的交易序號；元寶本身記在主檔的帳本，
+# 但丟了這一檔，退款打回來認不出是哪一張單、管理者也補不了入帳。
+SIDE_FILES = (
+    "identity", "support", "terms", "yiwen", "mail", "mail-archive", "talk", "talk-archive", "archive", "push", "tale", "topup",
+)
+NOT_BACKED_UP = ("narration", "model")  # 改寫的旁白、模型呼叫紀錄：丟了遊戲照跑（tests/server/test_backup_db.py 認這張）
 
 
 def side_of(db: Path, side: str) -> Path:

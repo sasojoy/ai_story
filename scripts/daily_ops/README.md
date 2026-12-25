@@ -9,7 +9,7 @@
 
 兩支都**不停站、不進行動鎖**：備份用 SQLite 的線上備份，數字用唯讀模式開檔。伺服器開著、省電模式睡著都可以跑。
 
-- 備份帶：主資料庫，加上旁檔 identity、support、terms、yiwen、mail、mail-archive、talk、talk-archive、archive、push、tale（名單是 `backup_db.py` 的 `SIDE_FILES`），還有 `<db>-support-files\` 截圖夾。narration 不帶（丟了背景再寫）。
+- 備份帶：主資料庫，加上旁檔 identity、support、terms、yiwen、mail、mail-archive、talk、talk-archive、archive、push、tale、topup（儲值的單，2026-12-26 補；名單是 `backup_db.py` 的 `SIDE_FILES`），還有 `<db>-support-files\` 截圖夾。narration 不帶（丟了背景再寫）。
 - 保留：每日備份留最近 14 天每天一份，加最近 8 週每週一份，最多約 22 份；手動備份與部署前的備份永遠不刪。
 - 驗：每一份先驗 integrity_check、結構版本、列數才換上正式檔名；`--drill` 再把它複製到暫存資料夾，用這版程式真的打開、每個角色的存檔讀一次，做完刪掉複本。
 - 短報：只有數字與鈕的名稱，不印名號、帳號、IP；假人只給總數。備份失敗或超過 36 小時沒成功，短報第一行就是「⚠ 備份失敗」。
