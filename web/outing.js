@@ -264,7 +264,7 @@
     // 「動作（統御 52：…）（失手多耗體力 8）」兩個括號擠在一行）；不是事件的選項照舊
     const label = (o) => {
       const ev = typeof evOf === "function" && typeof evLabelHtml === "function" ? evOf(m, o) : null;
-      if (ev) return evLabelHtml(o, ev);
+      if (ev) return typeof jhNoOdds === "function" ? jhNoOdds(evLabelHtml(o, ev)) : evLabelHtml(o, ev); // 屬性與數字拿掉、只留話（同江湖頁；Joy 11/10 不把數字寫給玩家讀）
       return typeof optLabelHtml === "function" ? optLabelHtml(o) : `<span>${esc(o.label)}</span>`;
     };
     const opts = (m.options || []).filter((o) => o.id !== "act:on_road");

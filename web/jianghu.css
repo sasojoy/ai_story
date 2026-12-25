@@ -367,3 +367,6 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 /* 大牌上已經有件數的紅圈時，「新長出來」那一點不再疊在同一個角上（兩個疊成一個帶白圈的圓；介面檢查 2026-12-26）；
    按不下去的牌也不畫那一點（灰掉的牌上一顆灰圈，看起來像壞掉的燈），等它按得下去再亮 */
 .act-ink .jh-ink-n ~ .jh-uf, .act-ink.off .jh-uf { display: none; }
+
+/* 「往黃巾別部營寨的路上」這種長標題：縮一號，不讓最後一個字自己掉到第二行（介面檢查 2026-12-26） */
+.jh-pl h1.jh-long { font-size: min(30px, 7.6vw); letter-spacing: 2px; }

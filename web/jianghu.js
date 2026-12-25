@@ -145,7 +145,9 @@
       .replace(/data-act="wheel" data-key="move" aria-expanded="[^"]*"/, 'data-act="jh-sheet" data-sheet="road"');
     for (const [key, uf] of Object.entries(JH_UF_ACTS)) { // 出陣、軍務：新角色還沒長出來的不畫；剛長出來的亮一顆紅點
       const cell = new RegExp(`<button class="act-ink[^"]*" data-key="${key}"[\\s\\S]*?<\\/button>`);
-      html = jhShown(uf) ? html.replace(cell, (b) => b.replace(/^<button /, `<button data-uf="${uf}" `).replace(/<\/button>$/, `${jhUfDot(uf)}</button>`)) : html.replace(cell, "");
+      // 還沒投靠、人就在投得了的地方：「投靠」那一格照畫（軍務要投靠了才長出來，投靠鈕卻在同一格；以前新角色走到長社、黃巾營寨都找不到投靠鈕。介面檢查 2026-12-26）
+      const joinHere = key === "duty" && /^<button class="act-ink" data-key="duty" data-act="(?:choose|jh-sheet" data-sheet="join)"/.test(duty);
+      html = jhShown(uf) ? html.replace(cell, (b) => b.replace(/^<button /, `<button data-uf="${uf}" `).replace(/<\/button>$/, `${jhUfDot(uf)}</button>`)) : joinHere ? html : html.replace(cell, "");
     }
     return html;
   }
@@ -662,7 +664,7 @@
     try { document.documentElement.classList.add("jh2"); } catch (e) { /* 測試裡沒有 document */ }
     return `<section class="jh-hero">${src ? `<img class="jh-art" src="${esc(src)}" alt="" decoding="async">` : '<div class="jh-art none"></div>'}
         ${jhStatusHtml(m)}
-        <div class="jh-pl">${seal ? `<span class="jh-seal">${esc(seal)}</span>` : ""}<h1>${esc(title).replace(/（([^（）]*)）$/, '<small class="jh-ground">$1</small>')}</h1></div>
+        <div class="jh-pl">${seal ? `<span class="jh-seal">${esc(seal)}</span>` : ""}<h1${String(title).replace(/（[^（）]*）$/, "").length > 7 ? ' class="jh-long"' : ""}>${esc(title).replace(/（([^（）]*)）$/, '<small class="jh-ground">$1</small>')}</h1></div>
       </section>`; // 標題後面的地形（感悟「有所感・鐵匠鋪（城鎮）」）縮成一枚小字，不跟大字擠一行
   }
   // 選項底下那一句把屬性與數字拿掉、只留話（「統御 108：這點苦頭，你吃得消。」→「這點苦頭，你吃得消。」；Joy 11/10 不把數字寫給玩家讀）
@@ -960,7 +962,7 @@
   const JH_FOE = "敵"; // 待 joy 潤：敵方頭上的小印
   const JH_KIN = "同門"; // 待 joy 潤
   const JH_ROW_MAX = 6; // 一排六格（390 寬），人再多也是一排
-  const JH_SIDES2 = ["官軍", "黃巾"];
+  const JH_SIDES2 = ["官軍", "黃巾軍", "黃巾"]; // 劇本裡黃巾那一方叫「黃巾軍」（狀態列的 affiliation 照名字寫）：以前只認「黃巾」，黃巾的人狀態列一直寫散人、投靠格還在（介面檢查 2026-12-26）
   const JH_FREE = "散人"; // 狀態行只寫等級・陣營（PM 2026-11-25）：門派與頭銜在點名號印拉起的卡上
   function jhMySide(m) {
     return String((m.status && m.status.affiliation) || "").split("・").find((x) => JH_SIDES2.includes(x)) || "";
