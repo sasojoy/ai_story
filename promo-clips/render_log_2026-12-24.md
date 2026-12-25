@@ -65,3 +65,6 @@ fatal: could not read Password for 'https://sasojoy@github.com': terminal prompt
 - 2026-12-25 18:36 zhangjiao：開始（沒人在線）
   - 2026-12-25 18:43 zhangjiao：完成，8 分鐘，顯存開生前 1891 MiB、峰值 11674 MiB，生完時在線真人 0
   - zhangjiao：最後一版第 1／121 幀差 62.9（seed 20261224）
+- 2026-12-25 18:43 caocao：開始（沒人在線）
+  - 2026-12-25 18:52 caocao：完成，8 分鐘，顯存開生前 1560 MiB、峰值 11652 MiB，生完時在線真人 0
+  - caocao：最後一版第 1／121 幀差 55.4（seed 20261224）
