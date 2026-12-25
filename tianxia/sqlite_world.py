@@ -87,6 +87,12 @@ class SqliteWorldStore:
         with self.db.snapshot() as conn:
             return self._load(conn)
 
+    def read_bare(self) -> SharedWorldState:
+        """見 WorldStateStore.read_bare：只解析 world 那一列，賽季、決戰、攻城戰不讀（season 是空的、active_battle 是 None）。只能讀。"""
+        with self.db.snapshot() as conn:
+            row = conn.execute("SELECT data FROM world WHERE id = 1").fetchone()
+        return SharedWorldState() if row is None else SharedWorldState.model_validate_json(row["data"])
+
     def mutate(self, fn: Callable[[SharedWorldState], None]) -> SharedWorldState:
         """整份讀出、交給 fn 改、整份寫回。fn 裡面不能再呼叫 mutate、mutate_season、mutate_battle 或靠它們
         實作的方法：內層寫的會被這裡最後的存檔蓋掉，所以巢狀時直接丟 RuntimeError（見 Database.rewriting）。"""
@@ -943,20 +949,38 @@ class SqliteWorldStore:
 
         result = {"elapsed": 0.0}
 
-        def _apply(state: SharedWorldState) -> None:
+        def _apply(state: SharedWorldState, phase: Callable[[], str]) -> None:
             if state.paused_at is not None:  # 賽季時鐘暫停中：不推、對時點也不動（繼續時一起往後挪，見 resume_clock）
                 return
             last = state.season_last_real
             state.season_last_real = now if last is None else max(last, now)
-            if last is None or state.season_phase() != "running":
+            if last is None or phase() != "running":
                 return
             result["elapsed"] = max(0.0, now - last) * content.config.time_scale
 
-        with self.db.transaction():
-            self.mutate(_apply)
+        with self.db.transaction() as conn:
+            if not self._tick_clock_bare(conn, _apply):
+                self.mutate(lambda state: _apply(state, state.season_phase))
             if result["elapsed"] <= 0:
                 return []
             return world_module.advance_season(self, content, result["elapsed"], rng, now)
+
+    def _tick_clock_bare(self, conn: Connection, fn: Callable[[SharedWorldState, Callable[[], str]], None]) -> bool:
+        """catch_up_season 的對時鐘那一下只動 world 那一列（paused_at、season_last_real 都在這一列；開季了沒、收季了沒照 season_phase 那幾格查）：
+        只解析、只寫回這一列，不整份讀寫賽季——賽季那一列隨守擂的人數長大，每個請求都要同步一次，整份讀寫一次就是幾十毫秒
+        （上線前效能檢查 2026-12-26）。fn 拿到的 state.season 是空的，所以開季了沒另外給（照資料庫查的 season_phase）。
+        還沒有 world 那一列（全新的資料庫）回 False，呼叫端照舊整份 mutate（會順便建出那一列）。"""
+        with self.db.rewriting():
+            row = conn.execute("SELECT data FROM world WHERE id = 1").fetchone()
+            if row is None:
+                return False
+            state = SharedWorldState.model_validate_json(row["data"])
+            before = state.model_dump_json(exclude={"season", "active_battle", "sieges"})
+            fn(state, self.season_phase)
+            after = state.model_dump_json(exclude={"season", "active_battle", "sieges"})
+            if after != before:
+                conn.execute("UPDATE world SET data = ? WHERE id = 1", (after,))
+            return True
 
     # ── 賽季時鐘暫停 ──────────────────────────────────────
 

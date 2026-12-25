@@ -105,7 +105,7 @@ def sect_id_of(arg: str) -> tuple[str, str]:
 
 def _books(ctx: Game) -> dict[str, SectBook] | None:
     try:
-        return ctx.world.read().sect_books
+        return ctx.world.read_bare().sect_books
     except (AttributeError, NotImplementedError):
         return None
 

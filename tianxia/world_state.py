@@ -640,6 +640,12 @@ class WorldStateStore(Protocol):
 
     def read(self) -> SharedWorldState: ...
 
+    def read_bare(self) -> SharedWorldState:
+        """同 read，但不讀賽季、決戰與攻城戰（state.season 是空的 WorldState、active_battle 是 None、sieges 是空的）：
+        只要全服那一列小資料（結義帳、門派帳、名帖的撤下……）的地方用它。賽季那一列隨守擂的人數長大，整份解析一次就要
+        十幾毫秒以上、一次畫面要讀十幾次（上線前效能檢查 2026-12-26）。拿去 mutate 寫回會把賽季清空：只能讀。"""
+        ...
+
     def mutate(self, fn: Callable[[SharedWorldState], None]) -> SharedWorldState:
         """讀取→套用 fn(state)→寫回，同一筆交易，回傳套用後的狀態。fn 直接原地修改 state。
         fn 裡面不能再呼叫會寫入的 store 方法（mutate、mutate_season、mutate_battle、update_companion 等）：

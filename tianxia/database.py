@@ -579,6 +579,15 @@ class Database:
         state.memo[key] = (*stamp, value)  # 照算之前的記號記：make() 裡要是寫了東西，下一次就對不上、重算
         return value
 
+    def stamp(self) -> tuple[int, int, int, int] | None:
+        """這一筆交易此刻的記號（同 memo 用的那一個，多加這個執行緒的那一份與 bump 的代數）：同一筆交易裡、中間沒寫過也沒撤回過，
+        兩次拿到的一樣；寫過、撤回過、換了一筆交易、換了執行緒、有人 bump 就不一樣。不在交易裡是 None（呼叫端一律當成「不一樣」）。
+        Game._reconcile_season 拿它認「這一份季是這一筆交易裡剛讀的、之後沒人寫過」，不必再整份讀一次（上線前效能檢查 2026-12-26）。"""
+        state = getattr(self._local, "state", None)
+        if state is None or state.began is None:
+            return None
+        return (id(state), state.epoch, state.conn.total_changes, self.generation)
+
     def writing(self) -> bool:
         """這個執行緒現在是不是在寫入交易裡（沒碰過資料庫的執行緒不會因為問這句而開連線）。"""
         state = getattr(self._local, "state", None)
