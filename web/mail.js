@@ -153,7 +153,7 @@
   async function mailClick(act, el, ev) {
     switch (act) {
         case "mail-open": await mailOpen(el.dataset.name); break;
-        case "mail-write": S.mtZoom = null; await mailOpen(el.dataset.name); break; // 名帖匣放大的那一張底下的「寫信」
+        case "mail-write": S.mtZoom = null; S.peer = null; await mailOpen(el.dataset.name); break; // 名帖匣放大的那一張底下的「寫信」
         case "mail-back": S.mailWith = null; S.mailThread = null; S.mailMenu = false; S.mailNote = ""; renderPage(); await loadMail(); break;
         case "mail-menu": S.mailMenu = !S.mailMenu; renderPage(); break;
         case "mail-send": await mailSend(); break;

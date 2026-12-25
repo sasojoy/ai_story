@@ -1084,6 +1084,8 @@
   const JH_PEER_GONE = "對方已經不在這裡了。";
   // 原因的人話（伺服器的字像規則的，這裡換掉；其餘照伺服器的字）
   const JH_PEER_WHY = [[/^要先跟他互換過名帖$/, "還沒跟他換過名帖"], [/^先做一張名帖$/, "你還沒有名帖"], [/^他出「.+?」・/, "跟他出的一樣"]]; // 待 joy 潤
+  const JH_PEER_MAKE_MT = "先做一張自己的 ›";
+  const JH_PEER_MAIL = "寫信";
   const jhPeerWhy = (t) => (JH_PEER_WHY.find(([re]) => re.test(t || "")) || [null, t || ""])[1];
   const jhIsAnswer = (b) => /^yes(:|$)/.test(b.arg || "");
   const jhIsNo = (b) => /^no$/.test(b.arg || "");
@@ -1101,7 +1103,10 @@
       + (typeof peerRenownHtml === "function" ? peerRenownHtml(c, P) : ""); // 稱號小籤（名聲 3B，同舊的玩家卡）
     const face = c.mingtie && typeof mtCardHtml === "function" ? `<button class="jh-pmt" data-act="mt-zoom-peer" aria-label="看${esc(c.name)}的名帖">${mtCardHtml(c.mingtie, c.name, "thumb")}</button>` : `<span>${esc(c.name.slice(0, 1))}</span>`;
     const msg = P.msg ? `<div class="jh-pmsg">${P.msg}</div>` : "";
-    const btn = (b, label, cls = "") => (b.enabled
+    // 還沒有自己的名帖：這一格直接帶去名帖匣做一張（以前只寫「你還沒有名帖」、灰著，新角色不知道去哪做；介面檢查 2026-12-26）
+    const btn = (b, label, cls = "") => (!b.enabled && /^先做一張名帖$/.test(b.note || "")
+      ? `<button class="btn jh-do${cls}" data-act="news" data-news="mingtie">${esc(label)}<small>${JH_PEER_MAKE_MT}</small></button>`
+      : b.enabled
       ? `<button class="btn jh-do${cls}" data-act="peer-act" data-i="${b.i}"${jhIsAnswer(b) ? ` data-answer="${esc(b.action)}"` : ""}>${esc(label)}</button>`
       : `<button class="btn jh-do off${cls}" data-act="opt-why" data-why="${esc(jhPeerWhy(b.note))}" aria-disabled="true">${esc(label)}<small>${esc(jhPeerWhy(b.note))}</small></button>`);
     const pick = S.jhPeerPick && S.jhPeerPick.name === c.name ? S.jhPeerPick.key : "";
@@ -1142,9 +1147,14 @@
       const name = JH_PEER_KIND[k] || list[0].label;
       const live = list.filter((b) => b.enabled);
       if (!live.length) return btn(list[0], name);
+      if (live.length === 1 && live[0].arg === "cancel") // 已經遞出邀請：寫「收回切磋邀請・等他回覆」，不要還是一顆「切磋」，按了才知道是收回（介面檢查 2026-12-26）
+        return `<button class="btn jh-do" data-act="peer-act" data-i="${live[0].i}">${esc(live[0].label)}${live[0].note ? `<small>${esc(live[0].note)}</small>` : ""}</button>`;
       if (live.length === 1) return btn(live[0], name);
       return `<button class="btn jh-do" data-act="jh-peer-pick" data-key="${esc(list[0].group || k)}">${esc(name)}</button>`;
     });
+    // 換過名帖的人：多一格「寫信」，直接開跟他的信（以前要自己繞到俠客頁的信匣找他；介面檢查 2026-12-26）
+    const swapped = acts.some((b) => b.action === "mingtie" && !b.enabled && /換過/.test(b.note || ""));
+    if (swapped && typeof mailOpen === "function") cells.push(`<button class="btn jh-do" data-act="mail-write" data-name="${esc(c.name)}">${JH_PEER_MAIL}</button>`);
     return shell(`<div class="jh-pt">${face}${x}</div><div class="jh-in">${head}${msg}${say}<div class="jh-dos">${cells.join("")}</div></div>`, c.name);
   }
   // 玩家卡的畫法換掉（只在新排法那一刻）：peers.js 的 peerHtml 由殼 app.js 與輪詢換卡叫，這裡包一層

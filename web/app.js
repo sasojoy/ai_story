@@ -1882,6 +1882,7 @@
           if (S.wheelSel) revealMoveCard();
           break;
         case "news":
+          if (el.closest && el.closest(".peer-card")) S.peer = null; // 玩家卡上「先做一張名帖」：收起玩家卡再去名帖匣
           if (S.unseenShown && S.unseenShown === S.unseen) S.unseen = false; // 戰況那一段看過了才換段
           S.unseenShown = false;
           S.news = el.dataset.news;

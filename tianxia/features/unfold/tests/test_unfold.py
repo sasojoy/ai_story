@@ -311,3 +311,13 @@ def test_no_tavern_recruit_hint_in_a_season_where_the_guard_replaces_hiring(on):
     assert not actions.hire_here(g)
     if had:
         assert "h_recruit" not in actions.hint_triggers(g) or g._recruitable_here()  # noqa: SLF001
+
+
+def test_the_card_box_grows_with_the_people_row(on):
+    """介面檢查 2026-12-26：看得到此地的俠客（5 級）就要做得了自己的名帖；以前要先收到別人的名帖才長出名帖匣，換名帖又要先有自己的。"""
+    g = _new(on)
+    assert not rules.reached(g.state, "self:mingtie", opening_pending=False)
+    g.state.player.member.level = 5
+    assert rules.reached(g.state, "self:mingtie", opening_pending=False)
+    assert rules.reached(g.state, "jh:peers", opening_pending=False)
+    assert not rules.reached(g.state, "self:mail", opening_pending=False)  # 信匣照舊：換過名帖才有人可寫

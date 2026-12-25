@@ -81,7 +81,9 @@ def reached(state: GameState, key: str, *, opening_pending: bool, ready: frozens
         return bool(p.annals) or p.contrib > 0 or p.showdowns > 0 or p.bounties_done > 0
     if key == "self:annals":
         return bool(p.annals)
-    if key in ("self:mingtie", "self:mail"):
+    if key == "self:mingtie":  # 看得到此地的俠客（jh:peers）就要做得了自己的名帖：不然要先收到別人的名帖才長出名帖匣，換名帖又要先有自己的（介面檢查 2026-12-26）
+        return bool(p.mingtie_box) or p.sect is not None or _level(state) >= 5
+    if key == "self:mail":
         return bool(p.mingtie_box)
     if key == "hero:codex":
         c = p.codex
