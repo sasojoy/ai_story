@@ -46,16 +46,23 @@ def test_the_page_has_nine_cards_in_order_each_opens_its_own_story_with_real_pic
         assert (WEB / src).is_file(), src  # 圖都是現成的
 
 
-def test_it_pops_once_per_phone_before_the_patch_notes_then_lives_in_the_patch_window_and_settings(real, world):  # noqa: F811
+def test_it_pops_once_per_phone_folded_into_the_patch_notes_then_lives_in_settings(real, world):  # noqa: F811
+    """江湖新事每支手機跳一次；同時有沒看過的改版資訊時不另跳一張，併在改版資訊小窗頂上那一行，關掉改版資訊一起算看過
+    （介面檢查 2026-12-26：老玩家一登入連跳條款、江湖新事、改版資訊、簽到四張）。沒有新的改版資訊時才自己跳。"""
     m = server.main_view(_player(real, world, "沈浪", "guan", "zhuo_county"))
     m["story_cards"] = []
-    first = run(m, "return H.patchPopHtml(H.S.main);", S={"patchNotes": [NOTE]})
-    assert 'class="sheet nx-invite"' in first and "patch-pop" not in first
+    both = run(m, "return H.patchPopHtml(H.S.main);", S={"patchNotes": [NOTE]})
+    assert "nx-invite" not in both and "patch-pop" in both and 'data-act="nx-open"' in both  # 改版資訊小窗頂上那一行
+    script = ("return (async () => { await T.docListeners.click[0]({ target: { closest: () => ({ dataset: { act: 'patch-close' }, "
+              "classList: { contains: () => false } }) } }); return { seen: T.ctx.localStorage.getItem('tianxia.introSeen'), pop: H.patchPopHtml(H.S.main) }; })();")
+    closed = run(m, script, S={"patchNotes": [NOTE]})
+    assert closed["seen"] == KEY and "nx-invite" not in closed["pop"] and "patch-pop" not in closed["pop"]
+    alone = run(m, "return H.patchPopHtml(H.S.main);", S={"patchNotes": []})
+    assert 'class="sheet nx-invite"' in alone  # 沒有新的改版資訊：自己跳
     script = ("return (async () => { await T.docListeners.click[0]({ target: { closest: () => ({ dataset: { act: 'nx-later' }, "
               "classList: { contains: () => false } }) } }); return { seen: T.ctx.localStorage.getItem('tianxia.introSeen'), pop: H.patchPopHtml(H.S.main) }; })();")
-    later = run(m, script, S={"patchNotes": [NOTE]})
-    assert later["seen"] == KEY
-    assert "nx-invite" not in later["pop"] and "patch-pop" in later["pop"] and 'data-act="nx-open"' in later["pop"]  # 改版資訊小窗頂上那一行
+    later = run(m, script, S={"patchNotes": []})
+    assert later["seen"] == KEY and "nx-invite" not in later["pop"]
     seen = run(m, "return { pop: H.patchPopHtml(H.S.main), sheet: H.sheetHtml() };", S={"patchNotes": [NOTE]}, stored={"tianxia.introSeen": KEY})
     assert "nx-invite" not in seen["pop"]
     assert 'data-act="nx-open"' in seen["sheet"]  # 設定「新手與說明」裡那一顆

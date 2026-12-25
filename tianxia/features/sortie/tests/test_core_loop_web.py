@@ -244,6 +244,7 @@ def test_the_newbie_go_button_keeps_its_route_glow_the_same_way():
     m = _far_view()
     m["status"]["newbie"] = {"title": "新手目標", "done": 0, "total": 1, "rows": [
         {"text": "走一趟", "reward": "回體丹", "go": {"move": "baima_ford", "place": "白馬津"}, "drifter": False}]}
+    m["jianghu"] = None  # 舊江湖頁（行動列與移動卡）；新江湖頁的「去做」直接步行過去（guide.js newbieGo，介面檢查 2026-12-26）
     out = _clicks(m, [{"act": "newbie-go", "i": "0"}])
     assert out["wheel"] == "move" and out["route"] == "move:baima_ford"
     assert 'class="btn go glow" data-act="choose" data-id="move:baima_ford"' in out["bars"][0]

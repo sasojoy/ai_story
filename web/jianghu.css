@@ -363,3 +363,4 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-hids { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font: 400 13px var(--sans); color: var(--ink-2); }
 .jh-row .jh-row-go.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }
 
+.jh-sheet .letter > .letter-head { display: none; } /* 拉起來的那一封：抽屜頂上已經寫「某某來信」，卡頭不再寫一次（介面檢查 2026-12-26） */

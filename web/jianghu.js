@@ -206,6 +206,7 @@
   // 「本週」那一格其實是手上的一件小事（新手目標的一步、簽到要挑的那一份）：照那件事本身寫，不掛「本週」兩個字
   // （Joy 2026-12-02「大勢跟本週兩條……太多資訊甚至重複」）。投靠那一步不排：「大勢」或「投靠」那一件已經有
   const JH_STEP_SEAL = { newbie: "目標" }, JH_STEP_ANY = "要事", JH_STEP_DO = "去做"; // 待 joy 潤
+  const JH_NB_DONE = "新手目標 {d}／{t}"; // 眼下那一件新手目標的副題：做完幾條（照文風規範寫）
   function jhStepItem(m, it) {
     const w = m.week_card, step = w && typeof wkStepOf === "function" ? wkStepOf(w) : null;
     const base = { key: it.key, wait: !!it.wait, attrs: it.go ? tkGoAttrs(it) : "", btn: JH_GO.duty };
@@ -316,6 +317,14 @@
       const sh = m.legacy && m.legacy.shihai;
       if (sh && sh.offers && sh.offers.length) on.push({ key: "h:shihai", seal: "識海", title: "上一季的神品意境還沒挑", sub: "", btn: JH_LOOK, attrs: 'data-act="legacy-view" data-v="shihai"' }); // 待 joy 潤
     }
+    // 新手目標（status.newbie）：還沒排進來（本週那一格、進行中沒帶到）就自己排一件，第一條、主鈕「去做」
+    // （新人流程 2026-12-23 沒做完的那一項：以前要點「兩軍態勢」拉起來才看得到，藏了兩層）
+    const nbRows = (s.newbie && s.newbie.rows) || [];
+    if (nbRows.length && ![...on, ...wait].some((x) => String((x && x.attrs) || "").includes('data-act="newbie-go"'))) {
+      const r = nbRows[0], nb = s.newbie;
+      on.push({ key: `nb:${r.key}`, seal: JH_STEP_SEAL.newbie, title: r.text, sub: [r.reward, nb.total ? JH_NB_DONE.replace("{d}", nb.done | 0).replace("{t}", nb.total | 0) : ""].filter(Boolean).join("　"),
+        btn: JH_STEP_DO, attrs: 'data-act="newbie-go" data-i="0"' });
+    }
     if (ds) on.unshift(jhDashiItem(m));
     if (ds) on.sort((a, b) => jhEyeRank(a) - jhEyeRank(b)); // 大勢開著：大勢與人物的事排前面（Array.sort 是穩定的，同一級照原本的先後）
     if (guideFar) on.push(guideFar);
@@ -365,6 +374,7 @@
     if (k.startsWith("ds:")) return it.ack ? 0.8 : 0.5;
     if (it.guide) return 0.7;
     if (k.startsWith("l:") || k === "sides") return 1;
+    if (k.startsWith("nb:")) return 1.5; // 新手目標：人物的信與投靠之後、軍令之前
     if (k === "d:orders") return 2;
     if (k.startsWith("q:")) return 3;
     return 4;
