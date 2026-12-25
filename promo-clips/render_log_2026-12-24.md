@@ -71,3 +71,6 @@ fatal: could not read Password for 'https://sasojoy@github.com': terminal prompt
 - 2026-12-25 18:52 liubei：開始（沒人在線）
   - 2026-12-25 19:01 liubei：完成，9 分鐘，顯存開生前 1543 MiB、峰值 11702 MiB，生完時在線真人 0
   - liubei：最後一版第 1／121 幀差 56.2（seed 20261224）
+- 2026-12-25 19:01 huangfusong：開始（沒人在線）
+  - 2026-12-25 19:10 huangfusong：完成，8 分鐘，顯存開生前 1478 MiB、峰值 11654 MiB，生完時在線真人 0
+  - huangfusong：最後一版第 1／121 幀差 54.7（seed 20261224）
