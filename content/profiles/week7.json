@@ -33,6 +33,7 @@
  "difang": {"enabled": true, "follow_front": true},
  "jianwen": {"enabled": true},
  "tiepu": {"enabled": true},
+ "dianmian": {"enabled": true},
  "wanbao": {"enabled": true},
  "lunjian": {"enabled": true},
  "topup": {"enabled": true},

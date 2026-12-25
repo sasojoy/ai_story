@@ -33,6 +33,7 @@ from .core.tuning.lunjian import LunjianTuning  # 門派論劍
 from .core.tuning.topup import TopupTuning  # 儲值
 from .core.tuning.junyi import JunyiTuning  # 軍議
 from .core.tuning.order_life import OrderLifeTuning  # 每天的軍令活起來（軍令改版第一批）
+from .core.tuning.dianmian import DianmianTuning  # 店面重排
 # ── tuning import（new_feature.py 接在這一行前面）──
 
 STATS = ("str", "agi", "con", "wis", "lore", "silver", "good", "evil", "fame", "xinde")
@@ -4596,6 +4597,7 @@ class Config(_Strict):
     topup: TopupTuning = Field(default_factory=TopupTuning)  # 儲值（tianxia/core/tuning/topup.py）
     junyi: JunyiTuning = Field(default_factory=JunyiTuning)  # 軍議（tianxia/core/tuning/junyi.py）
     order_life: OrderLifeTuning = Field(default_factory=OrderLifeTuning)  # 每天的軍令活起來（tianxia/core/tuning/order_life.py）
+    dianmian: DianmianTuning = Field(default_factory=DianmianTuning)  # 店面重排（tianxia/core/tuning/dianmian.py）
     # ── tuning 欄位（new_feature.py 接在這一行前面：新包的子模型在 tianxia/core/tuning/<包>.py）──
 
     @field_validator("world_tick_seconds")
