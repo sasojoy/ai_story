@@ -38,7 +38,8 @@
     "照殘頁偷學：只學得到入門（下品），心得 {page}，學了殘頁就沒了。",
   ];
   // 山門的圖（web/img/events/）：門派 id → 圖名；沒有對到的用 town
-  const ZM_ART = { baima: "temple", songyang: "forest", lulin: "camp", yingchuan_academy: "academy", cao_manor: "town" };
+  // 門派頁首（2026-12-26 改用主機畫的地點頁首 places/kind_<種類>，跟江湖頁地點同一套；沒列的照舊借事件的市鎮圖）
+  const ZM_ART = { baima: "places/kind_temple", songyang: "places/kind_hut", lulin: "places/kind_stronghold", yingchuan_academy: "places/kind_academy", cao_manor: "places/kind_manor" };
   const ZM_ATTR = { 剛: "gang", 快: "kuai", 柔: "rou", 慢: "man" };
 
   const zmKind = (e) => {
@@ -198,9 +199,9 @@
     const z = m && m.zongmen;
     if (!z) return "";
     if (!z.sect) return `<div class="zongmen">${zmMarksRow(z)}${zmLife(z)}${zmPagesSec(z)}${(z.pages || []).length ? zmRules(z) : ""}</div>`;
-    const art = ZM_ART[z.sect_id] || "town";
+    const art = ZM_ART[z.sect_id] || "events/town";
     const hero = `<header class="zm-hero">
-      <div class="zm-hero-art" style="background-image:url('/static/img/events/${art}.webp')" role="img" aria-label="${esc(z.sect)}"></div>
+      <div class="zm-hero-art" style="background-image:url('/static/img/${art}.webp')" role="img" aria-label="${esc(z.sect)}"></div>
       <h3 class="zm-plaque">${esc(z.sect)}</h3>
       <div class="zm-hero-text">
         <div class="zm-seals"><span class="zm-seal${z.inner ? " inner" : ""}">${z.inner ? ZM_INNER : ZM_MEMBER}</span>${zmMarks(z)}</div>

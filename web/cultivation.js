@@ -690,13 +690,13 @@
     // 上品磨得慢（wear_note，3.6）接在鋒利度後面
     // 待 joy 潤：「淬煉 N/M」「配方 …」「磨得慢」這幾段字
     const slowNote = (w) => (w.wear_note ? `・${esc(w.wear_note)}` : "");
-    const weaponRow = (w, wornNow) => `<div class="wrow${w.fits ? "" : " muted"}">
+    const weaponRow = (w, wornNow) => `<div class="wrow${w.fits ? "" : " muted"}">${weaponImg(w.kind, "gear-thumb")}
         <div class="winfo"><b>【${esc(w.name)}】</b><span>${esc(w.noun || w.kind)}・屬${esc(w.attribute)}${w.grade ? `・${esc(w.grade)}` : ""}${w.tempers ? `・淬煉 ${w.tempers | 0}／${w.temper_max | 0}` : ""}・鋒利度 ${w.edge | 0}${slowNote(w)}${w.bonus ? `・威力 ${esc(w.bonus)}` : "・用不上"}</span>${w.recipe ? `<small class="muted">配方 ${esc(w.recipe)}</small>` : ""}${(w.tactic || []).map((t) => `<small class="gear-tactic">${esc(t)}</small>`).join("")}${w.wield_ok === false && !wornNow ? `<small class="rwhy">${esc(w.wield_note || "")}</small>` : ""}${wornNow ? "" : mightTag(w)}</div>
         ${wornNow ? "" : rowButtons(w)}
       </div>${w.divine ? divineForm(w) : ""}${bindForm(w)}`;
     // 防具：不分種類、沒有「配不上」；寫耐久度與這件一場少扣幾成氣血、對不對得上你的內功（裝備四欄設計 4.1、4.2）。
     // 磨損的叫法照伺服器給的 wear_word（equipment.WEAR_WORDS，2.5、3.1），不寫死。這一行的寫法待 joy 潤；淬過的寫「淬煉 N/M」、自己打的寫配方（防具打造，同武器列）
-    const armorRow = (a, wornNow) => `<div class="wrow">
+    const armorRow = (a, wornNow) => `<div class="wrow">${armorImg(a.attribute, "gear-thumb")}
         <div class="winfo"><b>【${esc(a.name)}】</b><span>屬${esc(a.attribute)}・${esc(a.grade)}${a.tempers ? `・淬煉 ${a.tempers | 0}／${a.temper_max | 0}` : ""}・${esc(a.wear_word)} ${a.edge | 0}${slowNote(a)}・少扣 ${esc(a.cut)} 氣血${a.fit ? `・${esc(a.fit)}` : ""}</span>${a.recipe ? `<small class="muted">配方 ${esc(a.recipe)}</small>` : ""}${(a.tactic || []).map((t) => `<small class="gear-tactic">${esc(t)}</small>`).join("")}${a.wield_ok === false && !wornNow ? `<small class="rwhy">${esc(a.wield_note || "")}</small>` : ""}${wornNow ? "" : mightTag(a)}</div>
         ${wornNow ? "" : rowButtons(a)}
       </div>${a.divine ? divineForm(a) : ""}${bindForm(a)}`;
