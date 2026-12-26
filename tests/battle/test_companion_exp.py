@@ -30,7 +30,7 @@ def test_level_messages_come_in_team_order(state, content, world):
     state.player.member.exp = 90
     world.update_companion("scholar", lambda progress: setattr(progress, "exp", 95))
     assert team.add_team_exp(state, content, world, 10) == [
-        "沈浪升到第 2 級！", "你有 1 點屬性可以分配（點名號展開）。", "書生升到第 2 級！",  # 本人的升級與配點提示在前，同伴在後
+        "你升到第 2 級！", "你有 1 點屬性可以分配（點名號展開）。", "書生升到第 2 級！",  # 本人的升級與配點提示在前，同伴在後
     ]
 
 
@@ -40,7 +40,7 @@ def test_grant_team_exp_also_reports_who_reached_which_level(state, content, wor
     state.player.member.exp = 90
     world.update_companion("scholar", lambda progress: setattr(progress, "exp", 95))
     msgs, ups = team.grant_team_exp(state, content, world, 10)
-    assert msgs == ["沈浪升到第 2 級！", "你有 1 點屬性可以分配（點名號展開）。", "書生升到第 2 級！"]
+    assert msgs == ["你升到第 2 級！", "你有 1 點屬性可以分配（點名號展開）。", "書生升到第 2 級！"]
     assert (ups.you, ups.points, ups.mates, ups.lines) == (2, 1, [("書生", 2)], msgs)
 
 
@@ -51,7 +51,7 @@ def test_several_levels_in_one_fight_report_the_final_level_and_all_the_points(s
     msgs, ups = team.grant_team_exp(state, content, world, 350)  # 夾具每級要 100×級：100、200 → 升兩級
     assert state.player.member.level == 3 and world.get_companion("mate").level == 3
     assert (ups.you, ups.points, ups.mates) == (3, 4, [("韓鐵", 3)])
-    assert msgs.count("沈浪升到第 2 級！") == 1 and msgs.count("沈浪升到第 3 級！") == 1  # 句子還是一級一句
+    assert msgs.count("你升到第 2 級！") == 1 and msgs.count("你升到第 3 級！") == 1  # 句子還是一級一句
 
 
 def test_no_levelups_means_none(state, content, world):

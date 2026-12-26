@@ -38,9 +38,9 @@
 
   // 從「俠客」頁進去的那一段（以前是見聞的籤）：行狀（玩家傳第一批，/api/annals）
   const SELF_NEWS = [
-    { id: "annals", name: "行狀" },
-    { id: "mingtie", name: "名帖匣" }, // 見聞改版（Joy 2026-11-08）：名帖是自己的東西，從見聞・紀錄搬來
-    { id: "mail", name: "信匣", when: (m) => !!(m && m.mail) }, // 帖友書信（Joy 2026-11-07，web/mail.js）：開著的季才畫（main.mail），跟名帖匣一起
+    { id: "annals", name: "行狀", art: "events/academy.webp" },
+    { id: "mingtie", name: "名帖匣", art: "events/tavern.webp" }, // 見聞改版（Joy 2026-11-08）：名帖是自己的東西，從見聞・紀錄搬來
+    { id: "mail", name: "信匣", art: "events/road.webp", when: (m) => !!(m && m.mail) }, // 帖友書信（Joy 2026-11-07，web/mail.js）：開著的季才畫（main.mail），跟名帖匣一起
   ];
   const POLL_MS = 10000;
   // 江湖頁「前往」的走法（跟 atlas.MODES 同一份）。選的走法只放在 S.moveMode：不寫進 localStorage、cookie，
@@ -620,7 +620,7 @@
     const growth = p.step === "growth" && g;
     const body = growth ? prepGrowthHtml(g) : prepShihaiHtml(m.legacy && m.legacy.shihai);
     return `<div class="prep-layer" role="dialog" aria-modal="true" aria-label="開季準備"><div class="prep-card">
-      <div class="prep-head"><small>新的一季・開季準備</small><h2>${growth ? "這一回，你打算憑什麼立足" : "識海：帶一份前世所悟"}</h2>${steps}</div>
+      <div class="prep-head"><small>${(m.season_recap && m.season_recap.length) || p.step !== "growth" ? "新的一季・開季準備" : "入江湖之前"}</small><h2>${growth ? "這一回，你打算憑什麼立足" : "識海：帶一份前世所悟"}</h2>${steps}</div>
       ${body}</div></div>`;
   }
   function prepGrowthHtml(g) {
@@ -1171,7 +1171,8 @@
   const selfNews = (id) => SELF_NEWS.find((n) => n.id === id);
   function newsSegHtml(m) {
     const self = selfNews(S.news);
-    if (self) return `<div class="self-sub"><button class="linkish back" data-act="tab" data-tab="practice">‹ 俠客</button><h3>${esc(self.name)}</h3></div>`;
+    // 行狀、名帖匣、信匣頂上一幅圖（Joy 2026-12-26「都改」：跟其他頁一樣有頁首，不再只有一行字；樣式在 web/news.css 的 .self-hero）
+    if (self) return `<div class="self-sub${self.art ? " self-hero" : ""}">${self.art ? `<img class="self-art" src="/static/img/${self.art}" alt="">` : ""}<button class="linkish back" data-act="tab" data-tab="practice">‹ 俠客</button><h3>${esc(self.name)}</h3></div>`;
     const at = newsPart(S.news);
     return `<div class="seg news-seg nw-tabs" role="tablist">${NEWS.map((n) => `<button class="${at === n ? "on" : ""}" role="tab" aria-selected="${at === n}" data-act="news" data-news="${n.id}">${n.name}${dotHtml(dotAt("news", n.id))}</button>`).join("")}</div>`;
   }

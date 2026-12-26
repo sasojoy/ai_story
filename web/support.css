@@ -85,3 +85,10 @@
 .sup-cat { display: flex; align-items: center; gap: 10px; }
 .sup-cat > span { flex: none; color: var(--ink-2); }
 .sup-cat select.input { flex: 1 1 auto; min-width: 0; font-size: 16px; color: var(--ink); }
+
+/* 客服頁頂上一幅圖（Joy 2026-12-26「都改」：跟行狀、名帖匣、信匣一樣有頁首） */
+.sup-hero { position: relative; height: 132px; margin: 4px 0 12px; border-radius: 12px; overflow: hidden; background: url("/static/img/events/office.webp") center 35% / cover; }
+.sup-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 14, 8, 0) 30%, rgba(20, 14, 8, .66) 100%); }
+.sup-hero h3 { position: absolute; z-index: 1; left: 16px; bottom: 26px; margin: 0; color: #f6ead2; font: 700 28px/1.1 var(--kai); letter-spacing: .12em; text-shadow: 0 2px 10px rgba(0, 0, 0, .55); }
+.sup-hero small { position: absolute; z-index: 1; left: 16px; bottom: 8px; color: #e8d8b8; font: 400 13px var(--kai); }
+@media (prefers-color-scheme: dark) { .sup-hero::after { background: linear-gradient(180deg, rgba(20, 14, 8, .26) 0, rgba(20, 14, 8, .72) 100%); } }

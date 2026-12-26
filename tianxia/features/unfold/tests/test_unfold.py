@@ -231,7 +231,7 @@ def test_the_jianghu_page_blocks_grow_by_the_table(on):
     p.mingtie_box.append(_card())
     g.sync(g.now + 1)
     grown = set(p.unfold.grown)
-    assert {"jh:peers", "jh:sortie", "jh:duty", "jh:sign:bounties", "jh:sign:dadian"} <= grown and "jh:sign:market" not in grown
+    assert {"jh:sortie", "jh:duty", "jh:sign:bounties", "jh:sign:dadian"} <= grown and "jh:sign:market" not in grown
     p.stats["silver"] = on.config.unfold.sign_silver_market
     g.sync(g.now + 1)
     assert "jh:sign:market" in p.unfold.grown
@@ -317,11 +317,11 @@ def test_no_tavern_recruit_hint_in_a_season_where_the_guard_replaces_hiring(on):
         assert "h_recruit" not in actions.hint_triggers(g) or g._recruitable_here()  # noqa: SLF001
 
 
-def test_the_card_box_grows_with_the_people_row(on):
-    """介面檢查 2026-12-26：看得到此地的俠客（5 級）就要做得了自己的名帖；以前要先收到別人的名帖才長出名帖匣，換名帖又要先有自己的。"""
+def test_the_people_row_and_card_box_show_from_the_start(on):
+    """Joy 2026-12-26「都改」：上線初期真人少，新人一開始就看得到此地的俠客、做得了自己的名帖（不藏、不亮紅點）；信匣照舊要換過名帖。"""
     g = _new(on)
-    assert not rules.reached(g.state, "self:mingtie", opening_pending=False)
-    g.state.player.member.level = 5
-    assert rules.reached(g.state, "self:mingtie", opening_pending=False)
-    assert rules.reached(g.state, "jh:peers", opening_pending=False)
-    assert not rules.reached(g.state, "self:mail", opening_pending=False)  # 信匣照舊：換過名帖才有人可寫
+    hide = set(rules.hidden(g.state.player.unfold))
+    assert "jh:peers" not in hide and "self:mingtie" not in hide
+    g.state.player.unfold.fresh.append("jh:peers")  # 以前長出來、還沒點開的那一格
+    assert "jh:peers" not in g.feature_status()["unfold"]["fresh"]
+    assert not rules.reached(g.state, "self:mail", opening_pending=False)

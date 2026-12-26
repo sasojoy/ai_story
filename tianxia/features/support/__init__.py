@@ -17,7 +17,7 @@ from __future__ import annotations
 from tianxia.core.features import Feature, StatusHook
 
 # 登入頁客服信箱那一行（設計 6.1；第 214 批起 /api/support/mailbox 回、web/support.js 用 registerGateSlot 畫）。{mailbox} 照 Config.support.mailbox
-GATE_LINE = "登不進去？寫信到客服信箱：{mailbox}（人工回信）"  # 待 joy 潤
+GATE_LINE = "忘記密碼、登不進去？寫信到客服信箱：{mailbox}，寫上你的帳號和名號，我們人工回信。"  # 待 joy 潤；Joy 2026-12-26「都改」：沒綁 Google 的人忘了密碼只有這條路
 
 
 class SupportFeature(Feature):

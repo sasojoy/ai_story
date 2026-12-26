@@ -495,7 +495,8 @@
   const JH_PLACES_HEAD = "這裡的去處"; // 待 joy 潤
   const JH_NO_SHOP = "荒郊野外，沒有店家。"; // 待 joy 潤
   const JH_DUTY_NAME = "軍務"; // 待 joy 潤
-  const JH_DUTY_SEAL = "令"; // 待 joy 潤：軍務那一格沒有圖，寫一個字
+  // 軍務、投靠兩格的墨圖（web/img/acts/duty、join，跟探索、行路同一套金色剪影；Joy 2026-12-26「都改」，以前寫一個大字）
+  const JH_INK = (k) => `<img class="ink-img" src="/static/img/acts/${k}.webp" alt="" aria-hidden="true">`;
   const JH_DUTY_N = "{n} 件"; // 待 joy 潤
   const JH_DUTY_FREE = "投靠後才有"; // 待 joy 潤：散人沒有軍務（提案：點了拉起投靠的三方卡）
   const JH_DUTY_NONE = "眼下沒有"; // 待 joy 潤
@@ -537,7 +538,6 @@
   // 軍務那一格：自己陣營的差事（巡哨、請纓……）幾件做得了；散人沒有軍務時灰著寫「投靠後才有」，點了拉起投靠的三方卡（提案）
   // 還沒投靠的人（有陣營的季）：這一格是「投靠」牌（Joy 11/25「可以改」）。此地投得了就亮、按了走原本的投靠確認；投不了就暗著，按了說去哪裡投
   const JH_JOIN_NAME = "投靠"; // 待 joy 潤
-  const JH_JOIN_SEAL = "投"; // 待 joy 潤：牌面的圖還沒畫，先寫一個字
   const JH_JOIN_HERE = "此地可投{side}"; // 待 joy 潤
   const JH_JOIN_AWAY = "不在此地"; // 待 joy 潤
   const JH_JOIN_WHERE = "投靠要到那一方的地方：{where}。"; // 待 joy 潤
@@ -547,12 +547,12 @@
     const name = (o) => { const c = sc.cols.find((x) => `faction:${x.id}` === o.id); return c ? c.name : optParts(o)[0].replace(/^投靠/, ""); };
     if (here.length) {
       const attrs = here.length === 1 ? `data-act="choose" data-id="${esc(here[0].id)}"` : 'data-act="jh-sheet" data-sheet="join"';
-      return `<button class="act-ink" data-key="duty" ${attrs}><span class="jh-ink-ch" aria-hidden="true">${JH_JOIN_SEAL}</span><b>${JH_JOIN_NAME}</b><small>${esc(JH_JOIN_HERE.replace("{side}", here.map(name).join("、")))}</small></button>`;
+      return `<button class="act-ink" data-key="duty" ${attrs}>${JH_INK("join")}<b>${JH_JOIN_NAME}</b><small>${esc(JH_JOIN_HERE.replace("{side}", here.map(name).join("、")))}</small></button>`;
     }
     const near = (c) => { const j = (c.join_at || []).slice().sort((a, b) => (a.minutes | 0) - (b.minutes | 0))[0]; return j ? j.name : (c.where || [])[0]; }; // 最近的那一處
     const where = sc.cols.filter((c) => near(c)).map((c) => `${c.name}最近在${near(c)}`).join("、");
     const why = where ? JH_JOIN_WHERE.replace("{where}", where) : "";
-    return `<button class="act-ink off" data-key="duty" data-act="opt-why" data-why="${esc(why)}" aria-disabled="true"><span class="jh-ink-ch" aria-hidden="true">${JH_JOIN_SEAL}</span><b>${JH_JOIN_NAME}</b><small>${JH_JOIN_AWAY}</small></button>`;
+    return `<button class="act-ink off" data-key="duty" data-act="opt-why" data-why="${esc(why)}" aria-disabled="true">${JH_INK("join")}<b>${JH_JOIN_NAME}</b><small>${JH_JOIN_AWAY}</small></button>`;
   }
   function jhDutyCell(m, kinds) {
     if (!jhMySide(m) && m.sides_card && !m.sides_card.joined && (m.sides_card.cols || []).length) return jhJoinCell(m);
@@ -560,7 +560,7 @@
     const free = !jhMySide(m);
     const sub = all.length ? JH_DUTY_N.replace("{n}", on || all.length) : free ? JH_DUTY_FREE : JH_DUTY_NONE;
     const attrs = all.length ? 'data-act="jh-sheet" data-sheet="duty"' : free && m.sides_card ? 'data-act="jh-sheet" data-sheet="sides"' : `data-act="opt-why" data-why="${esc(sub)}。" aria-disabled="true"`;
-    return `<button class="act-ink${on ? "" : " off"}" data-key="duty" ${attrs}><span class="jh-ink-ch" aria-hidden="true">${JH_DUTY_SEAL}</span><b>${JH_DUTY_NAME}</b><small>${esc(sub)}</small>${on ? `<i class="jh-ink-n">${on}</i>` : ""}</button>`;
+    return `<button class="act-ink${on ? "" : " off"}" data-key="duty" ${attrs}>${JH_INK("duty")}<b>${JH_DUTY_NAME}</b><small>${esc(sub)}</small>${on ? `<i class="jh-ink-n">${on}</i>` : ""}</button>`;
   }
   function jhOptRow(o, btn = JH_GO_DO) {
     const [label, detail] = optParts(o);
@@ -995,7 +995,7 @@
   }
   const jhMk = (t) => (t ? `<i class="jh-mk">${esc(t)}</i>` : "");
   function jhPeopleHtml(m) {
-    const figs = m.figures_here || [], peers = jhShown("jh:peers") ? m.here || [] : []; // 俠客那一半：新角色交過名帖、有同門或到 5 級才長出來
+    const figs = m.figures_here || [], peers = jhShown("jh:peers") ? m.here || [] : []; // 俠客那一半：一開始就畫（Joy 2026-12-26；jh:peers 不在 unfold 的藏表上）
     if (!figs.length && !peers.length) return "";
     const { fig, peer } = jhMarks(m);
     const order = { 邀戰: 0, 論武: 0, 結伴: 0, 結義: 0, 邀約: 0, [JH_BROTHER]: 1, [JH_KIN]: 1, [JH_FOE]: 2 };

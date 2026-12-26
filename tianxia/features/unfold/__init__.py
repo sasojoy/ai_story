@@ -84,7 +84,7 @@ class UnfoldFeature(Feature):
 
         if book.old:  # 舊角色：不藏、不亮長出來的紅點，只有小事卡與帶著做
             return {"unfold": {"hide": [], "fresh": [], "old": True, "card": cards.view(book), "lead": cards.lead_view(ctx, book)}}
-        return {"unfold": {"hide": rules.hidden(book), "fresh": list(book.fresh), "card": cards.view(book, ctx.content.config.unfold.gift, ctx.content.config.mall.gift_name if ctx.content.config.mall.two_coins else "元寶"),
+        return {"unfold": {"hide": rules.hidden(book), "fresh": [k for k in book.fresh if k in rules.KEYS], "card": cards.view(book, ctx.content.config.unfold.gift, ctx.content.config.mall.gift_name if ctx.content.config.mall.two_coins else "元寶"),
                            "lead": cards.lead_view(ctx, book)}}
 
     def routes(self, shell):

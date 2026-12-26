@@ -247,7 +247,7 @@ def test_day_less_bounty_notices_count_days_on_week7_fb506():
     season, hung = _hang_day_less(c7, WED14)  # 第 2 天 12:00 掛
     assert calendar.stamp_text(season.time, c7, season) == "第 2 天 12:00"
     want = {  # 名字: (紙上, 告示)
-        "陣營通緝": ("第 3 天 00:00", "到第 2 天・剩 1"),  # 掛在第 1 段，第 2 段（第 3 天）00:00 到期
+        "陣營通緝": ("第 3 天 00:00", "到第 2 天・剩 1"),  # 掛在第 1 段，第 2 期（第 3 天）00:00 到期
         "官府通緝": ("第 3 天 00:00", "到第 2 天・剩 1"),
         "押錢通緝": ("第 4 天 20:00", "期限 第 4 天・剩 1"),
         "追剿": ("第 4 天 12:00", "期限 第 4 天・剩 1"),  # 追剿、復仇掛 2 個季曆天
@@ -391,14 +391,14 @@ def test_week7_names_segments_with_their_days():
     s7 = _season(c7)
     assert [calendar.segment_days(w, c7) for w in (1, 2, 3)] == [(1, 2), (3, 4), (5, 7)]
     assert [calendar.week_label(w, c7, s7) for w in (1, 2, 3)] == [
-        "第 1 段（第 1～2 天）", "第 2 段（第 3～4 天）", "第 3 段（第 5～7 天）"]
-    assert calendar.week_label(1, c7, s7, form="tight") == "第 1 段（第 1～2 天）"
-    assert calendar.week_label(2, c7, s7, form="end") == "第 2 段末（第 4 天）"
-    assert calendar.week_label(2, c7, s7, form="inner") == "第 2 段・第 3～4 天"
+        "第 1 期（第 1～2 天）", "第 2 期（第 3～4 天）", "第 3 期（第 5～7 天）"]
+    assert calendar.week_label(1, c7, s7, form="tight") == "第 1 期（第 1～2 天）"
+    assert calendar.week_label(2, c7, s7, form="end") == "第 2 期末（第 4 天）"
+    assert calendar.week_label(2, c7, s7, form="inner") == "第 2 期・第 3～4 天"
     assert [calendar.week_word(k, c7, s7) for k in ("this", "this_one", "each", "order_this", "order_that", "order_each")] == [
-        "這一段", "這一段", "每段", "今日", "今天", "每天"]
+        "這一期", "這一期", "每期", "今日", "今天", "每天"]
     words = calendar.week_words(c7, s7)
-    assert words["this"] == "這一段" and words["names"][2] == "第 3 段（第 5～7 天）" and words["ends"][0] == "第 1 段末（第 2 天）"
+    assert words["this"] == "這一期" and words["names"][2] == "第 3 期（第 5～7 天）" and words["ends"][0] == "第 1 期末（第 2 天）"
 
 
 @pytest.mark.parametrize("profile", ["season21", None])
@@ -422,10 +422,10 @@ def test_renown_perks_say_each_segment_on_week7():
     s7 = _season(c7)
     fame = [p for t in range(1, 5) for p in renown.fame_perks(c7, t, s7)]
     kou = [p for t in range(1, 5) for p in renown.virtue_perks(c7, "寇", t, s7)]
-    assert "敵方陣營每段通緝你" in fame and not any("每週" in p for p in fame)
-    assert any(p.startswith("官府每段貼你的海捕文書") for p in kou) and not any("每週" in p for p in kou)
+    assert "敵方陣營每期通緝你" in fame and not any("每週" in p for p in fame)
+    assert any(p.startswith("官府每期貼你的海捕文書") for p in kou) and not any("每週" in p for p in kou)
     howto_text = "".join(guide_howto.renown_lines(c7, s7))
-    assert "每段通緝你" in howto_text and "官府每段貼你" in howto_text
+    assert "每期通緝你" in howto_text and "官府每期貼你" in howto_text
 
 
 @pytest.mark.parametrize("profile", ["season21", None])
@@ -489,12 +489,12 @@ def _publish_yuedan(content, week):
 
 
 def test_yuedan_head_names_the_segment_on_week7():
-    assert _publish_yuedan(real_content("week7"), 2).startswith("許劭月旦評（第 2 段・第 3～4 天）：")
+    assert _publish_yuedan(real_content("week7"), 2).startswith("許劭月旦評（第 2 期・第 3～4 天）：")
     assert _publish_yuedan(real_content("season21"), 2).startswith("許劭月旦評（第 2 週）：")
 
 
 def test_seat_rotation_rumor_says_this_segment_on_week7():
-    for profile, head in (("week7", "這一段在任的"), ("season21", "本週在任的")):
+    for profile, head in (("week7", "這一期在任的"), ("season21", "本週在任的")):
         content = _content(profile)
         state = _state(content)
         state.world.seat_ledger = {"guan": {"乙": {1: 5}}}
@@ -555,7 +555,7 @@ def _game(profile, opened=MON):
 def test_status_sends_the_words_only_on_week7(profile):
     cal = _game(profile).status_data()["calendar"]
     if profile == "week7":
-        assert cal["words"]["names"][0] == "第 1 段（第 1～2 天）" and cal["words"]["order_this"] == "今日"
+        assert cal["words"]["names"][0] == "第 1 期（第 1～2 天）" and cal["words"]["order_this"] == "今日"
     elif profile == "season21":  # 只有軍令的字（FB-502）：沒有段的名字，網頁的「週」照原本的字
         assert "names" not in cal["words"] and "this" not in cal["words"] and cal["words"]["order_this"] == "今日"
     else:
@@ -563,7 +563,7 @@ def test_status_sends_the_words_only_on_week7(profile):
 
 
 ADMIN = {  # 管理者時刻表第一列與最後一列的開頭、暫停那一句、開季問句括號裡那一句
-    "week7": ("第 1 段（第 1～2 天）　三十六方起義", "第 3 段（第 5～7 天）　", {"days": "7", "unit": "日子"},
+    "week7": ("第 1 期（第 1～2 天）　三十六方起義", "第 3 期（第 5～7 天）　", {"days": "7", "unit": "日子"},
               "預設在第 2、4、7 天 20:00、季末第 7 天過完"),
     "season21": ("第1週　三十六方起義", "第3週　", {"days": "21", "unit": "星期"},
                  "預設在第 1、2、3 週週六 20:00、季末第 3 週週日過完"),
@@ -669,24 +669,24 @@ def _render(game, monkeypatch, app=None):
 def test_week7_pages_say_segments_and_today(monkeypatch):
     out = _render(_game_fb501("week7"), monkeypatch)
     assert "今日軍令（1）" in out["orders"]
-    assert out["board"] == "這一段江湖大事"
-    assert "<b>第 1 段（第 1～2 天）・三十六方起義</b>" in out["result"] and "<b>第 3 段（第 5～7 天）・廣宗決戰</b>" in out["result"]
-    assert "<small>第 1 段末（第 2 天）</small>" in out["timeline"] and "<h4>第 1 段（第 1～2 天）</h4>" in out["timeline"]
-    assert "<h4>這一段大事</h4>" in out["overview"]
-    assert "易手：第 1 段（第 1～2 天） " in out["place"]
-    assert "比第 1 段（第 1～2 天）" in out["hud"]
-    assert "正在看第 1 段（第 1～2 天）" in out["chrome"]
-    assert "每天、每段的事（照 00:00 的做法立刻再做一次；之後照常）" in out["sheet"] and "立刻發今日軍令" in out["sheet"]
+    assert out["board"] == "這一期江湖大事"
+    assert "<b>第 1 期（第 1～2 天）・三十六方起義</b>" in out["result"] and "<b>第 3 期（第 5～7 天）・廣宗決戰</b>" in out["result"]
+    assert "<small>第 1 期末（第 2 天）</small>" in out["timeline"] and "<h4>第 1 期（第 1～2 天）</h4>" in out["timeline"]
+    assert "<h4>這一期大事</h4>" in out["overview"]
+    assert "易手：第 1 期（第 1～2 天） " in out["place"]
+    assert "比第 1 期（第 1～2 天）" in out["hud"]
+    assert "正在看第 1 期（第 1～2 天）" in out["chrome"]
+    assert "每天、每期的事（照 00:00 的做法立刻再做一次；之後照常）" in out["sheet"] and "立刻發今日軍令" in out["sheet"]
     assert "（預設在第 2、4、7 天 20:00、季末第 7 天過完）" in out["open"] and "（預設在第 2、4、7 天 20:00、季末第 7 天過完）" in out["next"]
     assert "7 天的季：繼續時季曆會對回現實的日子" in out["pause"] and "7 天的季的季曆對回現實的日子" in out["resume"]
     assert out["issue"].startswith("立刻發今日軍令：今天還沒達成的軍令") and "明天 00:00 照常發令" in out["issue"]
-    assert "照上一段的貢獻" in out["rotate"] and "下一段第一天 00:00 照常再排" in out["rotate"]
+    assert "照上一期的貢獻" in out["rotate"] and "下一期第一天 00:00 照常再排" in out["rotate"]
     assert not any("週" in v for v in out.values() if isinstance(v, str) and v is not out["sheet"])
 
 
 @pytest.mark.skipif(webharness.NODE is None, reason="沒有 node，前端畫面測試略過")
 def test_the_timeline_head_keeps_the_segment_end_on_one_line():
-    """實機 375 寬：「第 1 段末（第 2 天）」拆在括號裡（「（第」／「2 天）」）；那一小行不折行，整段換到下一行（CSS，幾何在瀏覽器量過）。"""
+    """實機 375 寬：「第 1 期末（第 2 天）」拆在括號裡（「（第」／「2 天）」）；那一小行不折行，整段換到下一行（CSS，幾何在瀏覽器量過）。"""
     css = (webharness.ROOT / "web" / "map.css").read_text(encoding="utf-8")
     rule = re.search(r"\.m-tl-head small \{([^}]*)\}", css)
     assert rule and "white-space: nowrap" in rule.group(1)
@@ -730,7 +730,7 @@ def _rank_option(profile):
     return next(o for o in game.options(odds=False) if o.id == "act:rank:incite")
 
 
-@pytest.mark.parametrize("profile,word", [("week7", "這一段"), ("season21", "這週")])
+@pytest.mark.parametrize("profile,word", [("week7", "這一期"), ("season21", "這週")])
 def test_the_rank_action_cap_names_the_segment_on_week7(profile, word):
     option = _rank_option(profile)
     assert not option.enabled and option.label == f"在一地煽動起事（{word}已經做滿 3 次）"
@@ -769,17 +769,17 @@ def _rotate(profile, at):
 
 
 def test_admin_rotation_reply_names_segments_on_week7():
-    assert _rotate("week7", DAY + HOUR) == "（第 1 段沒有上一段的貢獻可排；空缺照常由有資格的人補上。）"
+    assert _rotate("week7", DAY + HOUR) == "（第 1 期沒有上一期的貢獻可排；空缺照常由有資格的人補上。）"
 
 
 def test_admin_rotation_reply_in_the_second_segment():
     msg = _rotate("week7", 3 * DAY + HOUR)
-    assert msg.startswith("已照第 1 段（第 1～2 天）的貢獻輪替第 4 階席次（下一段第一天 00:00 照常再排）——"), msg
+    assert msg.startswith("已照第 1 期（第 1～2 天）的貢獻輪替第 4 階席次（下一期第一天 00:00 照常再排）——"), msg
 
 
 def test_admin_rotation_reply_in_the_last_segment():
     msg = _rotate("week7", 5 * DAY + HOUR)
-    assert msg.startswith("已照第 2 段（第 3～4 天）的貢獻輪替第 4 階席次（這是最後一段，季末之前不再排）——"), msg
+    assert msg.startswith("已照第 2 期（第 3～4 天）的貢獻輪替第 4 階席次（這是最後一期，季末之前不再排）——"), msg
 
 
 @pytest.mark.parametrize("profile", ["season21"])

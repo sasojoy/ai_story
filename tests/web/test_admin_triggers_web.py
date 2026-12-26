@@ -120,7 +120,7 @@ def test_weekly_ops_reach_the_engine(client):
     assert "已照 00:00 的做法重發第 1 天的軍令" in out["message"]
     assert game.world.get_season().orders
     out = client.post("/api/do/rotate_seats", json={}).json()
-    assert "第 1 段沒有上一段的貢獻可排" in out["message"]
+    assert "第 1 期沒有上一期的貢獻可排" in out["message"]
 
 
 def test_showdown_buttons_list_and_open_through_the_route(client):

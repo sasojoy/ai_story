@@ -254,7 +254,6 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-sign.off { filter: grayscale(0.85) brightness(0.7); }
 .jh-noshop { margin: 4px 0 0; font: 400 15px var(--kai); color: var(--ink-2); }
 /* 軍務那一格：沒有圖，寫一個大字「令」 */
-.jh-acts .act-ink .jh-ink-ch { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 18px; font: 700 34px var(--kai); color: rgba(245, 215, 127, 0.55); }
 .jh-ink-n { position: absolute; z-index: 3; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff;
   font: 700 11px/18px var(--sans); font-style: normal; text-align: center; }
 .jh-row-go.off { opacity: 0.45; }

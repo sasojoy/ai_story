@@ -131,7 +131,7 @@ def spar_record(ctx, result: encounter.EncounterResult, rival: str, rival_power:
     record.xinde = xinde
     before = p.member.level
     maxed_note = ctx._record_exp(record, cfg.exp, "spar")  # 先換（滿級才換）；升到滿級那一下剩下的不換
-    ups = team.add_exp(c, p.member, cfg.exp, p.name, "spar")  # 切磋是仗（減法季 45 級以後照算）
+    ups = team.add_exp(c, p.member, cfg.exp, team.YOU, "spar")  # 切磋是仗（減法季 45 級以後照算）
     if p.member.level > before:
         points = team.level_points(ctx.state, c, before, p.member.level)
         p.stat_points += points

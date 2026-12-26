@@ -1963,7 +1963,7 @@ def test_a_drill_is_journaled_as_a_drill_without_a_battle_card(content, game):
     game.choose("act:train")
     entry = game.state.journal[0]
     assert (entry.title, entry.tag, entry.battle_id) == ("遊歷・湖邊", "操練", None)
-    assert entry.changes == ["心得 +10", "經驗 +20（每人）"] and entry.lines == ["（寇亂 +1）"]
+    assert entry.changes == ["心得 +10", "經驗 +20"] and entry.lines == ["（寇亂 +1）"]
     assert game.state.battle_card is None
 
 
@@ -2213,8 +2213,8 @@ def test_the_fight_card_puts_every_level_up_on_one_line(content, game):
     assert "升到第 2 級（可配 1 點）・韓鐵升到第 2 級　**得失**" in card  # 在結果的最後、得失的前面（前面可能有別的敘事，例如大勢的變動）
     assert card.count("升到第") == 2 and "升到第 2 級！" not in card and "屬性可以分配" not in card
     detail = game.battle_detail(record.id)  # 戰報頁：完整的句子
-    assert "沈浪升到第 2 級！" in detail and "你有 1 點屬性可以分配（點名號展開）。" in detail and "韓鐵升到第 2 級！" in detail
-    assert "沈浪升到第 2 級！" in game.state.journal[0].lines and "韓鐵升到第 2 級！" in game.state.journal[0].lines  # 江湖紀錄也是
+    assert "你升到第 2 級！" in detail and "你有 1 點屬性可以分配（點名號展開）。" in detail and "韓鐵升到第 2 級！" in detail
+    assert "你升到第 2 級！" in game.state.journal[0].lines and "韓鐵升到第 2 級！" in game.state.journal[0].lines  # 江湖紀錄也是
     assert game.battle_extra_html() == ""  # 卡片底下的補充不重複句子
     game.allocate_stat("str")
     card = game.battle_card()

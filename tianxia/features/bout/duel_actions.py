@@ -280,7 +280,7 @@ def duel_finish(ctx, tier: str | None, line: str) -> list[str]:
         # 滿級換心得（先換，升到滿級那一下剩下的不換）：extra 會進戰報敘事、紀錄另接得失（已含換來的那一份），所以只留那一句，
         # 「心得 +N」不接（同切磋；FB-453：以前紀錄寫心得 +39、實際 +27）
         extra += [n for n in ctx._record_exp(record, exp, "boss") if not n.startswith("心得 +")]
-        extra += team.add_exp(c, p.member, exp, p.name, "boss")  # 頭目戰是仗（減法季 45 級以後照算）
+        extra += team.add_exp(c, p.member, exp, team.YOU, "boss")  # 頭目戰是仗（減法季 45 級以後照算）
         if p.member.level > before:
             points = team.level_points(ctx.state, c, before, p.member.level)
             p.stat_points += points

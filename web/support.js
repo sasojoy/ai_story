@@ -12,6 +12,7 @@
   // 類別的字（伺服器也回一份 categories；先後照這裡）
   const SUPPORT_CATS = [["account", "帳號"], ["mall", "商城"], ["game", "遊戲問題"], ["other", "其他"]]; // 待 joy 潤
   const SUPPORT_STATUS = { open: "處理中", answered: "已回覆", closed: "已結" }; // 待 joy 潤
+  const SUPPORT_HERO_SUB = "有事寫一張單，我們看了就回"; // 客服頁頂上那幅圖底下一行（Joy 2026-12-26「都改」：客服頁也要有頁首）
   const SUPPORT_ADMIN_NOTE = "要補發、退款、重設密碼、解綁、刪帳號：在單上註記，請管理者做。"; // 待 joy 潤
 
   // 上限（第 226 批）：照 /api/support/mine 帶的 Config.support；缺鍵（舊回應、還沒讀到、讀取失敗）退回預設。0 是合法值（files_max 0＝主機把截圖關掉），不能寫 v || 預設
@@ -215,7 +216,8 @@
     const open = S.supportTicket != null && mine ? (mine.tickets || []).find((t) => t.id === S.supportTicket) : null;
     const tab = S.supportTab === "new" ? "new" : "mine";
     const body = open ? supportTicketHtml(open) : `
-        <div class="top-row"><button class="btn small ghost" data-act="support-back">‹ 回設定</button><h3 style="flex:1">客服</h3><button class="btn small ghost" data-act="support-close">關閉</button></div>
+        <div class="top-row"><button class="btn small ghost" data-act="support-back">‹ 回設定</button><span style="flex:1"></span><button class="btn small ghost" data-act="support-close">關閉</button></div>
+        <div class="sup-hero"><h3>客服</h3><small>${SUPPORT_HERO_SUB}</small></div>
         <div class="sup-seg"><button class="${tab === "mine" ? "on" : ""}" data-act="support-tab" data-tab="mine">我的單</button><button class="${tab === "new" ? "on" : ""}" data-act="support-tab" data-tab="new">寫新單</button></div>
         ${tab === "new" ? supportNewHtml() : (mine ? supportListHtml(mine) : `<p class="muted">讀取中…</p>`)}
         ${tab === "mine" && mine ? `<div class="row"><button class="btn small" data-act="support-tab" data-tab="new">＋ 寫一張新單</button></div>` : ""}`; // 待 joy 潤

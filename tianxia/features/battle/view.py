@@ -315,7 +315,7 @@ def showdown_pay(
             changes.append(f"心得 +{gained}")
     elif exp:  # 同伴不進決戰（人物資質設計 14.5）：只給本人；升級給屬性點同切磋。決戰是仗（減法季 45 級以後照算）
         before = p.member.level
-        lines += team.add_exp(c, p.member, exp, p.name, "showdown")
+        lines += team.add_exp(c, p.member, exp, team.YOU, "showdown")
         if p.member.level > before:
             points = team.level_points(ctx.state, c, before, p.member.level)
             p.stat_points += points
