@@ -63,6 +63,28 @@ def test_people_on_the_road_are_not_listed_and_see_nobody(content):
     assert b.peers_here() == []
 
 
+def test_the_brief_list_matches_the_full_one(content):
+    """「此地還有誰」改讀幾格（presence.here_brief，上線前效能檢查 2026-12-26）：名單、括號裡的陣營、門派跟整份讀的 here 一樣；
+    在路上、序章裡、太久沒來、別的地方的人兩邊一樣不列。"""
+    a = _player(content, "甲")
+    b = _player(content, "乙", save=False)
+    b.state.player.faction = next(iter(content.scenario.factions), None)
+    b.state.player.sect = next(iter(content.sects), None)
+    CharacterStore(b.world.db).save(b.state)
+    _player(content, "丙")
+    road = _player(content, "丁", save=False)
+    road.state.player.journey = _journey(road)
+    CharacterStore(road.world.db).save(road.state)
+    _player(content, "戊", at="lake")
+    _player(content, "己", now=NOW - content.config.presence_seconds - 10)
+
+    def rows(states):
+        return [(o.player.name, social.side(o, content), o.player.sect, o.player.journey) for o in states]
+
+    assert rows(social.here_brief(a)) == rows(social.here(a))
+    assert {r[0] for r in rows(social.here_brief(a))} == {"乙", "丙"}
+
+
 def _journey(game):
     from tianxia.state import Journey
 

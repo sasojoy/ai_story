@@ -488,11 +488,16 @@ def _play_did(game: Game, button: str, first: str | None = None) -> None:
     _timed("log", time.perf_counter() - started)
 
 
-def act(game: Game, action, *, paused_ok: bool = False) -> list[str] | None:
+def act(game: Game, action, *, paused_ok: bool = False, then=None):
     """同步時間 → 執行動作 → 存檔。開一筆寫入交易（假人程式寫同一個資料庫），計時器、按鈕與假人就一個一個來。
     進鎖先從資料庫重讀角色（見 _reload）：動作丟例外時整筆撤回，下一個動作不會把失敗的改動存回去。
     回傳動作的訊息。動作之後一律存檔：同步寫進江湖紀錄的江湖大事，不能因為動作本身沒改東西就被下一次重讀丟掉。
-    賽季時鐘暫停中，只有 paused_ok 的照做（計時器的同步、管理者的動作、畫面上的設定），其他回「賽季暫停中」（_refuse_while_paused）。"""
+    賽季時鐘暫停中，只有 paused_ok 的照做（計時器的同步、管理者的動作、畫面上的設定），其他回「賽季暫停中」（_refuse_while_paused）。
+    then（/api/choose 用；上線前效能檢查 2026-12-26）：存檔之後、還在同一把鎖裡叫 then(game, msgs)，回傳 (msgs, then 的回傳)。以前按一下要拿三次全服的鎖
+    （動作、記量表、再看一次畫面），每一次都重讀角色、重讀整份賽季；併在這一把裡只讀一次。then 丟例外時的處理同 act_look 的畫面：
+    包在 savepoint 裡、只撤回它自己寫的，動作與存檔照舊 COMMIT，例外放鎖之後再原樣丟出去。"""
+    failure: Exception | None = None
+    shown = None
     with _locked(game):
         now = time.time()
         game.sync(now)
@@ -504,9 +509,17 @@ def act(game: Game, action, *, paused_ok: bool = False) -> list[str] | None:
         msgs = action(game)
         _log_talk(game, said, liked)
         open_characters().save(game.state)
-        waiting = _outlock_waiting(game)
+        if then is not None:
+            try:
+                with game.world.db.savepoint():
+                    shown = then(game, msgs)
+            except Exception as exc:  # 見上：then 自己的寫入已經撤回，先讓鎖放掉，再丟出去
+                failure = exc
+        waiting = _outlock_waiting(game) if failure is None else []
+    if failure is not None:
+        raise failure
     _outlock_start(game, waiting)
-    return msgs
+    return msgs if then is None else (msgs, shown)
 
 
 def _outlock_waiting(game: Game) -> list[tuple[features_core.OutlockJob, object]]:
@@ -1077,8 +1090,10 @@ def prepare_fight(game: Game, option_id: str) -> list[str] | fight_llm.PreparedF
     return fight_llm.PreparedFight(request=request, judgment=judgment)
 
 
-def choose(game: Game, option_id: str, text: str | None = None) -> list[str] | None:
-    """text 只有需要玩家打字的那幾顆用（神品意境「自己取一個名字」dunwu:own）：原樣交給引擎，它自己驗。"""
+def choose(game: Game, option_id: str, text: str | None = None, then=None):
+    """text 只有需要玩家打字的那幾顆用（神品意境「自己取一個名字」dunwu:own）：原樣交給引擎，它自己驗。
+    then：只有一般的選項（不叫模型的那一條）交給 act 在同一把鎖裡接著做（見 act），回傳 (msgs, then 的回傳)；
+    其他幾條照舊只回 msgs（呼叫端自己再看畫面）。"""
     if option_id == EPIPHANY_THINK:
         return epiphany_think(game)
     if may_generate_dialogue(option_id):
@@ -1089,7 +1104,7 @@ def choose(game: Game, option_id: str, text: str | None = None) -> list[str] | N
         if isinstance(fight, list):
             return fight  # 不是大場面：A 段那一次拿鎖已經做完了
         return act(game, lambda g: g.choose(option_id, fight=fight))
-    return act(game, lambda g: g.choose(option_id, text=text))
+    return act(game, lambda g: g.choose(option_id, text=text), then=then)
 
 
 NO_NAME: tuple[str | None, str] = (None, "")  # 開爐的 B 段沒取到名字（或不必取）：C 段直接走退路字表、不在鎖裡叫模型
@@ -2005,11 +2020,25 @@ def api_choose(request: Request, body: dict = Body(...)):
     option_id = str(body.get("id", ""))
     # text：需要打字的那幾顆（神品意境自己取名 dunwu:own）；沒帶就是 None，跟以前一樣
     said = body.get("text")
-    msgs = choose(game, option_id, text=None if said is None else str(said))
-    if not isinstance(msgs, Refused) and NOT_ON_MENU not in (msgs or []):  # 被擋下來、不在選單上的不算按了
-        _play_did(game, button_of(option_id), FIGURE_TALK if may_generate_dialogue(option_id) else None)
+
+    def pressed(g: Game, msgs) -> bool:
+        if isinstance(msgs, Refused) or NOT_ON_MENU in (msgs or []):  # 被擋下來、不在選單上的不算按了
+            return False
+        _play_did(g, button_of(option_id), FIGURE_TALK if may_generate_dialogue(option_id) else None)
+        return True
+
+    def then(g: Game, msgs) -> dict:  # 一般的選項：記量表、畫面都在動作那一把鎖裡做完（上線前效能檢查 2026-12-26）
+        pressed(g, msgs)
+        return main_view(g)
+
+    got = choose(game, option_id, text=None if said is None else str(said), then=then)
+    if isinstance(got, tuple):
+        msgs, shown = got
+    else:
+        msgs, shown = got, None
+        pressed(game, msgs)
     _tell_tabs(game)
-    out = {"main": look(game, main_view)}
+    out = {"main": look(game, main_view) if shown is None else shown}
     if option_id.startswith("battle:") or (msgs and msgs[0] in FIGHT_GONE_LINES) or isinstance(msgs, Refused):
         # 決戰選項（加入、趕到、每回合的出招）：按下去發生了什麼只有這句回話（FB-030），前端拿它跳一句提示。
         # 大場面等判讀的時候選項沒了（「你離開了，這一仗沒打成。」）：這一仗沒打、不寫江湖紀錄，也只有這句回話。
@@ -2348,8 +2377,39 @@ def start_tunnel(port: int) -> threading.Thread | None:
     return thread
 
 
+# 同步的端點（def，不是 async def）都跑在 anyio 的執行緒池裡，預設只有 40 條。等模型的鎖外三段式（排隊最久 llm_queue_wait_seconds、
+# 再加模型本身十幾秒）、等行動鎖的請求都佔著一條；40 個人同時等模型，連首頁、/api/me、靜態檔的雜湊（cached_for_good）都排不進去，
+# 整站像當掉（上線前效能檢查 2026-12-26：45 個 8 秒的請求在跑時，首頁要等 7 秒；放寬之後 0 秒）。等著的執行緒幾乎不吃 CPU，放寬是安全的；
+# 行動鎖照舊一次一個，不會因此多做事。
+WORKER_THREADS = 200
+
+
+# 回應壓縮（上線前效能檢查 2026-12-26）：伺服器在家裡的電腦上，出去的頻寬是上傳；/api/main 一次 40～190 KB（江湖史跨季累積、每次輪詢都送），
+# app.js、style.css 一支一兩百 KB，原本不壓、全靠 Cloudflare 那一頭壓，家裡到 Cloudflare 這一段照原大小走。這裡壓了 /api/main 約剩八分之一。
+# 圖、字型、影音、SSE 不壓（starlette 的預設排除）；小於 GZIP_MIN_BYTES 的不壓。等級 6：比 9 快三成、大小只差 0.4%。
+GZIP_MIN_BYTES = 1024
+GZIP_LEVEL = 6
+
+
+class WideThreads:
+    """包在 app 外面交給 uvicorn：第一個進來的 ASGI 呼叫（啟動的 lifespan）在事件迴圈裡把執行緒池放寬到 WORKER_THREADS，其餘原樣轉給 app
+    （main 裡 app 外面再包一層 starlette 的 GZipMiddleware，見 GZIP_LEVEL）。"""
+
+    def __init__(self, inner):
+        self.inner, self.widened = inner, False
+
+    async def __call__(self, scope, receive, send):
+        if not self.widened:
+            import anyio  # noqa: PLC0415  只有真的開伺服器才用到（測試照預設）
+
+            anyio.to_thread.current_default_thread_limiter().total_tokens = WORKER_THREADS
+            self.widened = True
+        await self.inner(scope, receive, send)
+
+
 def main(argv: list[str] | None = None) -> None:
     import uvicorn
+    from starlette.middleware.gzip import GZipMiddleware  # noqa: PLC0415  只有真的開伺服器才用到（測試照舊不壓）
 
     console.use_utf8()  # 第一件事：cp950 編不出來的字（例：設定對不上那行開頭的 ⚠）不能把伺服器弄死
     global QUEUE, TALE_THREADS
@@ -2394,7 +2454,7 @@ def main(argv: list[str] | None = None) -> None:
     # timeout_graceful_shutdown：uvicorn 關機時會等進行中的回應收完，而 SSE 串流永遠不會自己收完，Ctrl+C 一下就卡住
     # （log_level 是 warning，連「等連線關閉」那行都看不到）。3 秒後取消它們，sse_stream 的 finally 會退訂（預檢 F7）
     uvicorn.run(
-        app, host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port, log_level="warning",
+        WideThreads(GZipMiddleware(app, minimum_size=GZIP_MIN_BYTES, compresslevel=GZIP_LEVEL)), host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port, log_level="warning",
         timeout_graceful_shutdown=3,
     )
 

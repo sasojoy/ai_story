@@ -39,7 +39,7 @@ from .database import Database, open_database
 from .characters import name_key
 from .martial_arts import Insight, MartialArt
 from .models import BattleDef, Content
-from .state import GearFind, Rumor, SignatureClaim, WeaponRecipe, WorldState
+from .state import ArenaBook, GearFind, Rumor, SignatureClaim, WeaponRecipe, WorldState
 from .world_state import (
     JADE_SEAL_FRAGMENT_COUNT, CompanionProgress, DivineRegistry, JadeSealFragment, SealDuel, SealRegistry, SealView, SeasonPhase,
     SharedWorldState, SortieDuel,
@@ -69,6 +69,44 @@ _FRAGMENTS = TypeAdapter(list[JadeSealFragment])  # 只解析 world 那一列的
 _COMPANIONS = TypeAdapter(dict[str, CompanionProgress])
 
 
+# 擂台名冊每一筆的原文，整個程式共用一份（季 → 名號鍵 → 原文）。伺服器替每個最近用過的角色各留一份 Game、各帶一份賽季，
+# 原文沒變的那一筆大家指著同一個字串，不必每人各存一份（守擂 1000 人時一份 1.6 MB；上線前效能檢查 2026-12-26）。
+# 只是去重：拿到的字串跟資料庫裡的一字不差才換成共用的那一個，所以不會讀到舊的。
+_ARENA_TEXTS: dict[int, dict[str, str]] = {}
+_ARENA_TEXTS_LOCK = threading.Lock()
+
+
+def _shared_texts(number: int, rows) -> list[tuple[str, str]]:
+    fresh = [(r[0], r[1]) for r in rows]
+    with _ARENA_TEXTS_LOCK:
+        kept = _ARENA_TEXTS.get(number)
+        if kept is None:
+            _ARENA_TEXTS.clear()  # 只留這一季的
+            kept = _ARENA_TEXTS[number] = {}
+        out = []
+        for key, text in fresh:
+            old = kept.get(key)
+            if old == text:
+                text = old
+            else:
+                kept[key] = text
+            out.append((key, text))
+        if len(kept) > 2 * len(fresh) + 64:  # 退出擂台的人留下的舊字串：太多了就整份換成這一次的
+            kept.clear()
+            kept.update(out)
+    return out
+
+
+def _season_json(season: WorldState) -> str:
+    """賽季那一列存的樣子（不含傳聞與江湖史，兩者另有表）。擂台名冊這一個請求沒用到的那幾筆照抄讀進來的原文，
+    不再整份序列化（ArenaBook.text；上線前效能檢查 2026-12-26）；寫出來的 JSON 跟整份序列化的只差 arena 那一格排在最後。"""
+    book = season.arena
+    if not isinstance(book, ArenaBook):
+        return season.model_dump_json(exclude={"rumors", "chronicle"})
+    rest = season.model_dump_json(exclude={"rumors", "chronicle", "arena"})
+    return rest[:-1] + ("," if rest != "{}" else "") + '"arena":' + book.text() + "}"
+
+
 def open_world(path: Path | None = None) -> SqliteWorldStore:
     """開 path 那個資料庫檔的全服狀態；沒給就開預設的資料庫（環境變數 TIANXIA_DB 或 saves/tianxia.db）。"""
     return SqliteWorldStore(open_database(path))
@@ -86,6 +124,12 @@ class SqliteWorldStore:
     def read(self) -> SharedWorldState:
         with self.db.snapshot() as conn:
             return self._load(conn)
+
+    def read_bare(self) -> SharedWorldState:
+        """見 WorldStateStore.read_bare：只解析 world 那一列，賽季、決戰、攻城戰不讀（season 是空的、active_battle 是 None）。只能讀。"""
+        with self.db.snapshot() as conn:
+            row = conn.execute("SELECT data FROM world WHERE id = 1").fetchone()
+        return SharedWorldState() if row is None else SharedWorldState.model_validate_json(row["data"])
 
     def mutate(self, fn: Callable[[SharedWorldState], None]) -> SharedWorldState:
         """整份讀出、交給 fn 改、整份寫回。fn 裡面不能再呼叫 mutate、mutate_season、mutate_battle 或靠它們
@@ -118,8 +162,16 @@ class SqliteWorldStore:
     def _load_season(self, conn: Connection, number: int, logs: bool = False) -> WorldState:
         """logs=True 才把這一季的傳聞與江湖史讀回來（只有 get_season 要）。其他時候兩個清單是空的：
         往裡面加的照樣寫得進去（見 _save_season），已經寫過的也不會因此被蓋掉。"""
-        row = conn.execute("SELECT data FROM seasons WHERE number = ?", (number,)).fetchone()
-        season = WorldState() if row is None else WorldState.model_validate_json(row["data"])
+        row = conn.execute(  # 擂台名冊另外一筆一筆拿原文、用到才解析（ArenaBook；上線前效能檢查 2026-12-26）
+            "SELECT json_remove(data, '$.arena') AS rest, json_type(data, '$.arena') AS arena FROM seasons WHERE number = ?",
+            (number,),
+        ).fetchone()
+        season = WorldState() if row is None else WorldState.model_validate_json(row["rest"])
+        if row is not None and row["arena"] == "object":
+            season.arena = ArenaBook.from_texts(_shared_texts(number, conn.execute(
+                "SELECT j.key, j.value FROM seasons, json_each(seasons.data, '$.arena') AS j WHERE seasons.number = ? ORDER BY j.id",
+                (number,),
+            )))
         if logs:
             season.rumors = self._logs(conn, "rumors", number, _rumor)
             season.chronicle = self._logs(conn, "chronicle", number, _chronicle_entry)
@@ -157,7 +209,7 @@ class SqliteWorldStore:
         交易撤回時流水號已經填上了：Game 每個動作開頭都 sync、重新讀一份賽季，不會拿著它繼續用。"""
         conn.execute(
             "INSERT INTO seasons (number, data) VALUES (?, ?) ON CONFLICT (number) DO UPDATE SET data = excluded.data",
-            (number, season.model_dump_json(exclude={"rumors", "chronicle"})),
+            (number, _season_json(season)),
         )
         for rumor in season.rumors:
             if rumor.id is None:
@@ -787,14 +839,14 @@ class SqliteWorldStore:
             return self._load(conn, logs=True).season
 
     def chronicle_before(self, season_number: int) -> list[tuple[int, list[Rumor]]]:
+        """以前每一季的江湖史（新的季在前，一季裡照流水號）。見聞的江湖史每次輪詢都要（跨季累積：十二季、一季一百則時每次重建
+        一萬兩千個物件、在鎖裡十幾毫秒），所以每一季走 _logs 同一份記下的快取（只撈比記下的最後一則新的；上線前效能檢查 2026-12-26）。
+        回的 Rumor 跟別的讀取共用：不要就地改。"""
         with self.db.snapshot() as conn:
-            rows = conn.execute(
-                "SELECT * FROM chronicle WHERE season < ? ORDER BY season DESC, id", (season_number,),
-            ).fetchall()
-        seasons: dict[int, list[Rumor]] = {}
-        for row in rows:
-            seasons.setdefault(row["season"], []).append(_chronicle_entry(row))
-        return list(seasons.items())
+            numbers = [r[0] for r in conn.execute(
+                "SELECT DISTINCT season FROM chronicle WHERE season < ? ORDER BY season DESC", (season_number,),
+            )]
+            return [(n, self._logs(conn, "chronicle", n, _chronicle_entry)) for n in numbers]
 
     def past_season(self, number: int) -> WorldState | None:
         with self.db.snapshot() as conn:
@@ -829,10 +881,12 @@ class SqliteWorldStore:
         """同 read().season_phase()（SharedWorldState.season_phase 的三個條件），只撈那幾格（審查 S-02）。"""
         with self.db.snapshot() as conn:
             number, opened, _, _ = self._world_fields(conn)
-            row = conn.execute(
+            # 一個請求問十幾次，每次 json_extract 都要把整列賽季（隨守擂的人數長大）解析一遍：同一筆交易沒寫過就只問一次
+            # （Database.memo；上線前效能檢查 2026-12-26，守擂 1000 人時一次輪詢省 40 幾毫秒）
+            row = self.db.memo(("season_phase", number), lambda: conn.execute(
                 "SELECT json_extract(data, '$.storyline') AS storyline, json_extract(data, '$.ended') AS ended "
                 "FROM seasons WHERE number = ?", (number,),
-            ).fetchone()
+            ).fetchone())
         storyline, ended = ("", False) if row is None else (row["storyline"] or "", bool(row["ended"]))
         if not storyline or not opened:
             return "preparing"
@@ -943,20 +997,38 @@ class SqliteWorldStore:
 
         result = {"elapsed": 0.0}
 
-        def _apply(state: SharedWorldState) -> None:
+        def _apply(state: SharedWorldState, phase: Callable[[], str]) -> None:
             if state.paused_at is not None:  # 賽季時鐘暫停中：不推、對時點也不動（繼續時一起往後挪，見 resume_clock）
                 return
             last = state.season_last_real
             state.season_last_real = now if last is None else max(last, now)
-            if last is None or state.season_phase() != "running":
+            if last is None or phase() != "running":
                 return
             result["elapsed"] = max(0.0, now - last) * content.config.time_scale
 
-        with self.db.transaction():
-            self.mutate(_apply)
+        with self.db.transaction() as conn:
+            if not self._tick_clock_bare(conn, _apply):
+                self.mutate(lambda state: _apply(state, state.season_phase))
             if result["elapsed"] <= 0:
                 return []
             return world_module.advance_season(self, content, result["elapsed"], rng, now)
+
+    def _tick_clock_bare(self, conn: Connection, fn: Callable[[SharedWorldState, Callable[[], str]], None]) -> bool:
+        """catch_up_season 的對時鐘那一下只動 world 那一列（paused_at、season_last_real 都在這一列；開季了沒、收季了沒照 season_phase 那幾格查）：
+        只解析、只寫回這一列，不整份讀寫賽季——賽季那一列隨守擂的人數長大，每個請求都要同步一次，整份讀寫一次就是幾十毫秒
+        （上線前效能檢查 2026-12-26）。fn 拿到的 state.season 是空的，所以開季了沒另外給（照資料庫查的 season_phase）。
+        還沒有 world 那一列（全新的資料庫）回 False，呼叫端照舊整份 mutate（會順便建出那一列）。"""
+        with self.db.rewriting():
+            row = conn.execute("SELECT data FROM world WHERE id = 1").fetchone()
+            if row is None:
+                return False
+            state = SharedWorldState.model_validate_json(row["data"])
+            before = state.model_dump_json(exclude={"season", "active_battle", "sieges"})
+            fn(state, self.season_phase)
+            after = state.model_dump_json(exclude={"season", "active_battle", "sieges"})
+            if after != before:
+                conn.execute("UPDATE world SET data = ? WHERE id = 1", (after,))
+            return True
 
     # ── 賽季時鐘暫停 ──────────────────────────────────────
 

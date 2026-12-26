@@ -917,10 +917,12 @@ def keep_showdowns_on_time(season: WorldState, content: Content, skipped: float,
         season.schedule[event.id], _ = timetable.clear_of_events(vehicle, content, at)
 
 
-def start_pending_battle(world: WorldStateStore, content: Content, now: float) -> list[str]:
+def start_pending_battle(world: WorldStateStore, content: Content, now: float, season: WorldState | None = None) -> list[str]:
     """背景推進跨過開戰門檻時只在賽季上記下要開哪一場（見 _fire），時間到了的時刻表決戰也只記號（見 season_events）；
-    呼叫端的 mutate_season 結束之後呼叫這裡（mutate 不能巢狀），真的開戰並清掉記號。沒有待開的戰鬥就什麼都不寫。"""
-    season = world.get_season()
+    呼叫端的 mutate_season 結束之後呼叫這裡（mutate 不能巢狀），真的開戰並清掉記號。沒有待開的戰鬥就什麼都不寫。
+    season：呼叫端手上剛寫回去的那一份（advance_season 的 mutate_season 回傳的），只拿來看有沒有記號；沒給就讀一次
+    （賽季那一列隨守擂的人數長大，每個請求都要同步，省一次整份解析；上線前效能檢查 2026-12-26）。"""
+    season = world.get_season() if season is None else season
     msgs = _start_threshold_battle(world, content, now) if season.pending_battle is not None else []
     if season.showdowns_waiting:
         msgs += open_waiting_showdown(world, content, now)
@@ -1041,5 +1043,5 @@ def advance_season(
     哪個玩家的 self.state.world 可以操作，只能直接對著共用儲存動手。mutate_season 結束之後才開
     推進途中跨過門檻的戰鬥（見 start_pending_battle）。"""
     msgs: list[str] = []
-    world.mutate_season(lambda season: msgs.extend(advance_world_state(season, content, seconds, rng, world)))
-    return msgs + start_pending_battle(world, content, now)
+    saved = world.mutate_season(lambda season: msgs.extend(advance_world_state(season, content, seconds, rng, world)))
+    return msgs + start_pending_battle(world, content, now, saved)
