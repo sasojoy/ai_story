@@ -633,8 +633,11 @@
     const box = document.getElementById("mapx");
     if (!box) return false;
     const top = document.getElementById("top"), tabs = document.querySelector(".tabs");
+    // 決戰集結、開打時分頁列上方多一條戰場小條（battle.js 的 bpMiniHtml，fixed）：底邊量到小條的頂上，不然它蓋住地點卡下面那排「前往」（Joy 2026-12-26 截圖）
+    const mini = document.querySelector(".bp-mini");
+    const edge = Math.min(tabs ? tabs.getBoundingClientRect().top : window.innerHeight, mini ? mini.getBoundingClientRect().top - 6 : Infinity);
     const t = `${top && !top.hidden ? Math.round(top.getBoundingClientRect().bottom) : 0}px`;
-    const b = `${tabs ? Math.round(window.innerHeight - tabs.getBoundingClientRect().top) : 0}px`;
+    const b = `${tabs || mini ? Math.round(window.innerHeight - edge) : 0}px`;
     const was = typeof box.style.getPropertyValue === "function" ? [box.style.getPropertyValue("--map-top"), box.style.getPropertyValue("--map-bottom")] : null;
     // 變了才寫：自訂屬性會繼承到整張地圖，寫一次整棵重算樣式（狀態列每次重畫都叫這裡，Joy 2026-10-17）
     setVar(box, "--map-top", t);
