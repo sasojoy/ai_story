@@ -31,6 +31,7 @@
     "id": "yingshui",
     "name": "潁水河畔",
     "description": "潁水緩緩流過，兩岸多是逃難而來的流民搭起的棚屋。江湖傳聞與軍情消息，常在渡口的茶棚裡流轉。",
+    "image": "events/river",
     "connections": [
       "yingchuan",
       "yingchuan_wilds",
@@ -58,6 +59,7 @@
     "id": "yingchuan_wilds",
     "name": "潁川郊野",
     "description": "出了城便是荒蕪的田野，許多良田早已無人耕種。黃巾散兵與趁亂打劫的流寇，時常在此出沒。",
+    "image": "events/refugees",
     "connections": [
       "yingchuan",
       "yingshui",
@@ -125,6 +127,7 @@
     "id": "luoyang_road",
     "name": "洛陽官道",
     "description": "通往洛陽的官道，快馬與軍報川流不息。朝廷對這條路格外看重，沿途設有哨卡盤查行人。",
+    "image": "events/road",
     "connections": [
       {
         "to": "baima_temple",
@@ -194,6 +197,7 @@
     "id": "baima_temple",
     "name": "白馬寺",
     "description": "新建不久的佛寺，香火尚淺，卻已有不少士人來此清談避世。亂世之中，這裡難得清靜。",
+    "image": "events/temple",
     "connections": [
       "luoyang_palace",
       "mengjin_ford",
@@ -246,6 +250,7 @@
     "id": "dajiangjun_fu",
     "name": "大將軍府",
     "description": "大將軍何進的府邸，門前車馬喧囂，各地的奏報與請命的人絡繹不絕。",
+    "image": "events/office",
     "connections": [
       "luoyang_palace"
     ],
@@ -292,6 +297,7 @@
     "id": "mengjin_ford",
     "name": "孟津渡",
     "description": "洛陽北面的黃河渡口，是北上河內、轉往冀州的要道。近來常見西涼兵馬在此駐紮。",
+    "image": "events/river",
     "connections": [
       "beimang_hill",
       "baima_temple",
@@ -324,6 +330,7 @@
     "id": "nanyang_road",
     "name": "南陽官道",
     "description": "通往宛城的官道，路旁時見兵禍留下的殘破村落。",
+    "image": "events/road",
     "connections": [
       {
         "to": "wan_city",
@@ -358,6 +365,7 @@
     "id": "nanyang_huangjin_camp",
     "name": "南陽黃巾營",
     "description": "南陽黃巾渠帥張曼成的大營，營中旗幟寫著「黃天當立」。附近村落的青壯多被裹挾入營。",
+    "image": "events/camp",
     "connections": [
       "nanyang_road",
       "wan_city"
@@ -389,6 +397,7 @@
     "id": "yu_river",
     "name": "淯水河畔",
     "description": "淯水繞過宛城南流，河岸平緩，漁船與運糧船往來。黃巾的嘍囉不時沿河劫掠。",
+    "image": "events/river",
     "connections": [
       "wan_city",
       "xinye"
@@ -441,6 +450,7 @@
     "id": "nanyang_wilds",
     "name": "南陽郊野",
     "description": "宛城西北的丘陵荒野，往北的山路可通洛陽。官軍與黃巾的斥候都在這一帶出沒。",
+    "image": "events/refugees",
     "connections": [
       "wan_city",
       "xinye",
@@ -498,6 +508,7 @@
     "id": "runan_academy",
     "name": "汝南學宮",
     "description": "士人講學論道之處，終日高談闊論。這裡的清議，往往比朝廷的詔令更能左右天下人心。",
+    "image": "events/academy",
     "connections": [
       "runan",
       "runan_market"
@@ -516,6 +527,7 @@
     "id": "hilltop_wilds",
     "name": "荒丘",
     "description": "城外的一片荒丘，據說前朝曾在此駐軍。近來常有人在丘上挖掘，不知所為何事。",
+    "image": "events/field",
     "connections": [
       "yingshui",
       "runan_wilds",
@@ -546,6 +558,7 @@
     "id": "songshan_foot",
     "name": "嵩山腳",
     "description": "嵩山山腳，林木蒼鬱，山道蜿蜒而上。山匪不時出沒，往來商旅多結伴而行。",
+    "image": "events/forest",
     "connections": [
       "yingchuan",
       "yingchuan_academy",
@@ -575,6 +588,7 @@
     "id": "yingchuan_academy",
     "name": "潁川書院",
     "description": "潁川名士講學授徒之處，門規嚴謹，出入者多是飽讀詩書的士子。",
+    "image": "events/academy",
     "connections": [
       "yingchuan",
       "songshan_foot"
@@ -594,6 +608,7 @@
     "id": "deep_mountain",
     "name": "嵩山深處",
     "description": "人跡罕至的深山，古木參天。傳說前朝曾有異人在此隱居，留下不少奇談。",
+    "image": "events/forest",
     "connections": [
       {
         "to": "songshan_foot",
@@ -628,6 +643,7 @@
     "id": "jade_cave",
     "name": "南華觀",
     "description": "藏在深山中的一座荒廢道觀，相傳「南華老仙」曾在此隱居。觀後石壁上，隱約可見符文刻痕。",
+    "image": "events/temple",
     "connections": [
       {
         "to": "deep_mountain",
@@ -655,6 +671,7 @@
     "id": "runan_market",
     "name": "汝南集市",
     "description": "汝南城外的集市，米糧布匹交易熱絡，是這一帶少有還算太平的地方。",
+    "image": "events/market",
     "connections": [
       "runan",
       "runan_academy",
@@ -707,6 +724,7 @@
     "id": "cao_manor",
     "name": "曹氏莊院",
     "description": "曹家在譙縣的祖宅，佔地極廣，家丁護院個個身手不弱。",
+    "image": "events/town",
     "connections": [
       "qiao_county"
     ],
@@ -725,6 +743,7 @@
     "id": "runan_wilds",
     "name": "汝南荒野",
     "description": "汝南城外的荒野，黃巾散部時常流竄至此劫掠村落。",
+    "image": "events/refugees",
     "connections": [
       {
         "to": "changshe",
@@ -759,6 +778,7 @@
     "id": "guan_camp",
     "name": "官軍大營",
     "description": "皇甫嵩、朱儁合兵屯駐的大營，扎在潁川郊野北邊的高坡上，連營數里、刁斗相聞。校場上郡國兵日夜操練，投軍的人在轅門外報上姓名，巡騎一隊接一隊往長社方向去探黃巾的動靜。",
+    "image": "events/camp",
     "connections": [
       "yingchuan_wilds"
     ],
@@ -790,6 +810,7 @@
     "id": "huangjin_camp",
     "name": "黃巾別部營寨",
     "description": "黃巾別部在山谷間紮下的營寨，柵欄高聳、旌旗獵獵。這是這一帶黃巾勢力最大的據點。",
+    "image": "events/camp",
     "connections": [
       "changshe"
     ],
@@ -856,6 +877,7 @@
     "id": "market_town",
     "name": "集市小鎮",
     "description": "涿郡城外的小鎮，鎮上的酒肆裡，常有意氣風發的年輕人高談討賊立功之志。",
+    "image": "events/market",
     "connections": [
       "yanshan_foot",
       {
@@ -884,6 +906,7 @@
     "id": "loushang_village",
     "name": "樓桑里",
     "description": "涿郡城外的小村，村口一株大桑樹，枝葉如車蓋。織蓆販履的人家多住在這一帶，近來常有鄉勇在樹下操練。",
+    "image": "events/village",
     "connections": [
       "zhuo_county",
       "juma_river"
@@ -906,6 +929,7 @@
     "id": "zhuo_militia_hall",
     "name": "鄉里結社",
     "description": "涿郡豪族出錢出糧聚起的鄉里結社，名為保境安民，實則招兵買馬。廳前常有遊俠與豪族子弟往來。",
+    "image": "events/village",
     "connections": [
       "zhuo_county",
       "market_town"
@@ -928,6 +952,7 @@
     "id": "juma_river",
     "name": "拒馬河畔",
     "description": "拒馬河水流湍急，兩岸蘆葦叢生。往南的山路從這裡翻過丘陵，通往冀州下曲陽。",
+    "image": "events/river",
     "connections": [
       "loushang_village",
       "zhuo_county",
@@ -963,6 +988,7 @@
     "id": "yanshan_foot",
     "name": "燕山腳",
     "description": "燕山南麓，山勢連綿，林間常有馬賊出沒。山腳下有獵戶的木屋，偶爾收留過路的旅人。",
+    "image": "events/forest",
     "connections": [
       {
         "to": "zhuo_county",
@@ -997,6 +1023,7 @@
     "id": "julu_altar",
     "name": "鉅鹿道壇",
     "description": "鉅鹿郡的太平道壇，香火日夜不絕。黃巾信眾在此受符水、聽講經，入道的人須在壇前立誓。",
+    "image": "events/altar",
     "connections": [
       {
         "to": "baima_ford",
@@ -1073,6 +1100,7 @@
     "id": "luzhi_camp",
     "name": "盧植營",
     "description": "北中郎將盧植圍攻廣宗所設的大營，營中軍紀森嚴。投軍的人在轅門外登記姓名。",
+    "image": "events/camp",
     "connections": [
       "guangzong",
       {
@@ -1145,6 +1173,7 @@
     "id": "haozu_fort",
     "name": "豪族塢堡",
     "description": "冀州大族修築的塢堡，高牆箭樓，部曲私兵守衛森嚴。亂世之中，這裡收留了不少逃難的佃農。",
+    "image": "events/fort",
     "connections": [
       "xiaquyang",
       "mengjin_ford"
@@ -1171,6 +1200,7 @@
     "id": "baima_ford",
     "name": "白馬津",
     "description": "黃河南岸的渡口，渡船往來不絕。往南的官道從這裡通往潁川，往北是黃巾縱橫的冀州。",
+    "image": "events/river",
     "connections": [
       {
         "to": "julu_altar",
@@ -1216,6 +1246,7 @@
     "id": "mentor_hut",
     "name": "草廬",
     "description": "一間草廬，滿屋子酒味。",
+    "image": "events/village",
     "connections": [
       "yingchuan"
     ],
@@ -1236,6 +1267,7 @@
     "id": "lulin_zhai",
     "name": "青旗寨",
     "description": "新野往南的山坳裡紮著一座木寨，寨門上插著一面褪了色的青旗。進出的都是挎刀的漢子，山下的行商寧可繞遠路也不往這邊走。寨後另有一條小路翻過山脊，直通宛城。",
+    "image": "events/camp",
     "connections": [
       {
         "to": "xinye",
