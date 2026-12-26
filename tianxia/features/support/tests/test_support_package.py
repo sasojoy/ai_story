@@ -72,4 +72,4 @@ def test_gate_line_is_empty_while_closed(monkeypatch):
     config = server.CONTENT.config
     assert package.FEATURE.gate_slot(config) == ""
     monkeypatch.setattr(config.support, "enabled", True)
-    assert package.FEATURE.gate_slot(config) == "登不進去？寫信到客服信箱：support@tianxiadashi.com（人工回信）"
+    assert package.FEATURE.gate_slot(config) == "忘記密碼、登不進去？寫信到客服信箱：support@tianxiadashi.com，寫上你的帳號和名號，我們人工回信。"

@@ -348,8 +348,8 @@
     // 拆成兩種：先扣五銖、不夠再扣元寶（只收元寶的只扣元寶），月卡當場回的算五銖；兩種各寫一列「現在 → 買完」
     const gift = c ? (it.paid ? 0 : Math.min(cost, c.gift | 0)) : 0, paid = cost - gift;
     const rows = c ? [["花", `<b>${[paid ? `${paid} 元寶` : "", gift ? `${gift} ${esc(giftName(c))}` : ""].filter(Boolean).join("＋") || "0 元寶"}</b>`],
-        ["元寶", `<s>${c.paid | 0} →</s> <b>${(c.paid | 0) - paid}</b>`],
-        [esc(giftName(c)), `<s>${c.gift | 0} →</s> <b>${(c.gift | 0) - gift + rebate}</b>`]]
+        ...(paid ? [["元寶", `<s>${c.paid | 0} →</s> <b>${(c.paid | 0) - paid}</b>`]] : []), // 這一種沒動就不寫「0 → 0」（介面檢查 2026-12-26）
+        ...(gift || rebate ? [[esc(giftName(c)), `<s>${c.gift | 0} →</s> <b>${(c.gift | 0) - gift + rebate}</b>`]] : [])]
       : [["花", `<b>${cost} 元寶</b>`], ["元寶", `<s>${d.balance | 0} →</s> <b>${after}</b>`]];
     if (g.pills) rows.push([esc(p.name), `<s>${p.count | 0} →</s> <b>${(p.count | 0) + (g.pills | 0) * n} 顆</b>`]);
     if (g.card_days) {

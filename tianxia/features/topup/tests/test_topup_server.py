@@ -98,9 +98,16 @@ def test_everything_is_404_when_off(monkeypatch):
     assert client.get("/api/topup").status_code == 404
 
 
-def test_main_carries_the_switch():
+def test_main_carries_the_switch(monkeypatch, tmp_path):
     client = _player()
     assert client.get("/api/main").json()["topup"] == {"on": True}
+    # 「＋儲值」只在按得下去時畫（介面檢查 2026-12-26）：測試環境只有管理者、沒金鑰誰都沒有
+    player = _player(login="li_02", name="李青峰", admin=False)
+    assert "topup" not in player.get("/api/main").json()
+    monkeypatch.setattr(server.CONTENT.config.topup, "sandbox", False)
+    assert player.get("/api/main").json()["topup"] == {"on": True}
+    monkeypatch.setattr(keyfile, "KEY_FILE", tmp_path / "missing.json")
+    assert "topup" not in client.get("/api/main").json()
 
 
 def test_the_page_and_the_token():

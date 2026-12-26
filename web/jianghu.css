@@ -254,7 +254,6 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-sign.off { filter: grayscale(0.85) brightness(0.7); }
 .jh-noshop { margin: 4px 0 0; font: 400 15px var(--kai); color: var(--ink-2); }
 /* 軍務那一格：沒有圖，寫一個大字「令」 */
-.jh-acts .act-ink .jh-ink-ch { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 18px; font: 700 34px var(--kai); color: rgba(245, 215, 127, 0.55); }
 .jh-ink-n { position: absolute; z-index: 3; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff;
   font: 700 11px/18px var(--sans); font-style: normal; text-align: center; }
 .jh-row-go.off { opacity: 0.45; }
@@ -363,3 +362,10 @@ html.jh2 .peer-card .peer-acts > button[data-answer]:not(:disabled) { background
 .jh-hids { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font: 400 13px var(--sans); color: var(--ink-2); }
 .jh-row .jh-row-go.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }
 
+.jh-sheet .letter > .letter-head { display: none; } /* 拉起來的那一封：抽屜頂上已經寫「某某來信」，卡頭不再寫一次（介面檢查 2026-12-26） */
+/* 大牌上已經有件數的紅圈時，「新長出來」那一點不再疊在同一個角上（兩個疊成一個帶白圈的圓；介面檢查 2026-12-26）；
+   按不下去的牌也不畫那一點（灰掉的牌上一顆灰圈，看起來像壞掉的燈），等它按得下去再亮 */
+.act-ink .jh-ink-n ~ .jh-uf, .act-ink.off .jh-uf { display: none; }
+
+/* 「往黃巾別部營寨的路上」這種長標題：縮一號，不讓最後一個字自己掉到第二行（介面檢查 2026-12-26） */
+.jh-pl h1.jh-long { font-size: min(30px, 7.6vw); letter-spacing: 2px; }
