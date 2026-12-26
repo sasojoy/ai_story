@@ -162,3 +162,6 @@
 @media (prefers-color-scheme: dark) { .tp-forge::before { opacity: .25; } .tp-mat img, .tp-slot img { filter: brightness(.9); } }
 .tp-go .btn { width: auto; flex: 1 1 0; min-width: 0; padding: 0 10px; }
 .tp-go .btn.primary { flex: 2 1 0; }
+/* 窄螢幕（320）「鐵匠鋪」三個字不折成兩行；地名讓位（介面檢查 2026-12-26） */
+.tp-pl h1 { white-space: nowrap; }
+@media (max-width: 360px) { .tp-pl h1 { font-size: 36px; letter-spacing: .08em; } .tp-pl small { display: none; } }

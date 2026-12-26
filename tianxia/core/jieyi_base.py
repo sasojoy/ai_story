@@ -36,7 +36,7 @@ def on(content: Content) -> bool:
 def book(world: Any) -> JieyiBook | None:
     """全服的結義帳；記憶體裡沒有全服狀態的（某些測試）是 None。"""
     try:
-        return world.read().jieyi
+        return world.read_bare().jieyi
     except (AttributeError, NotImplementedError):
         return None
 

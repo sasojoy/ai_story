@@ -353,7 +353,7 @@ def test_final_step_window_night_and_front(fs, world):
     """前一週以前、白天、戰況 70（官軍）都按不下去；三者都對才按得下去。只說做不了，不說為什麼。"""
     game = player(fs, world, "甲", "guan", "lake", time=night_in_window(fs))
     p, w = game.state.player, game.state.world
-    assert option(game, "fs:fs_fire_guan").label == "束苣乘城（東西還沒備齊）"
+    assert option(game, "fs:fs_fire_guan").label.startswith("束苣乘城（還差")
     p.clue_items = {"fs_reeds": 1, "fs_oil": 1}
     assert option(game, "fs:fs_fire_guan") == Option(id="fs:fs_fire_guan", label="束苣乘城", enabled=True)
     w.time = cal(fs, 4, 4, 0, 30)  # 早一週，也是夜裡
@@ -453,7 +453,7 @@ def test_lock_is_invisible(fs, world):
     finish_fire_guan(jia, wind(world))
     refresh(ding)
     assert server.main_view(ding) == before
-    assert "甲" not in str(before) and option(ding, "fs:fs_fire_guan").label == "束苣乘城（東西還沒備齊）"  # 丁照樣做得了
+    assert "甲" not in str(before) and option(ding, "fs:fs_fire_guan").label.startswith("束苣乘城（還差")  # 丁照樣做得了
 
     season = world.get_season()
     reveal = GameState(player=ding.state.player, world=season)
@@ -502,7 +502,7 @@ def test_wrong_answer_penalties(fs, world):
     guan.state.player.clue_items = {"fs_reeds": 2, "fs_oil": 1}
     assert finish_fire_guan(guan, wrong) == [f"▸ {wrong}", "軍司馬搖頭：「這一面放火，燒的是我們自己。」", "葦束 -2", "膏油 -1"]
     assert guan.state.player.clue_items == {} and guan.state.player.fs_done == [] and guan.state.player.fs_asking is None
-    assert option(guan, "fs:fs_fire_guan").label == "束苣乘城（東西還沒備齊）"  # 備料後可以再來
+    assert option(guan, "fs:fs_fire_guan").label.startswith("束苣乘城（還差")  # 備料後可以再來
 
     huang = player(fs, world, "乙", "huang", "town", time=t)
     huang.state.player.affinities["bocai"] = 12

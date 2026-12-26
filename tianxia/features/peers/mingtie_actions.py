@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 def shared_or_none(ctx):
     """全服的狀態（名帖的檢舉、撤下）：測試用的記憶體世界沒有就是 None（照畫）。"""
     try:
-        return ctx.world.read()
+        return ctx.world.read_bare()  # 只用 mingtie_cleared、mingtie_removed：賽季不讀
     except (AttributeError, NotImplementedError):
         return None
 

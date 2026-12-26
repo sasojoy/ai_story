@@ -38,9 +38,9 @@
 
   // 從「俠客」頁進去的那一段（以前是見聞的籤）：行狀（玩家傳第一批，/api/annals）
   const SELF_NEWS = [
-    { id: "annals", name: "行狀" },
-    { id: "mingtie", name: "名帖匣" }, // 見聞改版（Joy 2026-11-08）：名帖是自己的東西，從見聞・紀錄搬來
-    { id: "mail", name: "信匣", when: (m) => !!(m && m.mail) }, // 帖友書信（Joy 2026-11-07，web/mail.js）：開著的季才畫（main.mail），跟名帖匣一起
+    { id: "annals", name: "行狀", art: "events/academy.webp" },
+    { id: "mingtie", name: "名帖匣", art: "events/tavern.webp" }, // 見聞改版（Joy 2026-11-08）：名帖是自己的東西，從見聞・紀錄搬來
+    { id: "mail", name: "信匣", art: "events/road.webp", when: (m) => !!(m && m.mail) }, // 帖友書信（Joy 2026-11-07，web/mail.js）：開著的季才畫（main.mail），跟名帖匣一起
   ];
   const POLL_MS = 10000;
   // 江湖頁「前往」的走法（跟 atlas.MODES 同一份）。選的走法只放在 S.moveMode：不寫進 localStorage、cookie，
@@ -609,7 +609,7 @@
   // 開季準備卡（main.prep，企劃者 2026-11-05「至少需要導引」）：新的一季第一個畫面，① 挑成長配比 ② 識海（有上一季的神品意境時）。
   // 蓋住整個畫面、沒有關掉的鈕：兩步做完才能做別的事（引擎的選單也只剩這幾顆）。挑配比先點一張再按「定下來」（一季只挑一次）
   const PREP_TAGS = { warrior: "衝在最前頭，靠力氣和帶兵吃飯。武力、統御高：打得重、扛得住", strategist: "看得透，先想後動。悟性高：內功打得重、悟意境",
-    ranger: "來去如風，打不過也走得掉。身法高：落敗也容易閃成僵持", envoy: "靠一張嘴辦事，朋友多路就多。魅力、悟性高：招募便宜、說得動人、放手一搏",
+    ranger: "來去如風，打不過也走得掉。身法高：落敗也容易閃成僵持", envoy: "靠一張嘴辦事，朋友多路就多。魅力、悟性高：說得動人、情誼長得快、放手一搏",
     balanced: "什麼都會一點，走到哪算到哪。五項一樣：哪一樣都不缺" };
   function prepHtml(p) {
     const m = S.main, g = m.status && m.status.growth;
@@ -620,7 +620,7 @@
     const growth = p.step === "growth" && g;
     const body = growth ? prepGrowthHtml(g) : prepShihaiHtml(m.legacy && m.legacy.shihai);
     return `<div class="prep-layer" role="dialog" aria-modal="true" aria-label="開季準備"><div class="prep-card">
-      <div class="prep-head"><small>新的一季・開季準備</small><h2>${growth ? "這一回，你打算憑什麼立足" : "識海：帶一份前世所悟"}</h2>${steps}</div>
+      <div class="prep-head"><small>${(m.season_recap && m.season_recap.length) || p.step !== "growth" ? "新的一季・開季準備" : "入江湖之前"}</small><h2>${growth ? "這一回，你打算憑什麼立足" : "識海：帶一份前世所悟"}</h2>${steps}</div>
       ${body}</div></div>`;
   }
   function prepGrowthHtml(g) {
@@ -941,6 +941,7 @@
     const kind = shop.shop || "smith";
     if (kind === "smith" && typeof tpOn === "function" && tpOn()) return tpShopHtml(shop); // 鐵匠鋪重排（tiepu 包，開關關著不走）
     if (kind === "mall" && typeof wbOn === "function" && wbOn()) return wbShopHtml(shop); // 萬寶閣重排（wanbao 包，開關關著不走）
+    if (typeof dmOn === "function" && dmOn(shop)) return dmShopHtml(shop); // 擂台、打點、懸賞榜的圖頭（dianmian 包，開關關著不走）
     // 商城（商城第二批）：網頁自己開的那一層（mallShop），出店只是收起來、不送伺服器
     const back = kind === "mall" ? '<button class="shop-back" data-act="mall-close">‹ 出店</button>'
       : shop.picked ? '<button class="shop-back" data-act="shop-leave">‹ 出店</button>'
@@ -1171,7 +1172,8 @@
   const selfNews = (id) => SELF_NEWS.find((n) => n.id === id);
   function newsSegHtml(m) {
     const self = selfNews(S.news);
-    if (self) return `<div class="self-sub"><button class="linkish back" data-act="tab" data-tab="practice">‹ 俠客</button><h3>${esc(self.name)}</h3></div>`;
+    // 行狀、名帖匣、信匣頂上一幅圖（Joy 2026-12-26「都改」：跟其他頁一樣有頁首，不再只有一行字；樣式在 web/news.css 的 .self-hero）
+    if (self) return `<div class="self-sub${self.art ? " self-hero" : ""}">${self.art ? `<img class="self-art" src="/static/img/${self.art}" alt="">` : ""}<button class="linkish back" data-act="tab" data-tab="practice">‹ 俠客</button><h3>${esc(self.name)}</h3></div>`;
     const at = newsPart(S.news);
     return `<div class="seg news-seg nw-tabs" role="tablist">${NEWS.map((n) => `<button class="${at === n ? "on" : ""}" role="tab" aria-selected="${at === n}" data-act="news" data-news="${n.id}">${n.name}${dotHtml(dotAt("news", n.id))}</button>`).join("")}</div>`;
   }
@@ -1245,7 +1247,7 @@
           <button class="btn" data-act="howto" aria-expanded="${!!S.howtoOpen}" aria-controls="howto">玩法說明</button>
           ${typeof nxEntryHtml === "function" ? nxEntryHtml() : ""}
           <button class="btn" data-act="do" data-op="skip_tutorial">略過新手引導</button>
-          ${S.recap ? `<button class="btn" data-act="recap" aria-expanded="${!!S.recapOpen}">重看序章</button>` : ""}
+          ${S.recap && !s.intro ? `<button class="btn" data-act="recap" aria-expanded="${!!S.recapOpen}">重看序章</button>` : ""}
           <label class="toggle"><input type="checkbox" id="hints-off" ${s.hints_off ? "checked" : ""}><span><b>不再提示</b><small>碰到新玩法時的小提醒</small></span></label>
         </div>
         ${S.howtoOpen ? `<div class="howto card" id="howto">${S.howtoFailed
@@ -1767,10 +1769,13 @@
           break;
         }
         case "opt-why": toast(el.dataset.why); break; // 灰掉的俠寇鈕（名聲 5B）：點了只說整句原因，不送選擇
-        case "choose":
+        case "choose": {
+          const fromDuty = S.jhSheet === "duty"; // 軍務那一層按的「去做」：做完收掉那一層，結果那一句才看得到（以前整層留著、一排灰鈕，看不出做了什麼；介面檢查 2026-12-26）
           await choose(el, el.dataset.id);
+          if (fromDuty && S.jhSheet === "duty") { S.jhSheet = null; renderPage(); }
           if (S.tab === "map") await loadMap(); // 在輿圖上按的（抽屜裡的喊停）：疊層跟著換
           break;
+        }
         case "toggle-more": toggleMore(); break;
         // 介面重整（main.js 檔尾）：此地可為的「全部」、要事清單、點人物之後、往來紀錄、場景文字攤開
         case "here-all": S.hereAll = el.dataset.ids ? { ids: el.dataset.ids.split(" "), title: el.dataset.title } : true; renderPage(); break; // 收成一顆的那一類：只列那一類
@@ -1879,6 +1884,7 @@
           if (S.wheelSel) revealMoveCard();
           break;
         case "news":
+          if (el.closest && el.closest(".peer-card")) S.peer = null; // 玩家卡上「先做一張名帖」：收起玩家卡再去名帖匣
           if (S.unseenShown && S.unseenShown === S.unseen) S.unseen = false; // 戰況那一段看過了才換段
           S.unseenShown = false;
           S.news = el.dataset.news;

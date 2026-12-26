@@ -153,7 +153,10 @@
     }
     // 走完了、結算卡還沒收起就重新整理：再打開結算卡（留一句的入口在上面），沿路那幾行直接寫回去不重演
     if (trip.end && !OW.open && !OW.away && OW.shown === 0) {
-      if (outingRecall(OUTING_CLOSED_KEY) !== trip.n) { OW.shown = trip.beats.length; OW.played = trip.done; outingOpen(); }
+      // 人已經在店裡、或有事接管了畫面（換了一支手機、這一趟早就走完）：不再把舊的結算卡疊上去（介面檢查 2026-12-26）
+      const moved = !!(S.main.shop || S.mallOpen || (S.main.jianghu && S.main.jianghu.take));
+      if (moved) outingStore(OUTING_CLOSED_KEY, trip.n); // 記成收過：離開店之後也不再跳出來
+      if (!moved && outingRecall(OUTING_CLOSED_KEY) !== trip.n) { OW.shown = trip.beats.length; OW.played = trip.done; outingOpen(); }
       return;
     }
     if (OW.going || S.busy) return;
@@ -260,7 +263,13 @@
 
   // 停下來要選的事：江湖頁場景卡上的那段話（伺服器的 m.scene）＋選項，畫在走一趟這張卡上
   function outingChoiceHtml(m, answering) {
-    const label = (o) => (typeof optLabelHtml === "function" ? optLabelHtml(o) : `<span>${esc(o.label)}</span>`);
+    // 事件的選項跟江湖頁選單同一種寫法（整合設計 6.4：動作一行、成算小字另起一行；介面檢查 2026-12-26：這裡原本是整串
+    // 「動作（統御 52：…）（失手多耗體力 8）」兩個括號擠在一行）；不是事件的選項照舊
+    const label = (o) => {
+      const ev = typeof evOf === "function" && typeof evLabelHtml === "function" ? evOf(m, o) : null;
+      if (ev) return typeof jhNoOdds === "function" ? jhNoOdds(evLabelHtml(o, ev)) : evLabelHtml(o, ev); // 屬性與數字拿掉、只留話（同江湖頁；Joy 11/10 不把數字寫給玩家讀）
+      return typeof optLabelHtml === "function" ? optLabelHtml(o) : `<span>${esc(o.label)}</span>`;
+    };
     const opts = (m.options || []).filter((o) => o.id !== "act:on_road");
     return `<div class="outing-choice">${outingFaceHtml(m)}${m.scene ? `<div class="outing-ev">${m.scene}</div>` : `<p>${OUTING_WAIT}</p>`}
       <div class="options">${opts.map((o, i) => answering && o.id === FREE_TEXT_OPTION && o.enabled ? `
@@ -447,7 +456,7 @@
     return `<div class="outing-result"><p class="outing-title"><b>${esc(trip.title)}</b>・${trip.done} 段</p>
       ${trip.end_line ? `<p class="muted small">${esc(trip.end_line)}</p>` : ""}
       ${outingStrongerHtml(trip)}
-      ${chips ? `<p class="outing-chips">${chips}</p>` : ""}${lost ? `<p class="outing-chips">${lost}</p>` : ""}
+      ${chips || lost ? `<p class="outing-chips">${chips || ""}${lost || ""}</p>` : ""}
       ${trip.diary ? `<p class="outing-diary">${esc(trip.diary)}</p>` : ""}
       ${trip.feat_note ? `<p class="outing-feat">${esc(trip.feat_note)}</p>` : ""}
       ${outingSayHtml(trip)}${outingPeopleHtml(trip)}${outingPointHtml(trip)}

@@ -334,15 +334,16 @@ def point_text(at: CalPoint, *, by_day: bool = False) -> str:
 
 
 # ── 7 天濃縮季的「週」是段（FB-501，PM 2026-10-20）────────────────────
+# 玩家看到的字寫「期」不寫「段」：「段」是走一趟的段數（Joy 2026-12-26「都改」）。
 # 季曆有段的季（week7_on）畫面上寫「週」的地方，換字一律走 week_word／week_label（網頁走 week_words 送的那一份）；
 # 其他季（21 天、週末、14 天）照原本的字，一個字都不變。7 天季的字待 joy 潤。
 # 軍令的字（ORDER_KEYS）另照「這一季的軍令是不是每天發」（orders_daily：照現實天的季，21 天季也是；FB-502，PM 2026-10-20
 # 推翻 FB-501 那一批「21 天季不動」）；週末、14 天照原本的字。
 WEEK_WORDS = {  # 鍵：(照週的季, 7 天濃縮季；軍令的那幾個是軍令每天發的季)
-    "this": ("本週", "這一段"),  # 本週大事、本週在任
-    "this_one": ("這一週", "這一段"),  # 頭目「這一週他不再現身」
-    "this_short": ("這週", "這一段"),  # 第 3、4 階行動「這週已經做滿 N 次」（FB-503）
-    "each": ("每週", "每段"),  # 名聲：每週通緝、每週貼海捕文書
+    "this": ("本週", "這一期"),  # 本週大事、本週在任
+    "this_one": ("這一週", "這一期"),  # 頭目「這一週他不再現身」
+    "this_short": ("這週", "這一期"),  # 第 3、4 階行動「這週已經做滿 N 次」（FB-503）
+    "each": ("每週", "每期"),  # 名聲：每週通緝、每週貼海捕文書
     "order_this": ("本週", "今日"),  # 軍令：21 天季、7 天季每天一道
     "order_that": ("這週", "今天"),  # 軍令的傳聞「這週連敗幾陣」
     "order_each": ("每週一", "每天"),  # 玩法說明、主線「每週一有軍令」
@@ -380,10 +381,10 @@ def week_label(week: int, content: Content, season: WorldState | None, *, form: 
         return {"tight": f"第{week}週", "end": f"第 {week} 週週末"}.get(form, f"第 {week} 週")
     first, last = segment_days(week, content)
     if form == "end":
-        return f"第 {week} 段末（第 {last} 天）"
+        return f"第 {week} 期末（第 {last} 天）"
     if form == "inner":
-        return f"第 {week} 段・第 {first}～{last} 天"
-    return f"第 {week} 段（第 {first}～{last} 天）"
+        return f"第 {week} 期・第 {first}～{last} 天"
+    return f"第 {week} 期（第 {first}～{last} 天）"
 
 
 def week_words(content: Content, season: WorldState | None) -> dict | None:

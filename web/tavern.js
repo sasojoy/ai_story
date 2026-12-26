@@ -18,7 +18,7 @@
 
   function tavTab() { return TAV_TABS.some(([k]) => k === S.tavTab) ? S.tavTab : "news"; }
   function tavHelp() { return S.tavHelp || (S.tavHelp = {}); } // 「？」攤開了哪幾個（重畫不收回）
-  function tavSeasonName(n) { return n <= 10 ? `第${TAV_NUM[n]}季` : n < 20 ? `第十${TAV_NUM[n - 10]}季` : `第 ${n | 0} 季`; }
+  function tavSeasonName(n) { if (typeof seasonName === "function") return seasonName(n, "cn"); return n <= 10 ? `第${TAV_NUM[n]}季` : n < 20 ? `第十${TAV_NUM[n - 10]}季` : `第 ${n | 0} 季`; }
 
   // 頁首：酒肆的畫（events/tavern.webp）、直書匾額、朱印寫城名、酒家那一句；聽消息那一頁再加座上客（點了去打聽他）
   function tavHeroHtml(shop, full) {

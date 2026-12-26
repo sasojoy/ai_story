@@ -212,6 +212,8 @@ class SealSide(BaseModel):
     kit: BoutSide | None = None  # 身上的本命戰法快照（不算坐騎與部下，同頭目戰）；沒有是 None
     cut: float = 0.0  # 這一邊的防具減損（參戰者從 BattleParticipant.cut 帶、沒參戰的現算；鐵匠鋪與合成流程 3.9）：對手打中這一邊的那一下乘 1 − 它；舊的單挑 0
     card: dict | None = None  # 五項屬性的季：重算對上真正的對手要的東西（team.pvp_card）；開單挑時兩邊照對方換一次。舊的季 None
+    # 五項屬性的季：挨打的那一下閃掉的機會（身法對他的身法，team.pvp_dodge，同擂台；faced 開單挑時填）。舊的季、舊的單挑 0，不擲骰
+    dodge: float = Field(0.0, json_schema_extra={"quiet": True})
 
 
 class SealDuel(BaseModel):
@@ -639,6 +641,12 @@ class WorldStateStore(Protocol):
         ...
 
     def read(self) -> SharedWorldState: ...
+
+    def read_bare(self) -> SharedWorldState:
+        """同 read，但不讀賽季、決戰與攻城戰（state.season 是空的 WorldState、active_battle 是 None、sieges 是空的）：
+        只要全服那一列小資料（結義帳、門派帳、名帖的撤下……）的地方用它。賽季那一列隨守擂的人數長大，整份解析一次就要
+        十幾毫秒以上、一次畫面要讀十幾次（上線前效能檢查 2026-12-26）。拿去 mutate 寫回會把賽季清空：只能讀。"""
+        ...
 
     def mutate(self, fn: Callable[[SharedWorldState], None]) -> SharedWorldState:
         """讀取→套用 fn(state)→寫回，同一筆交易，回傳套用後的狀態。fn 直接原地修改 state。

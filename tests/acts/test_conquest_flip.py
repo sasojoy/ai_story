@@ -530,6 +530,8 @@ def _sortie(c, world, name, tier="大勝"):
 
 def _melee(monkeypatch, tier):
     real = encounter.resolve_encounter
+    from tianxia.core import arena_bout  # season21 開著 live_bout：混戰照擂台打完，不經 resolve_encounter；這裡只要定好勝負，走一擲的那一條
+    monkeypatch.setattr(arena_bout, "live_on", lambda *a, **k: False)
     monkeypatch.setattr(encounter, "resolve_encounter",
                         lambda ours, theirs, rng, *a, **k: real(ours, theirs, rng).model_copy(update={"tier": tier}))
 

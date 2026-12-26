@@ -99,7 +99,13 @@
     if (!st) return;
     for (const box of document.querySelectorAll('.sheet[aria-label="設定"]')) {
       if (box.querySelector(".intro-replay")) continue;
-      box.insertAdjacentHTML("beforeend", `<button class="btn ghost intro-replay" type="button">${introEsc((introBook && introBook.replay) || "重看開場")}</button>`);
+      // 排在「新手與說明」那一段（玩法說明、江湖新事的旁邊）；找不到那一段才接在最底下（介面檢查 2026-12-26：原本落在登出與條款連結的下面）
+      const stack = box.querySelector(".stack");
+      const html = `<button class="btn intro-replay" type="button">${introEsc((introBook && introBook.replay) || "重看開場")}</button>`;
+      const toggle = stack && stack.querySelector("label.toggle");
+      if (toggle) toggle.insertAdjacentHTML("beforebegin", html);
+      else if (stack) stack.insertAdjacentHTML("beforeend", html);
+      else box.insertAdjacentHTML("beforeend", html.replace('class="btn ', 'class="btn ghost '));
       box.querySelector(".intro-replay").addEventListener("click", async () => { introPlay(await introLoad(), false); });
     }
   }

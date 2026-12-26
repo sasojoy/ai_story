@@ -90,8 +90,8 @@ def test_split_changes_separates_numeric_deltas_from_narrative():
 def test_gains_text_lists_only_numeric_totals():
     assert battlelog.gains_text(record()) == "無"
     rec = record(exp=25, xinde=20, silver=15, changes=["名望 +3"])
-    assert battlelog.gains_text(rec) == "經驗 +25（每人）　心得 +20　銀兩 +15　名望 +3"
-    assert battlelog.gains_list(rec) == ["經驗 +25（每人）", "心得 +20", "銀兩 +15", "名望 +3"]
+    assert battlelog.gains_text(rec) == "經驗 +25　心得 +20　銀兩 +15　名望 +3"
+    assert battlelog.gains_list(rec) == ["經驗 +25", "心得 +20", "銀兩 +15", "名望 +3"]
     assert battlelog.gains_list(record()) == []
     # notes（敘事文字）不算進獲得與損失
     assert battlelog.gains_text(record(notes=["你率眾闖進倉庫，殺得水寇四散奔逃！"])) == "無"
@@ -120,11 +120,11 @@ def test_card_text_puts_story_before_gains_and_hides_rumor():
     card = battlelog.card_text(rec)
     assert "【江湖傳聞】" not in card
     assert card.endswith(
-        "\n\n**結果**　你率眾闖進倉庫，殺得水寇四散奔逃！　**得失**　經驗 +25（每人）　心得 +20　銀兩 +15　名望 +3"
+        "\n\n**結果**　你率眾闖進倉庫，殺得水寇四散奔逃！　**得失**　經驗 +25　心得 +20　銀兩 +15　名望 +3"
     )  # 結果與得失併成同一段：手機上少一段的間距
     assert "**獲得與損失**" not in card
     detail = battlelog.detail_text(rec)  # 戰報頁照舊：結果一段、獲得與損失一段
-    assert "\n\n**結果**　你率眾闖進倉庫，殺得水寇四散奔逃！\n\n**獲得與損失**　經驗 +25（每人）　心得 +20　銀兩 +15　名望 +3" in detail
+    assert "\n\n**結果**　你率眾闖進倉庫，殺得水寇四散奔逃！\n\n**獲得與損失**　經驗 +25　心得 +20　銀兩 +15　名望 +3" in detail
 
 
 # ── 升級那一行（FB-074）：卡片上收成一行，戰報頁照舊寫完整的句子 ─────────────────
@@ -154,7 +154,7 @@ def test_the_card_shows_one_levelup_line_and_the_report_keeps_the_sentences():
         levelups=_ups(you=11, points=3, mates=[("關羽", 4), ("張飛", 4)], lines=lines),
     )
     card = battlelog.card_text(rec)
-    assert card.endswith("\n\n**結果**　你率眾闖進倉庫。　升到第 11 級（可配 3 點）・關羽、張飛升到第 4 級　**得失**　經驗 +25（每人）")
+    assert card.endswith("\n\n**結果**　你率眾闖進倉庫。　升到第 11 級（可配 3 點）・關羽、張飛升到第 4 級　**得失**　經驗 +25")
     assert "升到第 10 級" not in card and "！" not in card and "屬性可以分配" not in card and "【江湖傳聞】" not in card
     detail = battlelog.detail_text(rec)  # 戰報頁：完整的句子照舊（它們也還在江湖紀錄裡）
     assert "**結果**　你率眾闖進倉庫。　沈浪升到第 10 級！　沈浪升到第 11 級！　你有 3 點屬性可以分配（點名號展開）。　關羽升到第 4 級！" in detail
@@ -171,14 +171,14 @@ def test_the_card_drops_the_levelup_line_while_an_event_waits_and_the_report_kee
         levelups=_ups(you=10, points=3, mates=[("關羽", 4)], lines=lines),
     )
     waiting = battlelog.card_text(rec, event_waiting=True)
-    assert waiting.endswith("\n\n**結果**　你率眾闖進倉庫。　**得失**　經驗 +25（每人）")
+    assert waiting.endswith("\n\n**結果**　你率眾闖進倉庫。　**得失**　經驗 +25")
     assert "升到第" not in waiting and "可配" not in waiting
     assert battlelog.card_text(rec, event_waiting=False) == battlelog.card_text(rec)
-    assert battlelog.card_text(rec).endswith("　升到第 10 級（可配 3 點）・關羽升到第 4 級　**得失**　經驗 +25（每人）")
+    assert battlelog.card_text(rec).endswith("　升到第 10 級（可配 3 點）・關羽升到第 4 級　**得失**　經驗 +25")
     assert battlelog.detail_text(rec).count("升到第") == 2 and "你有 3 點屬性可以分配" in battlelog.detail_text(rec)
     assert rec.notes[1:] == lines and rec.levelups.you == 10  # 紀錄本身沒動
     only = record(notes=lines, exp=25, levelups=_ups(you=10, points=3, mates=[("關羽", 4)], lines=lines))
-    assert battlelog.card_text(only, event_waiting=True).endswith("\n\n**得失**　經驗 +25（每人）")  # 只有升級時，「結果」整段不寫
+    assert battlelog.card_text(only, event_waiting=True).endswith("\n\n**得失**　經驗 +25")  # 只有升級時，「結果」整段不寫
 
 
 def test_a_record_without_levelups_reads_exactly_as_before():

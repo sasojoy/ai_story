@@ -112,8 +112,10 @@
   const ZM_TOMB_N = "{n} 座還在";
   const ZM_TOMB_ASKED = "今天問過了";
   const ZM_TOMB_FREE = "今天還能問一次";
-  const ZM_TOMB_LAID = "{owner}葬・第 {season} 季";
-  const ZM_TOMB_TAKEN = "{who}問劍得之・第 {season} 季";
+  const ZM_TOMB_LAID = "{owner}葬・{season}";
+  const ZM_TOMB_TAKEN = "{who}問劍得之・{season}";
+  // 季名照殼的 seasonName（內測轉公測：內測的季「內測第 N 季」、公測從第一季數）；殼沒載入時照舊寫數字
+  const zmSeason = (n) => (typeof seasonName === "function" ? seasonName(n) : `第 ${Number(n) | 0} 季`);
   const ZM_TOMB_EMPTY = "塚上還沒有劍。季末最後幾天，劍廬的人可以把手上那把兵器葬進來。";
   const ZM_TOMB_HOW = "到劍廬挑一座問劍，打贏劍靈就帶走那把劍（降一階、淬煉歸零）。";
   const ZM_BURY = "葬劍";
@@ -170,7 +172,7 @@
   function zmTomb(t) {
     if (!t) return "";
     const stones = t.stones.map((s) => `<li class="zm-stone${s.taken ? " taken" : ""}"><b>${esc(s.sword)}</b>
-      <small>${esc(s.taken ? ZM_TOMB_TAKEN.replace("{who}", s.taken).replace("{season}", s.taken_season) : ZM_TOMB_LAID.replace("{owner}", s.owner).replace("{season}", s.season))}</small>
+      <small>${esc(s.taken ? ZM_TOMB_TAKEN.replace("{who}", s.taken).replace("{season}", zmSeason(s.taken_season)) : ZM_TOMB_LAID.replace("{owner}", s.owner).replace("{season}", zmSeason(s.season)))}</small>
       <i>${esc(s.grade)}</i></li>`).join("");
     const bury = t.bury ? `<div class="zm-bury"><b>${ZM_BURY}</b><p>${ZM_BURY_NOTE}</p></div>` : t.buried ? `<p class="zm-motto">${ZM_BURIED}</p>` : "";
     return `<section class="zm-sec zm-tomb" aria-label="${ZM_TOMB}"><div class="zm-sec-hd"><h4>${ZM_TOMB}</h4><small>${ZM_TOMB_N.replace("{n}", t.standing)}・${t.asked ? ZM_TOMB_ASKED : ZM_TOMB_FREE}</small></div>

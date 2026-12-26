@@ -145,7 +145,9 @@
       .replace(/data-act="wheel" data-key="move" aria-expanded="[^"]*"/, 'data-act="jh-sheet" data-sheet="road"');
     for (const [key, uf] of Object.entries(JH_UF_ACTS)) { // 出陣、軍務：新角色還沒長出來的不畫；剛長出來的亮一顆紅點
       const cell = new RegExp(`<button class="act-ink[^"]*" data-key="${key}"[\\s\\S]*?<\\/button>`);
-      html = jhShown(uf) ? html.replace(cell, (b) => b.replace(/^<button /, `<button data-uf="${uf}" `).replace(/<\/button>$/, `${jhUfDot(uf)}</button>`)) : html.replace(cell, "");
+      // 還沒投靠、人就在投得了的地方：「投靠」那一格照畫（軍務要投靠了才長出來，投靠鈕卻在同一格；以前新角色走到長社、黃巾營寨都找不到投靠鈕。介面檢查 2026-12-26）
+      const joinHere = key === "duty" && /^<button class="act-ink" data-key="duty" data-act="(?:choose|jh-sheet" data-sheet="join)"/.test(duty);
+      html = jhShown(uf) ? html.replace(cell, (b) => b.replace(/^<button /, `<button data-uf="${uf}" `).replace(/<\/button>$/, `${jhUfDot(uf)}</button>`)) : joinHere ? html : html.replace(cell, "");
     }
     return html;
   }
@@ -206,6 +208,7 @@
   // 「本週」那一格其實是手上的一件小事（新手目標的一步、簽到要挑的那一份）：照那件事本身寫，不掛「本週」兩個字
   // （Joy 2026-12-02「大勢跟本週兩條……太多資訊甚至重複」）。投靠那一步不排：「大勢」或「投靠」那一件已經有
   const JH_STEP_SEAL = { newbie: "目標" }, JH_STEP_ANY = "要事", JH_STEP_DO = "去做"; // 待 joy 潤
+  const JH_NB_DONE = "新手目標 {d}／{t}"; // 眼下那一件新手目標的副題：做完幾條（照文風規範寫）
   function jhStepItem(m, it) {
     const w = m.week_card, step = w && typeof wkStepOf === "function" ? wkStepOf(w) : null;
     const base = { key: it.key, wait: !!it.wait, attrs: it.go ? tkGoAttrs(it) : "", btn: JH_GO.duty };
@@ -316,6 +319,14 @@
       const sh = m.legacy && m.legacy.shihai;
       if (sh && sh.offers && sh.offers.length) on.push({ key: "h:shihai", seal: "識海", title: "上一季的神品意境還沒挑", sub: "", btn: JH_LOOK, attrs: 'data-act="legacy-view" data-v="shihai"' }); // 待 joy 潤
     }
+    // 新手目標（status.newbie）：還沒排進來（本週那一格、進行中沒帶到）就自己排一件，第一條、主鈕「去做」
+    // （新人流程 2026-12-23 沒做完的那一項：以前要點「兩軍態勢」拉起來才看得到，藏了兩層）
+    const nbRows = (s.newbie && s.newbie.rows) || [];
+    if (nbRows.length && ![...on, ...wait].some((x) => String((x && x.attrs) || "").includes('data-act="newbie-go"'))) {
+      const r = nbRows[0], nb = s.newbie;
+      on.push({ key: `nb:${r.key}`, seal: JH_STEP_SEAL.newbie, title: r.text, sub: [r.reward, nb.total ? JH_NB_DONE.replace("{d}", nb.done | 0).replace("{t}", nb.total | 0) : ""].filter(Boolean).join("　"),
+        btn: JH_STEP_DO, attrs: 'data-act="newbie-go" data-i="0"' });
+    }
     if (ds) on.unshift(jhDashiItem(m));
     if (ds) on.sort((a, b) => jhEyeRank(a) - jhEyeRank(b)); // 大勢開著：大勢與人物的事排前面（Array.sort 是穩定的，同一級照原本的先後）
     if (guideFar) on.push(guideFar);
@@ -365,6 +376,7 @@
     if (k.startsWith("ds:")) return it.ack ? 0.8 : 0.5;
     if (it.guide) return 0.7;
     if (k.startsWith("l:") || k === "sides") return 1;
+    if (k.startsWith("nb:")) return 1.5; // 新手目標：人物的信與投靠之後、軍令之前
     if (k === "d:orders") return 2;
     if (k.startsWith("q:")) return 3;
     return 4;
@@ -483,7 +495,8 @@
   const JH_PLACES_HEAD = "這裡的去處"; // 待 joy 潤
   const JH_NO_SHOP = "荒郊野外，沒有店家。"; // 待 joy 潤
   const JH_DUTY_NAME = "軍務"; // 待 joy 潤
-  const JH_DUTY_SEAL = "令"; // 待 joy 潤：軍務那一格沒有圖，寫一個字
+  // 軍務、投靠兩格的墨圖（web/img/acts/duty、join，跟探索、行路同一套金色剪影；Joy 2026-12-26「都改」，以前寫一個大字）
+  const JH_INK = (k) => `<img class="ink-img" src="/static/img/acts/${k}.webp" alt="" aria-hidden="true">`;
   const JH_DUTY_N = "{n} 件"; // 待 joy 潤
   const JH_DUTY_FREE = "投靠後才有"; // 待 joy 潤：散人沒有軍務（提案：點了拉起投靠的三方卡）
   const JH_DUTY_NONE = "眼下沒有"; // 待 joy 潤
@@ -525,7 +538,6 @@
   // 軍務那一格：自己陣營的差事（巡哨、請纓……）幾件做得了；散人沒有軍務時灰著寫「投靠後才有」，點了拉起投靠的三方卡（提案）
   // 還沒投靠的人（有陣營的季）：這一格是「投靠」牌（Joy 11/25「可以改」）。此地投得了就亮、按了走原本的投靠確認；投不了就暗著，按了說去哪裡投
   const JH_JOIN_NAME = "投靠"; // 待 joy 潤
-  const JH_JOIN_SEAL = "投"; // 待 joy 潤：牌面的圖還沒畫，先寫一個字
   const JH_JOIN_HERE = "此地可投{side}"; // 待 joy 潤
   const JH_JOIN_AWAY = "不在此地"; // 待 joy 潤
   const JH_JOIN_WHERE = "投靠要到那一方的地方：{where}。"; // 待 joy 潤
@@ -535,12 +547,12 @@
     const name = (o) => { const c = sc.cols.find((x) => `faction:${x.id}` === o.id); return c ? c.name : optParts(o)[0].replace(/^投靠/, ""); };
     if (here.length) {
       const attrs = here.length === 1 ? `data-act="choose" data-id="${esc(here[0].id)}"` : 'data-act="jh-sheet" data-sheet="join"';
-      return `<button class="act-ink" data-key="duty" ${attrs}><span class="jh-ink-ch" aria-hidden="true">${JH_JOIN_SEAL}</span><b>${JH_JOIN_NAME}</b><small>${esc(JH_JOIN_HERE.replace("{side}", here.map(name).join("、")))}</small></button>`;
+      return `<button class="act-ink" data-key="duty" ${attrs}>${JH_INK("join")}<b>${JH_JOIN_NAME}</b><small>${esc(JH_JOIN_HERE.replace("{side}", here.map(name).join("、")))}</small></button>`;
     }
     const near = (c) => { const j = (c.join_at || []).slice().sort((a, b) => (a.minutes | 0) - (b.minutes | 0))[0]; return j ? j.name : (c.where || [])[0]; }; // 最近的那一處
     const where = sc.cols.filter((c) => near(c)).map((c) => `${c.name}最近在${near(c)}`).join("、");
     const why = where ? JH_JOIN_WHERE.replace("{where}", where) : "";
-    return `<button class="act-ink off" data-key="duty" data-act="opt-why" data-why="${esc(why)}" aria-disabled="true"><span class="jh-ink-ch" aria-hidden="true">${JH_JOIN_SEAL}</span><b>${JH_JOIN_NAME}</b><small>${JH_JOIN_AWAY}</small></button>`;
+    return `<button class="act-ink off" data-key="duty" data-act="opt-why" data-why="${esc(why)}" aria-disabled="true">${JH_INK("join")}<b>${JH_JOIN_NAME}</b><small>${JH_JOIN_AWAY}</small></button>`;
   }
   function jhDutyCell(m, kinds) {
     if (!jhMySide(m) && m.sides_card && !m.sides_card.joined && (m.sides_card.cols || []).length) return jhJoinCell(m);
@@ -548,7 +560,7 @@
     const free = !jhMySide(m);
     const sub = all.length ? JH_DUTY_N.replace("{n}", on || all.length) : free ? JH_DUTY_FREE : JH_DUTY_NONE;
     const attrs = all.length ? 'data-act="jh-sheet" data-sheet="duty"' : free && m.sides_card ? 'data-act="jh-sheet" data-sheet="sides"' : `data-act="opt-why" data-why="${esc(sub)}。" aria-disabled="true"`;
-    return `<button class="act-ink${on ? "" : " off"}" data-key="duty" ${attrs}><span class="jh-ink-ch" aria-hidden="true">${JH_DUTY_SEAL}</span><b>${JH_DUTY_NAME}</b><small>${esc(sub)}</small>${on ? `<i class="jh-ink-n">${on}</i>` : ""}</button>`;
+    return `<button class="act-ink${on ? "" : " off"}" data-key="duty" ${attrs}>${JH_INK("duty")}<b>${JH_DUTY_NAME}</b><small>${esc(sub)}</small>${on ? `<i class="jh-ink-n">${on}</i>` : ""}</button>`;
   }
   function jhOptRow(o, btn = JH_GO_DO) {
     const [label, detail] = optParts(o);
@@ -624,6 +636,7 @@
   const JH_DASH = "疾行"; // 待 joy 潤
   const JH_BACK = "折返"; // 待 joy 潤
   const JH_ROAD_DO = "路上順手"; // 待 joy 潤
+  const JH_ROAD_SUB = { "act:arena": "路上也能上台挑人" }; // 路上那幾格沒有小字的補一行（擂台以前只有兩個字，跟旁邊三格不齊；介面檢查 2026-12-26）
   const jhEvNow = (m) => (m.options || []).some((o) => /^choice:/.test(o.id));
   // 這一刻要不要整頁換掉：開關開著、介面第二版、不在序章與新手教學、不在決戰面板與戰鬥卡
   function jhMomentHtml(m, p) {
@@ -651,7 +664,7 @@
     try { document.documentElement.classList.add("jh2"); } catch (e) { /* 測試裡沒有 document */ }
     return `<section class="jh-hero">${src ? `<img class="jh-art" src="${esc(src)}" alt="" decoding="async">` : '<div class="jh-art none"></div>'}
         ${jhStatusHtml(m)}
-        <div class="jh-pl">${seal ? `<span class="jh-seal">${esc(seal)}</span>` : ""}<h1>${esc(title).replace(/（([^（）]*)）$/, '<small class="jh-ground">$1</small>')}</h1></div>
+        <div class="jh-pl">${seal ? `<span class="jh-seal">${esc(seal)}</span>` : ""}<h1${String(title).replace(/（[^（）]*）$/, "").length > 7 ? ' class="jh-long"' : ""}>${esc(title).replace(/（([^（）]*)）$/, '<small class="jh-ground">$1</small>')}</h1></div>
       </section>`; // 標題後面的地形（感悟「有所感・鐵匠鋪（城鎮）」）縮成一枚小字，不跟大字擠一行
   }
   // 選項底下那一句把屬性與數字拿掉、只留話（「統御 108：這點苦頭，你吃得消。」→「這點苦頭，你吃得消。」；Joy 11/10 不把數字寫給玩家讀）
@@ -780,6 +793,7 @@
     const t = String(raw).replace(/<[^>]+>/g, "").replace(/（[^）]*）/g, "").trim();
     let x;
     if ((x = t.match(/^【(.+?)】熟練/))) return [`${x[1]} 熟了些`, false];
+    if ((x = t.match(/^【(.+?)】練到第\s*(\S+?)\s*成/))) return [`${x[1]} 練到第${"零一二三四五六七八九十"[Number(x[2])] || x[2]}成`, false]; // 以前數字被下面那一行拿掉，寫成「練到第成」（介面檢查 2026-12-26）
     if (/^氣血/.test(t)) return /[-－]/.test(t) ? ["氣血少了一截", true] : ["氣血回了些", false];
     if (/^內傷/.test(t)) return /[+＋]/.test(t) ? ["內傷加重", true] : ["內傷輕了些", false];
     if (/^經驗/.test(t)) return ["多了些歷練", false];
@@ -843,7 +857,7 @@
       ? `<button class="btn jh-do wide primary${r.dash.enabled ? "" : " off"}" ${r.dash.enabled ? `data-act="jh-go" data-dest="${esc(r.dest)}" data-mode="dash"` : `data-act="opt-why" data-why="${esc(optParts({ label: r.dash.label })[1])}" aria-disabled="true"`}>${JH_DASH}<small>${esc(optParts({ label: r.dash.label })[1])}</small></button>` : "";
     const backBtn = back ? `<button class="btn jh-do wide" data-act="choose" data-id="${esc(back.id)}"${back.enabled ? "" : " disabled"}>${JH_BACK}<small>${esc(optParts(back)[0].replace(/^折返\s*/, ""))}</small></button>` : "";
     const haltBtn = halt ? `<button class="jh-why" data-act="choose" data-id="${esc(halt.id)}"${halt.enabled ? "" : " disabled"}>${esc(optParts(halt)[1].replace(/^到(.*)就停下$/, "停在$1") || optParts(halt)[0])}<i aria-hidden="true">›</i></button>` : "";
-    const cell = (o) => { const [name, sub] = optParts(o); return `<button class="btn jh-do${o.enabled ? "" : " off"}" ${o.enabled ? `data-act="choose" data-id="${esc(o.id)}"` : `data-act="opt-why" data-why="${esc(o.note || sub)}" aria-disabled="true"`}>${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ""}</button>`; };
+    const cell = (o) => { const [name, sub0] = optParts(o); const sub = sub0 || JH_ROAD_SUB[o.id] || ""; return `<button class="btn jh-do${o.enabled ? "" : " off"}" ${o.enabled ? `data-act="choose" data-id="${esc(o.id)}"` : `data-act="opt-why" data-why="${esc(o.note || sub)}" aria-disabled="true"`}>${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ""}</button>`; };
     const card = `<section class="jh-road">
         <div class="jh-road-ln"><b>${esc(r.from)}</b><b>${esc(r.to)}</b></div>
         <div class="jh-road-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.done * 100)}"><span style="width:${pct(r.done)}"></span>${ticks}<em style="left:${pct(r.done)}">${esc(me)}</em></div>
@@ -949,7 +963,7 @@
   const JH_FOE = "敵"; // 待 joy 潤：敵方頭上的小印
   const JH_KIN = "同門"; // 待 joy 潤
   const JH_ROW_MAX = 6; // 一排六格（390 寬），人再多也是一排
-  const JH_SIDES2 = ["官軍", "黃巾"];
+  const JH_SIDES2 = ["官軍", "黃巾軍", "黃巾"]; // 劇本裡黃巾那一方叫「黃巾軍」（狀態列的 affiliation 照名字寫）：以前只認「黃巾」，黃巾的人狀態列一直寫散人、投靠格還在（介面檢查 2026-12-26）
   const JH_FREE = "散人"; // 狀態行只寫等級・陣營（PM 2026-11-25）：門派與頭銜在點名號印拉起的卡上
   function jhMySide(m) {
     return String((m.status && m.status.affiliation) || "").split("・").find((x) => JH_SIDES2.includes(x)) || "";
@@ -981,7 +995,7 @@
   }
   const jhMk = (t) => (t ? `<i class="jh-mk">${esc(t)}</i>` : "");
   function jhPeopleHtml(m) {
-    const figs = m.figures_here || [], peers = jhShown("jh:peers") ? m.here || [] : []; // 俠客那一半：新角色交過名帖、有同門或到 5 級才長出來
+    const figs = m.figures_here || [], peers = jhShown("jh:peers") ? m.here || [] : []; // 俠客那一半：一開始就畫（Joy 2026-12-26；jh:peers 不在 unfold 的藏表上）
     if (!figs.length && !peers.length) return "";
     const { fig, peer } = jhMarks(m);
     const order = { 邀戰: 0, 論武: 0, 結伴: 0, 結義: 0, 邀約: 0, [JH_BROTHER]: 1, [JH_KIN]: 1, [JH_FOE]: 2 };
@@ -1071,6 +1085,8 @@
   const JH_PEER_GONE = "對方已經不在這裡了。";
   // 原因的人話（伺服器的字像規則的，這裡換掉；其餘照伺服器的字）
   const JH_PEER_WHY = [[/^要先跟他互換過名帖$/, "還沒跟他換過名帖"], [/^先做一張名帖$/, "你還沒有名帖"], [/^他出「.+?」・/, "跟他出的一樣"]]; // 待 joy 潤
+  const JH_PEER_MAKE_MT = "先做一張自己的 ›";
+  const JH_PEER_MAIL = "寫信";
   const jhPeerWhy = (t) => (JH_PEER_WHY.find(([re]) => re.test(t || "")) || [null, t || ""])[1];
   const jhIsAnswer = (b) => /^yes(:|$)/.test(b.arg || "");
   const jhIsNo = (b) => /^no$/.test(b.arg || "");
@@ -1088,7 +1104,10 @@
       + (typeof peerRenownHtml === "function" ? peerRenownHtml(c, P) : ""); // 稱號小籤（名聲 3B，同舊的玩家卡）
     const face = c.mingtie && typeof mtCardHtml === "function" ? `<button class="jh-pmt" data-act="mt-zoom-peer" aria-label="看${esc(c.name)}的名帖">${mtCardHtml(c.mingtie, c.name, "thumb")}</button>` : `<span>${esc(c.name.slice(0, 1))}</span>`;
     const msg = P.msg ? `<div class="jh-pmsg">${P.msg}</div>` : "";
-    const btn = (b, label, cls = "") => (b.enabled
+    // 還沒有自己的名帖：這一格直接帶去名帖匣做一張（以前只寫「你還沒有名帖」、灰著，新角色不知道去哪做；介面檢查 2026-12-26）
+    const btn = (b, label, cls = "") => (!b.enabled && /^先做一張名帖$/.test(b.note || "")
+      ? `<button class="btn jh-do${cls}" data-act="news" data-news="mingtie">${esc(label)}<small>${JH_PEER_MAKE_MT}</small></button>`
+      : b.enabled
       ? `<button class="btn jh-do${cls}" data-act="peer-act" data-i="${b.i}"${jhIsAnswer(b) ? ` data-answer="${esc(b.action)}"` : ""}>${esc(label)}</button>`
       : `<button class="btn jh-do off${cls}" data-act="opt-why" data-why="${esc(jhPeerWhy(b.note))}" aria-disabled="true">${esc(label)}<small>${esc(jhPeerWhy(b.note))}</small></button>`);
     const pick = S.jhPeerPick && S.jhPeerPick.name === c.name ? S.jhPeerPick.key : "";
@@ -1129,9 +1148,14 @@
       const name = JH_PEER_KIND[k] || list[0].label;
       const live = list.filter((b) => b.enabled);
       if (!live.length) return btn(list[0], name);
+      if (live.length === 1 && live[0].arg === "cancel") // 已經遞出邀請：寫「收回切磋邀請・等他回覆」，不要還是一顆「切磋」，按了才知道是收回（介面檢查 2026-12-26）
+        return `<button class="btn jh-do" data-act="peer-act" data-i="${live[0].i}">${esc(live[0].label)}${live[0].note ? `<small>${esc(live[0].note)}</small>` : ""}</button>`;
       if (live.length === 1) return btn(live[0], name);
       return `<button class="btn jh-do" data-act="jh-peer-pick" data-key="${esc(list[0].group || k)}">${esc(name)}</button>`;
     });
+    // 換過名帖的人：多一格「寫信」，直接開跟他的信（以前要自己繞到俠客頁的信匣找他；介面檢查 2026-12-26）
+    const swapped = acts.some((b) => b.action === "mingtie" && !b.enabled && /換過/.test(b.note || ""));
+    if (swapped && typeof mailOpen === "function") cells.push(`<button class="btn jh-do" data-act="mail-write" data-name="${esc(c.name)}">${JH_PEER_MAIL}</button>`);
     return shell(`<div class="jh-pt">${face}${x}</div><div class="jh-in">${head}${msg}${say}<div class="jh-dos">${cells.join("")}</div></div>`, c.name);
   }
   // 玩家卡的畫法換掉（只在新排法那一刻）：peers.js 的 peerHtml 由殼 app.js 與輪詢換卡叫，這裡包一層

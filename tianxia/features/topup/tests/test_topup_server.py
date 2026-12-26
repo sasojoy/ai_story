@@ -98,9 +98,16 @@ def test_everything_is_404_when_off(monkeypatch):
     assert client.get("/api/topup").status_code == 404
 
 
-def test_main_carries_the_switch():
+def test_main_carries_the_switch(monkeypatch, tmp_path):
     client = _player()
     assert client.get("/api/main").json()["topup"] == {"on": True}
+    # 「＋儲值」只在按得下去時畫（介面檢查 2026-12-26）：測試環境只有管理者、沒金鑰誰都沒有
+    player = _player(login="li_02", name="李青峰", admin=False)
+    assert "topup" not in player.get("/api/main").json()
+    monkeypatch.setattr(server.CONTENT.config.topup, "sandbox", False)
+    assert player.get("/api/main").json()["topup"] == {"on": True}
+    monkeypatch.setattr(keyfile, "KEY_FILE", tmp_path / "missing.json")
+    assert "topup" not in client.get("/api/main").json()
 
 
 def test_the_page_and_the_token():
@@ -257,6 +264,10 @@ def test_a_refund_before_payment_just_fails_the_order():
     no = _order(client)["order_no"]
     assert _hook({**_paid(no), "notification_type": "order_canceled"}).status_code == 204
     assert client.get(f"/api/topup/order/{no}").json()["state"] == "failed" and _coins()["paid"] == 0
+    # 付款通知晚到（Xsolla 重送）：不自動入帳，單上留一句給管理者（上線前檢查 2026-12-26）
+    assert _hook(_paid(no)).status_code == 204
+    assert client.get(f"/api/topup/order/{no}").json()["state"] == "failed" and _coins()["paid"] == 0
+    assert "沒有自動入帳" in (topup_routes.orders(server).get(no)["message"] or "")
 
 
 def test_admin_sees_orders_and_credits_a_missed_one():

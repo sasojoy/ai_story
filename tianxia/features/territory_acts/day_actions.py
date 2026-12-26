@@ -79,7 +79,7 @@ def deliver_conquest(ctx) -> None:
         elif pay.exp:  # 翻地分紅算仗（地是打下來的，growth.BATTLE_KINDS）
             before = p.member.level
             lines.append(f"經驗 +{pay.exp}")
-            lines += team.add_exp(c, p.member, pay.exp, p.name, "dividend")
+            lines += team.add_exp(c, p.member, pay.exp, team.YOU, "dividend")
             if p.member.level > before:
                 points = team.level_points(ctx.state, c, before, p.member.level)
                 p.stat_points += points

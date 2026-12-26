@@ -1,6 +1,7 @@
 """執行期狀態：玩家、門下、世界。全部是可直接序列化成 JSON 的 Pydantic 模型。"""
 from __future__ import annotations
 
+from collections.abc import Mapping, MutableMapping
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_serializer
@@ -1025,6 +1026,109 @@ class ArenaEntry(BaseModel):
     def shown(self) -> float:
         """給別人看的身手（挑人選單、擂台那一頁的「身手」）與對方戰報上的「對手威力」：不含玉璽碎片的那一份。打起來照 power。"""
         return self.power if self.bare is None else self.bare
+
+
+class ArenaBook(MutableMapping[str, ArenaEntry]):
+    """WorldState.arena 的那一本（名號鍵 → 守擂的人）：用起來跟 dict 一樣。差別在讀檔：賽季那一列隨守擂的人數長大
+    （一人約 1.9 KB、沒有上限），每個請求都要整份讀一兩次，而一個請求通常只碰到自己那一筆（同步時的 deliver_arena），
+    守擂 1000 人時光解析這一本每次就要 30 幾毫秒、在全服的鎖裡（上線前效能檢查 2026-12-26）。所以 sqlite_world 讀賽季時
+    每一筆先放著資料庫裡那一段 JSON 的原文（from_texts），用到哪一筆才驗哪一筆；存檔時沒用到的照抄原文（texts）。
+    存檔的樣子一個字都不變，舊程式照讀。
+
+    `len`、`in`、`keys`、`iter` 不驗；`get`、`[]` 驗那一筆，`values`、`items` 每一筆都驗。拿出去的 ArenaEntry 就是這一本裡的
+    那一個（跟 dict 一樣就地改得到；所以用到過的那一筆存檔時一律重新序列化）。"""
+
+    __slots__ = ("_items",)
+
+    def __init__(self, items: Mapping[str, ArenaEntry | dict] | None = None) -> None:
+        self._items: dict[str, ArenaEntry | dict | str] = {}
+        for key, value in (items or {}).items():
+            self._items[key] = value
+
+    @classmethod
+    def from_texts(cls, pairs) -> ArenaBook:
+        """（名號鍵, 那一筆的 JSON 原文）一對一對，照存檔的先後：先不解析。"""
+        book = cls()
+        book._items = dict(pairs)
+        return book
+
+    def __getitem__(self, key: str) -> ArenaEntry:
+        value = self._items[key]
+        if not isinstance(value, ArenaEntry):
+            value = self._items[key] = (
+                ArenaEntry.model_validate_json(value) if isinstance(value, str) else ArenaEntry.model_validate(value)
+            )
+        return value
+
+    def __setitem__(self, key: str, value: ArenaEntry) -> None:
+        self._items[key] = value if isinstance(value, ArenaEntry) else ArenaEntry.model_validate(value)
+
+    def __delitem__(self, key: str) -> None:
+        del self._items[key]
+
+    def __iter__(self):
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._items
+
+    def keys(self):
+        return self._items.keys()
+
+    def text(self) -> str:
+        """存檔的那一段 JSON：用到過的重新序列化，沒用到的照抄原文（sqlite_world._season_json）。"""
+        import json
+        parts = []
+        for key, value in self._items.items():
+            if isinstance(value, ArenaEntry):
+                body = value.model_dump_json()
+            elif isinstance(value, str):
+                body = value
+            else:
+                body = ArenaEntry.model_validate(value).model_dump_json()
+            parts.append(json.dumps(key, ensure_ascii=False) + ":" + body)
+        return "{" + ",".join(parts) + "}"
+
+    def plain(self) -> dict:
+        """一般序列化（model_dump）的樣子：每一筆都驗過再寫。"""
+        return {k: self[k].model_dump(mode="json") for k in self._items}
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, ArenaBook):
+            return self.keys() == other.keys() and all(self[k] == other[k] for k in self._items)
+        if isinstance(other, Mapping):
+            return dict(self.items()) == dict(other)
+        return NotImplemented
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __repr__(self) -> str:
+        return f"ArenaBook({len(self._items)} 人)"
+
+    def __copy__(self) -> ArenaBook:
+        return ArenaBook.from_texts(self._items.items())
+
+    def __deepcopy__(self, memo: dict) -> ArenaBook:
+        import copy
+        return ArenaBook.from_texts((k, copy.deepcopy(v, memo)) for k, v in self._items.items())
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source, handler):
+        from pydantic_core import core_schema
+
+        def _from(value):
+            if isinstance(value, ArenaBook):
+                return value
+            if not isinstance(value, Mapping):
+                raise ValueError("擂台名冊要是 名號鍵 → 守擂的人")
+            return ArenaBook(value)
+
+        return core_schema.no_info_plain_validator_function(
+            _from, serialization=core_schema.plain_serializer_function_ser_schema(lambda book: book.plain()),
+        )
 
 
 class AnnalEntry(BaseModel):
@@ -2504,7 +2608,7 @@ class WorldState(BaseModel):
     xingshi_ticket: XingshiTicket | None = None
     xingshi_mark: XingshiMark | None = None
     # ── 擂台賽（tianxia/arena.py；換季整個重來）──
-    arena: dict[str, ArenaEntry] = Field(default_factory=dict)  # 名號鍵 → 守擂的人
+    arena: ArenaBook = Field(default_factory=ArenaBook)  # 名號鍵 → 守擂的人（用起來跟 dict 一樣，用到才驗，見 ArenaBook）
     arena_pairs: dict[str, float] = Field(default_factory=dict)  # 「挑的名號鍵>守的名號鍵」→ 上一次挑的世界秒（冷卻）
     arena_seq: int = 0  # 這一季開過幾場擂台
     arena_closed: bool = False  # 季末前三名排過了（world.end_season）

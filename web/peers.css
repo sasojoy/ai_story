@@ -101,6 +101,9 @@ div.here { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; ma
 .mt-mine { display: contents; }
 .mt-mine > div:first-child { cursor: zoom-in; }
 .mt-mine.empty p { grid-column: 1 / -1; margin: 0; }
+.mt-mine.empty .mt-mine-side { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; } /* 還沒有名帖：鈕與那一行小字並排佔滿一列，不擠在 120px 那一欄（介面檢查 2026-12-26） */
+.mt-mine.empty .mt-mine-side .btn { width: auto; flex: none; }
+.mt-mine.empty .mt-mine-side p { margin: 0; }
 .mt-mine-side .btn { width: 100%; }
 .mt-mine-side p { margin: 8px 0 0; font-size: 13px; }
 .mt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }

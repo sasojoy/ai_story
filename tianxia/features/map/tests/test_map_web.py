@@ -298,7 +298,7 @@ def test_fb632_a_neutral_block_taken_shows_in_the_timeline_and_the_chart():
     w.time = calendar.week_start(2, c, w) + 60
     territory.update(w, c)
     tl, chart = run(game, "return [H.timelineHtml(H.S.mapBase, H.S.mapState, 1), H.chartHtml(H.S.mapBase, H.S.mapState, 1)];")
-    week1 = tl[tl.index("第 1 段（"):]  # 7 天季的年表寫「第 1 段（第 1～2 天）」
+    week1 = tl[tl.index("第 1 期（"):]  # 7 天季的年表寫「第 1 期（第 1～2 天）」
     assert f"{c.locations[spot].name}：" in week1 and ">中立</span> → " in week1 and "沒有地點易手" not in week1
     row = chart[chart.index(f'data-id="{spot}"'):]
     assert row[row.index("<span class=\"cell"):].startswith('<span class="cell now flip"')  # 那一格（第 1 週）打白點
@@ -321,7 +321,7 @@ def test_the_tally_without_a_season_start_compares_with_the_first_recorded_week(
     w.time = calendar.week_start(3, c, w) + 60
     territory.update(w, c)
     out = run(game, "return [H.timelineHtml(H.S.mapBase, H.S.mapState, 3), H.timelineHtml(H.S.mapBase, H.S.mapState, 2)];")
-    assert "比第 2 段" in out[0] and "開季" not in out[0]
+    assert "比第 2 期" in out[0] and "開季" not in out[0]
     assert "比第" not in out[1] and "開季" not in out[1]
 
 
@@ -337,7 +337,7 @@ def test_fb264_week_one_flips_show_in_the_chart_and_flash_on_the_map():
     assert 'class="cell now flip"' in chart
     assert marks(game, 0.5, mapMode="timeline", mapWeek=1).count('class="mv-pulse"') == 1  # 汝南荒野閃一圈
     tl = run(game, "return H.timelineHtml(H.S.mapBase, H.S.mapState, 1);")
-    assert "汝南荒野" in tl[tl.index("第 1 段（"):]
+    assert "汝南荒野" in tl[tl.index("第 1 期（"):]
 
 
 def test_the_timeline_drawer_is_320_high_on_a_phone():

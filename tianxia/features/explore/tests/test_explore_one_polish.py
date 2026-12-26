@@ -61,7 +61,7 @@ def test_the_camp_spar_ledger_writes_the_xinde_once(side, loc):
     assert xinde > 0 and exp > 0  # 實際入帳不動（兩倍的只是字）
     gains, losses = _ledger_parts(msgs)
     assert [g for g in gains if g.startswith("心得")] == [f"心得 +{xinde}"], gains
-    assert f"經驗 +{exp}（每人）" in gains and not losses
+    assert f"經驗 +{exp}" in gains and not losses
     assert not [m for m in msgs if m.startswith("心得 ")], msgs  # 後面不再多一則單獨的「心得 +N」
     assert game.state.journal[0].changes.count(f"心得 +{xinde}") == 1  # 江湖紀錄的標籤本來就只有一顆
 

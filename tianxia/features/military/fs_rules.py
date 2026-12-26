@@ -356,8 +356,19 @@ def blocked(state: GameState, content: Content, c: FsChain, trip: FsStep, now: f
     if now < state.player.fs_cooldown_until.get(c.id, 0.0):
         return NOT_YET
     if not _requires_ok(state, content, c, trip):
-        return trip.unready or c.final.unready or UNREADY
+        return short_of(state, content, c, trip) or trip.unready or c.final.unready or UNREADY
     return None
+
+
+def short_of(state: GameState, content: Content, c: FsChain, trip: FsStep) -> str | None:
+    """東西沒備齊時寫還差什麼：「還差葦束 1、火油 2」（Joy 2026-12-26「都改」：灰字只寫「東西還沒備齊」看不出要找什麼）。
+    只算一定要交的物品（任一組 any_of 的不算：那是幾條路挑一條）；物品都夠、缺的是糧草、情誼這些時回 None，照舊寫原本那句。"""
+    bag, want = state.player.clue_items, {}
+    for req in _requires_of(c.final, trip):
+        for item_id, n in req.clue_items.items():
+            want[item_id] = want.get(item_id, 0) + need(content, n)
+    short = [(k, n - bag.get(k, 0)) for k, n in want.items() if bag.get(k, 0) < n]
+    return "還差" + "、".join(f"{item_name(content, k)} {n}" for k, n in short) if short else None
 
 
 def final_options(state: GameState, content: Content, loc_id: str) -> list:

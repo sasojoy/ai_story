@@ -35,7 +35,9 @@
         <button class="btn${f.enabled ? " primary" : ""} small" data-act="choose" data-id="${esc(f.id)}" ${f.enabled ? "" : `disabled title="${esc(f.why || "")}"`}>${f.enabled ? "<b>挑戰</b>" : f.short ? `<b>${esc(f.short[0])}</b>${f.short[1] ? `<small>${esc(f.short[1])}</small>` : ""}` : esc(f.why)}</button>
       </article>`;
     // 還沒報名：底下不再空著，放榜上前五名（UI 手感乙批 5-3），看了知道要挑的是誰
-    if (!me.joined) return shop.board.length ? `${mine}<h4 class="ring-h">${ARENA_TOP_H}</h4><ol class="ring-board">${shop.board.slice(0, 5).map(boardRow).join("")}</ol>` : mine;
+    // 榜上還沒人：寫一句台上空著、第一個報名的就是擂主，再寫每天的俸（Joy 2026-12-26「都改」：沒報名時底下不再空著）
+    if (!me.joined) return shop.board.length ? `${mine}<h4 class="ring-h">${ARENA_TOP_H}</h4><ol class="ring-board">${shop.board.slice(0, 5).map(boardRow).join("")}</ol>`
+      : `${mine}<h4 class="ring-h">${ARENA_TOP_H}</h4><p class="shop-empty">${esc(shop.board_empty)}</p>${shop.wages ? `<p class="ring-note">${esc(shop.wages)}</p>` : ""}`;
     const foes = shop.foes.length ? `<div class="ring-foes">${shop.foes.map(card).join("")}</div>` : `<p class="shop-empty">${esc(shop.nobody)}</p>`;
     return `${mine}<h4 class="ring-h">挑得到的人</h4>${foes}`;
   }

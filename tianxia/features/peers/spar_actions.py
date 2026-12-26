@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from tianxia import battlelog, encounter, gender, prologue as prologue_rules, team
+from tianxia.core import arena_bout  # 活人對打照擂台打完（Config.attributes.v2.live_bout，平衡測試 2026-12-26；預設關）
 from tianxia.core import guard_base  # 親衛隊長收尾（Joy 2026-11-25）：對手的親衛在一旁說一句（核心唯讀）
 from tianxia.core import identity_base  # 綁手機才能發起切磋（帳號與客服第 205 批；核心，phone_gate 預設關）
 from tianxia.core import presence
@@ -107,9 +108,13 @@ def spar(ctx, inv, other: Game) -> list[str]:
     ctx._save_season()
     ours, theirs = ctx._spar_power(ctx, other), ctx._spar_power(other, ctx)
     ours_shown, theirs_shown = ctx._spar_power(ctx, other, seal=False), ctx._spar_power(other, ctx, seal=False)  # 戰報給對方看的（先算：記完戰報可能升級）
-    result = encounter.resolve_encounter(theirs, ours, ctx.rng)  # 從發邀請的那一方看：他的威力對上你的
+    if arena_bout.live_on(c, ctx.state.world):  # 照擂台的規則自動打完（Config.attributes.v2.live_bout）
+        result, mine = arena_bout.live_results(other, ctx, ctx.rng, theirs, ours)
+    else:
+        result = encounter.resolve_encounter(theirs, ours, ctx.rng)  # 從發邀請的那一方看：他的威力對上你的
+        mine = ctx._spar_mirror(result, ours)
     spar_record(other, result, me.name, ours, ctx, shown=ours_shown)
-    return spar_record(ctx, ctx._spar_mirror(result, ours), them.name, theirs, other, shown=theirs_shown)
+    return spar_record(ctx, mine, them.name, theirs, other, shown=theirs_shown)
 
 
 def spar_record(ctx, result: encounter.EncounterResult, rival: str, rival_power: float, rival_game: Game,
@@ -131,7 +136,7 @@ def spar_record(ctx, result: encounter.EncounterResult, rival: str, rival_power:
     record.xinde = xinde
     before = p.member.level
     maxed_note = ctx._record_exp(record, cfg.exp, "spar")  # 先換（滿級才換）；升到滿級那一下剩下的不換
-    ups = team.add_exp(c, p.member, cfg.exp, p.name, "spar")  # 切磋是仗（減法季 45 級以後照算）
+    ups = team.add_exp(c, p.member, cfg.exp, team.YOU, "spar")  # 切磋是仗（減法季 45 級以後照算）
     if p.member.level > before:
         points = team.level_points(ctx.state, c, before, p.member.level)
         p.stat_points += points

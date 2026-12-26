@@ -102,7 +102,7 @@ def test_the_support_page_mine_new_and_one_ticket(main):
     assert 'aria-label="客服"' in page and "我的單" in page and "寫新單" in page and "‹ 回設定" in page
     assert "#7・商城" in page and "已回覆" in page and "客服：已補上" in page and "＋ 寫一張新單" in page
     new = run(m, "return H.sheetHtml();", S={"sheet": True, "supportPage": True, "supportMine": mine, "supportTab": "new"})
-    assert 'id="support-new-form"' in new and "寫一張單" in new and "遊戲問題" in new and "想說的事（1,000 字內）" in new
+    assert 'id="support-new-form"' in new and "遊戲問題" in new and "想說的事（1,000 字內）" in new
     assert "帳號、名號、時間、版本會自動附上" in new
     one = run(m, "return H.sheetHtml();", S={"sheet": True, "supportPage": True, "supportMine": mine, "supportTicket": 7})
     assert "‹ 回客服" in one and "客服・回覆" in one and 'id="support-reply-form"' in one
