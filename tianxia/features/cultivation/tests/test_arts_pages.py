@@ -25,7 +25,7 @@ const S = { stage: "game", tab: "practice", kind: "武學", artOpen: null, legen
   message: "", person: null, main: { status: { injury: 0 } }, ...input.S };
 const parts = [
   // DEAL_RE、dealHtml：療傷鈕上的折扣原因包成不折行的小段（FB-297）
-  ...["KINDS", "QUALITY_RANK", "esc", "pro", "attrNoteHtml", "ART_FILTERS", "filterKey", "CRAFT_SORTS", "CRAFT_PAGE", "BOOKS", "DEAL_RE", "dealHtml", "GEAR_ART", "GEAR_ART_DIR", "GEAR_WEAPON_ART"].map(konst),
+  ...["KINDS", "QUALITY_RANK", "esc", "pro", "attrNoteHtml", "ART_FILTERS", "filterKey", "CRAFT_SORTS", "CRAFT_PAGE", "BOOKS", "DEAL_RE", "dealHtml", "GEAR_ART", "GEAR_ART_DIR", "GEAR_WEAPON_ART", "GEAR_ARMOR_ART"].map(konst),
   ...input.consts.map(konst),
   // 卷軸卡的零件（品質印、機率條、十成格、療傷鈕、庫的篩選……）：「// ── 修練 ──」到 pagePractice 之間整段照抄
   src.slice(src.indexOf("\n  // ── 修練 ──"), src.indexOf("\n  function pagePractice(")),
@@ -34,7 +34,7 @@ const parts = [
   src.slice(src.indexOf("\n  const RIG ="), src.indexOf("\n  }\n", src.indexOf("\n  function figBody(")) + 4),
   // gearEffect、gearCell：第 65 批切去 web/gear.js，不在上面那一段裡了
   // artFilter…：煉製頁挑東西那一排的篩選（arts-polish-2 FB-085），pageCraft 畫的時候要用
-  ...["gearEffect", "gearCell", "gearArt", "gearImg", "weaponImg", "forgeBody", "forgeReady", "pagePractice", "pageCraft", "artFilter", "setArtFilter", "showArts", "filterChips",
+  ...["gearEffect", "gearCell", "gearArt", "gearImg", "weaponImg", "armorImg", "forgeBody", "forgeReady", "pagePractice", "pageCraft", "artFilter", "setArtFilter", "showArts", "filterChips",
     "pickMark", "craftView", "craftFilterRow", "craftChip", "kilnWarn", "kilnHtml", "madeCardHtml", "previewCardHtml", "heHtml", "heLine", "heMood", "infuseHtml", "forgeLineHtml", "craftSheetHtml", "craftSheetInner", "potGlow", "kilnPeek", "manualRows", "manualEntry", "heEntry", "bookIcon", ...input.fns].map(fn),
   // createSub、SELF_NEWS：自己頁底下通往自創、行狀的入口（減法季批 1），這裡不看；shown：序章一塊一塊亮起來，這裡全亮
   `const guideHtml = () => "", furnaceSvg = () => '<div class="furnace"></div>', proGuide = () => "", spinAt = () => "", createSub = () => "", shown = () => true, SELF_NEWS = [], HE_HUE = {};`,

@@ -27,10 +27,15 @@
     const src = `${GEAR_ART_DIR}${kind}-${encodeURIComponent(key)}.webp`;
     return gearArt(src) ? `<img class="${cls}" src="${src}" alt="" loading="lazy">` : "";
   }
-  // 兵器照種類一張圖（weapon-<鍵>.webp；2026-12-26 用擂台兵器的原圖斜放裁成方圖，跟寶物、素材同一個大小）：同種類的兵器共用，防具還沒有圖
+  // 兵器照種類一張圖（weapon-<鍵>.webp；2026-12-26 用擂台兵器的原圖斜放裁成方圖，跟寶物、素材同一個大小）：同種類的兵器共用
   const GEAR_WEAPON_ART = { "劍": "jian", "刀": "dao", "槍": "qiang", "棍": "gun", "弓弩": "gongnu", "拳腳": "quanjiao" };
   function weaponImg(kind, cls) {
     return gearImg("weapon", GEAR_WEAPON_ART[kind], cls);
+  }
+  // 防具照屬性一張圖（armor-<鍵>.webp；2026-12-26 派主機畫，檔還沒進來時 gearImg 探不到就不畫，一行照舊只有字）
+  const GEAR_ARMOR_ART = { "剛": "gang", "柔": "rou", "快": "kuai", "慢": "man" };
+  function armorImg(attribute, cls) {
+    return gearImg("armor", GEAR_ARMOR_ART[attribute], cls);
   }
 
   // 「裝備」那一段的一格（gearBlock）：圖示、欄名、階品；裝了什麼、一句效果；武器、防具、坐騎多一條還剩幾成（鋒利、耐久、飽足）；
