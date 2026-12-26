@@ -141,7 +141,7 @@ def life_of(shared, season: int) -> SectLife:
 def life(world: Any) -> SectLife | None:
     """讀：這一季的帳（不是這一季的當成空的）；記憶體裡沒有全服狀態的（某些測試）是 None。"""
     try:
-        shared = world.read()
+        shared = world.read_bare()  # 只讀全服那一列（賽季不用讀，season_number 在這一列上）
     except (AttributeError, NotImplementedError):
         return None
     lf = shared.sect_life

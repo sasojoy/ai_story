@@ -600,7 +600,7 @@ Rename-Item tianxia.db.pre-restore-20261006-050000-shm tianxia.db-shm   # 腳本
 **Google 登入的金鑰與備份（現況，2026-11-30 補）**：
 - 設定：`content/profiles/season21.json`、`week7.json` 現在都是 `"identity": {"enabled": true, "ways": ["google"], "redirect_base": "https://tianxiadashi.com"}`；`content/config.json` 那一層沒寫，照 `tianxia/core/tuning/identity.py` 的預設關著。
 - 主機的 `.local/identity.json` 要有：`key`（至少 16 字的字串，`tianxia/core/identity_base.py` 的 `read_key`），加上 `google` 底下的 `client_id`、`client_secret` 兩欄（都要是不空的字串，`tianxia/features/identity/oauth.py` 的 `secrets`）。identity 算不算開著看 `identity_base.on`：開關開著**而且** `key` 讀得到；Google 鈕畫不畫看 `oauth.ready`：`ways` 有 `google`、`redirect_base` 不空、那兩欄都在（`routes.gate_info` 只列 ready 的那幾家）。
-- **備份不帶 `.local/`**：手動備份與每日備份都是 `scripts/backup_db.py`，它只備份主資料庫、`SIDE_FILES` 那幾個旁檔與 `<db>-support-files/` 夾（`SIDE_DIRS`），`.local/` 底下的檔一個都不抄（`scripts/daily_ops/README.md` 也寫了「每日備份不帶 `.local/`」）。所以換機器、重灌、搬資料夾，**要另外把 `.local/identity.json` 搬過去**，平常也另外找安全的地方存一份。
+- **備份不帶 `.local/`**：手動備份與每日備份都是 `scripts/backup_db.py`，它只備份主資料庫、`SIDE_FILES` 那幾個旁檔、`<db>-support-files/` 夾與同一層的 `looks/`（自建形象與招式的圖，2026-12-26 起；`SIDE_DIRS`），`.local/` 底下的檔一個都不抄（`scripts/daily_ops/README.md` 也寫了「每日備份不帶 `.local/`」）。所以換機器、重灌、搬資料夾，**要另外把 `.local/identity.json` 搬過去**，平常也另外找安全的地方存一份。
 - 丟了（或讀不到、格式不對）會怎樣：
   - identity 整包算關著（`identity_base.on` 回假）：identity 的路由一律 404（`/api/identity/gate`、`/api/identity/start`、`/auth/google/callback`……，不用登入的路由第一行就是 `gate`；要登入的路由先查登入、沒登入回 401，登入了才過 `gate` 回 404），登入頁不畫 Google 鈕。
   - **用 Google 開的帳號沒有密碼**（`/api/identity/character` 用 `accounts.create_without_password` 開，帳號鍵是 `id:<n>`），密碼登入那條路找不到他們，所以登不進來；在設定裡補設過密碼的（`/api/identity/password/set`）照樣用那一組帳號密碼登得進。把 `identity.enabled` 關掉、或退回沒有 identity 包的程式，結果一樣。

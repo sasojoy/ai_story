@@ -124,6 +124,7 @@ def faced(content, a: SealSide, b: SealSide) -> None:
     ca, cb = a.card, b.card
     a.power, a.scores, _ = team.pvp_faced(content, a.power, a.scores, ca, cb)
     b.power, b.scores, _ = team.pvp_faced(content, b.power, b.scores, cb, ca)
+    a.dodge, b.dodge = team.pvp_dodge(content, ca, cb), team.pvp_dodge(content, cb, ca)  # 身法（同擂台；平衡測試 2026-12-26 發現奪璽漏了）
     a.role, a.scores = team.pvp_unrole(content, a.role, a.scores)
     b.role, b.scores = team.pvp_unrole(content, b.role, b.scores)
 
@@ -307,12 +308,21 @@ def resolve(duel: SealDuel, content: Content, salt: str, tianji: int) -> str:
             guarded, said = tactics.guard_pool(duel.bout, key, s.hp, harm[w], s.hp_cap)
             harm[w] = round(guarded)
             guarded_lines += said
+    # 五項屬性的季：身法讓挨的那一下有機會閃掉——不掉氣血、這一回合的氣勢也推不動他（同擂台 core/arena_bout；SealSide.dodge，faced 填）。
+    # 放手一搏失手扣的不閃（那是自己搏輸的）；舊的季是 0，不擲骰、亂數一個都不多用
+    dodged: list[str] = []
+    if not gamblers:
+        for w, s in (("challenger", c), ("holder", h)):
+            if s.dodge > 0 and harm[w] > 0 and seal.dice(salt, tianji, "seal-dodge", duel.id, n, w).random() < s.dodge:
+                harm[w], push = 0, (max(0, push) if w == "challenger" else min(0, push))
+                dodged.append(f"{s.name}身形一閃，這一下打空了")
     c.hp = max(0.0, min(c.hp_cap, c.hp - harm["challenger"]))
     h.hp = max(0.0, min(h.hp_cap, h.hp - harm["holder"]))
     before = duel.edge
     duel.edge = max(0.0, min(100.0, duel.edge + push))
     duel.round = n
     fired = (list(step.lines) + guarded_lines) if step is not None else []
+    fired += dodged
     if step is not None:
         fired += tactics.close_round(duel.bout, duel.edge - before, content.config.tactics, trng)
     line = tactics.round_line(ROUND.format(n=n, lead=lead, edge=edge_words(duel)), fired)

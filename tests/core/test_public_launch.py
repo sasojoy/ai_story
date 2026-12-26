@@ -157,3 +157,20 @@ def test_the_season_recap_says_what_stays_behind(launch):
     assert "元寶買的東西" in lines[keep]
     thanks = next(i for i, line in enumerate(lines) if "謝禮" in line)
     assert thanks == keep + 1 and str(content.config.public.thanks) in lines[thanks]
+
+
+def test_web_season_numbers_go_through_season_name():
+    """網頁上寫季數的地方都經殼的 seasonName（內測的季「內測第 N 季」、公測從第一季數）：直接拿資料庫的季數寫「第 13 季」的不准
+    （戰記目錄、酒肆題壁、門派的葬劍處以前漏了）。殼沒載入時的備援寫在同一行，認得出來。"""
+    import re
+    from pathlib import Path
+
+    raw = re.compile(r"第 ?\$\{[^}]*\} ?季|第 ?\{season\} ?季")
+    bad = []
+    for path in sorted((Path(__file__).resolve().parents[2] / "web").glob("*.js")):
+        if path.name == "shell.js":  # seasonName 自己
+            continue
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if raw.search(line) and "seasonName" not in line:
+                bad.append(f"{path.name}:{n}")
+    assert bad == [], bad

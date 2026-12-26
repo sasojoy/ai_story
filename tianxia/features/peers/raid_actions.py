@@ -15,6 +15,7 @@ import random
 from typing import TYPE_CHECKING
 
 from tianxia import battlelog, calendar, encounter, figure_life, gender, mounts, renown, roster, team, wins
+from tianxia.core import arena_bout  # 活人對打照擂台打完（Config.attributes.v2.live_bout，平衡測試 2026-12-26；預設關）
 from tianxia.core import bounty_base
 from tianxia.core import guard_base  # 親衛隊長（殺手，第三批 Joy 2026-11-09「好」）：截殺時本人的威力 ×(1+Config.guard.perks)；第四批起也寫他在一旁的那一句（raid_lines）
 from tianxia.core import identity_base  # 綁手機才能截殺（帳號與客服第 205 批；核心，phone_gate 預設關）
@@ -137,10 +138,14 @@ def raid(ctx, other: Game, spare: bool = False) -> list[str]:
     if flee > 0 and random.Random(f"截殺脫身|{me.name}|{them.name}|{s.world.time}").random() < flee:
         return ctx._raid_fled(other)
     ours, theirs = ctx._spar_power(ctx, other), ctx._spar_power(other, ctx)
-    ours *= 1 + guard_base.perk(s, c, "raid")
+    boost = guard_base.perk(s, c, "raid")
+    ours *= 1 + boost
     ours_shown, theirs_shown = ctx._spar_power(ctx, other, seal=False), ctx._spar_power(other, ctx, seal=False)  # 戰報給對方看的（FB-615）
-    result = encounter.resolve_encounter(ours, theirs, ctx.rng)
-    mirrored = ctx._spar_mirror(result, theirs)
+    if arena_bout.live_on(c, s.world):  # 照擂台的規則自動打完（Config.attributes.v2.live_bout）
+        result, mirrored = arena_bout.live_results(ctx, other, ctx.rng, ours, theirs, a_boost=boost)
+    else:
+        result = encounter.resolve_encounter(ours, theirs, ctx.rng)
+        mirrored = ctx._spar_mirror(result, theirs)
     if result.tier in team.WIN_TIERS:
         winner, loser = ctx, other
     elif mirrored.tier in team.WIN_TIERS:

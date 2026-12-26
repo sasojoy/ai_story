@@ -43,6 +43,16 @@ STAFF_WORDS = ("客服", "官方", "管理員", "管理员", "管理者", "系�
 _GM = re.compile(r"(?<![a-z])gm(?![a-z])")  # 只看 ASCII 英文字母：中文也算 alpha，用 isalpha 會放過「小美gm」
 
 
+# 上線前檢查（2026-12-26）：名號會被畫進別人的畫面（榜單、名帖、戰報、書信、此地還有⋯⋯），網頁幾百處拼 HTML，漏一處 esc 就是
+# 別人的瀏覽器跑你的字。名號本來就用不到這幾個字：建角色、易名帖一起擋（has_markup），已經取了的不動。
+MARKUP = frozenset("<>&\"'`\\")
+
+
+def has_markup(name: str | None) -> bool:
+    """名號裡有沒有 HTML 會當成語法的字（< > & 引號、反引號、反斜線）。純函式。"""
+    return any(ch in MARKUP for ch in name or "")
+
+
 def staff_like(name: str | None) -> bool:
     """名號像不像官方（純函式，不讀設定、不查資料庫）：NFKC、casefold，只留 Unicode 類別 L、N 開頭的字（空白、標點、符號
     去掉，「客 服」「G.M」現形），含 STAFF_WORDS 任一個，或 gm 前後不接英文字母（擋 ＧＭ、小美GM；不擋 Sigmund、Dogma）；

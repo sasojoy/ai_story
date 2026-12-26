@@ -11,7 +11,7 @@ import unicodedata
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from tianxia.core import identity_base
+from tianxia.core import identity_base, name_base
 from tianxia.core.features import AdminTool
 
 from . import actions
@@ -108,7 +108,7 @@ def router(shell) -> APIRouter:
         name = unicodedata.normalize("NFKC", str(body.get("name", ""))).strip()
         if not name:
             raise shell.GameError("請先輸入新的名號。")
-        if len(name) > shell.NAME_MAX or any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name):
+        if len(name) > shell.NAME_MAX or any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name) or name_base.has_markup(name):
             raise shell.GameError(shell.BAD_NAME)
         game = shell._game(request)
         old = game.state.player.name

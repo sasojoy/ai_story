@@ -327,6 +327,18 @@ SCHEMA: tuple[str, ...] = (  # 新檔一次建好（第 1 版建的 rumor_heard 
     SCHEMA_V1 + SCHEMA_V2_TABLES + SCHEMA_V3_TABLES + SCHEMA_V4_TABLES + SCHEMA_V5_TABLES + SCHEMA_V6_TABLES + SCHEMA_V7_TABLES
     + SCHEMA_V8_CHANGES + SCHEMA_V9_TABLES + SCHEMA_V10_CHANGES
 )
+
+# 只加速、不改結構的索引（上線前效能檢查 2026-12-26）：每次開檔都 CREATE INDEX IF NOT EXISTS，不升 SCHEMA_VERSION，舊程式開到也照用
+# （SQLite 自己維護）。角色存檔是一整份 JSON，「此地還有誰」（CharacterStore.present、present_brief）與結伴同行（tagging）每次畫面都問，
+# 沒有索引就是整張角色表每一列都解析一次 JSON：註冊的人越多越慢，不管他在不在線（300 個角色時結伴那一句 5.9 ms → 0.01 ms）。
+# 運算式要跟查詢裡寫的一字不差，SQLite 才認得。只收 JSON 讀得懂的列（WHERE json_valid(data)）：壞掉的存檔照樣寫得進去（備份重開要先存得進去），
+# 查詢也要寫 json_valid(data) AND …，才用得到這兩個索引（順便不會因為一列壞檔整句出錯）。
+INDEXES = (
+    "CREATE INDEX IF NOT EXISTS characters_by_place ON characters "
+    "(json_extract(data, '$.player.location'), json_extract(data, '$.last_real')) WHERE json_valid(data)",
+    "CREATE INDEX IF NOT EXISTS characters_by_tagalong ON characters (json_extract(data, '$.player.tagalong.leader')) WHERE json_valid(data)",
+)
+
 MIGRATIONS: dict[int, tuple[str, ...]] = {  # 第 n 版 → 第 n+1 版要跑的句子
     1: SCHEMA_V2_TABLES, 2: SCHEMA_V3_TABLES, 3: SCHEMA_V4_TABLES, 4: SCHEMA_V5_TABLES, 5: SCHEMA_V6_TABLES, 6: SCHEMA_V7_TABLES,
     7: SCHEMA_V8_CHANGES, 8: SCHEMA_V9_TABLES, 9: SCHEMA_V10_CHANGES,
@@ -579,6 +591,15 @@ class Database:
         state.memo[key] = (*stamp, value)  # 照算之前的記號記：make() 裡要是寫了東西，下一次就對不上、重算
         return value
 
+    def stamp(self) -> tuple[int, int, int, int] | None:
+        """這一筆交易此刻的記號（同 memo 用的那一個，多加這個執行緒的那一份與 bump 的代數）：同一筆交易裡、中間沒寫過也沒撤回過，
+        兩次拿到的一樣；寫過、撤回過、換了一筆交易、換了執行緒、有人 bump 就不一樣。不在交易裡是 None（呼叫端一律當成「不一樣」）。
+        Game._reconcile_season 拿它認「這一份季是這一筆交易裡剛讀的、之後沒人寫過」，不必再整份讀一次（上線前效能檢查 2026-12-26）。"""
+        state = getattr(self._local, "state", None)
+        if state is None or state.began is None:
+            return None
+        return (id(state), state.epoch, state.conn.total_changes, self.generation)
+
     def writing(self) -> bool:
         """這個執行緒現在是不是在寫入交易裡（沒碰過資料庫的執行緒不會因為問這句而開連線）。"""
         state = getattr(self._local, "state", None)
@@ -588,6 +609,8 @@ class Database:
         with self.transaction() as conn:  # 拿到寫入權再看版本：兩支程式同時開新檔也只建一次
             version = conn.execute("PRAGMA user_version").fetchone()[0]
             if version == SCHEMA_VERSION:
+                for statement in INDEXES:
+                    conn.execute(statement)
                 return
             if version == 0:
                 statements = SCHEMA
@@ -597,7 +620,7 @@ class Database:
                 raise RuntimeError(
                     f"資料庫結構是第 {version} 版，這版程式只認得第 {SCHEMA_VERSION} 版：{self.path}"
                 )
-            for statement in statements:
+            for statement in (*statements, *INDEXES):
                 conn.execute(statement)
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
