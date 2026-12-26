@@ -846,8 +846,17 @@ def _figure_game(content, at):
 
 def test_a_great_figure_in_the_room_triggers_figure(on):
     game = _figure_game(on, "changshe")  # 皇甫嵩、朱儁在長社
+    game.state.player.stats["fame"] = 999  # 說得上話
     game._check_hints()
     assert _key(game) == "h_figure"
+
+
+def test_a_figure_you_cannot_talk_to_yet_does_not_trigger_figure(on):
+    """介面檢查 2026-12-26：新人名望不夠，交談是灰的，就不叫他「上前說幾句話」。"""
+    game = _figure_game(on, "changshe")
+    game.state.player.stats["fame"] = 0
+    game._check_hints()
+    assert "h_figure" not in ([_key(game)] if game.guide_box() else []) + _queued(game)
 
 
 @pytest.mark.parametrize("place", ["runan_market", "qiao_county", "zhuo_county"])

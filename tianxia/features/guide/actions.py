@@ -14,7 +14,7 @@ from tianxia.core import omen_base, seal_base, services  # 核心：碰到才說
 from tianxia import prologue as prologue_rules  # 共用規則層；Game.new 有個參數也叫 prologue，跟 engine 一樣叫 prologue_rules
 from tianxia import step as step_rules  # 核心本體（第 36 批收進 MODULES）：「你這一步」的 REF、place
 from tianxia.models import TutorialStep
-from tianxia.rules import season_one, stance_rule_note
+from tianxia.rules import can_meet, season_one, stance_rule_note
 from tianxia.state import HintNote
 
 from . import enlist, howto, newbie, opening, rules
@@ -338,7 +338,8 @@ def hint_triggers(ctx: Game, only: set[str] | None = None) -> list[str]:
     if want("h_showdown") and status is not None and p.faction is not None and status[0].phase == "muster" and not watching:
         on.append("h_showdown")
     # 大勢人物本人（人物表上的人，第一季的規則開著才有）：不是「這裡有可以交友的人物」（_figures_here 連陶謙、曹操、劉備也列，F1）
-    if want("h_figure") and season_one(c, s.world) and figures.present_at(s, c, p.location):
+    # 只算說得上話的人（介面檢查 2026-12-26：新人在長社被叫去「上前說幾句話」，點了皇甫嵩、朱儁，交談卻是灰的、名望差一大截）
+    if want("h_figure") and season_one(c, s.world) and any(can_meet(s, c, fid) for fid in figures.present_at(s, c, p.location)):
         on.append("h_figure")
     on += _more_triggers(ctx, want)
     return on
