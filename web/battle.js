@@ -260,7 +260,7 @@
     mine: "我方", sent: "你這一回合", wait: (n) => (n > 0 ? `等還沒出招的 ${n} 人，到點就結算` : "大家都出完了，馬上結算"),
     out: "你的陣中氣血見底，倒下了，只能在一旁觀戰。", feed: "戰報", all: "完整戰報 ↓", merit: "本場戰功",
     hp: "陣中氣血", go: "去出招", noMove: "你還沒出招", moved: "已出招", tap: "點一下繼續",
-    order: (o) => `${o.name}傳令：<b>${esc(o.move)}</b>　照令出招份量多 ${o.pct | 0}%`,
+    order: (o) => `${esc(o.name)}傳令：<b>${esc(o.move)}</b>　照令出招份量多 ${o.pct | 0}%`,
     hurt: (b) => `${b.name}　重創`, hurtSub: (b) => `氣血只剩 ${b.pct | 0}%`,
     fall: (b) => `${b.name}　敗走`, fallBy: (b) => (b.by ? `陣前擊退：${b.by}` : ""),
     open: (p) => `${p.name}　開打`, end: "收場", rank: (me) => `你的戰功 ${me.merit}・${me.rank <= 3 ? "名列前茅" : `排第 ${me.rank}／${me.of}`}`,

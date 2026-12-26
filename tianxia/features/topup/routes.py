@@ -39,6 +39,7 @@ REFUND_TAKEN = "Xsolla 退款，扣回 {taken} 元寶"
 REFUND_SHORT = "Xsolla 退款，扣回 {taken} 元寶；還差 {short} 已經花掉了"
 REFUND_NONE = "Xsolla 退款（這張單沒入過帳）"
 CREDIT_NOTE = "管理者補入帳（{admin}）：{note}"
+LATE_PAYMENT = "付款通知在退款／取消之後才到，沒有自動入帳；先到 Xsolla 後台確認這筆真的付了、沒退，再按補入帳"
 _log = logging.getLogger(__name__)
 
 
@@ -167,6 +168,10 @@ def settle(shell, note: dict, at: float) -> tuple[int, dict | None]:
         _log.warning("topup: test payment for a live order %s", order["order_no"])
         return 400, xsolla.error("INVALID_PARAMETER", "Test payment for a live order")
     if order["state"] == REFUNDED:
+        return 204, None
+    if order["state"] == FAILED:  # 先收到退款／取消（或換 token 就失敗了）才收到付款：不自動入帳，留一句等管理者到 Xsolla 後台對過再補（上線前檢查 2026-12-26）
+        _log.warning("topup: payment for failed order %s; not credited, check Xsolla and credit by hand", order["order_no"])
+        store.mark(order["order_no"], FAILED, at, trade_no=trade_no, message=LATE_PAYMENT)
         return 204, None
     outcome = rules.credit(shell.open_database(), order, at)
     store.mark(order["order_no"], PAID, at, trade_no=trade_no, pay_type=str(tx.get("payment_method_name") or "")[:40] or None,

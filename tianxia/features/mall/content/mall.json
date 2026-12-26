@@ -141,6 +141,9 @@
     "effects": {
       "legend": 1
     },
+    "limit": {
+      "season": 3
+    },
     "draft": "PM 佔位：價錢待 joy"
   },
   {

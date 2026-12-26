@@ -436,13 +436,20 @@ class Game:
         重新開始；跟同伴的關係現況/對話歷史是「我跟他的交情」，不是賽季道具，保留下來，
         好感度只帶一成（見 _reset_player_for_new_season）。__init__ 時（讀存檔／新角色）要呼叫，之後每次 sync() 也要呼叫，這樣連線
         途中別人把賽季推到下一輪時，我才不會一直停在上一季的畫面。"""
-        shared = self.world.get_season()
-        if not shared.storyline:  # 全服第一次開局：種出第一季（要不要直接開季看內容設定）
-            shared = self.world.seed_first_season(self.content)
+        db = getattr(self.world, "db", None)
+        stamp = db.stamp() if db is not None else None
+        seen = getattr(self, "_season_seen", None)
+        if stamp is not None and seen is not None and seen[0] == stamp and seen[1] is self.state.world and self.state.world.storyline:
+            shared = self.state.world  # 這一筆交易裡剛讀過、之後誰都沒寫：手上這一份就是資料庫那一份（同一個請求裡 _reload 與 sync 各叫一次；上線前效能檢查 2026-12-26）
+        else:
+            shared = self.world.get_season()
+            if not shared.storyline:  # 全服第一次開局：種出第一季（要不要直接開季看內容設定）
+                shared = self.world.seed_first_season(self.content)
         shared_number = self.world.get_season_number()
         if self.state.player.season_number < shared_number:
             self._reset_player_for_new_season(shared_number)
         self.state.world = shared
+        self._season_seen = (stamp, shared)
 
     def _reset_player_for_new_season(self, season_number: int) -> None:
         """新一季：玩家整個 GameState 重新開始（角色、江湖紀錄、戰報都是上一季的事了），

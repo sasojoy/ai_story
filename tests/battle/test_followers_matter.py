@@ -152,3 +152,13 @@ def test_joining_a_showdown_snapshots_the_troops_and_shows_them(content, game, m
             foe.choose("battle:act:huang_hold")
     game.sync(start + 10)
     assert TROOPS_REPORT.format(names="兩名持矛鄉勇") in game.state.battles[0].notes
+
+
+def test_power_soft_keeps_growing_past_the_cap_and_zero_is_the_old_hard_cap():
+    """平衡測試 2026-12-26：Config.battle.power_soft（預設 0）。0 跟以前一刀切一樣；開著時過了上限照對數慢慢長，上限以內一個字不變。"""
+    from tianxia.core import battle_base
+    from tianxia.models import BattleTuning
+    hard, soft = BattleTuning(), BattleTuning(power_soft=0.5)
+    assert battle_base.strength(hard, 800) == battle_base.strength(hard, 400) == 220.0
+    assert battle_base.strength(soft, 300) == battle_base.strength(hard, 300)
+    assert battle_base.strength(soft, 400) == 220.0 < battle_base.strength(soft, 800) < battle_base.strength(soft, 1600) < 400

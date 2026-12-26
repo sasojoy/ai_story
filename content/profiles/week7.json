@@ -10,7 +10,7 @@
  "conquest": {"progress_scale": 12},
  "jianfa": {"enabled": true, "week_unlock": false, "stat_milestones": false, "event_exp": [3, 5, 7, 8, 10], "meet_chance": 0.2, "bond": true, "explore_errands": true, "explore_followup": true, "explore_banter": true, "outing_stronger": true}, "epiphany": {"enabled": true, "retry_days": 0.0833333, "trial_wait_days": 0.0833333},
  "push_events": true, "llm_queue_slots": 1, "llm_queue_wait_seconds": 45,
- "attributes": {"v2": {"enabled": true}}, "legacy": {"enabled": true},
+ "attributes": {"v2": {"enabled": true, "live_bout": true, "contest_relative": true, "effects": [{"attr": "str", "hook": "outer", "curve": "contest", "cap": 0.45, "scale": 40, "origin": 50}, {"attr": "int", "hook": "inner", "curve": "contest", "cap": 0.45, "scale": 40, "origin": 50}, {"attr": "spd", "hook": "dodge", "curve": "contest", "cap": 0.42, "scale": 40, "origin": 50}, {"attr": "lead", "hook": "guard", "curve": "contest", "cap": 0.5, "scale": 40, "origin": 50}]}}, "legacy": {"enabled": true},
  "persona_shift": {"enabled": true},
  "xinshen": {"enabled": true},
  "arts": {"create_first_xinde": 100, "fight_practice": {"enabled": true, "daily_cap": 120}},

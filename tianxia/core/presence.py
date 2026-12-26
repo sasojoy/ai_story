@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from .. import allied, ranger, ranks
 from .. import prologue as prologue_rules
-from ..characters import CharacterStore
+from ..characters import Brief, CharacterStore
 from ..state import GameState
 from . import arena_ranks
 from . import zongmen_base  # 門派四門獨門玩法（Joy 2026-11-30「四個都做！」）：受戒、叛徒與門規的小印
@@ -42,6 +42,19 @@ def here(game: Game) -> list[GameState]:
         return []
     since = game.now - window(c)
     found = CharacterStore(game.world.db).present(s.player.location, since, s.player.name)
+    for o in found:
+        o.world = s.world
+    return [o for o in found if visible(o, c)]
+
+
+def here_brief(game: Game) -> list[Brief]:
+    """同 here，但每個人只讀名單要的那幾格（CharacterStore.present_brief）：名號、陣營、依附、門派。只給唯讀的名單用
+    （「此地還有誰」、結算卡與酒肆列的名字、在此的結義兄弟）；要拿對方整份存檔做事的（玩家卡、截殺、切磋）照舊用 here。"""
+    s, c = game.state, game.content
+    if not visible(s, c) or not hasattr(game.world, "db"):
+        return []
+    since = game.now - window(c)
+    found = CharacterStore(game.world.db).present_brief(s.player.location, since, s.player.name)
     for o in found:
         o.world = s.world
     return [o for o in found if visible(o, c)]

@@ -9,7 +9,7 @@
 旁檔（帳號與客服第 201 批）：主檔旁邊的 <主檔名去掉副檔名>-identity.sqlite、-support.sqlite 有就一起備份成 <主備份檔名去掉副檔名>-<side>.sqlite
 （同一個時間戳；只驗 integrity_check；壞了留成 .bad、印警告，主檔照留），保留規則刪主檔時一起刪。
 資料夾（客服自動受理第 215 批）：主檔旁邊的 <主檔名去掉副檔名>-support-files/（客服單的截圖）有就整夾複製成 <主備份檔名去掉副檔名>-support-files/，
-保留規則刪主檔時一起刪。
+保留規則刪主檔時一起刪。同一層的 looks/（自建形象與招式的圖，2026-12-26）也一樣複製成 <主備份檔名去掉副檔名>-looks/。
 刻意不用 tianxia.database.open_database 打開來源：它會照 MIGRATIONS 升級結構，不能替線上那個檔升級。
 
 手動：.venv/Scripts/python.exe scripts/backup_db.py --dest <資料夾>          （資料庫照 TIANXIA_DB，沒設是 saves/tianxia.db）
@@ -100,7 +100,12 @@ def backup(src: Path, dest_dir: Path, *, tag: str, now: dt.datetime) -> Path:
 # 每日備份（2026-11-25）：其餘的小檔也帶上，丟了雖然遊戲照玩，但玩家看得到的東西會不見：
 # mail、mail-archive（帖友書信）、talk、talk-archive（跟人物的往來紀錄）、archive（上上季的傳聞與決戰回合，log_archive）、
 # push（手機通知的訂閱）、tale（寫好的戰記）。narration（改寫的旁白）不帶：丟了背景再寫一次。
-SIDE_FILES = ("identity", "support", "terms", "yiwen", "mail", "mail-archive", "talk", "talk-archive", "archive", "push", "tale")
+# topup（儲值的單，2026-12-26 上線前檢查補的）：誰開了哪張單、付了沒、Xsolla 的交易序號；元寶本身記在主檔的帳本，
+# 但丟了這一檔，退款打回來認不出是哪一張單、管理者也補不了入帳。
+SIDE_FILES = (
+    "identity", "support", "terms", "yiwen", "mail", "mail-archive", "talk", "talk-archive", "archive", "push", "tale", "topup",
+)
+NOT_BACKED_UP = ("narration", "model")  # 改寫的旁白、模型呼叫紀錄：丟了遊戲照跑（tests/server/test_backup_db.py 認這張）
 
 
 def side_of(db: Path, side: str) -> Path:
@@ -196,7 +201,11 @@ KEEP_WEEKLY = 8  # 再加最近幾個 ISO 週每週留最新的一份
 
 # support（客服自動受理第 215 批）：主檔旁邊的資料夾 <主檔名去掉副檔名>-<side>/（客服單的截圖）跟主檔同一個時間戳整夾複製、還原、輪替。
 # 不存在就跳過；複製失敗印警告、不擋主檔（先複製成 .partial 夾，做完才換名）
-SIDE_DIRS = ("support-files",)
+SIDE_DIRS = ("support-files", "looks")
+# looks（上線前檢查 2026-12-26）：自建形象與招式動畫的圖（玩家花元寶訂的，looks 包 actions.images_beside）放在資料庫同一層的 looks/，
+# 不是 <主檔名>-looks/，以前沒有任何備份帶它。備份照樣做成 <主備份檔名去掉副檔名>-looks/；還原只補回少掉的檔、不搬走現有的（MERGE_DIRS）
+LIVE_DIRS = {"looks": lambda db: Path(db).resolve().parent / "looks"}
+MERGE_DIRS = ("looks",)
 
 
 def side_dir_of(db: Path, side: str) -> Path:
@@ -204,11 +213,16 @@ def side_dir_of(db: Path, side: str) -> Path:
     return db.with_name(f"{db.stem}-{side}")
 
 
+def live_dir_of(db: Path, side: str) -> Path:
+    """遊戲此刻在用的那個資料夾（大多是 <主檔名>-<side>/；looks 是同一層的 looks/）。備份檔旁邊的一律是 side_dir_of。"""
+    return LIVE_DIRS[side](db) if side in LIVE_DIRS else side_dir_of(db, side)
+
+
 def backup_side_dirs(src: Path, final: Path) -> list[Path]:
     """主檔與旁檔備份好之後，旁邊的資料夾整夾複製成 <主備份檔名去掉副檔名>-<side>/；回傳做成的。失敗的印警告，主檔照留。"""
     done = []
     for side in SIDE_DIRS:
-        source = side_dir_of(src, side)
+        source = live_dir_of(src, side)
         if not source.is_dir():
             continue
         out = side_dir_of(final, side)

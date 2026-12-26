@@ -587,6 +587,7 @@ def test_a_login_without_a_character_cannot_play_yet(client):
     client.post("/api/register", json={"login": "shen_01", "password": "secret-pw", "again": "secret-pw"})
     assert client.get("/api/main").status_code == 409
     assert client.post("/api/character", json={"name": "  "}).json() == {"error": "請先輸入你的名號。"}
+    assert client.post("/api/character", json={"name": 123}).json() == {"error": "請先輸入你的名號。"}  # 亂送的 JSON 不回 500（上線前檢查 2026-12-26）
 
 
 def test_staff_like_names_cannot_be_taken_over_http(client):
@@ -722,7 +723,7 @@ def test_famous_people_and_figures_in_the_content_are_refused_with_the_same_word
 
 def test_names_with_invisible_characters_or_too_long_are_refused(client):
     client.post("/api/register", json={"login": "shen_01", "password": "secret-pw", "again": "secret-pw"})
-    for bad in ("Ray​al", "‮Rayal", "名" * 17):
+    for bad in ("Ray​al", "‮Rayal", "名" * 17, "<svg onload=a()>", "沈&amp;", "沈\"青", "沈'青", "Ｒ＜ay"):  # 後五個：HTML 的語法字（上線前檢查 2026-12-26；全形的＜經 NFKC 變成 <）
         assert client.post("/api/character", json={"name": bad}).json() == {"error": server.BAD_NAME}
     assert server.account_store().get("shen_01").character is None
 
@@ -854,7 +855,7 @@ def test_the_play_log_counts_what_a_real_player_pressed_and_nothing_else(client,
     assert [(d["owner"], json.loads(d["buttons"])) for d in days] == [("沈青衫", {"act:explore": 1})]
     assert days[0]["season"] >= 1 and firsts == []
     assert not {"action_counts", "buttons", "figure_talk"} & set(out["main"])
-    monkeypatch.setattr(server, "choose", lambda game, option_id, text=None: ["（你走上前去。）"])
+    monkeypatch.setattr(server, "choose", lambda game, option_id, text=None, then=None: ["（你走上前去。）"])
     client.post("/api/choose", json={"id": "talk:2"})
     days, firsts = _play_rows()
     assert json.loads(days[0]["buttons"]) == {"act:explore": 1, "talk": 1}
@@ -5243,3 +5244,19 @@ def test_the_first_request_after_a_restart_posts_the_wanted_notice(client):
     client.get("/api/main")
     posted = [b for b in open_world().get_season().bounties if b.auto_by == "陣營" and b.target == "沈青衫"]
     assert len(posted) == 1 and posted[0].faction == "huang"
+
+
+def test_main_serves_text_gzipped_but_leaves_pictures_alone(monkeypatch):
+    """main 交給 uvicorn 的那一個 app 會壓回應（上線前效能檢查 2026-12-26，server.GZIP_LEVEL）：js 這種文字壓、webp 這種圖不壓。"""
+    import uvicorn
+    from fastapi.testclient import TestClient
+
+    ran = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: ran.append(args[0]))
+    server.main([])
+    with TestClient(ran[0]) as client:
+        js = client.get("/static/app.js", headers={"Accept-Encoding": "gzip"})
+        assert js.status_code == 200 and js.headers.get("content-encoding") == "gzip"
+        pic = next(p for p in sorted((server.WEB / "img").rglob("*.webp")))
+        img = client.get("/static/" + pic.relative_to(server.WEB).as_posix(), headers={"Accept-Encoding": "gzip"})
+        assert img.status_code == 200 and "content-encoding" not in img.headers
