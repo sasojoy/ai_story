@@ -2384,3 +2384,28 @@ def test_the_fixture_traits_are_the_real_ones():
             real.pop("god", None)  # 神品意境（特殊頓悟）：夾具沒有
             real.pop("merged", None)  # 合璧真意（意境合成改版）：夾具沒有
         assert json.loads((FIXTURE / name).read_text(encoding="utf-8")) == real
+
+
+def test_profile_blocks_do_not_silently_drop_config_values():
+    """設定覆寫檔是整塊蓋（content._config 的 {**raw, **overrides}）：profiles/week7.json 寫了 "topup": {"enabled": true}，
+    config.json 的 topup 那一塊其他的鍵就不見、退回模型的預設。現在沒有一塊因此丟掉跟預設不一樣的值；以後在 config.json 的
+    某一塊加了值、覆寫檔又蓋了那一塊，這一條會紅，提醒把值也抄進覆寫檔（上線前檢查 2026-12-26）。"""
+    from tianxia.models import Config
+
+    root = Path(__file__).resolve().parents[2] / "content"
+    base = json.loads((root / "config.json").read_text(encoding="utf-8"))
+    lost = []
+    for path in sorted((root / "profiles").glob("*.json")):
+        over = json.loads(path.read_text(encoding="utf-8"))
+        for key, block in over.items():
+            if not (isinstance(block, dict) and isinstance(base.get(key), dict)):
+                continue
+            default = Config.model_fields[key].get_default(call_default_factory=True)
+            for sub, value in base[key].items():
+                if sub.startswith("_") or sub in block:
+                    continue
+                was = getattr(default, sub, None)
+                was = was.model_dump() if hasattr(was, "model_dump") else was
+                if was != value:
+                    lost.append(f"{path.name}:{key}.{sub}")
+    assert lost == [], lost

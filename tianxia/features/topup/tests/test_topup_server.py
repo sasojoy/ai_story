@@ -257,6 +257,10 @@ def test_a_refund_before_payment_just_fails_the_order():
     no = _order(client)["order_no"]
     assert _hook({**_paid(no), "notification_type": "order_canceled"}).status_code == 204
     assert client.get(f"/api/topup/order/{no}").json()["state"] == "failed" and _coins()["paid"] == 0
+    # 付款通知晚到（Xsolla 重送）：不自動入帳，單上留一句給管理者（上線前檢查 2026-12-26）
+    assert _hook(_paid(no)).status_code == 204
+    assert client.get(f"/api/topup/order/{no}").json()["state"] == "failed" and _coins()["paid"] == 0
+    assert "沒有自動入帳" in (topup_routes.orders(server).get(no)["message"] or "")
 
 
 def test_admin_sees_orders_and_credits_a_missed_one():

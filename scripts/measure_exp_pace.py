@@ -149,6 +149,26 @@ def _settle(game: Game, ledger: Ledger, rng: random.Random) -> bool:
         pick = next((o for o in opts if o.id.startswith("choice:")), None) or next((o for o in opts if o.id == "talk:leave"), opts[0])
         game.choose(pick.id)
         return True
+    guard = [o.id for o in game.options(odds=False) if o.enabled and o.id.startswith("guard:")]
+    if guard:  # 10 級撞見那個孩子（親衛隊長）：不答完一直擋在眼前，出門一趟按不下去（以前整季卡在 10 級）；救下收養
+        ledger.source = "事件"
+        game.choose("guard:save" if "guard:save" in guard else guard[0])
+        return True
+    ids = [o.id for o in game.options(odds=False) if o.enabled]
+    if "dunwu:think" in ids or "dunwu:0" in ids:  # 特殊頓悟取名那一張：先靜心思名、再挑第一個候選（同整季機器人）
+        ledger.source = "事件"
+        game.choose("dunwu:0" if "dunwu:0" in ids else "dunwu:think")
+        return True
+    story = [i for i in ids if i.startswith("story:") and not i.endswith(":later")]
+    if story:  # 劇情的一幕（例：頓悟那一幕）擋在眼前：按第一個做法（同事件）
+        ledger.source = "事件"
+        game.choose(story[0])
+        return True
+    join = next((i for i in ids if i.startswith("battle:join")), None) or next((i for i in ids if i.startswith("battle:act:")), None)
+    if join is not None and OUTING not in ids:  # 決戰集結、開打把營寨的出門一趟擋住：最認真的人照樣加入、出第一招
+        ledger.source = "其他"
+        game.choose(join)
+        return True
     return False
 
 

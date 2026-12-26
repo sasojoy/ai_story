@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from tianxia.core import public_base  # 內測轉公測的季名（Joy 2026-12-22）
 import math
+import os
 from pathlib import Path
 
 from tianxia import chapters, timetable
@@ -35,14 +36,38 @@ PATHS = ("快", "慢", "剛", "柔", "陽", "陰", "虛", "實", "正", "邪")
 ATTR_TONE = {"快": "kuai", "慢": "man", "剛": "gang", "柔": "rou", "陽": "gang", "陰": "kuai", "虛": "rou", "實": "man", "正": "kuai", "邪": "gang"}
 
 
+_WEB_DIR = str(WEB)
+_LISTED: dict[str, tuple[int, frozenset[str]]] = {}  # web/ 底下的資料夾 → (那時的 mtime_ns, 裡面的檔名)
+
+
+def _has(rel: str) -> bool:
+    """web/rel 這個檔在不在。圖鑑每次畫面都要問幾百張圖（稱號包問收滿了沒，每次輪詢兩三趟），一張一張 Path.is_file 每次畫面約 5 毫秒、
+    都在行動鎖裡（上線前效能檢查 2026-12-26）：改成一個資料夾記一份檔名，每次只 stat 資料夾；mtime 變了（加了、刪了、換了圖）才重列，
+    結果跟 is_file 一樣。用 os.path 不用 pathlib：幾百次的 Path 物件本身就要好幾毫秒。"""
+    folder, name = os.path.split(os.path.join(_WEB_DIR, rel))
+    try:
+        stamp = os.stat(folder).st_mtime_ns
+    except OSError:
+        return False
+    got = _LISTED.get(folder)
+    if got is None or got[0] != stamp:
+        try:
+            with os.scandir(folder) as it:
+                names = frozenset(e.name for e in it if e.is_file())
+        except OSError:
+            return False
+        got = _LISTED[folder] = (stamp, names)
+    return name in got[1]
+
+
 def _img(rel: str | None) -> str | None:
     if not rel:
         return None
-    return f"/static/img/{rel}.webp" if (WEB / "img" / f"{rel}.webp").is_file() else None
+    return f"/static/img/{rel}.webp" if _has(f"img/{rel}.webp") else None
 
 
 def _face(cid: str) -> str | None:
-    return f"/static/img/figures/full/{cid}.webp" if (WEB / "img" / "figures" / "full" / f"{cid}.webp").is_file() else None
+    return f"/static/img/figures/full/{cid}.webp" if _has(f"img/figures/full/{cid}.webp") else None
 
 
 def _loc_name(content, loc: str | None) -> str:
@@ -258,7 +283,7 @@ def things(ctx) -> dict:
                 "dot": f"t:{key}" in b.fresh}
 
     def web(path: str) -> str | None:
-        return f"/static/{path}" if (WEB / path).is_file() else None
+        return f"/static/{path}" if _has(path) else None
 
     treasure = [cell(f"寶:{tid}", t.name, web(f"img/gear/treasure-{tid}.webp")) for tid, t in c.gear.treasures.items()]
     horse = [cell(f"騎:{sid}", st.name, web(f"horse-{STEED_ART.get(sid, '')}.webp"), "名駒") for sid, st in c.gear.steeds.items()]

@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from backup_db import BackupError, STAMP, describe, verify  # noqa: E402
 from backup_db import SIDE_FILES, side_of, verify_side  # noqa: E402  identity：旁檔跟主檔同一個時間戳
-from backup_db import SIDE_DIRS, side_dir_of  # noqa: E402  support（第 215 批）：截圖的資料夾也是
+from backup_db import MERGE_DIRS, SIDE_DIRS, live_dir_of, side_dir_of  # noqa: E402  support（第 215 批）：截圖的資料夾也是
 from tianxia.database import default_path  # noqa: E402
 
 SIDECARS = ("-wal", "-shm", "-journal")
@@ -128,12 +128,33 @@ def restore_sides(backup_file: Path, target: Path, *, now: dt.datetime) -> list[
     return notes
 
 
+def _merge_missing(source: Path, current: Path) -> int:
+    """source 裡有、current 沒有的檔照相對路徑複製過去（現有的一個都不動）；回補了幾個。"""
+    added = 0
+    for path in sorted(source.rglob("*")):
+        if path.is_file():
+            dest = current / path.relative_to(source)
+            if not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, dest)
+                added += 1
+    return added
+
+
 def restore_side_dirs(backup_file: Path, target: Path, *, now: dt.datetime) -> list[str]:
     """主檔與旁檔還原好之後（support，客服自動受理第 215 批）：備份旁邊同一個時間戳的資料夾整夾還原，現有的改名成 <資料夾名>.pre-restore-<時間> 留著；
     備份旁邊沒有、可是現在有的，把現有的改名留著、印警告（同旁檔的規則）。回要印的話，一個資料夾一句。"""
     notes = []
     for side in SIDE_DIRS:
-        source, current = side_dir_of(backup_file, side), side_dir_of(target, side)
+        source, current = side_dir_of(backup_file, side), live_dir_of(target, side)
+        if side in MERGE_DIRS:  # looks（2026-12-26）：圖只會多不會改，只補回少掉的檔；備份沒有這個資料夾（舊備份）就不動現有的
+            if source.is_dir():
+                try:
+                    added = _merge_missing(source, current)
+                    notes.append(f"補回了資料夾 {side} 少掉的 {added} 個檔：{current}")
+                except OSError as e:
+                    notes.append(f"警告：資料夾 {side} 沒有補回成（主檔已經還原）：{current}（{e}）")
+            continue
         aside = current.with_name(f"{current.name}.pre-restore-{now.strftime(STAMP)}")
         staged = current.with_name(current.name + ".restoring")
         try:

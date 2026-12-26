@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+import math
 import random
 import re
 from typing import Literal, NamedTuple
@@ -520,8 +521,12 @@ def role_name(tuning: BattleTuning, role: str) -> str:
 
 
 def strength(tuning: BattleTuning, power: float) -> float:
-    """實力（份量的底子）：power_base ＋ power_per × min(威力, power_cap)。越強越有份量（試玩回饋 2026-10-08）。"""
-    return tuning.power_base + tuning.power_per * min(max(power, 0.0), tuning.power_cap)
+    """實力（份量的底子）：power_base ＋ power_per × min(威力, power_cap)。越強越有份量（試玩回饋 2026-10-08）。
+    power_soft 大於 0 時過了上限不是一刀切，照 cap ×（1 ＋ power_soft × ln(威力 ÷ cap)）慢慢長（平衡測試 2026-12-26；預設 0＝跟以前一樣）。"""
+    p, cap = max(power, 0.0), tuning.power_cap
+    if p > cap and tuning.power_soft > 0:
+        return tuning.power_base + tuning.power_per * cap * (1 + tuning.power_soft * math.log(p / cap))
+    return tuning.power_base + tuning.power_per * min(p, cap)
 
 
 def move_scores(

@@ -121,13 +121,15 @@ def start(shell):
     except Exception:  # noqa: BLE001  建不起 client：全照關鍵字判，不擋伺服器
         return None
     every = float(content.config.lunjian.judge_round_seconds)
+    failures = shell._StepFailures(shell.time.monotonic, "論劍判讀")  # 出錯照戰記、通知的看守印類別與位置（不印訊息）：以前整個吞掉，壞了沒人知道（上線前檢查 2026-12-26）
 
     def loop() -> None:
         while not STOP.wait(every):
             try:
                 judge_round(shell, client)
-            except Exception:  # noqa: BLE001, S110  一輪出錯不能讓整條停下來（下一輪再試；等過了照關鍵字判）
-                pass
+            except Exception as e:  # noqa: BLE001  一輪出錯不能讓整條停下來（下一輪再試；等過了照關鍵字判）
+                failures.failed(e)
+            failures.tick()
 
     thread = threading.Thread(target=loop, daemon=True, name="lunjian-judge")
     thread.start()

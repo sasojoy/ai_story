@@ -27,6 +27,18 @@ def test_lists_only_the_staff_like_names(tmp_path, capsys, content):
     assert path.read_bytes() == before  # 只讀
 
 
+def test_markup_lists_names_with_html_characters(tmp_path, capsys, content):
+    """2026-12-26 以前取的名號可能帶 < > & 引號：--markup 列出來給主機看（只讀）。"""
+    path = tmp_path / "t.db"
+    store = CharacterStore(open_database(path))
+    for name in ("沈浪", "<b>甲</b>", "客服小美"):
+        store.save(Game.new(content, name).state)
+    before = path.read_bytes()
+    assert list_staff_like_names.main([str(path), "--markup"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["<b>甲</b>", "共 1 個"]
+    assert path.read_bytes() == before
+
+
 def test_a_missing_file_exits_with_one(tmp_path, capsys):
     assert list_staff_like_names.main([str(tmp_path / "nope.db")]) == 1
     assert not (tmp_path / "nope.db").exists()

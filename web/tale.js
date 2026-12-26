@@ -28,7 +28,7 @@
   // 江湖史最上面的戰記目錄（main.tales，伺服器的開關關著是空的、不畫）
   function taleIndexHtml(list) {
     if (!list || !list.length) return "";
-    return `<p class="report-group">戰記</p><div class="list huaben-index">${list.map((x) => `<button data-act="tale" data-id="${x.battle_id}">${esc(taleName(x.title))}<span class="muted small">${x.season ? `第 ${x.season | 0} 季` : ""}${x.result ? `・${esc(x.result)}` : ""}</span></button>`).join("")}</div>`;
+    return `<p class="report-group">戰記</p><div class="list huaben-index">${list.map((x) => `<button data-act="tale" data-id="${x.battle_id}">${esc(taleName(x.title))}<span class="muted small">${x.season ? (typeof seasonName === "function" ? seasonName(x.season) : `第 ${x.season | 0} 季`) : ""}${x.result ? `・${esc(x.result)}` : ""}</span></button>`).join("")}</div>`;
   }
 
   // 戰記（/api/tale/<流水號>）：寫好了（ready）留著不再問；還在寫（pending）每次打開戰報都再問一次
