@@ -152,6 +152,7 @@ NOT_ON_TABLE = {  # batch 110: page files no round reaches, and why; coverage.py
     "web/state.js": "top-level state only, no named function to count (every page loads it); not a package file, so a change walks every round",
     "web/tale_page.js": "its own page (/zhanji/<code>, tale_html.py), not loaded by /; no round calls its toast; not a package file, so a change walks every round",
     "web/zhuan_page.js": "its own page (zhuan_html.py), not loaded by /; no round calls its set or toast; not a package file, so a change walks every round",
+    "web/dianmian.js": "new 2026-12-26 (cloud, PR for the arena/dadian/board heads): no round has walked it yet; coverage.json is rebuilt from a full walk on the host, then this line goes",
     # web/junyi.js left on 2026-12-02 (wave AX): Joy turned the junyi package on in week7 and season21 (#375) and every round but cs
     # calls into the file (its eye-card item on the jianghu page); coverage.json was rebuilt from a full walk that day.
     # Batch 307: only the jy round has a council (serve.py turns junyi off in the others); the others still call junyiEyeItem
