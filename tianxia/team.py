@@ -1138,6 +1138,9 @@ def xinde_line(content: Content, member, n: int) -> str:
     return (MAXED_XINDE if maxed(content, member) else CAPPED_XINDE).format(n=n)
 
 
+YOU = "你"  # 本人升級那一句的稱呼：其他句子都對玩家說「你」，升級也一樣；同伴照寫名字
+
+
 def add_exp(content: Content, member, amount: int, name: str, source: str = "battle") -> list[str]:
     """這個人（本人的 Member 或同伴的 CompanionProgress）加 amount 經驗，照升級表升級，回升級的那幾句。source 是這一筆從哪裡來
     （growth.exp_source；只驗認不認得——本人不是仗的經驗過 45 級的那一截，呼叫端先用 player_exp 拆掉）。"""
@@ -1171,7 +1174,7 @@ def grant_team_exp(
     p = state.player
     ups = LevelUps()
     before = p.member.level
-    msgs = add_exp(content, p.member, player_exp(state, content, amount, source)[0], p.name)  # source 在 player_exp 驗過
+    msgs = add_exp(content, p.member, player_exp(state, content, amount, source)[0], YOU)  # source 在 player_exp 驗過
     gained = p.member.level - before
     if gained > 0:  # 升級給屬性點（武學與成長設計 6.2）：一次升好幾級就給好幾點，只給本人
         points = level_points(state, content, before, p.member.level)  # 30 級以後兩級一點（減法季：只有境界那一級給）：升了一級可能沒有點

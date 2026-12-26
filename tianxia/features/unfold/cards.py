@@ -6,7 +6,8 @@
 from __future__ import annotations
 
 from tianxia import fusion, library
-from tianxia.core import jieyi_base
+from tianxia.characters import name_key
+from tianxia.core import jieyi_base, presence
 from tianxia.state import UnfoldBook
 
 ORDER = ("gift", "buy", "sect", "mail", "jieyi", "jieyi_ok", "title", "guard", "codex", "fuse")  # 同時成立時先出哪一張
@@ -18,7 +19,7 @@ WHO = {
     "guard": "{x}", "jieyi_ok": "金蘭帖",
 }
 SAY = {
-    "gift": "「聽說你替{x}把事辦成了。這 {n} 元寶是見面禮，進來挑一件吧。」",
+    "gift": "「聽說你替{x}把事辦成了。這 {n} {coin}是見面禮，進來挑一件吧。」",  # coin：元寶拆兩種時送的是五銖（mall.gift_name；介面檢查 2026-12-26：以前寫元寶，進門看到元寶 0）
     "sect": "掃地的門人抬頭：「進來喝口茶？」",
     "mail": "名帖背面寫著：「有事捎個信來。」",
     "jieyi": "打完那一場，他拍拍你的肩：「下回還一起。」",
@@ -65,10 +66,13 @@ def _jieyi(ctx) -> tuple[str, str] | None:
     c, s = ctx.content, ctx.state
     if not c.config.jieyi.enabled:
         return None
-    for name in _swapped(s.player):
-        if any(r.opponent == name or any(f.name == name for f in r.ours[1:]) for r in s.battles):
-            return name, name
-    return None
+    fought = [name for name in _swapped(s.player) if any(r.opponent == name or any(f.name == name for f in r.ours[1:]) for r in s.battles)]
+    if not fought:
+        return None
+    # 人要在眼前才邀得了（結義看「此地還有」）：不在的話鈕一按只拉起「對方已經不在這裡了」（介面檢查 2026-12-26）。等碰到面再出這一張
+    here = {name_key(o.player.name) for o in presence.here(ctx)}
+    name = next((n for n in fought if name_key(n) in here), None)
+    return (name, name) if name else None
 
 
 def _mail(ctx) -> tuple[str, str] | None:
@@ -383,7 +387,7 @@ def lead_view(ctx, book: UnfoldBook) -> dict | None:
 
 
 
-def view(book: UnfoldBook, gift: int = 0) -> dict | None:
+def view(book: UnfoldBook, gift: int = 0, coin: str = "元寶") -> dict | None:
     """網頁畫卡要的：種類、對象、說話的、那一句、鈕上的字。"""
     if not book.card:
         return None
@@ -395,4 +399,4 @@ def view(book: UnfoldBook, gift: int = 0) -> dict | None:
     if kind not in SAY:
         return None
     x = name or arg
-    return {"kind": kind, "arg": arg, "who": WHO[kind].format(x=x), "say": SAY[kind].format(x=x, n=gift), "go": GO[kind], "later": LATER}
+    return {"kind": kind, "arg": arg, "who": WHO[kind].format(x=x), "say": SAY[kind].format(x=x, n=gift, coin=coin), "go": GO[kind], "later": LATER}

@@ -23,7 +23,13 @@ class TopupFeature(Feature):
         return rules.on(ctx.content)  # Config.topup.enabled 而且 Config.mall.enabled；數字在 tianxia/core/tuning/topup.py
 
     def status(self, ctx) -> dict:
-        return {"topup": {"on": True}}  # 只在開著時才叫到（features.py：status 先問 enabled）；金鑰讀不讀得到由 /api/topup 回
+        """只在開著時才叫到（features.py：status 先問 enabled）。錢袋旁邊那一顆「＋儲值」要按得下去才畫：金鑰讀得到，
+        而且不是只有管理者能用的測試環境（介面檢查 2026-12-26：沒金鑰或測試中，玩家按了只看到一整張空頁寫「還沒開放」）。"""
+        from . import rules  # noqa: PLC0415
+
+        if rules.ready(ctx.content) is None or (ctx.content.config.topup.sandbox and not ctx.is_admin()):
+            return {}
+        return {"topup": {"on": True}}
 
     def admin_tools(self, shell) -> dict:
         from . import routes  # noqa: PLC0415

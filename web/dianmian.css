@@ -1,0 +1,37 @@
+/* 擂台、打點、懸賞榜的頁首（功能包 dianmian；web/dianmian.js）。只在 main.dianmian 開著時畫出 .shop-layer.dm；其餘一字不變。
+   頁首跟鐵匠鋪（tiepu.css 的 tp-hero）同一套：滿版的圖、兩顆藥丸鈕、大字店名與朱印；圖的下緣淡進各店自己的底色（--dm-fade）。
+   底下那一塊照舊用 shop.css 的各店樣式。 */
+
+.shop-layer.dm { padding-top: 0; --dm-fade: 36, 23, 15; --dm-ink: #f6ead2; }
+.shop-layer.shop-arena.dm { --dm-fade: 62, 21, 16; }
+.shop-layer.shop-dadian.dm { --dm-fade: 43, 42, 28; }
+.shop-layer.shop-board.dm { --dm-fade: 94, 64, 36; }
+.shop-layer.dm > .shop-body { padding-top: 0; }
+
+.dm-hero { position: relative; margin: 0 -12px; min-height: calc(230px + var(--top)); padding-top: var(--top); overflow: hidden; }
+.dm-art { position: absolute; inset: 0 0 auto 0; width: 100%; height: calc(236px + var(--top)); object-fit: cover; object-position: center 45%; display: block; }
+.dm-hero::after { content: ""; position: absolute; inset: 0 0 auto 0; height: calc(237px + var(--top)); pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, rgba(20, 14, 8, .55) 0, rgba(20, 14, 8, .05) 24%, rgba(var(--dm-fade), .5) 52%, rgba(var(--dm-fade), .92) 82%, rgb(var(--dm-fade)) 100%); }
+@media (prefers-color-scheme: dark) { .dm-art { filter: brightness(.74) saturate(.85); } }
+
+.dm-top { position: relative; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 10px 14px 0; }
+.dm-out, .dm-purse { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid rgba(246, 234, 210, .35);
+  background: rgba(20, 14, 8, .5); color: #f6ead2; font: 700 15px var(--kai); letter-spacing: .08em; backdrop-filter: blur(4px); }
+.dm-out { cursor: pointer; }
+.dm-purse { margin-left: auto; font: 700 14px var(--sans); letter-spacing: 0; }
+.dm-purse em { font-style: normal; font: 400 12px var(--kai); color: #e8d8b8; }
+
+.dm-pl { position: absolute; z-index: 2; left: 20px; right: 16px; bottom: 4px; display: flex; align-items: flex-end; gap: 10px; }
+.dm-pl h1 { margin: 0; white-space: nowrap; font: 700 44px/1.05 var(--kai); letter-spacing: .12em; color: var(--dm-ink); text-shadow: 0 0 14px rgb(var(--dm-fade)), 0 2px 10px rgba(0, 0, 0, .5); }
+.dm-pl small { margin-left: auto; padding-bottom: 6px; font: 400 14px var(--kai); color: #e8d8b8; }
+.dm-seal { display: inline-grid; place-items: center; width: 34px; padding: 6px 0; margin-bottom: 6px; border: 2px solid #d8564a; border-radius: 4px; color: #f2b8a8;
+  font: 700 15px/1.15 var(--kai); transform: rotate(-5deg); background: rgba(120, 28, 20, .55); }
+@media (max-width: 360px) { .dm-pl h1 { font-size: 36px; letter-spacing: .08em; } .dm-pl small { display: none; } }
+
+/* 掌櫃那一句：楷書、左邊一條金線，跟鐵匠那一句同一個位置 */
+.dm-say { margin: 8px 2px 12px; padding: 2px 0 2px 10px; border-left: 3px solid #d6a548; font: 400 16px/1.65 var(--kai); color: var(--dm-ink); }
+.dm-say.no { border-left-color: #d8564a; }
+.dm-say.ok { border-left-color: #8fbf7a; }
+
+/* 打點：錢不夠的那一條不畫刪除線（看起來像特價），價錢淡下來，底下紅字照舊寫還差多少 */
+.shop-layer.shop-dadian.dm .entry.off b { text-decoration: none; opacity: .62; }

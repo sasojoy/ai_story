@@ -174,7 +174,7 @@ def gains_list(record: BattleRecord) -> list[str]:
     """獲得與損失的每一項，例如 ["經驗 +15（每人）", "心得 +12", "銀兩 +10", "精鐵砂 ×1", "氣血 -48"]。"""
     parts = []
     if record.exp:
-        parts.append(f"經驗 +{record.exp}（每人）")
+        parts.append(f"經驗 +{record.exp}")  # 不寫「（每人）」：一個人時看不懂，帶著同伴時各拿一樣多也不會誤會（Joy 2026-12-26「都改」）
     if record.xinde:
         parts.append(f"心得 +{record.xinde}")
     if record.silver:

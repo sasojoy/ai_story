@@ -302,6 +302,7 @@ CROSS_PACKAGE_CALLS = {
     ("companions", "socialize"): {"_can_meet", "_count_talk", "_socialize_figure", "_talk_idle"},
     ("companions", "travel"): {"_depart"},
     ("cultivation", "guide"): {"_check_hints", "_note_action"},
+    ("explore", "craft"): {"_create_allowed", "_create_on", "_create_price"},  # 打輸了指路（stronger.py）：心得夠不夠自創
     ("explore", "bout"): {"_boss_face", "_boss_ready", "_duel_start"},
     ("explore", "map"): {"_map_mostly_here", "_map_open_places"},
     ("explore", "sense"): {"_sense_here", "_sense_missed", "_sense_start"},

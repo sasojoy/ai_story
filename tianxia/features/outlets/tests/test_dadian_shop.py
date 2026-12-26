@@ -15,6 +15,7 @@ def _game(*args, **kwargs):
     game = _in_shop(*args, **kwargs)
     if game.state.player.picking_dadian:
         game.choose("dadian:back")
+    game.content.config.dianmian.enabled = False  # 這裡驗的是帳簿與舊招牌那一條；圖頭（dianmian 包）在 test_dianmian_web
     return game
 
 

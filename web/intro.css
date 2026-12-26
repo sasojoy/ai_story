@@ -72,6 +72,8 @@
   gap: 6px; padding-bottom: 34px; opacity: 0; pointer-events: none; transition: opacity .8s;
 }
 .intro-end.on { opacity: 1; pointer-events: auto; }
+.intro-skip { transition: opacity .8s; }
+.intro-stage:has(.intro-end.on) .intro-skip { opacity: 0; pointer-events: none; } /* 看完了：「進城」就是出口，右上的「跳過」收起（介面檢查 2026-12-26） */
 .intro-go {
   min-height: 48px; padding: 0 38px; border: 0; border-radius: 24px; cursor: pointer;
   background: #a8322a; color: #fff; font: 700 18px var(--kai); letter-spacing: .3em;

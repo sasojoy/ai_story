@@ -105,7 +105,9 @@ def test_standing_at_a_sect_gate_lays_the_sect_card_with_its_join_button(on):
     assert _card_now(g) is None  # 收了就不再出同一種
 
 
-def test_one_card_at_a_time_mail_then_jieyi_after_a_fight_together(on):
+def test_one_card_at_a_time_mail_then_jieyi_after_a_fight_together(on, monkeypatch):
+    from types import SimpleNamespace
+    from tianxia.core import presence
     from tianxia.features.unfold import cards
     from tianxia.state import BattleRecord, Fighter
 
@@ -118,6 +120,8 @@ def test_one_card_at_a_time_mail_then_jieyi_after_a_fight_together(on):
                                         tier="險勝", our_power=1, difficulty=1))
     assert _card_now(g)["kind"] == "mail"  # 前一張還攤著：排著等
     cards.close(g, g.state.player.unfold)
+    assert _card_now(g) is None  # 他不在眼前：邀不了，先不出（介面檢查 2026-12-26）
+    monkeypatch.setattr(presence, "here", lambda game: [SimpleNamespace(player=SimpleNamespace(name="王越"))])
     k = _card_now(g)
     assert k["kind"] == "jieyi" and k["arg"] == "王越"
 
@@ -227,7 +231,7 @@ def test_the_jianghu_page_blocks_grow_by_the_table(on):
     p.mingtie_box.append(_card())
     g.sync(g.now + 1)
     grown = set(p.unfold.grown)
-    assert {"jh:peers", "jh:sortie", "jh:duty", "jh:sign:bounties", "jh:sign:dadian"} <= grown and "jh:sign:market" not in grown
+    assert {"jh:sortie", "jh:duty", "jh:sign:bounties", "jh:sign:dadian"} <= grown and "jh:sign:market" not in grown
     p.stats["silver"] = on.config.unfold.sign_silver_market
     g.sync(g.now + 1)
     assert "jh:sign:market" in p.unfold.grown
@@ -311,3 +315,13 @@ def test_no_tavern_recruit_hint_in_a_season_where_the_guard_replaces_hiring(on):
     assert not actions.hire_here(g)
     if had:
         assert "h_recruit" not in actions.hint_triggers(g) or g._recruitable_here()  # noqa: SLF001
+
+
+def test_the_people_row_and_card_box_show_from_the_start(on):
+    """Joy 2026-12-26「都改」：上線初期真人少，新人一開始就看得到此地的俠客、做得了自己的名帖（不藏、不亮紅點）；信匣照舊要換過名帖。"""
+    g = _new(on)
+    hide = set(rules.hidden(g.state.player.unfold))
+    assert "jh:peers" not in hide and "self:mingtie" not in hide
+    g.state.player.unfold.fresh.append("jh:peers")  # 以前長出來、還沒點開的那一格
+    assert "jh:peers" not in g.feature_status()["unfold"]["fresh"]
+    assert not rules.reached(g.state, "self:mail", opening_pending=False)

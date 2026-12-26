@@ -673,3 +673,21 @@ def test_each_round_records_both_picks_for_the_animation(ring):
     _, game = _fight(content, world, moves=["固守"])  # 同一場打完
     result = game.shop_view()["result"]["picks"]
     assert [p[0] for p in result] == ["強攻"] + ["固守"] * (len(result) - 1) and len(result) > 1
+
+
+def test_old_arena_pairs_past_the_cooldown_are_dropped_when_a_new_fight_starts():
+    """擂台冷卻的帳（WorldState.arena_pairs）開打時順手清掉過了冷卻的那幾對（上線前效能檢查 2026-12-26）：還在冷卻的照留，冷卻照算。"""
+    from tianxia.features.bout import arena_rules
+    from tianxia.state import ArenaEntry, WorldState
+
+    w = WorldState()
+    foe = ArenaEntry(name="乙", power=1, hp_cap=1)
+    w.time = 0.0
+    arena_rules.note_challenge(w, "甲", foe, 100.0)
+    w.time = 50.0
+    arena_rules.note_challenge(w, "丙", foe, 100.0)
+    w.time = 120.0
+    arena_rules.note_challenge(w, "丁", foe, 100.0)
+    assert set(w.arena_pairs) == {arena_rules.pair_key("丙", "乙"), arena_rules.pair_key("丁", "乙")}
+    arena_rules.note_challenge(w, "戊", foe)  # 沒給冷卻：照舊只記
+    assert len(w.arena_pairs) == 3

@@ -132,7 +132,9 @@
       return list.length && list.every((b) => !(b.rows || []).length) ? "這一季還沒人上榜" : "善惡名望、武學、擂台"; // 待 joy 潤
     }
     if (id === "journal") {
-      const line = m.latest ? jwText((m.latest.match(/<div class="tx-line">([\s\S]*?)<\/div>/) || ["", m.latest])[1]) : "";
+      // 沒有內文那一行（只有標題）的紀錄：拿標題那一段，不連時刻（.tx-when 自己就寫「剛剛」，連進來會變成「剛剛　剛剛　第 1 天…」）
+      const latest = String(m.latest || "").replace(/<div class="tx-when">[\s\S]*?<\/div>/, "");
+      const line = latest ? jwText((latest.match(/<div class="tx-line">([\s\S]*?)<\/div>/) || ["", latest])[1]) : "";
       return line ? `剛剛　${line}` : "還沒有紀錄"; // 待 joy 潤
     }
     return "";
@@ -160,7 +162,8 @@
     const wc = m.week_card || {};
     const line = x ? String(x.line || x.essay || "").split(/[。！？]/)[0] : String(wc.theme || "").split(/[。！？]/)[0];
     if (!line) return "";
-    const sub = x ? `天下形勢・${x.time || ""}` : wc.when ? `${wc.label || "本週"}・${wc.when}` : ""; // 待 joy 潤
+    // 主題那一句底下只寫哪一段（「第 1 段」）：以前接「這一段・第 1 段」「本週・第 1 週」，同一件事寫兩次（介面檢查 2026-12-26）
+    const sub = x ? `天下形勢・${x.time || ""}` : wc.when || ""; // 待 joy 潤
     return `<div class="jw-prose"><p>${esc(line)}。</p>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
   }
 

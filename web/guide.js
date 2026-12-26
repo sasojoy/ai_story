@@ -212,10 +212,23 @@
       panel: `<ol class="nb-goals">${rows}</ol>`,
     };
   }
-  function newbieGo(i) {
+  async function newbieGo(i) {
     const r = S.main && S.main.status && S.main.status.newbie && S.main.status.newbie.rows[i];
     if (!r) return;
-    if (r.go.tab) { if (r.go.tab !== S.tab) goTab(r.go.tab); else window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (r.go.tab) { S.jhSheet = null; S.cxWhy = false; if (r.go.tab !== S.tab) goTab(r.go.tab); else { renderPage(); window.scrollTo({ top: 0, behavior: "smooth" }); } return; }
+    // 新江湖頁（jianghu 包）沒有舊的行動列與移動卡：收起眼下那一層，直接步行過去（同信上的「動身去」、行路清單的 jh-go；
+    // 介面檢查 2026-12-26：以前按了「去做」什麼都沒動）
+    if (S.main.jianghu && S.main.jianghu.on && typeof busy === "function") {
+      S.jhSheet = null; S.cxWhy = false;
+      await busy(async () => {
+        const res = await api("/api/travel", { place: r.go.move, mode: "walk" });
+        setMain(res.main);
+        renderTop();
+        if (!res.arrived) toast(`${typeof JH_GO_FAIL === "string" ? JH_GO_FAIL : ""}${res.reason || ""}`);
+      }, WAIT_LINES.move);
+      renderPage();
+      return;
+    }
     const id = `move:${r.go.move}`, hit = (x) => x === id || x.startsWith(`${id}:`); // 疾行的 id 後面多接走法
     if (!S.main.options.some((o) => hit(o.id))) { mapGoto(r.go.move); goTab("map"); return; }
     S.wheelSel = "move";
@@ -323,7 +336,7 @@
         case "guide-shut": shutGuide(S.main.guide); renderPage(); break;
         case "guide-open": openGuide(S.main.guide); renderPage(); break;
         case "guide-more": S.guideFull = S.guideFull === (S.main.guide && S.main.guide.text) ? null : S.main.guide && S.main.guide.text; renderPage(); break;
-        case "newbie-go": newbieGo(Number(el.dataset.i)); break; // 新手目標的「去做」
+        case "newbie-go": await newbieGo(Number(el.dataset.i)); break; // 新手目標的「去做」
         case "newbie-drifter": await doMain("newbie_drifter"); break; // 新手目標的「就當散人」
         case "guide-next": nextGuidePage(S.main.guide); renderPage(); break;
         case "guide-below": scrollToGuideTarget(); break;

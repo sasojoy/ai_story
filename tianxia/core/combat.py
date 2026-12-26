@@ -349,7 +349,7 @@ def exp_changes(ctx, exp: int, keep: int, gained: int) -> list[str]:
     if team.maxed(ctx.content, ctx.state.player.member):
         return [f"心得 +{gained}"]
     if keep == exp:
-        return [f"經驗 +{exp}（每人）"]
+        return [f"經驗 +{exp}"]  # 不寫「（每人）」，同戰報（battlelog.gains_list）
     return ([f"心得 +{gained}"] if gained else []) + ([f"經驗 +{keep}"] if keep else [])
 
 
@@ -655,7 +655,7 @@ def file_battle(ctx, record, wear: bool | None = None, armor_wear: bool | None =
         ctx._draft.battle_id = record.id
         ctx._draft.notes += ctx._last_wear
         if record.exp and team_exp:
-            ctx._draft.changes.append(f"經驗 +{record.exp}（每人）")
+            ctx._draft.changes.append(f"經驗 +{record.exp}")
         ctx._draft.changes += grown
     return line
 

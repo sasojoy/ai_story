@@ -165,8 +165,10 @@
       if (S.patchNotes && patchUnseen().length) patchPopClose();
       return "";
     }
-    if (!nxSeen()) return nxInviteHtml(); // 江湖新事：這一批新功能每支手機跳一次，排在改版資訊前面
-    if (!S.patchNotes) return ""; // 進遊戲那一刻（enter）才讀一次；還沒讀到不跳
+    if (!S.patchNotes) return ""; // 進遊戲那一刻（enter）才讀一次；還沒讀到不跳（讀不到是空清單，照樣往下走）
+    // 江湖新事：這一批新功能每支手機跳一次。同時有沒看過的改版資訊時不另跳一張：改版資訊那張頂上就有「江湖新事」那一條，
+    // 關掉改版資訊也算看過（介面檢查 2026-12-26：老玩家一登入連跳條款、江湖新事、改版資訊、簽到四張）
+    if (!nxSeen() && !patchUnseen().length) return nxInviteHtml();
     const [top, ...older] = patchUnseen();
     if (!top) return "";
     return `<div class="sheet-bg" data-act="patch-close"></div><div class="sheet patch-pop" role="dialog" aria-label="改版資訊"><div class="grip"></div>`
@@ -177,6 +179,7 @@
   function patchPopClose() {
     const top = (S.patchNotes || [])[0];
     if (!top) return;
+    if (!nxSeen()) nxMarkSeen(); // 江湖新事併在改版資訊那張裡（patchPopHtml），關了一起算看過
     S.patchSeen = patchKey(top);
     try { localStorage.setItem(PATCH_SEEN, S.patchSeen); } catch (e) { /* 私密視窗：這一次關了算數 */ }
   }

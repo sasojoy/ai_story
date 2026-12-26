@@ -212,7 +212,7 @@ def test_train_entry_carries_the_battle_summary_and_gains(game):
     assert entry.tag == f"{record.tier}水寇小隊"
     assert entry.battle_id == record.id == 1
     assert entry.changes == [
-        "經驗 +20（每人）", "銀兩 +5", "心得 +10", "氣血 -16", "內傷 +3",
+        "經驗 +20", "銀兩 +5", "心得 +10", "氣血 -16", "內傷 +3",
     ]  # 經驗的寫法和戰鬥卡片一致；氣血與內傷是打完的代價（氣血設計 §1.3）
     assert entry.lines == ["（寇亂 -1）"]  # 湖邊 train_trend kou:-1
     assert f"⚔ 湖邊：{record.tier}水寇小隊" in game.state.log
@@ -712,7 +712,7 @@ def test_a_fight_that_finishes_a_guide_step_keeps_the_reward_out_of_its_changes(
     """遊歷打一場、順便完成一步引導：這一則的數值變化只有這一場的（對手的 5 兩），引導的 5 兩記在 guide、走對話框。"""
     guided_train(game)
     entry = latest(game)
-    assert entry.changes == ["經驗 +20（每人）", "銀兩 +5", "心得 +10", "氣血 -16", "內傷 +3"]
+    assert entry.changes == ["經驗 +20", "銀兩 +5", "心得 +10", "氣血 -16", "內傷 +3"]
     assert entry.lines == ["（寇亂 -1）"]  # 湖邊 train_trend kou:-1
     assert entry.guide == ["✔ 引導完成", "銀兩 +5", "【說書人】去湖邊。"]
 
@@ -750,7 +750,7 @@ def test_card_leftovers_drop_what_the_card_tells_but_keep_what_it_does_not():
     entry = JournalEntry(
         time=0, title="遊歷・湖邊", tag="大勝水寇", battle_id=1,
         lines=["獲得 精鐵砂 ×1", "沈浪升到第 2 級！", "遇上【水寇】", "獲得 【破境丹】一枚——衝擊絕學時可以服下。", "【江湖大事】潁川重歸平靜。"],
-        changes=["經驗 +10（每人）", "氣血 -17", "破境丹 +1"],
+        changes=["經驗 +10", "氣血 -17", "破境丹 +1"],
     )
     lines, changes = journal.card_leftovers(entry, battlelog.told_lines(record), battlelog.gains_list(record))
     assert lines == ["獲得 【破境丹】一枚——衝擊絕學時可以服下。", "【江湖大事】潁川重歸平靜。"]
@@ -766,7 +766,7 @@ def test_battle_card_extra_skips_card_notes_and_event_markers(game):
     game.state.player.member.exp = 90
     walk_to(game, "lake")
     game.choose("act:train")
-    assert "沈浪升到第 2 級！" in latest(game).lines and "沈浪升到第 2 級！" in game.state.battles[0].notes
+    assert "你升到第 2 級！" in latest(game).lines and "你升到第 2 級！" in game.state.battles[0].notes
     assert game.battle_extra_html() == ""  # 升級已經寫在卡片的「結果」裡
     walk_to(game, "town")
     assert game.battle_extra_html() == ""  # 沒有顯示戰鬥卡片時沒有補充
@@ -1036,8 +1036,8 @@ def test_a_pending_event_after_the_fight_keeps_the_now_card_short(game):
     assert "tx-hearsay" not in extra and escape(heard) not in extra  # 卡片底下：傳聞那一行不畫
     assert "獲得 精鐵砂 ×1" in extra  # 別的補充照舊
     assert escape(heard) in game.battle_extra_html() and escape(heard) in game.journal_top_html()  # 江湖紀錄頁最上面照舊
-    assert "沈浪升到第 2 級！" in game.battle_detail(fight)  # 戰報
-    assert "沈浪升到第 2 級！" in game.state.journal[0].lines and heard in game.state.journal[0].lines  # 江湖紀錄那一則
+    assert "你升到第 2 級！" in game.battle_detail(fight)  # 戰報
+    assert "你升到第 2 級！" in game.state.journal[0].lines and heard in game.state.journal[0].lines  # 江湖紀錄那一則
     game.state.pending_event = None  # 沒有事件待處理（例如沒接事件的一場）：兩行都照舊
     assert "升到第 2 級（可配 1 點）" in game.battle_card()
     assert 'class="tx-line tx-new tx-hearsay">' + escape(heard) in game.battle_extra_html(for_card=True)

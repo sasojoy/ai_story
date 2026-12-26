@@ -113,6 +113,8 @@ def view(state: GameState, content: Content) -> dict | None:
     p = state.player
     picker = [{"n": n, "stamina": cost(content, n), "ok": p.stamina >= cost(content, n)} for n in segments(content)]
     trip = p.outing
+    if trip is not None and not trip.end and state.world.ended:
+        trip = None  # 收季那一刻還停在要選的事上：休季時那件事選不了，不畫那張卡（以前卡上只剩一顆灰的「休季中」、收不起來；介面檢查 2026-12-26）
     out = {"picker": picker, "note": MORE_IS_RARER, "trip": None}
     if trip is not None:
         out["trip"] = {

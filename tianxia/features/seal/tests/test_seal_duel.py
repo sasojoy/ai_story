@@ -473,3 +473,24 @@ def test_a_holder_off_the_field_takes_the_armor_of_his_live_game(content, world)
     plain.state.player.armor = _mail()
     assert plain._seal_side_of("平人").cut == pytest.approx(0.22)
     assert game._seal_side_of("懷璽").cut == 0.0  # 沒穿
+
+
+def test_the_seal_duel_lets_shenfa_dodge_a_blow_like_the_arena(content):
+    """平衡測試 2026-12-26：擂台有身法閃避（core/arena_bout），奪璽單挑漏了。閃中那一下不掉氣血、氣勢也推不動他；沒有閃避的單挑亂數照舊。"""
+    put_shards(content)
+    bare = _blows(content)
+    d = _duel()
+    d.challenger.dodge, d.holder.dodge = 1.0, 1.0
+    d.pending = {"challenger": "固守", "holder": "強攻"}
+    line = seal_duel.resolve(d, content, SALT, 2)
+    assert (d.challenger.hp, d.holder.hp) == (300.0, 300.0) and d.edge == SealDuel.model_fields["edge"].default
+    assert "身形一閃" in line and bare != (0, 0)
+
+
+def test_faced_fills_the_dodge_from_both_cards(content):
+    from tianxia import team
+    a, b = _side("甲"), _side("乙")
+    a.card = {"attrs": {"str": 100, "lead": 100, "int": 100, "spd": 300, "cha": 100}, "outer": 0.0, "inner": 0.0, "share": 0.0}
+    b.card = {"attrs": {"str": 100, "lead": 100, "int": 100, "spd": 100, "cha": 100}, "outer": 0.0, "inner": 0.0, "share": 0.0}
+    seal_duel.faced(content, a, b)
+    assert a.dodge == team.pvp_dodge(content, a.card, b.card) and a.dodge > 0 and b.dodge == 0

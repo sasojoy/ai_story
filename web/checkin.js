@@ -66,6 +66,8 @@
   function ckPopWait(m) {
     if ((m.options || []).some((o) => /^choice:|^season:preparing|^growth:/.test(o.id))) return true;
     if (typeof S !== "undefined" && S.jhSheet) return true;
+    if (typeof S !== "undefined" && S.busy) return true; // 還在等上一下的回音（網路慢時「再走一趟」那幾秒）：等回來再說
+    if (typeof OW !== "undefined" && OW.open) return true; // 走一趟那一層還開著（重新整理後結算卡會自己打開）：收起來才跳，不疊在底下（介面檢查 2026-12-26）
     const l = m.letter;
     return !!(l && l.open && l.task && l.task.live);
   }

@@ -18,10 +18,10 @@ ADMIN_REISSUE_NONE = {False: "這一週沒有要重挑的軍令", True: "今天�
 # 管理者「立刻輪替第 4 階席次」的回話：7 天濃縮季照段（calendar.week7_on；FB-503，待 joy 潤）
 ADMIN_ROTATE_FIRST = {
     False: "（第 1 週沒有上一週的貢獻可排；空缺照常由有資格的人補上。）",
-    True: "（第 1 段沒有上一段的貢獻可排；空缺照常由有資格的人補上。）",
+    True: "（第 1 期沒有上一期的貢獻可排；空缺照常由有資格的人補上。）",
 }
-ADMIN_ROTATE_AGAIN = {False: "下週一照常再排", True: "下一段第一天 00:00 照常再排"}
-ADMIN_ROTATE_LAST = "這是最後一段，季末之前不再排"  # 7 天濃縮季的最後一段沒有下一段
+ADMIN_ROTATE_AGAIN = {False: "下週一照常再排", True: "下一期第一天 00:00 照常再排"}
+ADMIN_ROTATE_LAST = "這是最後一期，季末之前不再排"  # 7 天濃縮季的最後一段沒有下一段
 
 
 def issue_orders(ctx) -> list[str]:

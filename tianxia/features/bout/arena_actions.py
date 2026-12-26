@@ -164,7 +164,7 @@ def arena_start(ctx, key: str) -> list[str]:
     if problem is not None:
         return [f"（{problem}。）"]
     arena.spend(s, ctx._pill_day())
-    arena.note_challenge(s.world, p.name, foe)
+    arena.note_challenge(s.world, p.name, foe, cfg.pair_cooldown_seconds)
     p.newbie_marks.add("arena")  # 新手目標：上一次擂台
     s.world.arena_seq += 1
     fight = ArenaFight(

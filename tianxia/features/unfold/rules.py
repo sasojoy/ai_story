@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from tianxia.state import GameState, UnfoldBook
 
+# 此地的俠客（jh:peers）與名帖匣（self:mingtie）不藏（Joy 2026-12-26「都改」）：上線初期真人少，新人一開始就要看得到身邊還有誰、
+# 做得了自己的名帖去換；以前 5 級（或交過名帖、有同門）才長出來。已經記在 fresh 的這兩格不再亮紅點（包的 view 只送 KEYS 裡的）。
 # 這一包會藏起來的區塊（順序＝大約會碰到的先後；畫面不看順序）。不在這裡的鍵一律照舊畫
 KEYS: tuple[str, ...] = (
     "tab:map",  # 輿圖：開局挑了路、第一封託付信要你去別的地方
@@ -19,14 +21,12 @@ KEYS: tuple[str, ...] = (
     "hero:gear",  # 裝備：第一次拿到兵器、防具、坐騎、寶物或素材
     "tab:news",  # 見聞：你做的事第一次上了行狀、記了功、打過一場決戰或揭過懸賞
     "self:annals",  # 行狀：第一筆寫進行狀
-    "self:mingtie",  # 名帖匣：第一次收到或交換名帖
     "self:mail",  # 信匣：同名帖匣（帖友＝兩邊都收著對方的名帖；信匣自己還看 main.mail）
     "hero:codex",  # 江湖錄：第一次記下一幕、一個人、一件東西
     "hero:mates",  # 同伴：收養了那個孩子、或第一次有人跟你走
     "tab:craft",  # 武學頁的「煉製」：身上第一次有兩個合得起來的意境（要問共用層 fusion，由包算好放進 ready）
     "self:create",  # 武學頁的「自創」：心得第一次夠自創一門
     # 江湖頁上的（江湖頁重排第六批的表，PM 2026-11-25 同意；畫在 main.js 那一頁，那一條自己照 shown() 藏）
-    "jh:peers",  # 這裡的人裡的俠客：交過名帖、有同門，或到 5 級
     "jh:sortie",  # 出陣牌：投靠一方
     "jh:duty",  # 軍務牌：投靠一方
     "jh:sign:bounties",  # 懸賞榜：第一件託付辦完
@@ -55,8 +55,6 @@ def reached(state: GameState, key: str, *, opening_pending: bool, ready: frozens
     """這一塊此刻用不用得到（只看身上的東西；長出來之後不再問）。ready：包算好的（READY_KEYS）；create_price：自創第一門要的心得；
     sign_silver：打點、馬市兩塊招牌各要的銀兩。"""
     p = state.player
-    if key == "jh:peers":
-        return bool(p.mingtie_box) or p.sect is not None or _level(state) >= 5
     if key in ("jh:sortie", "jh:duty"):
         return p.faction is not None
     if key == "jh:sign:bounties":
@@ -81,7 +79,7 @@ def reached(state: GameState, key: str, *, opening_pending: bool, ready: frozens
         return bool(p.annals) or p.contrib > 0 or p.showdowns > 0 or p.bounties_done > 0
     if key == "self:annals":
         return bool(p.annals)
-    if key in ("self:mingtie", "self:mail"):
+    if key == "self:mail":
         return bool(p.mingtie_box)
     if key == "hero:codex":
         c = p.codex

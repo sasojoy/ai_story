@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from tianxia import gender, team
 from tianxia import allied  # 共用規則層（豪強依附的那一軍：混戰撞不撞得上）
+from tianxia.core import arena_bout  # 活人對打照擂台打完（Config.attributes.v2.live_bout，平衡測試 2026-12-26；預設關）
 from tianxia.core import annal_base as annals  # 核心（行狀記一筆，第 29 批之二）
 from tianxia import battlelog  # 共用規則層（戰報）
 from tianxia import conquest  # 共用規則層（地盤：區塊、進度、推不推得動、混戰的對象）
@@ -217,8 +218,12 @@ def do_clash(ctx: Game, loc_id: str, how: str) -> tuple[list[str], str | None]:
         w.raids[key] = w.clashes[key] = w.time
     w.raided[name_key(them.name)] = w.clashed[name_key(them.name)] = w.time  # 記下是混戰寫的：截殺的拒絕話照實寫（FB-607）
     ours, theirs = ctx._spar_power(ctx, other), ctx._spar_power(other, ctx)
-    result = encounter.resolve_encounter(ours, theirs, random.Random(f"混戰|{loc_id}|{me.name}|{them.name}|{w.time}"))
-    mirrored = ctx._spar_mirror(result, theirs)
+    seeded = random.Random(f"混戰|{loc_id}|{me.name}|{them.name}|{w.time}")
+    if arena_bout.live_on(c, s.world):  # 照擂台的規則自動打完（Config.attributes.v2.live_bout）
+        result, mirrored = arena_bout.live_results(ctx, other, seeded, ours, theirs)
+    else:
+        result = encounter.resolve_encounter(ours, theirs, seeded)
+        mirrored = ctx._spar_mirror(result, theirs)
     outcome = "won" if result.tier in team.WIN_TIERS else "lost" if mirrored.tier in team.WIN_TIERS else "draw"
     place = c.locations[loc_id].name
     side = c.scenario.faction_name(allied.side_of(other.state, c), "")

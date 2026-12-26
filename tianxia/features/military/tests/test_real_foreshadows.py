@@ -569,7 +569,7 @@ def test_changshe_guan_hands_over_the_scaled_amounts_and_names_the_commander(fs_
     assert (foreshadow.need(c, 3), foreshadow.need(c, 2)) == (1, 1)
     game = fs_ready(c, world, "fs_changshe_guan", give=False)
     p = game.state.player
-    assert fs_option(game, "fs:fs_changshe_guan").label == "束苣乘城（東西還沒備齊）"
+    assert fs_option(game, "fs:fs_changshe_guan").label.startswith("束苣乘城（還差")
     p.clue_items = {"fs_reeds": 1, "fs_oil": 1}
     wind = fs_answer(world, WIND)
     assert fs_run(world, game, "fs_changshe_guan", [WIND]) == [

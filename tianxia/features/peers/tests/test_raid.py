@@ -411,3 +411,29 @@ def test_only_the_side_that_loses_a_raid_wears_its_armor(pair, monkeypatch, tier
     _armored(world)
     _raid(content, world, tier=tier, monkeypatch=monkeypatch)
     assert _load(world, "甲").player.armor.edge == raider_edge and _load(world, "乙").player.armor.edge == target_edge
+
+
+def test_with_live_bout_on_a_raid_is_fought_out_like_the_arena(pair, monkeypatch):
+    """Config.attributes.v2.live_bout（平衡測試 2026-12-26）開著：截殺不再擲一次威力，照擂台的規則自動打完；
+    兩邊的結果對得上（一邊贏另一邊就輸，平手兩邊都平手），輸的那一邊照舊失銀兩。"""
+    from tianxia.core import arena_bout
+    content, world = pair
+    monkeypatch.setattr(arena_bout, "live_on", lambda c, w: True)
+    monkeypatch.setattr(encounter, "resolve_encounter", lambda *a, **k: pytest.fail("開著時不該擲那一次"))
+    seen = []
+    real = arena_bout.live_results
+    monkeypatch.setattr(arena_bout, "live_results", lambda *a, **k: seen.append(real(*a, **k)) or seen[-1])
+    _raid(content, world, rng=random.Random(3))
+    [(mine, theirs)] = seen
+    flip = {"大勝": "落敗", "險勝": "落敗", "僵持": "僵持"}
+    assert theirs.tier == flip.get(mine.tier, theirs.tier) and (mine.tier != "落敗" or theirs.tier in team.WIN_TIERS)
+    if mine.tier in team.WIN_TIERS:
+        assert _load(world, "乙").player.stats["silver"] < 200
+    elif theirs.tier in team.WIN_TIERS:
+        assert _load(world, "甲").player.stats["silver"] < 200
+
+
+def test_live_bout_is_off_by_default_in_the_shipped_config(content):
+    from tianxia.core import arena_bout
+    assert content.config.attributes.v2.live_bout is False
+    assert not arena_bout.live_on(content, None)

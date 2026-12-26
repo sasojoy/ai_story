@@ -56,6 +56,8 @@
 .mb-name .seal { display: inline-grid; place-items: center; width: 34px; padding: 6px 0; margin-bottom: 6px; border: 2px solid #e0574a; border-radius: 4px; color: #ffd9c8; background: #a8322a;
   font: 700 15px/1.15 var(--kai); transform: rotate(-5deg); }
 .mb-name small { margin-left: auto; padding-bottom: 8px; font: 400 12.5px var(--kai); color: var(--gold-2); letter-spacing: .3em; }
+.mb-name h1 { white-space: nowrap; } /* 窄手機（320 寬）三個大字不折成兩行；放不下的是旁邊那一行小字（介面檢查 2026-12-26） */
+@media (max-width: 360px) { .mb-name h1 { font-size: 36px; letter-spacing: .1em; } .mb-name small { display: none; } }
 .mb-say { margin: 8px 2px 12px; font: 400 15.5px/1.6 var(--kai); color: var(--cream); }
 .mb-say small { display: block; font: 400 12px var(--sans); color: var(--cream-2); }
 /* 眼下卡：漆底描金 */

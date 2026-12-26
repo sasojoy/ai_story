@@ -701,7 +701,7 @@ def tavern_ask_facts(ctx: Game, question: str = "") -> tuple[tuple[str, ...], tu
                 players[other.state.player.name] = other.state
     topic, kinds = tavern_ask.topics(s, c, question, players, tavern_wanted(ctx))
     extra = []
-    guests = [o.player.name for o in presence.here(ctx)][:6]
+    guests = [o.player.name for o in presence.here_brief(ctx)][:6]
     if guests:
         extra.append(f"此刻也在{c.locations[p.location].name}的江湖人：{'、'.join(guests)}。")
     side = presence.side(s, c)
@@ -817,7 +817,7 @@ def tavern_view(ctx: Game) -> dict:
     s, c = ctx.state, ctx.content
     p, cfg = s.player, c.config.tavern
     loc = p.location
-    guests = [o.player.name for o in presence.here(ctx)]
+    guests = [o.player.name for o in presence.here_brief(ctx)]
     treat = tavern_rules.treat_shown(s.world, c, loc)
     prices = {k: tavern_price(ctx, getattr(cfg, f"{k}_price")) for k in ("news", "seek", "ties", "wall", "treat", "hide", "trace", "ask")}
     mats = []

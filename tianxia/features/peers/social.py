@@ -21,7 +21,7 @@ from tianxia.core import jieyi_base  # 名分（結義第一批）：玩家卡�
 from tianxia.core import identity_base  # 綁手機才能贈物（帳號與客服第 205 批；核心，phone_gate 預設關）
 from tianxia.core import guard_base  # 親衛隊長第四批：玩家卡上那一行「親衛隊長小明（將軍）」
 from tianxia.core.cards import ACTIONS, CardAction, CardButton, register  # noqa: F401  玩家卡的登記表搬進核心（第 45 批）：舊名照舊拿得到同一批物件
-from tianxia.core.presence import GONE, affiliation, here, side, visible  # noqa: F401  「此地還有」的判斷與身分字搬進核心（第 37 批）：舊名照舊拿得到同一批函式物件
+from tianxia.core.presence import GONE, affiliation, here, here_brief, side, visible  # noqa: F401  「此地還有」的判斷與身分字搬進核心（第 37 批）：舊名照舊拿得到同一批函式物件
 from tianxia.rules import day_turn
 from tianxia.state import GameState
 
